@@ -7,7 +7,12 @@ import { mkdtemp, mkdir, writeFile, readFile, rm, realpath } from 'node:fs/promi
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createServer } from 'node:http';
-import { checkUpdates, updateCommand, updatePackages } from '../src/doctor-updates.mjs';
+import {
+  checkUpdates,
+  formatUpdates,
+  updateCommand,
+  updatePackages,
+} from '../src/doctor-updates.mjs';
 import { writeAppDevelopmentSkills } from '../src/agent-skill.mjs';
 
 async function fixture(t, dependencies = { '@bitakit/core': '^0.2.1', '@bitakit/cli': '^0.2.1' }) {
@@ -119,6 +124,43 @@ test('lookup failure does not leak registry credentials', async (t) => {
   });
   assert.ok(!JSON.stringify(report).includes('secret'));
   assert.ok(report.packages.every(({ status }) => status === 'unknown'));
+});
+
+test('installed versions are found without an exported package.json', async (t) => {
+  const root = await fixture(t, {
+    '@bitakit/core': '^0.2.1',
+    '@bitakit/next': '^0.2.1',
+    '@bitakit/cli': '^0.2.1',
+    '@bitakit/absent': '^0.2.1',
+  });
+  // Like the published @bitakit/core and @bitakit/next: an exports map without "./package.json".
+  for (const name of ['@bitakit/core', '@bitakit/next', '@bitakit/cli'])
+    await writeFile(
+      path.join(root, 'node_modules', name, 'package.json'),
+      JSON.stringify({ name, version: '0.2.1', exports: { '.': './index.js' } }),
+    );
+  await rm(path.join(root, 'node_modules/@bitakit/absent'), { recursive: true });
+  const report = await checkUpdates({
+    cwd: root,
+    lookup: async () => {
+      throw new Error('offline');
+    },
+  });
+  const installed = Object.fromEntries(report.packages.map((item) => [item.name, item.installed]));
+  assert.deepEqual(installed, {
+    '@bitakit/core': '0.2.1',
+    '@bitakit/next': '0.2.1',
+    '@bitakit/cli': '0.2.1',
+    '@bitakit/absent': null,
+  });
+  assert.match(formatUpdates(report), /@bitakit\/core: installed 0\.2\.1;/);
+  // The update path locates the project-local CLI the same way.
+  const calls = [];
+  await updatePackages({
+    check: async () => ({ ...report, manager: { agent: 'npm', name: 'npm' }, packages: [] }),
+    execute: async (...args) => calls.push(args),
+  });
+  assert.equal(calls[0][1][0], path.join(root, 'node_modules/@bitakit/cli/src/cli.mjs'));
 });
 
 for (const [agent, name, command, verb] of [

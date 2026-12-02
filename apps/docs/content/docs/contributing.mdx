@@ -197,6 +197,10 @@ every package test, the version check, the docs build), then:
 | A version on `main` that npm does not have yet | Builds, packs and publishes those packages, then pushes a git tag and a GitHub release |
 | Neither                                        | Nothing                                                                                |
 
+Before packing, the workflow runs `npm run build:actions`. A package that ships `dist` and is not
+built by that script builds itself through `"prepack": "npm run build"` in its `package.json`;
+`npm test` fails when a published package has neither.
+
 ### 3. Merge the "Version packages" pull request
 
 Review the bumped versions and changelogs, then merge. The next run publishes them. A dependent
