@@ -561,6 +561,11 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   lifecycle, registry, provider bootstrap, session store or preference store. Contracts via
   `defineContract`/`provides`/`requires`; optional services are not declared as installed by
   global types alone.
+- `@bitakit/marketplace` is the marketplace's shared format (listings, product profiles, kinds,
+  the super admin's curation, `checkCatalog`), headless and file-agnostic. The marketplace app and
+  its catalog live in the separate private repository `mvavesal/bitakit-marketplace`. A product's
+  own formats stay with the product; never parse them here, and never put categories or curation
+  into a listing.
 - Vendor integrations (`@bitakit/better-auth`, `@bitakit/better-auth-ui`, `@bitakit/query`,
   `@bitakit/strapi`, future CMS and auth providers) live in https://github.com/mvavesal/bitakit-integrations and use only published
   `@bitakit/*` APIs. A gap they hit is fixed and released here first; this repository's apps
