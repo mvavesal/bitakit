@@ -1,5 +1,13 @@
 # @bitakit/scheduler
 
+## 0.3.4
+
+### Patch Changes
+
+- 4de4207: Add the BitaKit package preview card to each package README.
+- Updated dependencies [4de4207]
+  - @bitakit/core@0.3.5
+
 ## 0.3.3
 
 ### Patch Changes
