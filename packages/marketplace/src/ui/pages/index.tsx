@@ -4,8 +4,7 @@ import { useQueryStates } from 'nuqs';
 import { useService, useServiceState } from '@bitakit/ui';
 import { PageHeader, Skeleton } from '@bitakit/ui/components';
 import { filterParsers } from '../../filters.js';
-import { Filters } from '../components/filters.js';
-import { ItemGrid } from '../components/item-card.js';
+import { ItemBrowser } from '../components/item-browser.js';
 
 // Served at /marketplace: what the marketplace has for this app and for every BitaKit app. The
 // filters live in the URL; each change loads the list (services/browse.ts says from where).
@@ -35,23 +34,14 @@ export default function MarketplacePage() {
       ) : !list.view ? (
         <Skeleton className="h-40 w-full" />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-4">
-          <aside aria-label="Filters">
-            <Filters facets={list.view.facets} shallow />
-          </aside>
-          <section
-            aria-label="Items"
-            aria-busy={list.status === 'loading'}
-            className="lg:col-span-3"
-          >
-            <ItemGrid
-              items={list.view.items}
-              empty="Nothing matches these filters."
-              basePath="/marketplace"
-              filesBase={browse?.url}
-            />
-          </section>
-        </div>
+        <ItemBrowser
+          view={list.view}
+          empty="Nothing matches these filters."
+          basePath="/marketplace"
+          filesBase={browse?.url}
+          shallow
+          busy={list.status === 'loading'}
+        />
       )}
     </div>
   );

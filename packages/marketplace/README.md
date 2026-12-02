@@ -64,7 +64,7 @@ The client never sends cookies; a failed answer is a `CatalogRequestError` (`sta
 ## Shared UI
 
 `@bitakit/marketplace/ui` renders the marketplace with the app's theme (`@bitakit/ui/components`):
-`ItemGrid`, `ItemCard`, `ItemDetail`, `ProductCard`, `Filters`, `Gallery`, `ItemIcon`,
+`ItemBrowser` (filters beside the cards, search and count above them), `SearchField`, `ItemGrid`, `ItemCard`, `ItemDetail`, `ProductCard`, `Filters`, `Gallery`, `ItemIcon`,
 `ItemCover`, `MarkdownText` and `fileUrl`. Every prop is plain data, so a server page can render
 them; `basePath` prefixes item links and `filesBase` is where files load from (`''` on the
 marketplace itself, its address in an app). `@bitakit/marketplace/filters` holds the nuqs parsers of

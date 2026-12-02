@@ -61,7 +61,8 @@ is a `CatalogRequestError` with `status` and `code` (`NOT_FOUND`, `BAD_REQUEST`,
 
 ## Shared UI
 
-`@bitakit/marketplace/ui` exports `ItemGrid`, `ItemCard`, `ItemDetail`, `ProductCard`, `Filters`,
+`@bitakit/marketplace/ui` exports `ItemBrowser` (a filterable list: facets beside the cards,
+search, count and clear above them), `SearchField`, `useActiveFilters`, `ItemGrid`, `ItemCard`, `ItemDetail`, `ProductCard`, `Filters`,
 `InstallBadge`, `Gallery`, `ItemIcon`, `ItemCover`, `Monogram`, `MarkdownText` and `fileUrl`. They
 use `@bitakit/ui/components` and the app's theme; never restyle them locally. Props are plain data
 except `ItemDetail`'s `install` control: `basePath` prefixes item links, `filesBase` is where files

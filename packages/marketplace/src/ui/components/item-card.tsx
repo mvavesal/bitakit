@@ -35,7 +35,7 @@ export function ItemCard({
       <div className="relative">
         <ItemCover item={item} base={filesBase} />
         {item.featured && (
-          <Badge variant="secondary" className="absolute top-3 left-3 shadow-xs">
+          <Badge variant="secondary" className="absolute top-3 right-3 shadow-xs">
             Featured
           </Badge>
         )}
@@ -81,10 +81,18 @@ export function ItemGrid({
   if (!items.length)
     return <p className="py-12 text-center text-sm text-muted-foreground">{empty}</p>;
   return (
-    <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-      {items.map((item) => (
-        <ItemCard key={item.id} item={item} href={`${basePath}/${item.id}`} filesBase={filesBase} />
-      ))}
+    // Columns follow the grid's own width, so it fits beside a filter column or the full page.
+    <div className="@container">
+      <div className="grid gap-5 @lg:grid-cols-2 @4xl:grid-cols-3">
+        {items.map((item) => (
+          <ItemCard
+            key={item.id}
+            item={item}
+            href={`${basePath}/${item.id}`}
+            filesBase={filesBase}
+          />
+        ))}
+      </div>
     </div>
   );
 }

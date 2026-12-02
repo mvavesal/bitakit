@@ -1,7 +1,6 @@
 'use client';
 import { debounce, useQueryStates } from 'nuqs';
 import {
-  Button,
   Checkbox,
   Field,
   FieldGroup,
@@ -18,7 +17,8 @@ import type { Facet, ItemsView } from '../../catalog-views.js';
 type ListKey = 'kind' | 'category' | 'contains';
 
 /**
- * A list's filters. They live only in the URL, so links and the back button keep the selection.
+ * A list's facet filters, for a side column. They live only in the URL, so links and the back
+ * button keep the selection; `SearchField` and `useActiveFilters` share the same URL keys.
  * `shallow: false` (the marketplace site) renders the list again on the server; an app's page
  * keeps them shallow and loads the list itself when they change.
  */
@@ -34,36 +34,18 @@ export function Filters({
     setFilters({
       [key]: on ? [...filters[key], id] : filters[key].filter((value) => value !== id),
     });
-  const active =
-    filters.q !== '' ||
-    filters.scope !== 'all' ||
-    filters.kind.length + filters.category.length + filters.contains.length > 0;
   const scopeLabels: Record<(typeof scopes)[number], string> = {
     all: 'Everything',
     product: facets.scope[0]?.label ?? 'For this product',
     general: facets.scope[1]?.label ?? 'For every BitaKit app',
   };
-  const scopeCounts: Partial<Record<(typeof scopes)[number], number>> = Object.fromEntries(
+  const scopeCounts: Record<string, number> = Object.fromEntries(
     facets.scope.map((facet) => [facet.id, facet.count]),
   );
+  scopeCounts.all = facets.scope.reduce((total, facet) => total + facet.count, 0);
 
   return (
     <FieldGroup>
-      <Field>
-        <FieldLabel htmlFor="catalog-search">Search</FieldLabel>
-        <Input
-          id="catalog-search"
-          type="search"
-          value={filters.q}
-          placeholder="Name, kind or contents"
-          onChange={(event) =>
-            setFilters(
-              { q: event.target.value },
-              { limitUrlUpdates: event.target.value ? debounce(300) : undefined },
-            )
-          }
-        />
-      </Field>
       <FieldSet>
         <FieldLegend variant="label">Works with</FieldLegend>
         <RadioGroup
@@ -73,9 +55,9 @@ export function Filters({
           {scopes.map((scope) => (
             <Field key={scope} orientation="horizontal">
               <RadioGroupItem value={scope} id={`catalog-scope-${scope}`} />
-              <FieldLabel htmlFor={`catalog-scope-${scope}`}>
+              <FieldLabel htmlFor={`catalog-scope-${scope}`} className="font-normal">
                 {scopeLabels[scope]}
-                {scope !== 'all' && <Count value={scopeCounts[scope] ?? 0} />}
+                <Count value={scopeCounts[scope] ?? 0} />
               </FieldLabel>
             </Field>
           ))}
@@ -102,18 +84,46 @@ export function Filters({
         selected={filters.contains}
         onToggle={toggle}
       />
-      {active && (
-        <Button
-          variant="outline"
-          onClick={() =>
-            setFilters({ q: null, scope: null, kind: null, category: null, contains: null })
-          }
-        >
-          Clear filters
-        </Button>
-      )}
     </FieldGroup>
   );
+}
+
+/** The list's search box; the text lives in the URL (`q`) like the other filters. */
+export function SearchField({
+  shallow = false,
+  className,
+}: {
+  shallow?: boolean;
+  className?: string;
+}) {
+  const [{ q }, setFilters] = useQueryStates({ q: filterParsers.q }, { shallow });
+  return (
+    <Input
+      type="search"
+      aria-label="Search the marketplace"
+      placeholder="Search by name, kind or contents"
+      value={q}
+      className={className}
+      onChange={(event) =>
+        setFilters(
+          { q: event.target.value },
+          { limitUrlUpdates: event.target.value ? debounce(300) : undefined },
+        )
+      }
+    />
+  );
+}
+
+/** Whether any filter or search narrows the list, and a way to drop them all. */
+export function useActiveFilters(shallow = false) {
+  const [filters, setFilters] = useQueryStates(filterParsers, { shallow });
+  const active =
+    filters.q !== '' ||
+    filters.scope !== 'all' ||
+    filters.kind.length + filters.category.length + filters.contains.length > 0;
+  const clear = () =>
+    setFilters({ q: null, scope: null, kind: null, category: null, contains: null });
+  return { active, clear };
 }
 
 function Choices({
@@ -140,26 +150,28 @@ function Choices({
   return (
     <FieldSet>
       <FieldLegend variant="label">{legend}</FieldLegend>
-      {shown.map((facet) => {
-        const id = `catalog-${name}-${facet.id}`;
-        return (
-          <Field key={facet.id} orientation="horizontal">
-            <Checkbox
-              id={id}
-              checked={selected.includes(facet.id)}
-              onCheckedChange={(checked) => onToggle(name, facet.id, checked === true)}
-            />
-            <FieldLabel htmlFor={id}>
-              {facet.label}
-              <Count value={facet.count} />
-            </FieldLabel>
-          </Field>
-        );
-      })}
+      <FieldGroup data-slot="checkbox-group">
+        {shown.map((facet) => {
+          const id = `catalog-${name}-${facet.id}`;
+          return (
+            <Field key={facet.id} orientation="horizontal">
+              <Checkbox
+                id={id}
+                checked={selected.includes(facet.id)}
+                onCheckedChange={(checked) => onToggle(name, facet.id, checked === true)}
+              />
+              <FieldLabel htmlFor={id} className="font-normal">
+                {facet.label}
+                <Count value={facet.count} />
+              </FieldLabel>
+            </Field>
+          );
+        })}
+      </FieldGroup>
     </FieldSet>
   );
 }
 
 function Count({ value }: { value: number }) {
-  return <span className="text-muted-foreground">{value}</span>;
+  return <span className="ms-auto text-muted-foreground tabular-nums">{value}</span>;
 }
