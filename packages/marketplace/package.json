@@ -7,29 +7,58 @@
     "dist",
     "README.md",
     "AGENTS.md",
-    "CLAUDE.md"
+    "CLAUDE.md",
+    "discovery.mjs",
+    "styles.css"
   ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./filters": {
+      "types": "./dist/filters.d.ts",
+      "default": "./dist/filters.js"
+    },
+    "./ui": {
+      "types": "./dist/ui/components/index.d.ts",
+      "default": "./dist/ui/components/index.js"
+    },
+    "./plugin": {
+      "types": "./dist/plugin.d.ts",
+      "default": "./dist/plugin.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./discovery": "./discovery.mjs",
+    "./styles.css": "./styles.css",
     "./package.json": "./package.json"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "bitakit build",
     "test": "npm run build && node --test tests/*.test.mjs",
     "prepack": "npm run build"
   },
   "dependencies": {
+    "@tailwindcss/typography": "^0.5.20",
+    "nuqs": "^2.10.1",
+    "react-markdown": "^10.1.0",
+    "reicon-react": "1.2.5",
     "semver": "^7.7.0",
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@bitakit/cli": "^0.3.3",
+    "@bitakit/core": "^0.3.4",
+    "@bitakit/discovery": "^0.3.2",
+    "@bitakit/ui": "^0.3.0",
+    "@types/react": "^19",
     "@types/semver": "^7.7.0",
     "typescript": "^5.9.3"
   },
-  "description": "The BitaKit marketplace format: listings, product profiles, kinds, categories and the catalog check.",
+  "description": "The BitaKit marketplace: its format and catalog check, its API and shared components, and the in-app plugin that installs items.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -43,5 +72,17 @@
     "bitakit",
     "marketplace",
     "catalog"
-  ]
+  ],
+  "bitakit": {
+    "id": "marketplace",
+    "plugin": "./plugin",
+    "server": "./server",
+    "discovery": "./discovery",
+    "styles": "./styles.css"
+  },
+  "peerDependencies": {
+    "@bitakit/core": "^0.3.4",
+    "@bitakit/ui": "^0.3.0",
+    "react": "^19.0.0"
+  }
 }

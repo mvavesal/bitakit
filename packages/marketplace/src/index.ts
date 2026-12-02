@@ -1,6 +1,7 @@
 // The BitaKit marketplace format: the records every marketplace part reads (listings, product
-// profiles, kinds, the super admin's curation) and the check of a whole catalog. Headless: no React,
-// no Node APIs, safe in the browser and on the server.
+// profiles, kinds, the super admin's curation), the check of a whole catalog, what a marketplace
+// shows (views), its public API (`/v1`) and the installer contract an app's plugins implement.
+// Headless: no React, no Node APIs, safe in the browser and on the server.
 import { z } from 'zod';
 import {
   categorySchema,
@@ -46,6 +47,41 @@ export {
   type CatalogItem,
   type CatalogKind,
 } from './catalog.js';
+export {
+  findItems,
+  itemDetail,
+  listingFiles,
+  productList,
+  type Facet,
+  type ItemCard,
+  type ItemDetail,
+  type ItemFilters,
+  type ItemsView,
+  type ProductCard,
+  type Scope,
+} from './catalog-views.js';
+export {
+  apiPaths,
+  defaultMarketplaceUrl,
+  CatalogRequestError,
+  createCatalogClient,
+  type ApiError,
+  type CatalogClient,
+  type ItemAnswer,
+  type ItemQuery,
+  type ItemsAnswer,
+  type ProductsAnswer,
+} from './api.js';
+export {
+  defineMarketplaceInstaller,
+  discoverInstallers,
+  type InstalledItem,
+  type InstallerContext,
+  type InstallResult,
+  type InstallState,
+  type MarketplaceInstaller,
+  type MarketplaceInstallerDefinition,
+} from './installer.js';
 
 /** JSON Schemas (draft 2020-12) of the file records, for tools outside TypeScript. */
 export function jsonSchemas() {

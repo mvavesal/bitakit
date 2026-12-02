@@ -1,0 +1,90 @@
+'use client';
+import { HostLink as Link } from './link.js';
+import {
+  Badge,
+  Card,
+  CardAction,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@bitakit/ui/components';
+import type { ItemCard as ItemCardData } from '../../catalog-views.js';
+import { InstallBadge } from './install-badge.js';
+import { ItemCover, ItemIcon } from './media.js';
+
+/**
+ * One item in a list: its picture, icon, name, kind and what it is for. The whole card is the
+ * link. `filesBase` is where its pictures live (see `fileUrl`).
+ */
+export function ItemCard({
+  item,
+  href,
+  filesBase = '',
+}: {
+  item: ItemCardData;
+  href: string;
+  filesBase?: string;
+}) {
+  const product = item.product.id === '*' ? 'Every BitaKit app' : item.product.name;
+  return (
+    <Card
+      size="sm"
+      className="group/item relative pt-0 transition-shadow hover:shadow-md has-focus-visible:ring-(length:--focus-ring-width) has-focus-visible:ring-ring/50"
+    >
+      <div className="relative">
+        <ItemCover item={item} base={filesBase} />
+        {item.featured && (
+          <Badge variant="secondary" className="absolute top-3 left-3 shadow-xs">
+            Featured
+          </Badge>
+        )}
+      </div>
+      <CardHeader>
+        <CardTitle className="flex min-w-0 items-center gap-3">
+          <ItemIcon item={item} base={filesBase} />
+          <Link href={href} className="truncate outline-none after:absolute after:inset-0">
+            {item.title}
+          </Link>
+        </CardTitle>
+        <CardAction>
+          <Badge variant="secondary">{item.kind.label}</Badge>
+        </CardAction>
+        <CardDescription className="line-clamp-2">{item.summary}</CardDescription>
+      </CardHeader>
+      <CardFooter className="mt-auto flex items-center gap-2 text-xs text-muted-foreground">
+        <span className="min-w-0 flex-1 truncate">
+          {[product, ...item.categories.map((category) => category.label)].join(' · ')}
+        </span>
+        <InstallBadge state={item.install} />
+      </CardFooter>
+    </Card>
+  );
+}
+
+/**
+ * A grid of item cards, or a short note when nothing matches. Each card links to
+ * `<basePath>/<publisher>/<slug>` (`basePath` `''` on the marketplace site, `/marketplace` in an
+ * app); `filesBase` is where their pictures live (`''` on the site, its address in an app).
+ */
+export function ItemGrid({
+  items,
+  empty,
+  basePath = '',
+  filesBase = '',
+}: {
+  items: readonly ItemCardData[];
+  empty: string;
+  basePath?: string;
+  filesBase?: string;
+}) {
+  if (!items.length)
+    return <p className="py-12 text-center text-sm text-muted-foreground">{empty}</p>;
+  return (
+    <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+      {items.map((item) => (
+        <ItemCard key={item.id} item={item} href={`${basePath}/${item.id}`} filesBase={filesBase} />
+      ))}
+    </div>
+  );
+}

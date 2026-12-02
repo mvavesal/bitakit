@@ -1,0 +1,245 @@
+// What a marketplace shows, computed from a checked catalog. Pure functions over the resolved
+// records: no files, no requests. The marketplace app serves them as its API (`api.ts`), and the
+// shared components render them.
+import type { Catalog, CatalogItem, CatalogKind } from './catalog.js';
+import type { InstallState } from './installer.js';
+import type { Listing } from './listing.js';
+
+/** Which items a list shows: those for the product, those for every BitaKit app, or both. */
+export type Scope = 'all' | 'product' | 'general';
+export type ItemFilters = {
+  /** A product id; without it the list spans every product. */
+  product?: string;
+  scope?: Scope;
+  kind?: readonly string[];
+  category?: readonly string[];
+  contains?: readonly string[];
+  q?: string;
+};
+export type Facet = { id: string; label: string; count: number };
+export type ItemCard = {
+  id: string;
+  version: string;
+  title: string;
+  summary: string;
+  publisher: string;
+  kind: { id: string; label: string; installWay: CatalogKind['installWay'] };
+  product: { id: string; name: string; range: string };
+  categories: { id: string; label: string }[];
+  contains: Facet[];
+  featured: boolean;
+  /**
+   * The listing's icon and cover as file paths of this version (`apiPaths.file`); the cover is its
+   * first image when it names no cover. Both are optional: components draw a placeholder.
+   */
+  media: { icon?: string; cover?: string };
+  /** Only in an app: whether this app can install the item (from its installers). */
+  install?: InstallState;
+};
+export type ItemsView = {
+  items: ItemCard[];
+  /** Counts within the product and search, before the kind, category and contents filters. */
+  facets: { scope: Facet[]; kinds: Facet[]; categories: Facet[]; contains: Facet[] };
+};
+export type ProductCard = {
+  id: string;
+  name: string;
+  summary: string;
+  homepage?: string;
+  /** Items for this product, not counting those for every app. */
+  items: number;
+  kinds: { id: string; label: string }[];
+};
+export type ItemDetail = ItemCard & {
+  versions: string[];
+  latest: string;
+  needs: Listing['needs'];
+  extends: string[];
+  artifact: Listing['artifact'];
+  files: { readme?: string; icon?: string; cover?: string; images: string[] };
+};
+
+const general = '*';
+const lower = (value: string) => value.toLocaleLowerCase('en');
+
+/** The newest listing of every item the marketplace may show (not hidden). */
+function shown(catalog: Catalog): { item: CatalogItem; listing: Listing }[] {
+  return catalog.items
+    .filter((item) => !item.record.hidden && item.listings.length > 0)
+    .map((item) => ({ item, listing: item.listings[0]! }));
+}
+
+function card(catalog: Catalog, item: CatalogItem, listing: Listing): ItemCard {
+  const kind = catalog.kinds.find((entry) => entry.id === listing.kind)!;
+  const product = catalog.products.find((entry) => entry.id === listing.product.id);
+  return {
+    id: item.id,
+    version: listing.version,
+    title: listing.title,
+    summary: listing.summary,
+    publisher: item.id.split('/')[0]!,
+    kind: { id: kind.id, label: kind.label, installWay: kind.installWay },
+    product: {
+      id: listing.product.id,
+      name: product?.name ?? 'Every BitaKit app',
+      range: listing.product.range,
+    },
+    categories: item.record.categories.flatMap((id) => {
+      const category = catalog.categories.find((entry) => entry.id === id);
+      return category ? [{ id, label: category.label }] : [];
+    }),
+    contains: listing.contains.map((entry) => ({
+      id: entry.id,
+      label: kind.contains.find((known) => known.id === entry.id)?.label ?? entry.id,
+      count: entry.count,
+    })),
+    featured: item.record.featured,
+    media: {
+      ...(listing.icon ? { icon: listing.icon } : {}),
+      ...((listing.cover ?? listing.images[0])
+        ? { cover: listing.cover ?? listing.images[0] }
+        : {}),
+    },
+  };
+}
+
+/** Products with the number of their own items and the approved kinds they declare. */
+export function productList(catalog: Catalog): ProductCard[] {
+  const items = shown(catalog);
+  return catalog.products
+    .map((product) => ({
+      id: product.id,
+      name: product.name,
+      summary: product.summary,
+      ...(product.homepage ? { homepage: product.homepage } : {}),
+      items: items.filter(({ listing }) => listing.product.id === product.id).length,
+      kinds: catalog.kinds
+        .filter((kind) => kind.owner === product.id && kind.status === 'approved')
+        .map(({ id, label }) => ({ id, label })),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'en'));
+}
+
+function count(values: { id: string; label: string }[]): Facet[] {
+  const facets = new Map<string, Facet>();
+  for (const { id, label } of values) {
+    const facet = facets.get(id) ?? { id, label, count: 0 };
+    facet.count += 1;
+    facets.set(id, facet);
+  }
+  return [...facets.values()].sort((a, b) => a.label.localeCompare(b.label, 'en'));
+}
+
+/**
+ * The items a list shows. Within one filter any value matches (OR); different filters all apply
+ * (AND). Featured items come first, then by title.
+ */
+export function findItems(catalog: Catalog, filters: ItemFilters = {}): ItemsView {
+  const scope = filters.scope ?? 'all';
+  const words = lower(filters.q ?? '')
+    .split(/\s+/)
+    .filter(Boolean);
+  const productOf = (card: ItemCard) => card.product.id;
+  const base = shown(catalog)
+    .map(({ item, listing }) => card(catalog, item, listing))
+    .filter((card) =>
+      filters.product ? productOf(card) === filters.product || productOf(card) === general : true,
+    );
+  const searched = base.filter((card) => {
+    if (!words.length) return true;
+    const text = lower(
+      [
+        card.title,
+        card.summary,
+        card.kind.label,
+        ...card.categories.map((category) => category.label),
+        ...card.contains.map((entry) => entry.label),
+      ].join(' '),
+    );
+    return words.every((word) => text.includes(word));
+  });
+  const inScope = searched.filter((card) =>
+    scope === 'general'
+      ? productOf(card) === general
+      : scope === 'product'
+        ? productOf(card) !== general
+        : true,
+  );
+  const any = (selected: readonly string[] | undefined, values: string[]) =>
+    !selected?.length || selected.some((value) => values.includes(value));
+  const items = inScope
+    .filter((card) => any(filters.kind, [card.kind.id]))
+    .filter((card) =>
+      any(
+        filters.category,
+        card.categories.map((category) => category.id),
+      ),
+    )
+    .filter((card) =>
+      any(
+        filters.contains,
+        card.contains.map((entry) => entry.id),
+      ),
+    )
+    .sort(
+      (a, b) => Number(b.featured) - Number(a.featured) || a.title.localeCompare(b.title, 'en'),
+    );
+  const productName = filters.product
+    ? (catalog.products.find((product) => product.id === filters.product)?.name ?? filters.product)
+    : 'A product';
+  return {
+    items,
+    facets: {
+      scope: [
+        {
+          id: 'product',
+          label: `For ${productName}`,
+          count: searched.filter((card) => productOf(card) !== general).length,
+        },
+        {
+          id: 'general',
+          label: 'For every BitaKit app',
+          count: searched.filter((card) => productOf(card) === general).length,
+        },
+      ],
+      kinds: count(inScope.map((card) => ({ id: card.kind.id, label: card.kind.label }))),
+      categories: count(inScope.flatMap((card) => card.categories)),
+      contains: count(inScope.flatMap((card) => card.contains)),
+    },
+  };
+}
+
+/** One item at a version (the newest by default), or undefined when it is unknown or hidden. */
+export function itemDetail(catalog: Catalog, id: string, version?: string): ItemDetail | undefined {
+  const item = catalog.items.find((entry) => entry.id === id);
+  if (!item || item.record.hidden || !item.listings.length) return undefined;
+  const listing = version
+    ? item.listings.find((entry) => entry.version === version)
+    : item.listings[0];
+  if (!listing) return undefined;
+  return {
+    ...card(catalog, item, listing),
+    versions: item.listings.map((entry) => entry.version),
+    latest: item.listings[0]!.version,
+    needs: listing.needs,
+    extends: listing.extends,
+    artifact: listing.artifact,
+    files: {
+      ...(listing.readme ? { readme: listing.readme } : {}),
+      ...(listing.icon ? { icon: listing.icon } : {}),
+      ...(listing.cover ? { cover: listing.cover } : {}),
+      images: listing.images,
+    },
+  };
+}
+
+/** The files a listing names: only these may be served for it. */
+export function listingFiles(listing: Listing): string[] {
+  return [
+    listing.readme,
+    listing.icon,
+    listing.cover,
+    ...listing.images,
+    listing.artifact.type === 'file' ? listing.artifact.path : undefined,
+  ].filter((file): file is string => typeof file === 'string');
+}
