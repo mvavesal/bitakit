@@ -130,6 +130,7 @@ Bei Architektur- oder API-Änderungen und neuen bestätigten Integrationsfehlern
 
 - Releases run from `main` in `.github/workflows/release.yml` with Changesets and npm trusted publishing. Do not publish from a local machine.
 - A change to a published package's shipped content adds a changeset (`npm run changeset`; `patch` within the line). A new release line is one changeset that lists every published package as `minor`; `scripts/check-versions.mjs` rejects any other `minor` or `major` changeset in CI.
+- A published package that ships `dist` builds it before packing: the root `build:actions` script, which the release Pack job runs, or its own `"prepack": "npm run build"`. `scripts/check-package-builds.mjs` enforces it in `npm test`; a new package outside `build:actions` needs the `prepack`.
 - Do not edit package versions or `CHANGELOG.md` files by hand; the "Version packages" pull request does. See the Release section of `apps/docs/content/docs/contributing.mdx`.
 
 ## Minimal host application code

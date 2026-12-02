@@ -60,7 +60,7 @@ async function scaffoldNext(command, args) {
   await writeFile(
     path.join(target, 'package.json'),
     JSON.stringify({
-      dependencies: { next: '16.4.2', react: '19.2.0', 'react-dom': '19.2.0' },
+      dependencies: { next: '16.4.6', react: '19.2.0', 'react-dom': '19.2.0' },
       devDependencies: {},
       scripts: {},
     }),
@@ -967,7 +967,7 @@ test('a template adds its files, packages and environment names and wins over st
   assert.equal(manifest.dependencies['notes-client'], '^1.0.0');
   assert.equal(
     manifest.dependencies.next,
-    '16.4.2',
+    '16.4.6',
     'a package the app already has keeps its version',
   );
   assert.equal(await read(plan.target, '.env.example'), 'NOTES_URL=https://notes.example\n');

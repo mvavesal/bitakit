@@ -710,7 +710,10 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   publishes through npm trusted publishing. Generated apps depend on the release line
   (`^0.2.0`), so create-app may be released alone; a template that uses a newer API raises that
   package in create-app's `minimumVersions` (pnpm 11 skips releases younger than a day, and old
-  lockfiles keep old patches). Never bump versions or publish by hand.
+  lockfiles keep old patches). Never bump versions or publish by hand. A published package that
+  ships `dist` is built before packing by `build:actions` (the release Pack job runs it) or by its
+  own `"prepack": "npm run build"`; `scripts/check-package-builds.mjs` fails otherwise. Inspect
+  `npm pack --dry-run --json` for a new package.
   A new peer minimum may target the same pending release when the supplying package has a
   changeset; the version guard verifies the actual Changesets plan through directly declared
   read/config/pre/assemble libraries. Do not use `changeset status` in a history-independent
