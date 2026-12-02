@@ -40,13 +40,13 @@ This application uses the distributed Reicon Outline artwork without editing its
 
 ## Package preview artwork
 
-- **Next.js.** The adapter card uses the upstream Next.js logo. Vercel, the Vercel design, Next.js and related marks, designs and logos are trademarks or registered trademarks of Vercel, Inc. or its affiliates in the US and other countries. [Vercel brand assets](https://vercel.com/geist/brands#nextjs)
-- **TanStack.** The Start and Query cards use the TanStack mark. [TanStack brand assets](https://tanstack.com/brand-guide)
+- **Next.js.** The adapter card renders the Next.js N symbol in BitaKit navy and gold. Vercel, the Vercel design, Next.js and related marks, designs and logos are trademarks or registered trademarks of Vercel, Inc. or its affiliates in the US and other countries. [Vercel brand assets](https://vercel.com/geist/brands#nextjs)
+- **TanStack.** The Start and Query cards share a two-color interpretation of TanStack’s palm-and-waves symbol. [TanStack brand assets](https://tanstack.com/brand-guide)
 - **Better Auth.** The authentication adapter's padlock carries the Better Auth mark. [Better Auth brand assets](https://github.com/better-auth/better-auth/tree/main/docs/public/branding/svg) · [Upstream license](https://github.com/better-auth/better-auth/blob/main/LICENSE.md)
-- **Better Auth UI.** The sign-in card uses the separate Better Auth UI project's mark. [Better Auth UI source artwork](https://github.com/better-auth-ui/better-auth-ui/blob/main/apps/docs/public/logo.svg) · [Upstream license](https://github.com/better-auth-ui/better-auth-ui/blob/main/LICENSE)
-- **Nodemailer.** Sven Kristjansen designed the Nodemailer logo. [Upstream artwork and credit](https://github.com/nodemailer/nodemailer#license)
-- **Strapi.** The Strapi card uses the original monogram and blue container from the Strapi press kit. [Press kit](https://strapi.io/newsroom) · [Logo guide](https://handbook.strapi.io/strapi-brand-book-2022/strapi-logo)
-- **MCP.** The MCP card uses the Model Context Protocol symbol from the documentation wordmark on BitaKit paper. [Source artwork](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/088176704a4e8f20e7f1d237de1de8484aa412fd/docs/logo/light.svg) · [Upstream licensing](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/LICENSE)
+- **Better Auth UI.** The sign-in card uses the Better Auth UI project's four-part mark in the BitaKit palette. [Better Auth UI source artwork](https://github.com/better-auth-ui/better-auth-ui/blob/main/apps/docs/public/logo.svg) · [Upstream license](https://github.com/better-auth-ui/better-auth-ui/blob/main/LICENSE)
+- **Nodemailer.** The card adapts the folded shapes from Sven Kristjansen’s Nodemailer logo in navy and gold. [Upstream artwork and credit](https://github.com/nodemailer/nodemailer#license)
+- **Strapi.** The card adapts the folded geometry of the Strapi monogram from its press kit in BitaKit’s colors. [Press kit](https://strapi.io/newsroom) · [Logo guide](https://handbook.strapi.io/strapi-brand-book-2022/strapi-logo)
+- **MCP.** The MCP card uses the three strokes from the Model Context Protocol documentation wordmark in navy and gold. [Source artwork](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/088176704a4e8f20e7f1d237de1de8484aa412fd/docs/logo/light.svg) · [Upstream licensing](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/LICENSE)
 - **oRPC.** The oRPC card adapts the project's logo to the BitaKit palette. [Source artwork](https://github.com/middleapi/orpc/blob/a8029b4281ad07ebfdef68d57069c5744a90b95e/apps/content/logo.svg) · [Upstream license](https://github.com/middleapi/orpc/blob/a8029b4281ad07ebfdef68d57069c5744a90b95e/LICENSE)
 
 ```text
