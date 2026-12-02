@@ -24,7 +24,7 @@ Choose the package display name and one short description from its README. Keep 
 
 > Create a 2:1 BitaKit package card with an ivory background, navy typography, and generous margins. On the left set “[package title]” and “[one short sentence]”. Leave the upper-left area clear for the BitaKit logo. For a feature, draw one concrete motif in navy and gold on the right, with broad paper shapes and very little texture. For an adapter, leave the right side clear for its symbol. Match the reference’s visual scale and preserve the gap between text and artwork.
 
-For the repository cover use **BitaKit** as the title and pair it with the castle from the [original BitaKit banner](../readme/bitakit-banner.png). Keep the tall central tower, two side towers and arched gate readable as one silhouette. Omit the small repeated wordmark. GitHub has one social preview for the entire repository. Package-specific previews belong in the individual package READMEs.
+For the repository cover, use the [two-color BitaKit wordmark](../../../apps/docs/public/brand/bitakit-logo.svg) as the title. Render the trimmed artwork 520 px wide, align its left edge with the tagline, and pair it with the castle from the [original BitaKit banner](../readme/bitakit-banner.png). Keep the tall central tower, two side towers and arched gate readable as one silhouette. Omit the small repeated wordmark. GitHub has one social preview for the entire repository. Package-specific previews belong in the individual package READMEs.
 
 ## Export and publish
 
