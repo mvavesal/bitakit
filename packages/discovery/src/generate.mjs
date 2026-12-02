@@ -22,6 +22,16 @@ import {
   folderMetadata,
 } from './plugin-metadata.mjs';
 
+/**
+ * The file of a module this package resolves. `import.meta.resolve` answers a file URL, but where a
+ * host compiles this module to CommonJS (Next's fallback loader for `next.config.ts`) it answers a
+ * plain path; both are accepted.
+ */
+const modulePath = (specifier) => {
+  const resolved = import.meta.resolve(specifier);
+  return resolved.startsWith('file:') ? fileURLToPath(resolved) : resolved;
+};
+
 export { generatedHeader };
 const quote = JSON.stringify;
 const idPattern = /^[a-z][a-z0-9-]*$/i;
@@ -727,7 +737,7 @@ ${installed.plugins
     const accessJiti = createJiti(import.meta.url, {
       moduleCache: false,
       fsCache: false,
-      alias: { '@bitakit/core': fileURLToPath(import.meta.resolve('@bitakit/core')) },
+      alias: { '@bitakit/core': modulePath('@bitakit/core') },
     });
     const load = async (file) => {
       try {
