@@ -127,10 +127,14 @@ async function assertServerCore(root, reason) {
  * elsewhere (a shared `src/lib/` helper) does not move it; restart the dev server after such an
  * edit.
  *
+ * `application` carries the app's bundle id and package metadata, as in the client file, so server
+ * code knows which app it serves (`application` in service and operation contexts).
+ *
  * Returns `{ content, exposed }`: `exposed` lists the exposed operation IDs read statically,
  * which the client file's `remote` and the kernel's missing-from-remote warning use.
  */
 export async function serverHalf({
+  application = {},
   modules,
   kinds,
   appId,
@@ -340,7 +344,7 @@ export function createBitaKitServerConfig() {
   const configOverrides: Record<string, Record<string, unknown>> = ${quote(serverOverrides)};
   return {
     appId: ${quote(appId)},
-    dependencies: ${quote(own.dependencies)},
+${application.bundle ? `    bundle: ${quote(application.bundle)},\n` : ''}${application.metadata ? `    metadata: ${quote(application.metadata)},\n` : ''}    dependencies: ${quote(own.dependencies)},
     config: ${own.config},
     configOverrides,
     events: ${own.events},

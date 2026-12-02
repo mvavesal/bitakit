@@ -49,16 +49,17 @@ operation. Two operations whose IDs differ only in case are a startup error.
 
 `execute` receives:
 
-| Field      | What it is                                                                                                |
-| ---------- | --------------------------------------------------------------------------------------------------------- |
-| `input`    | The validated input                                                                                       |
-| `ctx`      | The caller's identity, typed by `access`                                                                  |
-| `services` | Server services: `services.<plugin>.<name>`, never the client's                                           |
-| `config`   | `config.plugin` and `config.action`, as on the client                                                     |
-| `events`   | Emit this plugin's events; listeners receive this call's `ctx`                                            |
-| `settings` | Setting handles with `load()` for this call ([settings](/docs/reference/settings#settings-on-the-server)) |
-| `signal`   | Aborts when the request is aborted                                                                        |
-| `id`       | The operation ID                                                                                          |
+| Field         | What it is                                                                                                             |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `input`       | The validated input                                                                                                    |
+| `ctx`         | The caller's identity, typed by `access`                                                                               |
+| `services`    | Server services: `services.<plugin>.<name>`, never the client's                                                        |
+| `config`      | `config.plugin` and `config.action`, as on the client                                                                  |
+| `events`      | Emit this plugin's events; listeners receive this call's `ctx`                                                         |
+| `settings`    | Setting handles with `load()` for this call ([settings](/docs/reference/settings#settings-on-the-server))              |
+| `signal`      | Aborts when the request is aborted                                                                                     |
+| `id`          | The operation ID                                                                                                       |
+| `application` | The app it serves: `{ bundle, version }` from discovery (`bitakit.bundle`, else the package name; the package version) |
 
 ## Access and `ctx`
 
@@ -285,7 +286,7 @@ hold and private operations stay unreachable. Plugins never change for a transpo
 ## Services, settings, events and interceptors on the server
 
 - **Services** (`defineService` from `@bitakit/core/server`) get
-  `{ services, config, events, settings, store, onStart, onStop }`, without `remote`. One
+  `{ application, services, config, events, settings, store, onStart, onStop }`, without `remote`. One
   instance serves every request; take the owner as a method argument. A factory may read `services`
   (also `getService(services, contract)`) without writing its own return type: discovery writes the key
   of each one-service file itself, so the map never waits for the file it describes. A file exporting a

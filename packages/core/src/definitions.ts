@@ -33,7 +33,24 @@ export type Translator = ((key: string, values?: MessageValues) => string) & {
 // Services
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * The app a runtime belongs to, from discovery: its bundle id (`bitakit.bundle`, else the package
+ * name) and its package version. The same on the client and the server; never from a request.
+ */
+export type ApplicationInfo = Readonly<{ bundle?: string; version?: string }>;
+/** Reads the app's identity from a runtime or server configuration. */
+export function applicationOf(config: {
+  bundle?: string;
+  metadata?: PluginMetadata;
+}): ApplicationInfo {
+  return Object.freeze({
+    ...(config.bundle ? { bundle: config.bundle } : {}),
+    ...(config.metadata?.version ? { version: config.metadata.version } : {}),
+  });
+}
 export type ServiceContext = {
+  /** Which app this runtime serves: bundle id and version (see `ApplicationInfo`). */
+  application: ApplicationInfo;
   services: Services;
   config: ConfigContext;
   events: Events;

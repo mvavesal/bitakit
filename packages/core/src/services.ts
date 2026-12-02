@@ -1,12 +1,19 @@
 import { EventService, createEventScope } from './events/service.js';
 import { ConfigService, type ConfigContext } from './config-service.js';
-import type { ServiceContext, ServiceDefinition, Services } from './definitions.js';
+import type {
+  ApplicationInfo,
+  ServiceContext,
+  ServiceDefinition,
+  Services,
+} from './definitions.js';
 import type { SettingsAccess } from './settings/access.js';
 import type { ServiceNames } from './service-names.js';
 import { BitaKitStartupError, isBitaKitStartupError, moduleLabel } from './startup-error.js';
 import { createStore, isObservable, isStore } from './store.js';
 import { cleanupSequence, cleanupFailure, type Cleanup } from './lifecycle/cleanup.js';
 import type { LifecyclePhase } from './lifecycle/state.js';
+
+const noApplication: ApplicationInfo = Object.freeze({});
 
 export type ServiceScope = {
   names: ServiceNames;
@@ -42,7 +49,7 @@ export function createServices(
   settings: SettingsAccess = Object.freeze({}) as SettingsAccess,
   onPhase: (id: string, phase: LifecyclePhase, error?: unknown) => void = () => {},
   /** Extra context keys every factory receives; the client runtime passes `remote`. */
-  extras: { readonly remote?: unknown } = {},
+  extras: { readonly remote?: unknown; readonly application?: ApplicationInfo } = {},
 ) {
   let active = true;
   let initialized = false;
@@ -115,6 +122,7 @@ export function createServices(
           // Server services get no `remote`; the client runtime always passes one.
           instance = definition.create({
             ...(extras.remote ? { remote: extras.remote } : {}),
+            application: extras.application ?? noApplication,
             events: eventScope.events,
             services: view,
             config: configFor(definition),

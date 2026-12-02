@@ -5,6 +5,7 @@ import {
   defineAction,
   defineInterceptor,
   definePlugin,
+  defineService,
   resolveBitaKitConfig,
 } from '../dist/core.js';
 
@@ -83,4 +84,20 @@ test('provider order is explicit; plugin providers come first; missing, reversed
       }),
     /requires/,
   );
+});
+
+test('client services know the app they serve, from the generated bundle and version', async () => {
+  let application;
+  const runtime = createRuntime({
+    bundle: 'knightcms',
+    metadata: { version: '1.4.0' },
+    services: [
+      defineService((context) => ((application = context.application), {}), { id: 'probe' }),
+    ],
+  });
+  const cleanup = runtime.mount();
+  await runtime.ready;
+  assert.deepEqual(application, { bundle: 'knightcms', version: '1.4.0' });
+  assert.equal(runtime.application, application);
+  cleanup();
 });

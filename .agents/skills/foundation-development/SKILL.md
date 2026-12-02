@@ -341,6 +341,10 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   observation, identity sync, the local settings fallback, slot placements and confirm
   interceptors; structural updates throw; an uninstalled contribution kind is not a startup
   error (`contributionsOf` reads it). The client path must behave exactly as before.
+- **App identity (decision of 2 December 2026).** Discovery writes `bundle` and the app's
+  package metadata into both generated files. `applicationOf(config)` gives every service
+  context and every operation's `execute` the same frozen `application: { bundle, version }`.
+  It is the only source of "which app is this": never accept it from a request or the browser.
 - **Order of a call:** boot (lazy, first access) → lookup (HTTP and `exposedOnly` use the exact
   ID; in-process `as()` also folds case) → access → one input validation → `before`
   interceptors (validated input and `ctx`; a throw or `false` rejects, `false` as FORBIDDEN

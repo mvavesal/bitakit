@@ -2,6 +2,7 @@ import type { Namespace } from '../app/types.js';
 import type { ConfigContext } from '../config-service.js';
 import type {
   ActionSpec,
+  ApplicationInfo,
   BitaKitRuntimeConfig,
   InputSchema,
   Plugin,
@@ -49,6 +50,8 @@ export interface ServerServices extends LazyNamespace<ServerServiceMap> {}
 /** What a server Action's `execute` receives. `ctx` follows the Action's `access`. */
 export type ServerExecuteContext<Input = unknown, A = Access> = {
   readonly id: string;
+  /** Which app this server serves: bundle id and version, from discovery (never the request). */
+  readonly application: ApplicationInfo;
   /** Validated by the `input` schema; `undefined` for an Action without one. */
   readonly input: Input;
   readonly ctx: ContextFor<A>;

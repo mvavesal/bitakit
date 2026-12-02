@@ -8,8 +8,10 @@ Start with [one service and one store](/docs/concepts/services). Use this refere
 ## Factory context and store
 
 `defineService(factory, options?)` calls the factory with one context object:
-`{ services, config, settings, events, remote, store, onStart, onStop }`. `remote` calls the
-app's exposed [server operations](/docs/reference/server#remote). The returned object
+`{ application, services, config, settings, events, remote, store, onStart, onStop }`. `remote`
+calls the app's exposed [server operations](/docs/reference/server#remote). `application` is the
+app the runtime serves, `{ bundle, version }`, read by discovery from `bitakit.bundle` (else the
+package name) and the package version; it is the same in the browser and on the server. The returned object
 is the service instance. `store(initial)` supplies `get`, `set`, `subscribe` and `optimistic`.
 `set` accepts a value or updater; `optimistic(apply, commit, { reconcile, revert })` applies
 a tentative change and reconciles or rolls it back after the commit. These operations do
