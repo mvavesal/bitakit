@@ -82,4 +82,6 @@ Use the WebP files on the web and the JPG files for social previews. All cards a
 
 ## Repository cover
 
-[Download the BitaKit repository cover (JPG)](bitakit.jpg) for the shared GitHub social preview.
+<a href="bitakit.jpg"><img src="bitakit.jpg" width="640" alt="BitaKit. Build apps with modular plugins. A gold and navy castle with three towers and an arched gate."></a>
+
+[Download the repository cover](bitakit.jpg) · [Artwork credits](../../../THIRD_PARTY_NOTICES.md#package-preview-artwork)
