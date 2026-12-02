@@ -1,5 +1,7 @@
 # @bitakit/organizations
 
+![BitaKit Organizations. Teams, members, and invitations.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/organizations.webp)
+
 Provider-independent organization contracts, service, and local demo backend. This package has no UI implementation and no Better Auth dependency.
 
 `organizationsPlugin()` takes no arguments. Its service reads the data source from the

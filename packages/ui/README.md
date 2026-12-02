@@ -1,5 +1,7 @@
 # @bitakit/ui
 
+![BitaKit UI. Bind React components to actions.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/ui.webp)
+
 React bindings for the headless BitaKit runtime. The optional `./components` entry provides
 shared standard visual components; Core remains independent of React and UI libraries.
 Since 0.2 this package exports only React bindings: import `define*` helpers and other Core names

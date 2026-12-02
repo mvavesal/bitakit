@@ -1,5 +1,7 @@
 # @bitakit/next-intl
 
+![BitaKit next-intl. Translate your Next.js app.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/next-intl.webp)
+
 Optional next-intl integration. The package manifest declares `bitakit: { plugin: './plugin' }`,
 so a generated app composes `nextIntlPlugin()` without host code; render the app inside the
 host's `NextIntlClientProvider`. Its locale and messages stay authoritative: the plugin keeps no

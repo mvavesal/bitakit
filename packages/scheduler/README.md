@@ -1,5 +1,7 @@
 # @bitakit/scheduler
 
+![BitaKit Scheduler. Run tasks on a schedule.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/scheduler.webp)
+
 UI-free, in-process scheduling for BitaKit. Tasks are executable feature code; schedules and
 sources are data. Croner owns cron/date/timezone scheduling in Node and browsers.
 

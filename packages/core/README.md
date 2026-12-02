@@ -1,8 +1,6 @@
-<p align="center">
-  <img src="https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/readme/bitakit-banner.png" alt="BitaKit — Your app. Your building blocks. An AI-friendly composition layer for modern applications." width="1024">
-</p>
-
 # BitaKit Core
+
+![BitaKit Core. Run plugins and shared services.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/core.webp)
 
 Framework-independent plugins, services, Actions, events, settings and lifecycle management.
 Core works in Node.js and the browser without React or a router. Its `@bitakit/core/server`

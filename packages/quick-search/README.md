@@ -1,5 +1,7 @@
 # Quick Search
 
+![BitaKit Quick Search. Find pages and actions fast.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/quick-search.webp)
+
 A BitaKit search dialog with plugin-owned sources, navigation results, source preferences and
 recent history. Open it with Mod+K or the AppBar search button.
 

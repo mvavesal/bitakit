@@ -1,5 +1,7 @@
 # @bitakit/app-preferences
 
+![BitaKit App Preferences. Give users control of settings.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/app-preferences.webp)
+
 The settings UI of BitaKit: generated settings pages, setting controls, the settings route with
 its navigation, search and plugin overview, and the URL Actions that let navigation and Quick
 Search reach every settings page.

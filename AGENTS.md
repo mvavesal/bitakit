@@ -120,6 +120,12 @@ Bei Architektur- oder API-Änderungen und neuen bestätigten Integrationsfehlern
 - Vendor integrations, including `@bitakit/better-auth`, `@bitakit/better-auth-ui`, `@bitakit/query` and `@bitakit/strapi`, are maintained and released in https://github.com/mvavesal/bitakit-integrations. Apps and fixtures here install them from npm. When an integration needs a Core, UI or discovery change, make and release it here first.
 - Use shared typed contracts (`defineContract`, `provides`) for plugin services; declare required services with `requires` and preserve server/client separation.
 
+## Package artwork
+
+- Every published package displays its own preview card in its README. Use the approved
+  [package card style and export guide](docs/assets/package-previews/STYLE.md) when adding a
+  package. The public gallery hosts artwork for the framework and vendor integrations.
+
 ## Releases
 
 - Releases run from `main` in `.github/workflows/release.yml` with Changesets and npm trusted publishing. Do not publish from a local machine.

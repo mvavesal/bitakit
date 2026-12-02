@@ -1,5 +1,7 @@
 # @bitakit/next
 
+![BitaKit Next.js. Use BitaKit with Next.js.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/next.webp)
+
 Optional Next.js adapter for BitaKit. Core owns discovery, actions, services, configuration and
 runtime behavior. This package connects those mechanisms to Next.js; it does not implement
 another scanner.
