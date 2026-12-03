@@ -1,5 +1,16 @@
 # @bitakit/discovery
 
+## 0.3.4
+
+### Patch Changes
+
+- 6cf4d4a: Services and server operations know which app they serve: `application` (`{ bundle, version }`)
+  in the service context and in `execute`. Discovery writes the app's bundle and package metadata
+  into the generated server file as well as the client file.
+- 3eb4976: Apps that declare roles or permissions load again with a TypeScript `next.config.ts`. Next's fallback config loader compiles the modules it imports to CommonJS, where `import.meta.resolve` answers a plain path; discovery now accepts it as well as a file URL instead of failing with `Invalid URL`.
+- Updated dependencies [6cf4d4a]
+  - @bitakit/core@0.3.6
+
 ## 0.3.3
 
 ### Patch Changes

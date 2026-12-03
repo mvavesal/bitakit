@@ -1,5 +1,13 @@
 # @bitakit/ui
 
+## 0.3.3
+
+### Patch Changes
+
+- 8305dfc: `@bitakit/ui/components` adds the shadcn `Carousel` (`CarouselContent`, `CarouselItem`, `CarouselPrevious`, `CarouselNext`, `useCarousel`, `CarouselApi`) in the radix-vega style, built on Embla, with Reicon chevrons.
+- Updated dependencies [6cf4d4a]
+  - @bitakit/core@0.3.6
+
 ## 0.3.2
 
 ### Patch Changes
