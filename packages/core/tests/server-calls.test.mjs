@@ -459,7 +459,7 @@ test('events emitted by an operation reach listeners with { signal, ctx }; other
   }
 });
 
-test('execute receives id, input, ctx, services, config (with overrides), events, settings and signal', async () => {
+test('execute receives id, application, input, ctx, services, config (with overrides), events, settings and signal', async () => {
   let keys;
   const server = createServer({
     configOverrides: { todos: { limit: 9 } },
@@ -495,6 +495,7 @@ test('execute receives id, input, ctx, services, config (with overrides), events
       true,
     ]);
     assert.deepEqual(keys, [
+      'application',
       'config',
       'ctx',
       'events',
@@ -606,5 +607,44 @@ test('concurrent calls share no state: every one of 2,000 overlapping calls comp
     assert.deepEqual(await Promise.all(values.map((value) => caller.todos.echo(value))), values);
   } finally {
     await server.stop();
+  }
+});
+
+test('services and operations know the app they serve; a missing identity is empty', async () => {
+  const seen = [];
+  const plugin = {
+    services: {
+      info: defineService(({ application }) => {
+        seen.push(application);
+        return { application };
+      }),
+    },
+  };
+  const read = defineAction({
+    access: 'public',
+    execute: ({ application, services }) => ({
+      application,
+      service: services.todos.info.application,
+    }),
+  });
+  const server = serverOf(
+    { read },
+    {
+      plugin,
+      config: { bundle: 'knightcms', metadata: { version: '1.4.0', description: 'A CMS.' } },
+    },
+  );
+  const bare = serverOf({ read }, { plugin });
+  try {
+    const identity = { bundle: 'knightcms', version: '1.4.0' };
+    assert.deepEqual(await server.as(new Headers()).todos.read(), {
+      application: identity,
+      service: identity,
+    });
+    assert.ok(Object.isFrozen(seen[0]));
+    assert.deepEqual(await bare.as(new Headers()).todos.read(), { application: {}, service: {} });
+  } finally {
+    await server.stop();
+    await bare.stop();
   }
 });

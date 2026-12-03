@@ -34,7 +34,7 @@ its `open` state and close it with `linkProps({ onExecuted: () => setOpen(false)
 ## Components and theme
 
 Import standard components from `@bitakit/ui/components` (`Button`, `Input`, `Card`, `Item`,
-`Field`, `Badge`, `Skeleton`, `PageHeader`, `Dialog`, `DropdownMenu`, `Sheet`, ...). Style with
+`Field`, `Badge`, `Skeleton`, `PageHeader`, `Dialog`, `DropdownMenu`, `Sheet`, `Carousel`, ...). Style with
 the theme tokens (`text-muted-foreground`, `bg-card`) and layout utilities; no local colors,
 radii or a second component library.
 A selected choice (choice card, pressed toggle) uses the theme's one selected state,

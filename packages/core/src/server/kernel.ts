@@ -194,6 +194,7 @@ export class Kernel {
       const runtime = this.runtime!;
       let result = operation.execute({
         id: operation.id,
+        application: runtime.application,
         input: value,
         ctx,
         services,

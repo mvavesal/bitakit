@@ -26,12 +26,29 @@ for (const mode of ['source archive', 'shallow detached PR'])
         if (file.endsWith('.md') && file !== 'README.md')
           await rm(path.join(root, '.changeset', file));
       await symlink(path.join(repo, 'node_modules'), path.join(root, 'node_modules'));
+      const manifests = new Map();
       for (const folder of await readdir(path.join(repo, 'packages'))) {
-        const file = path.join(repo, 'packages', folder, 'package.json');
-        const value = await readFile(file, 'utf8').catch(() => null);
-        if (!value) continue;
+        const value = await readFile(path.join(repo, 'packages', folder, 'package.json'), 'utf8')
+          .then(JSON.parse)
+          .catch(() => null);
+        if (value) manifests.set(folder, value);
+      }
+      // The repository's own pending peer minima need its removed changesets; lower them to the
+      // current versions so only the fixture's peer minimum depends on a pending release.
+      const versions = new Map([...manifests.values()].map((value) => [value.name, value.version]));
+      const above = (minimum, current) => {
+        const [a, b] = [minimum, current].map((version) => version.split('.').map(Number));
+        return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+      };
+      for (const [folder, value] of manifests) {
+        for (const [name, range] of Object.entries(value.peerDependencies ?? {})) {
+          const current = versions.get(name);
+          const minimum = /^\^(\d+\.\d+\.\d+)$/.exec(range)?.[1];
+          if (current && minimum && above(minimum, current) > 0)
+            value.peerDependencies[name] = `^${current}`;
+        }
         await mkdir(path.join(root, 'packages', folder), { recursive: true });
-        await writeFile(path.join(root, 'packages', folder, 'package.json'), value);
+        await writeFile(path.join(root, 'packages', folder, 'package.json'), JSON.stringify(value));
       }
       const discovery = JSON.parse(
         await readFile(path.join(root, 'packages/discovery/package.json'), 'utf8'),

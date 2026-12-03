@@ -70,5 +70,6 @@ export type {
   ServerInterceptorContext,
   ClientOnlyActionField,
 } from './types.js';
+export type { ApplicationInfo } from '../definitions.js';
 export type { ServerActionMap, ServerServiceMap } from '../remote.js';
 export type { ServerSettingHandle, ServerSettingsAccess } from '../settings/server.js';

@@ -38,7 +38,8 @@ export default defineService(({ store, events }) => {
 ```
 
 - The factory receives `{ store, events, services, settings, config, onStart, onStop }` and
-  returns the instance. Destructure only what it uses.
+  returns the instance. Destructure only what it uses. `application` (`{ bundle, version }`) names
+  the app it runs in, also in server operations.
 - Return the store as `state`. Actions and `useServiceState` follow it automatically; the
   service never notifies anyone by hand.
 - `state.get()` reads. `state.set(next)` or `state.set((current) => next)` replaces the whole

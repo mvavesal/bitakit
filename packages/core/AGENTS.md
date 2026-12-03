@@ -58,7 +58,8 @@ A plugin's `server/` folder runs only on the server and is never bundled for the
   default failure message shows its `safeMessage`.
 - On the server, settings load per request: `await settings.<plugin>.<name>.load()` (in an
   operation; `load(ctx)` elsewhere) through a `settings.storage` provider; `get()` throws.
-  `store()` is process-wide. Events reach in-process listeners with `{ signal, ctx }` and never
+  `store()` is process-wide. Services and operations get `application` (`{ bundle, version }`
+  from discovery, never from a request), so a plugin knows which app it serves. Events reach in-process listeners with `{ signal, ctx }` and never
   the browser. Interceptor `before` sees validated input; returning `false` rejects the call
   (`FORBIDDEN`, reason `INTERCEPTED`). Client interceptors never match server Actions.
 - The route: `export const POST = fetchHandler(server)` with `server` from the generated

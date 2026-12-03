@@ -32,3 +32,4 @@ export {
 
 export * from './components/primitives/item.js';
 export * from './components/primitives/card.js';
+export * from './components/primitives/carousel.js';

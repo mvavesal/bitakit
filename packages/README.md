@@ -18,6 +18,7 @@ npm under `@bitakit/`; this checkout is the 0.3 release line. Browse the [packag
 | [scheduler](scheduler/README.md)             | UI-free tasks, runtime schedule sources and in-process execution                       |
 | [email](email/README.md)                     | Provider-independent message and sending contract                                      |
 | [nodemailer](nodemailer/README.md)           | Server-side SMTP implementation of the email contract                                  |
+| [marketplace](marketplace/README.md)         | Marketplace format and catalog check, `/v1` API, shared UI and in-app plugin           |
 | [create-app](create-app/README.md)           | Native frontend scaffolding with installed BitaKit packages                            |
 | [cli](cli/README.md)                         | `bitakit` CLI: add plugins and contributions, doctor, build plugin packages (0.2)      |
 | [devtools](devtools/README.md)               | Live Inspector for one plugin: pages, actions, services, events and config (0.2)       |

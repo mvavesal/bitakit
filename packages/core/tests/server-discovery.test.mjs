@@ -1363,3 +1363,37 @@ export default defineAction({ access: 'public', expose: true, execute: () => 1 }
       );
     }
   }));
+
+test('the server file carries the app identity the client file has; operations read it', () =>
+  fixture(async (root, put) => {
+    await installCore(put);
+    await put(
+      'package.json',
+      JSON.stringify({ name: 'shop', version: '2.1.0', bitakit: { bundle: 'knightcms' } }),
+    );
+    await put(
+      'src/server/actions/who.ts',
+      `import { defineAction } from '@bitakit/core/server';
+export default defineAction({ access: 'public', execute: ({ application }) => application });
+`,
+    );
+    const result = await generateBitaKit(root, { quiet: true });
+    const source = await readFile(result.server, 'utf8');
+    assert.match(
+      source,
+      /appId: "app",\n {4}bundle: "knightcms",\n {4}metadata: \{[^\n]*"version":"2\.1\.0"/,
+    );
+    const client = await loadGenerated(result.generated);
+    const { createBitaKitServerConfig, server } = await loadGenerated(result.server);
+    const config = createBitaKitServerConfig();
+    assert.equal(config.bundle, client.createBitaKitConfig().bundle);
+    assert.deepEqual(config.metadata, client.createBitaKitConfig().metadata);
+    try {
+      assert.deepEqual(await server.as(new Headers()).who(), {
+        bundle: 'knightcms',
+        version: '2.1.0',
+      });
+    } finally {
+      await server.stop();
+    }
+  }));

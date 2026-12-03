@@ -182,6 +182,42 @@ test('withBitaKit runs discovery, transpiles core and leaves bundler aliases alo
     }
   }));
 
+test('a TypeScript next.config loads through Next while the app declares roles', async () =>
+  fixture(async ({ root, put, exists }) => {
+    // Next's fallback loader compiles next.config.ts and every .mjs it imports to CommonJS, where
+    // import.meta.resolve answers a plain path instead of a file URL. Discovery resolves Core with
+    // it for roles and permissions, so this is the case that broke. A child process keeps Next's
+    // require hooks out of the other tests.
+    const { createRequire } = await import('node:module');
+    const loader = createRequire(import.meta.url).resolve('next/dist/server/config');
+    const config = fileURLToPath(new URL('../src/config.mjs', import.meta.url));
+    await put('package.json', JSON.stringify({ name: 'host', private: true }));
+    await put(
+      'next.config.ts',
+      `import { withBitaKit } from ${JSON.stringify(config)};\nexport default withBitaKit({});\n`,
+    );
+    await put(
+      'src/roles.ts',
+      `import { defineRoles } from '@bitakit/core';\nexport default defineRoles({ owner: { standard: 'owner', grants: {} } });\n`,
+    );
+    const output = execFileSync(
+      process.execPath,
+      [
+        '-e',
+        `require(${JSON.stringify(loader)}).default('phase-production-build', process.cwd())` +
+          `.then((c) => console.log(JSON.stringify(c.transpilePackages)))` +
+          `.catch((e) => { console.error(e.stack); process.exit(1); });`,
+      ],
+      {
+        cwd: root,
+        encoding: 'utf8',
+        env: { ...process.env, __NEXT_NODE_NATIVE_TS_LOADER_ENABLED: 'false' },
+      },
+    );
+    assert.ok(JSON.parse(output.trim().split('\n').at(-1)).includes('@bitakit/core'));
+    assert.equal(await exists('src/bitakit.gen.access.ts'), true);
+  }));
+
 test('withBitaKit enables externalDir when plugins are included from outside the project', async () =>
   fixture(async ({ root, put }) => {
     const external = path.join(root, '..', `bitakit-external-${path.basename(root)}`);

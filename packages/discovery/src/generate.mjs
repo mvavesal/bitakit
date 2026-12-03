@@ -22,6 +22,16 @@ import {
   folderMetadata,
 } from './plugin-metadata.mjs';
 
+/**
+ * The file of a module this package resolves. `import.meta.resolve` answers a file URL, but where a
+ * host compiles this module to CommonJS (Next's fallback loader for `next.config.ts`) it answers a
+ * plain path; both are accepted.
+ */
+const modulePath = (specifier) => {
+  const resolved = import.meta.resolve(specifier);
+  return resolved.startsWith('file:') ? fileURLToPath(resolved) : resolved;
+};
+
 export { generatedHeader };
 const quote = JSON.stringify;
 const idPattern = /^[a-z][a-z0-9-]*$/i;
@@ -637,7 +647,18 @@ ${installed.plugins
   );
   // The server half is checked (field rules, IDs, the installed Core) before any file is written.
   const serverFile = path.join(output, 'bitakit.gen.server.ts');
+  // Read once: both generated files carry the app's identity (bundle and package version).
+  const appMetadata = folderMetadata(
+    'local',
+    appPackage,
+    appManifest.metadata,
+    warnings,
+    relativeTo(path.join(appRoot, 'plugin.config.ts')),
+    relativeTo(appPackageFile),
+    { application: true },
+  );
   const serverHalfFile = await serverHalf({
+    application: { bundle: bundleContext.bundle, metadata: appMetadata },
     modules: serverModules,
     switchedOff: switchedOffServer,
     kinds,
@@ -716,7 +737,7 @@ ${installed.plugins
     const accessJiti = createJiti(import.meta.url, {
       moduleCache: false,
       fsCache: false,
-      alias: { '@bitakit/core': fileURLToPath(import.meta.resolve('@bitakit/core')) },
+      alias: { '@bitakit/core': modulePath('@bitakit/core') },
     });
     const load = async (file) => {
       try {
@@ -811,7 +832,7 @@ export function createBitaKitConfig() {
 ${configured ? `  const options = new ConfigService([{ id: ${quote(appId)}, config: appConfig }], { [${quote(appId)}]: configOverrides[${quote(appId)}] ?? {} }).plugin(${quote(appId)});\n` : ''}  return {
     appId: ${quote(appId)},
     ...${quote(bundleContext)},
-    metadata: ${quote(folderMetadata('local', appPackage, appManifest.metadata, warnings, relativeTo(path.join(appRoot, 'plugin.config.ts')), relativeTo(appPackageFile), { application: true }))},
+    metadata: ${quote(appMetadata)},
     dependencies: ${quote(appManifest.dependencies ?? [])},
     groups: ${quote(config.groups ?? [])},
     actionOverrides: ${quote((config.actions && config.actions.overrides) || {})},

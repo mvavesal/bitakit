@@ -43,6 +43,7 @@ import type {
   Services,
   Translator,
 } from './definitions.js';
+import { applicationOf, type ApplicationInfo } from './definitions.js';
 import type { Events } from './events/types.js';
 import { PluginScope, assignScopeModule, scopeModule, readsComposition } from './scope.js';
 import { SettingsStore, type SettingEntry } from './settings/store.js';
@@ -456,6 +457,8 @@ export class BitaKitRuntime implements ContributionHost {
   readonly mode: RuntimeMode;
   /** The exposed server operations, as client Actions and services receive them. */
   readonly remote: Remote;
+  /** The app this runtime serves (bundle id and version), as services receive it. */
+  readonly application: ApplicationInfo;
 
   constructor(
     readonly actions: ActionList,
@@ -470,6 +473,7 @@ export class BitaKitRuntime implements ContributionHost {
         this.organizationHeader(),
       );
     this.currentConfig = config;
+    this.application = applicationOf(config);
     this.appId = config.appId ?? 'app';
     const { plugins = [], appId: _appId, ...appModule } = config;
     this.currentModules = [
@@ -974,7 +978,9 @@ export class BitaKitRuntime implements ContributionHost {
       (definition) => definition.id!,
       this.settingsAccess,
       (id, phase, error) => this.servicePhase(id, phase, error),
-      this.mode === 'client' ? { remote: this.remote } : {},
+      this.mode === 'client'
+        ? { remote: this.remote, application: this.application }
+        : { application: this.application },
     );
     // Contexts exist only after the container does; readiness is the public facade's concern.
     this.view = this.names.tree(this.container.services);
