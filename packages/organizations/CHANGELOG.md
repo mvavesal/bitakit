@@ -1,5 +1,21 @@
 # @bitakit/organizations
 
+## 0.3.3
+
+### Patch Changes
+
+- 4de4207: Add the BitaKit package preview card to each package README.
+- Updated dependencies [4de4207]
+  - @bitakit/core@0.3.5
+
+## 0.3.2
+
+### Patch Changes
+
+- 5d75850: Security policy: `signInMethods` – the sign-in methods an organization accepts (absent = every method).
+
+  `resetTwoFactor(memberId)`: turns a member's two-step sign-in off where the provider offers it (capability `resetTwoFactor`).
+
 ## 0.3.1
 
 ### Patch Changes

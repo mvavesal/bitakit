@@ -1,5 +1,7 @@
 # @bitakit/create-app
 
+![BitaKit Create App. Start a new BitaKit app.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/create-app.webp)
+
 Create a BitaKit app with **Next.js** or **TanStack Start** (experimental), or a standalone plugin package.
 
 ## 1. Create a minimal app

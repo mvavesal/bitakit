@@ -1,5 +1,7 @@
 # @bitakit/devtools
 
+![BitaKit Devtools. Inspect a running plugin.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/devtools.webp)
+
 A live inspector for one plugin of a running BitaKit app: its pages, its actions (run them with JSON input), its services and their stores, the events it emits and its declared configuration keys (values omitted). New in 0.2; meant for playgrounds and development builds.
 
 ```sh

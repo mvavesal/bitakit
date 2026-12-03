@@ -1,5 +1,7 @@
 # @bitakit/cli
 
+![BitaKit CLI. Manage BitaKit from the terminal.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/cli.webp)
+
 The `bitakit` command for BitaKit projects: wire an existing app, add plugins and their files
 from templates, generate the wiring, migrate a 0.1 project, check a project for common problems,
 and build plugin packages. New in 0.2.

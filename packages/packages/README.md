@@ -1,5 +1,7 @@
 # @bitakit/packages
 
+![BitaKit Packages. Load plugins from a trusted catalog.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/packages.webp)
+
 An optional host adapter for activating trusted BitaKit packages. Core owns dependencies,
 cleanup and readiness. The root entry is headless and browser-safe; optional `/browser` and
 `/server` entries provide external artifact delivery and privileged Node installation.

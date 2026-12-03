@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { readFile } from 'node:fs/promises';
+import { readFile, realpath } from 'node:fs/promises';
 import semver from 'semver';
 import { detect, resolveCommand } from 'package-manager-detector';
 import { appDevelopmentSkillPaths, cliVersion, inspectSkillCopy } from './agent-skill.mjs';
@@ -10,13 +10,32 @@ import { findProjectRoot } from './project.mjs';
 const sections = ['dependencies', 'devDependencies', 'optionalDependencies'];
 const official = (name) => name.startsWith('@bitakit/');
 
+/**
+ * The manifest of the package folder Node would load for `name` from the project root, or
+ * undefined when none is installed or it cannot be read. Doctor only reads the installed version,
+ * so it does not depend on the package's `exports` map: `@bitakit/core`, `@bitakit/next` and
+ * other packages do not export `./package.json`. An exported manifest is still tried first
+ * (Yarn Plug'n'Play has no package folders).
+ */
 async function installedPackage(root, name) {
+  const require = createRequire(path.join(root, 'package.json'));
+  const read = async (file) => ({ file, manifest: JSON.parse(await readFile(file, 'utf8')) });
   try {
-    const file = createRequire(path.join(root, 'package.json')).resolve(`${name}/package.json`);
-    return { file, manifest: JSON.parse(await readFile(file, 'utf8')) };
-  } catch {
-    return undefined;
+    return await read(require.resolve(`${name}/package.json`));
+  } catch (error) {
+    if (error.code !== 'MODULE_NOT_FOUND' && error.code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED')
+      return undefined;
   }
+  // Node's own lookup order; the first folder that exists is the one Node would load.
+  for (const directory of require.resolve.paths(name) ?? []) {
+    const file = path.join(directory, name, 'package.json');
+    try {
+      return await read(await realpath(file));
+    } catch (error) {
+      if (error.code !== 'ENOENT') return undefined;
+    }
+  }
+  return undefined;
 }
 
 /** Read-only registry checks for Doctor. The standard updater owns registry/auth and peer filtering. */

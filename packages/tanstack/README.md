@@ -1,5 +1,7 @@
 # @bitakit/tanstack
 
+![BitaKit TanStack Start. Use BitaKit with TanStack Start.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/tanstack.webp)
+
 Optional React TanStack Router/Start host adapter. Install this **instead of** the Next
 adapter. Core owns runtime, actions and services, `@bitakit/discovery` owns discovery; UI owns shared
 React composition and standard visuals. The adapter connects native routing and nuqs without

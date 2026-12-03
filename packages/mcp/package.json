@@ -1,6 +1,6 @@
 {
   "name": "@bitakit/mcp",
-  "version": "0.3.1",
+  "version": "0.3.3",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -17,10 +17,11 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test tests/*.test.mjs"
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "prepack": "npm run build"
   },
   "dependencies": {
-    "@bitakit/core": "^0.3.3",
+    "@bitakit/core": "^0.3.5",
     "@modelcontextprotocol/sdk": "1.32.2"
   },
   "devDependencies": {

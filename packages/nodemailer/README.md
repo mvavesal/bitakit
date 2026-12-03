@@ -1,5 +1,7 @@
 # @bitakit/nodemailer
 
+![BitaKit Nodemailer. Send email through SMTP.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/nodemailer.webp)
+
 A server-side SMTP plugin for the shared BitaKit email service. There is no browser installation
 and no global SMTP instance: each runtime owns its transport and closes it on unmount.
 

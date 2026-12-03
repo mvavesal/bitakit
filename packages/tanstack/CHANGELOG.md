@@ -1,5 +1,15 @@
 # @bitakit/tanstack
 
+## 0.3.1
+
+### Patch Changes
+
+- 4de4207: Add the BitaKit package preview card to each package README.
+- Updated dependencies [4de4207]
+  - @bitakit/core@0.3.5
+  - @bitakit/discovery@0.3.3
+  - @bitakit/ui@0.3.2
+
 ## 0.3.0
 
 ### Minor Changes

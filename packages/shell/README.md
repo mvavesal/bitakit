@@ -1,5 +1,7 @@
 # @bitakit/shell
 
+![BitaKit Shell. Give your app a shared layout.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/shell.webp)
+
 The application frame for BitaKit apps: sidebar and navbar layouts that render navigation
 actions and plugin slots, page layouts, appearance settings projected onto the document, the
 pre-paint theme script, standalone page states and the shared notification surface.

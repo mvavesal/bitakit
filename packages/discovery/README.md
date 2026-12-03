@@ -1,5 +1,7 @@
 # @bitakit/discovery
 
+![BitaKit Discovery. Turn feature files into plugins.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/discovery.webp)
+
 Node-only BitaKit discovery. It scans an app's `src` and `src/plugins/<id>` folders and the
 installed plugin packages, then writes the typed `src/bitakit.gen.*` wiring (provider, config,
 `ActionMap`, `ServiceMap`, `EventMap`, `ConfigMap`, `SlotMap` and package styles), and

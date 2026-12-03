@@ -1,7 +1,7 @@
 # BitaKit packages
 
 BitaKit is a composition layer for building apps with AI agents. Its packages are published on
-npm under `@bitakit/`; this checkout is the 0.3 release line.
+npm under `@bitakit/`; this checkout is the 0.3 release line. Browse the [package preview cards](../docs/assets/package-previews/README.md).
 
 | Package                                      | Responsibility                                                                         |
 | -------------------------------------------- | -------------------------------------------------------------------------------------- |
