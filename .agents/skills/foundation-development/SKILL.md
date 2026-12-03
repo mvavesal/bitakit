@@ -572,9 +572,10 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   `marketplace.browse`, the `catalog.url` config). The app's product is `application.bundle`.
   Installs run through the operations once `server.publish` lists them (browse-only otherwise)
   and through `marketplace.installers` contributions of the plugin that owns a kind
-  (`defineMarketplaceInstaller`). The marketplace app and its catalog live in the separate private
-  repository `mvavesal/bitakit-marketplace`. A product's own formats stay with the product; never
-  parse them in the marketplace package, and never put categories or curation into a listing.
+  (`defineMarketplaceInstaller`). The marketplace app (its catalog, publishing and administration)
+  lives in a separate private repository; none of its code belongs in this public repository. A
+  product's own formats stay with the product; never parse them in the marketplace package, and
+  never put categories or curation into a listing.
 - Vendor integrations (`@bitakit/better-auth`, `@bitakit/better-auth-ui`, `@bitakit/query`,
   `@bitakit/strapi`, future CMS and auth providers) live in https://github.com/mvavesal/bitakit-integrations and use only published
   `@bitakit/*` APIs. A gap they hit is fixed and released here first; this repository's apps
