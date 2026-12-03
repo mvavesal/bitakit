@@ -81,8 +81,14 @@
     "styles": "./styles.css"
   },
   "peerDependencies": {
-    "@bitakit/core": "^0.3.4",
-    "@bitakit/ui": "^0.3.0",
+    "@bitakit/core": "^0.3.6",
+    "@bitakit/discovery": "^0.3.4",
+    "@bitakit/ui": "^0.3.3",
     "react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@bitakit/discovery": {
+      "optional": true
+    }
   }
 }

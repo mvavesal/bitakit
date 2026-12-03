@@ -86,7 +86,10 @@ Installing the package adds the plugin `marketplace` to an app:
   `marketplace.items`, `marketplace.item` and `marketplace.install` (`access: 'organization'`).
 
 The app's product is `application.bundle` (`bitakit.bundle` in `package.json`), never the
-caller's input; lists show that product's items and items for every BitaKit app.
+caller's input; lists show that product's items and items for every BitaKit app. It needs
+`@bitakit/core` 0.3.6 (`application` in services and operations) and `@bitakit/discovery` 0.3.4,
+which writes the bundle into the generated server file; with an older discovery the bundle is
+missing and lists span every product.
 
 ```ts
 // bitakit.config.ts
