@@ -1,5 +1,11 @@
 # @bitakit/marketplace
 
+## 0.3.2
+
+### Patch Changes
+
+- a294e06: Add the Marketplace preview card to the package README.
+
 ## 0.3.1
 
 ### Patch Changes
