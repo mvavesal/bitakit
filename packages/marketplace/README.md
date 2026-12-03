@@ -1,5 +1,7 @@
 # @bitakit/marketplace
 
+![BitaKit Marketplace. Browse and install add-ons.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/marketplace.webp)
+
 The BitaKit marketplace: one catalog for every BitaKit product. This package holds everything the
 marketplace's parts share:
 

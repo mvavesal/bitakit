@@ -53,9 +53,10 @@ Use the WebP files on the web and the JPG files for social previews. All cards a
 
 <p>
   <a href="organizations.jpg"><img src="organizations.webp" width="420" alt="BitaKit Organizations. Teams, members, and invitations."></a>
+  <a href="marketplace.jpg"><img src="marketplace.webp" width="420" alt="BitaKit Marketplace. Browse and install add-ons."></a>
 </p>
 
-[`@bitakit/shell`](https://www.npmjs.com/package/@bitakit/shell) | [`@bitakit/app-preferences`](https://www.npmjs.com/package/@bitakit/app-preferences) | [`@bitakit/quick-search`](https://www.npmjs.com/package/@bitakit/quick-search) | [`@bitakit/scheduler`](https://www.npmjs.com/package/@bitakit/scheduler) | [`@bitakit/organizations`](https://www.npmjs.com/package/@bitakit/organizations)
+[`@bitakit/shell`](https://www.npmjs.com/package/@bitakit/shell) | [`@bitakit/app-preferences`](https://www.npmjs.com/package/@bitakit/app-preferences) | [`@bitakit/quick-search`](https://www.npmjs.com/package/@bitakit/quick-search) | [`@bitakit/scheduler`](https://www.npmjs.com/package/@bitakit/scheduler) | [`@bitakit/organizations`](https://www.npmjs.com/package/@bitakit/organizations) | [`@bitakit/marketplace`](https://www.npmjs.com/package/@bitakit/marketplace)
 
 ## Integrations and providers
 
