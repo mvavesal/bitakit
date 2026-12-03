@@ -40,6 +40,7 @@ This application uses the distributed Reicon Outline artwork without editing its
 
 ## Package preview artwork
 
+- **Marketplace.** The storefront uses Reicon’s filled `Shop2` silhouette with awning stripes in BitaKit navy and gold. [Reicon license and credits](#reicon-react-125) · [Card symbol](docs/assets/package-previews/symbols/marketplace.svg)
 - **Next.js.** The adapter card renders the Next.js N symbol in BitaKit navy and gold. Vercel, the Vercel design, Next.js and related marks, designs and logos are trademarks or registered trademarks of Vercel, Inc. or its affiliates in the US and other countries. [Vercel brand assets](https://vercel.com/geist/brands#nextjs)
 - **TanStack.** The Start and Query cards share a two-color interpretation of TanStack’s palm-and-waves symbol. [TanStack brand assets](https://tanstack.com/brand-guide)
 - **Better Auth.** The authentication adapter's padlock carries the Better Auth mark. [Better Auth brand assets](https://github.com/better-auth/better-auth/tree/main/docs/public/branding/svg) · [Upstream license](https://github.com/better-auth/better-auth/blob/main/LICENSE.md)
