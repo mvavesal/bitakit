@@ -2,55 +2,58 @@
 
 ![BitaKit Marketplace. Browse and install add-ons.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/marketplace.webp)
 
-The BitaKit marketplace: one catalog for every BitaKit product. This package holds everything the
+The BitaKit marketplace: one catalog for every BitaKit app. This package holds everything the
 marketplace's parts share:
 
 - the **format**: the records of a catalog and one check of a whole catalog (headless, zod and
   semver only);
 - the read-only **`/v1` API**: its paths, answers and a client;
-- the **shared UI**: item cards, the item page with its picture gallery, filters;
+- the **shared UI**: product cards, the product page with its picture gallery, filters;
 - the **in-app plugin**: an app's `/marketplace` page and the installs into the app.
+
+It has two nouns. An **app** is what gets extended, such as KnightCMS. A **product** is what a
+publisher offers for an app, or for every BitaKit app: a theme, a template, a plugin.
 
 ## Format
 
 ```ts
 import { checkCatalog, listingSchema } from '@bitakit/marketplace';
 
-const listing = listingSchema.parse(json); // one item version, bitakit.listing@1
+const listing = listingSchema.parse(json); // one product version, bitakit.listing@1
 const { catalog, issues } = checkCatalog({
-  products,
+  apps,
   kindDecisions,
   categories,
   suggestions,
   publisherTrust,
-  items,
+  products,
 });
 ```
 
-| Record                   | Owner                         | Schema                 |
-| ------------------------ | ----------------------------- | ---------------------- |
-| Listing, one per version | Publisher; never changes      | `listingSchema`        |
-| Product profile          | The product's repository      | `productSchema`        |
-| Kind                     | Declared in a product profile | `kindSchema`           |
-| Kind decisions           | Marketplace super admin       | `kindDecisionsSchema`  |
-| Categories               | Marketplace super admin       | `categorySchema`       |
-| Suggestion map           | Marketplace super admin       | `suggestionsSchema`    |
-| Publisher trust          | Marketplace super admin       | `publisherTrustSchema` |
-| Item record              | Marketplace (curation)        | `itemRecordSchema`     |
+| Record                   | Owner                      | Schema                 |
+| ------------------------ | -------------------------- | ---------------------- |
+| Listing, one per version | Publisher; never changes   | `listingSchema`        |
+| App profile              | The app's repository       | `appSchema`            |
+| Kind                     | Declared in an app profile | `kindSchema`           |
+| Kind decisions           | Marketplace super admin    | `kindDecisionsSchema`  |
+| Categories               | Marketplace super admin    | `categorySchema`       |
+| Suggestion map           | Marketplace super admin    | `suggestionsSchema`    |
+| Publisher trust          | Marketplace super admin    | `publisherTrustSchema` |
+| Product record           | Marketplace (curation)     | `productRecordSchema`  |
 
 A listing names its pictures: `icon`, `cover` and `images` (paths next to it). Cards show the cover
-(else the first image, else a placeholder); the item page shows them as a gallery.
+(else the first image, else a placeholder); the product page shows them as a gallery.
 
 ## The `/v1` API
 
 The marketplace serves GET-only JSON, open to every origin and cacheable:
 
-| Path                                  | Answer                                  |
-| ------------------------------------- | --------------------------------------- |
-| `/v1/products`                        | `ProductsAnswer`                        |
-| `/v1/items?product=&scope=&kind=&...` | `ItemsAnswer` (filters as in `filters`) |
-| `/v1/items/<publisher>/<slug>`        | `ItemAnswer` (`?version=` for an older) |
-| `/files/<id>/<version>/<file>`        | A file the listing names, nothing else  |
+| Path                                 | Answer                                     |
+| ------------------------------------ | ------------------------------------------ |
+| `/v1/apps`                           | `AppsAnswer`                               |
+| `/v1/products?app=&scope=&kind=&...` | `ProductsAnswer` (filters as in `filters`) |
+| `/v1/products/<publisher>/<slug>`    | `ProductAnswer` (`?version=` for an older) |
+| `/files/<id>/<version>/<file>`       | A file the listing names, nothing else     |
 
 Errors are `{ "error": { "code": "NOT_FOUND" | "BAD_REQUEST", "message" } }` with 404 or 400.
 
@@ -58,9 +61,9 @@ Errors are `{ "error": { "code": "NOT_FOUND" | "BAD_REQUEST", "message" } }` wit
 import { createCatalogClient } from '@bitakit/marketplace';
 
 const marketplace = createCatalogClient({ url: 'https://marketplace.bitakit.app' });
-const { items } = await marketplace.items({ product: 'knightcms', category: ['email'] });
-const item = await marketplace.item('knightcms/shop-returns');
-const bytes = await marketplace.artifact(item.listing); // checked against its sha256
+const { products } = await marketplace.products({ app: 'knightcms', category: ['email'] });
+const product = await marketplace.product('knightcms/shop-returns');
+const bytes = await marketplace.artifact(product.listing); // checked against its sha256
 ```
 
 The client never sends cookies; a failed answer is a `CatalogRequestError` (`status`, `code`).
@@ -68,9 +71,9 @@ The client never sends cookies; a failed answer is a `CatalogRequestError` (`sta
 ## Shared UI
 
 `@bitakit/marketplace/ui` renders the marketplace with the app's theme (`@bitakit/ui/components`):
-`ItemBrowser` (filters beside the cards, search and count above them), `SearchField`, `ItemGrid`, `ItemCard`, `ItemDetail`, `ProductCard`, `Filters`, `Gallery`, `ItemIcon`,
-`ItemCover`, `MarkdownText` and `fileUrl`. Every prop is plain data, so a server page can render
-them; `basePath` prefixes item links and `filesBase` is where files load from (`''` on the
+`ProductBrowser` (filters beside the cards, search and count above them), `SearchField`, `ProductGrid`, `ProductCard`, `ProductDetail`, `AppCard`, `Filters`, `Gallery`, `ProductIcon`,
+`ProductCover`, `MarkdownText` and `fileUrl`. Every prop is plain data, so a server page can render
+them; `basePath` prefixes product links and `filesBase` is where files load from (`''` on the
 marketplace itself, its address in an app). `@bitakit/marketplace/filters` holds the nuqs parsers of
 the filter URLs. Apps discover `styles.css` (the typography of READMEs) automatically; a host that
 renders the components without the plugin imports `@bitakit/marketplace/styles.css`.
@@ -84,10 +87,10 @@ Installing the package adds the plugin `marketplace` to an app:
   `marketplace.install`;
 - the client service `marketplace.browse`, and on the server `marketplace.catalog` and
   `marketplace.installers`;
-- server operations `marketplace.items`, `marketplace.item` and `marketplace.install`, for members
+- server operations `marketplace.products`, `marketplace.product` and `marketplace.install`, for members
   of the active organization.
 
-The app's product is its `bitakit.bundle`; the list shows that product's items and those for every
+The app's id is its `bitakit.bundle`; the list shows its products and those for every
 BitaKit app. Configure the marketplace's address and publish the operations in `bitakit.config.ts`:
 
 ```ts
@@ -112,7 +115,7 @@ export default defineMarketplaceInstaller({
   kind: 'knightcms.template',
   // [{ id, version }] this organization has: drives "installed" and "update"
   installed: ({ ctx, services }) => services.templates.fromMarketplace(ctx.organization.id),
-  // only for items not installed yet; leave it out for "installable"
+  // only for products not installed yet; leave it out for "installable"
   check: (listing, { services }) =>
     services.mail.ready() ? undefined : { state: 'needs', reasons: ['A mail sender'] },
   // file: the artifact's bytes, already checked against the listing's sha256
@@ -123,7 +126,7 @@ export default defineMarketplaceInstaller({
 });
 ```
 
-An item whose kind has no installer, or a `build` kind, shows as unavailable. The operations only
+A product whose kind has no installer, or a `build` kind, shows as unavailable. The operations only
 require a member of the active organization: `install` checks the person's own permission.
 
 ## Source responsibilities
@@ -132,11 +135,11 @@ require a member of the active organization: `install` checks the person's own p
 | ------------------------ | ---------------------------------------------------------------- |
 | `src/ids.ts`             | Id, version, range and path shapes                               |
 | `src/kind.ts`            | Kinds, their status and BitaKit's own kinds                      |
-| `src/product.ts`         | Product profiles                                                 |
+| `src/app.ts`             | App profiles                                                     |
 | `src/listing.ts`         | Listings and artifacts                                           |
-| `src/curation.ts`        | Categories, item records, suggestions, kind decisions            |
+| `src/curation.ts`        | Categories, product records, suggestions, kind decisions         |
 | `src/catalog.ts`         | `checkCatalog`: references between records, the resolved catalog |
-| `src/catalog-views.ts`   | Lists, facets and item pages from a resolved catalog             |
+| `src/catalog-views.ts`   | Lists, facets and product pages from a resolved catalog          |
 | `src/api.ts`             | The `/v1` paths, answers and client                              |
 | `src/filters.ts`         | The filter URL parsers (nuqs)                                    |
 | `src/installer.ts`       | The installer contract and its contribution kind                 |

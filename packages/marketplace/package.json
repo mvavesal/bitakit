@@ -58,7 +58,7 @@
     "@types/semver": "^7.7.0",
     "typescript": "^5.9.3"
   },
-  "description": "The BitaKit marketplace: its format and catalog check, its API and shared components, and the in-app plugin that installs items.",
+  "description": "The BitaKit marketplace: its format and catalog check, its API and shared components, and the in-app plugin that installs products.",
   "license": "MIT",
   "repository": {
     "type": "git",

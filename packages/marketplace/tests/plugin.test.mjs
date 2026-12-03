@@ -11,7 +11,7 @@ import {
   createCatalogClient,
   defineMarketplaceInstaller,
   discoverInstallers,
-  findItems,
+  findProducts,
 } from '../dist/index.js';
 import marketplacePlugin from '../dist/plugin.js';
 import installersService from '../dist/server/services/installers.js';
@@ -23,7 +23,7 @@ const listing = {
   id: 'knightcms/shop-returns',
   version: '1.2.0',
   kind: 'knightcms.template',
-  product: { id: 'knightcms', range: '*' },
+  app: { id: 'knightcms', range: '*' },
   title: 'Shop returns',
   summary: 'Return requests.',
   contains: [],
@@ -55,21 +55,21 @@ const json =
     Response.json(value, { status });
 
 test('the /v1 paths carry only the filters that are set, lists comma-separated', () => {
+  assert.equal(apiPaths.apps(), '/v1/apps');
   assert.equal(apiPaths.products(), '/v1/products');
-  assert.equal(apiPaths.items(), '/v1/items');
   assert.equal(
-    apiPaths.items({
-      product: 'knightcms',
+    apiPaths.products({
+      app: 'knightcms',
       scope: 'all',
       kind: [],
       category: ['email', 'commerce'],
       q: 'shop',
     }),
-    '/v1/items?product=knightcms&category=email%2Ccommerce&q=shop',
+    '/v1/products?app=knightcms&category=email%2Ccommerce&q=shop',
   );
   assert.equal(
-    apiPaths.item('knightcms/shop-returns', '1.0.0'),
-    '/v1/items/knightcms/shop-returns?version=1.0.0',
+    apiPaths.product('knightcms/shop-returns', '1.0.0'),
+    '/v1/products/knightcms/shop-returns?version=1.0.0',
   );
   assert.equal(
     apiPaths.file('knightcms/shop-returns', '1.0.0', 'pictures/a b.svg'),
@@ -79,21 +79,24 @@ test('the /v1 paths carry only the filters that are set, lists comma-separated',
 
 test('the client reads without credentials and turns error answers into CatalogRequestError', async () => {
   const { fetch, calls } = stubFetch({
-    '/v1/items/knightcms/shop-returns?version=1.2.0': json({ id: 'knightcms/shop-returns' }),
-    '/v1/items/knightcms/nope': json({ error: { code: 'NOT_FOUND', message: 'Not here.' } }, 404),
-    '/v1/products': () => new Response('<html>down</html>', { status: 502 }),
+    '/v1/products/knightcms/shop-returns?version=1.2.0': json({ id: 'knightcms/shop-returns' }),
+    '/v1/products/knightcms/nope': json(
+      { error: { code: 'NOT_FOUND', message: 'Not here.' } },
+      404,
+    ),
+    '/v1/apps': () => new Response('<html>down</html>', { status: 502 }),
   });
   const client = createCatalogClient({ url: 'https://marketplace.example', fetch });
-  assert.deepEqual(await client.item('knightcms/shop-returns', '1.2.0'), {
+  assert.deepEqual(await client.product('knightcms/shop-returns', '1.2.0'), {
     id: 'knightcms/shop-returns',
   });
   assert.equal(calls[0].init.credentials, 'omit');
-  await assert.rejects(client.item('knightcms/nope'), (error) => {
+  await assert.rejects(client.product('knightcms/nope'), (error) => {
     assert.ok(error instanceof CatalogRequestError);
     assert.deepEqual([error.status, error.code, error.message], [404, 'NOT_FOUND', 'Not here.']);
     return true;
   });
-  await assert.rejects(client.products(), { code: 'UNAVAILABLE', status: 502 });
+  await assert.rejects(client.apps(), { code: 'UNAVAILABLE', status: 502 });
   assert.throws(() => createCatalogClient({ url: 'file:///etc' }), /http or https/);
 });
 
@@ -149,7 +152,7 @@ test('the install state follows the installer of the kind, its installed list an
     version,
     title: id,
     kind: { id: kind, label: 'Template', installWay },
-    product: { id: 'knightcms', name: 'KnightCMS', range: '*' },
+    app: { id: 'knightcms', name: 'KnightCMS', range: '*' },
   });
   const checks = [];
   const remove = service.register([
@@ -189,11 +192,11 @@ test('the install state follows the installer of the kind, its installed list an
       { state: 'installed' },
       { state: 'update', installed: '1.0.0' },
       { state: 'installable' },
-      { state: 'unavailable', reason: 'This app cannot install template items.' },
+      { state: 'unavailable', reason: 'This app cannot install template products.' },
       { state: 'unavailable', reason: 'This is code: add it to the app and build it.' },
     ],
   );
-  // The installer's own check runs only for an item that is not installed yet.
+  // The installer's own check runs only for a product that is not installed yet.
   assert.deepEqual(await service.state(card('a/current', '1.0.0'), listing, context), {
     state: 'installed',
   });
@@ -209,11 +212,11 @@ test('the install state follows the installer of the kind, its installed list an
   assert.equal(service.of('knightcms.template'), undefined);
 });
 
-test('without published operations the page reads the public API for its own product', async (t) => {
-  const answer = { items: [], facets: { scope: [], kinds: [], categories: [], contains: [] } };
+test('without published operations the page reads the public API for its own app', async (t) => {
+  const answer = { products: [], facets: { scope: [], kinds: [], categories: [], contains: [] } };
   const { fetch, calls } = stubFetch({
-    '/v1/items?product=knightcms&category=email': json(answer),
-    '/v1/items/knightcms/shop-returns': json({
+    '/v1/products?app=knightcms&category=email': json(answer),
+    '/v1/products/knightcms/shop-returns': json({
       id: 'knightcms/shop-returns',
       version: '1.2.0',
       listing,
@@ -233,19 +236,19 @@ test('without published operations the page reads the public API for its own pro
   assert.equal(browse.url, 'https://m.example');
   await browse.list({ category: ['email'] });
   assert.deepEqual(browse.state.get().list, { view: answer, status: 'ready', error: '' });
-  await browse.item('knightcms/shop-returns');
-  const item = browse.state.get().item.data;
-  assert.equal(item.id, 'knightcms/shop-returns');
-  assert.equal('listing' in item, false);
+  await browse.product('knightcms/shop-returns');
+  const product = browse.state.get().product.data;
+  assert.equal(product.id, 'knightcms/shop-returns');
+  assert.equal('listing' in product, false);
   assert.equal(
-    browse.download({ ...item, artifact: listing.artifact }),
+    browse.download({ ...product, artifact: listing.artifact }),
     'https://m.example/files/knightcms/shop-returns/1.2.0/shop-returns.json',
   );
   assert.deepEqual(
     calls.map((call) => call.url),
     [
-      'https://m.example/v1/items?product=knightcms&category=email',
-      'https://m.example/v1/items/knightcms/shop-returns',
+      'https://m.example/v1/products?app=knightcms&category=email',
+      'https://m.example/v1/products/knightcms/shop-returns',
     ],
   );
   await assert.rejects(
@@ -255,15 +258,15 @@ test('without published operations the page reads the public API for its own pro
 });
 
 test('with published operations the page calls them, never the marketplace itself', async (t) => {
-  const view = { items: [], facets: { scope: [], kinds: [], categories: [], contains: [] } };
-  const { fetch, calls } = stubFetch({ '/api/rpc/marketplace.items': json({ data: view }) });
+  const view = { products: [], facets: { scope: [], kinds: [], categories: [], contains: [] } };
+  const { fetch, calls } = stubFetch({ '/api/rpc/marketplace.products': json({ data: view }) });
   t.mock.method(globalThis, 'fetch', fetch);
   const runtime = createRuntime({
     plugins: [marketplacePlugin()],
     bundle: 'knightcms',
     remote: {
       endpoint: 'https://app.example/api/rpc',
-      operations: ['marketplace.items', 'marketplace.item', 'marketplace.install'],
+      operations: ['marketplace.products', 'marketplace.product', 'marketplace.install'],
     },
   });
   await runtime.start();
@@ -274,13 +277,13 @@ test('with published operations the page calls them, never the marketplace itsel
   assert.deepEqual(browse.state.get().list, { view, status: 'ready', error: '' });
   assert.deepEqual(
     calls.map((call) => [call.url, call.init.method, call.init.body]),
-    [['https://app.example/api/rpc/marketplace.items', 'POST', '{"q":"shop"}']],
+    [['https://app.example/api/rpc/marketplace.products', 'POST', '{"q":"shop"}']],
   );
 });
 
 test('cards carry the icon and the cover, the first image standing in for a missing cover', () => {
-  const product = {
-    format: 'bitakit.product@1',
+  const app = {
+    format: 'bitakit.app@1',
     id: 'knightcms',
     name: 'KnightCMS',
     summary: 'A CMS.',
@@ -295,11 +298,11 @@ test('cards carry the icon and the cover, the first image standing in for a miss
   };
   const entry = (source, value) => ({ source, value });
   const { catalog, issues } = checkCatalog({
-    products: [entry('product.json', product)],
+    apps: [entry('app.json', app)],
     kindDecisions: entry('kinds.json', { 'knightcms.template': 'approved' }),
     categories: entry('categories.json', []),
     suggestions: entry('suggestions.json', {}),
-    items: [
+    products: [
       {
         id: 'knightcms/shop-returns',
         listings: [
@@ -313,7 +316,7 @@ test('cards carry the icon and the cover, the first image standing in for a miss
     ],
   });
   assert.deepEqual(issues, []);
-  assert.deepEqual(findItems(catalog).items[0].media, {
+  assert.deepEqual(findProducts(catalog).products[0].media, {
     icon: 'icon.png',
     cover: 'pictures/one.png',
   });

@@ -2,17 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   checkCatalog,
-  findItems,
-  itemDetail,
+  findProducts,
+  productDetail,
   jsonSchemas,
   kindSchema,
   listingSchema,
-  productSchema,
+  appSchema,
   suggestCategories,
 } from '../dist/index.js';
 
 const knightcms = {
-  format: 'bitakit.product@1',
+  format: 'bitakit.app@1',
   id: 'knightcms',
   name: 'KnightCMS',
   summary: 'A CMS built on BitaKit.',
@@ -34,7 +34,7 @@ const template = {
   id: 'knightcms/shop-returns',
   version: '1.0.0',
   kind: 'knightcms.template',
-  product: { id: 'knightcms', range: '>=0.1 <1' },
+  app: { id: 'knightcms', range: '>=0.1 <1' },
   title: 'Shop returns',
   summary: 'Return requests with emails and a workflow.',
   contains: [{ id: 'email-templates.emails', count: 2 }],
@@ -50,7 +50,7 @@ const plugin = {
   id: 'bitakit/quick-search',
   version: '0.3.1',
   kind: 'bitakit.plugin',
-  product: { id: '*' },
+  app: { id: '*' },
   title: 'Quick Search',
   summary: 'Search every action.',
   artifact: {
@@ -62,17 +62,17 @@ const plugin = {
 };
 const entry = (source, value) => ({ source, value });
 const catalog = (overrides = {}) => ({
-  products: [entry('products/knightcms/product.json', knightcms)],
+  apps: [entry('apps/knightcms/app.json', knightcms)],
   kindDecisions: entry('kinds.json', { 'knightcms.template': 'approved' }),
   categories: entry('categories.json', [
     { id: 'email', label: 'Email' },
     { id: 'old', label: 'Old', archived: true },
   ]),
   suggestions: entry('suggestions.json', { 'email-templates.emails': 'email' }),
-  items: [
+  products: [
     {
       id: 'knightcms/shop-returns',
-      record: entry('items/knightcms/shop-returns/item.json', { categories: ['email'] }),
+      record: entry('products/knightcms/shop-returns/product.json', { categories: ['email'] }),
       listings: [entry('1.0.0', template), entry('1.2.0', { ...template, version: '1.2.0' })],
     },
     { id: 'bitakit/quick-search', listings: [entry('0.3.1', plugin)] },
@@ -92,10 +92,10 @@ test('a consistent catalog resolves without issues', () => {
     ],
   );
   assert.deepEqual(
-    result.items[0].listings.map((listing) => listing.version),
+    result.products[0].listings.map((listing) => listing.version),
     ['1.2.0', '1.0.0'],
   );
-  assert.deepEqual(result.items[1].record, { categories: [], featured: false, hidden: false });
+  assert.deepEqual(result.products[1].record, { categories: [], featured: false, hidden: false });
 });
 
 test('schemas reject unknown fields, bad ids and paths leaving the folder', () => {
@@ -108,7 +108,7 @@ test('schemas reject unknown fields, bad ids and paths leaving the folder', () =
     false,
   );
   assert.equal(
-    productSchema.safeParse({
+    appSchema.safeParse({
       ...knightcms,
       kinds: [{ ...knightcms.kinds[0], id: 'other.template' }],
     }).success,
@@ -116,10 +116,10 @@ test('schemas reject unknown fields, bad ids and paths leaving the folder', () =
   );
 });
 
-test('a kind needs the super admin before its items are listed', () => {
+test('a kind needs the super admin before its products are listed', () => {
   const input = catalog({ kindDecisions: undefined });
   assert.ok(messages(input).includes('Kind "knightcms.template" is proposed, not approved.'));
-  assert.equal(checkCatalog(input).catalog.items[0].listings.length, 0);
+  assert.equal(checkCatalog(input).catalog.products[0].listings.length, 0);
 });
 
 test('the kind follows the artifact', () => {
@@ -128,46 +128,46 @@ test('the kind follows the artifact', () => {
     ...template,
     artifact: { ...template.artifact, format: 'other.thing@1' },
   };
-  const items = (listing) => [{ id: 'knightcms/shop-returns', listings: [entry('x', listing)] }];
+  const products = (listing) => [{ id: 'knightcms/shop-returns', listings: [entry('x', listing)] }];
   assert.ok(
-    messages(catalog({ items: items(npmTemplate) })).includes(
+    messages(catalog({ products: products(npmTemplate) })).includes(
       'A "knightcms.template" installs in the app; it cannot be an npm package.',
     ),
   );
   assert.ok(
-    messages(catalog({ items: items(foreignFormat) })).includes(
+    messages(catalog({ products: products(foreignFormat) })).includes(
       'Format "other.thing@1" is not a "knightcms.template" format.',
     ),
   );
 });
 
-test('references to products, contents and categories are checked', () => {
-  const items = [
+test('references to apps, contents and categories are checked', () => {
+  const products = [
     {
       id: 'knightcms/shop-returns',
-      record: entry('item.json', { categories: ['old', 'missing'] }),
+      record: entry('product.json', { categories: ['old', 'missing'] }),
       listings: [
         entry('x', {
           ...template,
-          product: { id: '*' },
-          contains: [{ id: 'shop.products', count: 1 }],
+          app: { id: '*' },
+          contains: [{ id: 'shop.apps', count: 1 }],
         }),
       ],
     },
   ];
-  assert.deepEqual(messages(catalog({ items })), [
+  assert.deepEqual(messages(catalog({ products })), [
     'Category "old" is archived.',
     'Unknown category "missing".',
     'A "knightcms.template" works only with "knightcms".',
-    'A "knightcms.template" does not list the contents "shop.products".',
+    'A "knightcms.template" does not list the contents "shop.apps".',
   ]);
   assert.deepEqual(
     messages(
       catalog({
-        suggestions: entry('s.json', { 'shop.products': 'email', 'email-templates.emails': 'old' }),
+        suggestions: entry('s.json', { 'shop.apps': 'email', 'email-templates.emails': 'old' }),
       }),
     ),
-    ['No kind lists the contents "shop.products".', '"old" is not an active category.'],
+    ['No kind lists the contents "shop.apps".', '"old" is not an active category.'],
   );
 });
 
@@ -178,11 +178,9 @@ test('one format belongs to one kind, and ids stay unique', () => {
     kinds: [{ ...knightcms.kinds[0], id: 'other.template' }],
   };
   assert.deepEqual(
-    messages(
-      catalog({ products: [entry('a', knightcms), entry('b', copy), entry('c', knightcms)] }),
-    ),
+    messages(catalog({ apps: [entry('a', knightcms), entry('b', copy), entry('c', knightcms)] })),
     [
-      'Product "knightcms" is declared twice.',
+      'App "knightcms" is declared twice.',
       'Format "knightcms.template@1" already belongs to kind "knightcms.template".',
     ],
   );
@@ -196,7 +194,7 @@ test('suggestions come from the super admin map', () => {
 
 test('publishers are community unless the marketplace marks them official', () => {
   const trust = (input) =>
-    findItems(checkCatalog(input).catalog).items.map((card) => [card.publisher, card.trust]);
+    findProducts(checkCatalog(input).catalog).products.map((card) => [card.publisher, card.trust]);
   assert.deepEqual(trust(catalog()), [
     ['bitakit', 'community'],
     ['knightcms', 'community'],
@@ -207,7 +205,7 @@ test('publishers are community unless the marketplace marks them official', () =
     ['knightcms', 'official'],
   ]);
   assert.equal(
-    itemDetail(checkCatalog(official).catalog, 'knightcms/shop-returns').trust,
+    productDetail(checkCatalog(official).catalog, 'knightcms/shop-returns').trust,
     'official',
   );
   for (const value of [{ acme: 'verified' }, { Acme: 'official' }])
@@ -218,6 +216,6 @@ test('JSON Schemas are exported for tools outside TypeScript', () => {
   const schemas = jsonSchemas();
   assert.equal(schemas.listing.properties.format.const, 'bitakit.listing@1');
   assert.ok(schemas.listing.required.includes('artifact'));
-  assert.equal(schemas.product.additionalProperties, false);
+  assert.equal(schemas.app.additionalProperties, false);
   assert.deepEqual(schemas.publisherTrust.additionalProperties.enum, ['official', 'community']);
 });

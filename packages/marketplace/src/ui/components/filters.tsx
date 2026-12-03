@@ -12,7 +12,7 @@ import {
   RadioGroupItem,
 } from '@bitakit/ui/components';
 import { filterParsers, scopes } from '../../filters.js';
-import type { Facet, ItemsView } from '../../catalog-views.js';
+import type { Facet, ProductsView } from '../../catalog-views.js';
 
 type ListKey = 'kind' | 'category' | 'contains';
 
@@ -26,7 +26,7 @@ export function Filters({
   facets,
   shallow = false,
 }: {
-  facets: ItemsView['facets'];
+  facets: ProductsView['facets'];
   shallow?: boolean;
 }) {
   const [filters, setFilters] = useQueryStates(filterParsers, { shallow });
@@ -36,7 +36,7 @@ export function Filters({
     });
   const scopeLabels: Record<(typeof scopes)[number], string> = {
     all: 'Everything',
-    product: facets.scope[0]?.label ?? 'For this product',
+    app: facets.scope[0]?.label ?? 'For this app',
     general: facets.scope[1]?.label ?? 'For every BitaKit app',
   };
   const scopeCounts: Record<string, number> = Object.fromEntries(
@@ -139,7 +139,7 @@ function Choices({
   selected: string[];
   onToggle: (key: ListKey, id: string, on: boolean) => void;
 }) {
-  // A selected value stays visible even when the other filters leave it no items.
+  // A selected value stays visible even when the other filters leave it no products.
   const shown = [
     ...facets,
     ...selected

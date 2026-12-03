@@ -2,41 +2,41 @@ import semver from 'semver';
 import type { z } from 'zod';
 import {
   categorySchema,
-  itemRecordSchema,
+  productRecordSchema,
   kindDecisionsSchema,
   publisherTrustSchema,
   suggestionsSchema,
   type Category,
-  type ItemRecord,
+  type ProductRecord,
   type PublisherTrust,
   type Suggestions,
 } from './curation.js';
 import { bitakitKinds, type Kind, type KindStatus } from './kind.js';
 import { listingSchema, type Listing } from './listing.js';
-import { productSchema, type Product } from './product.js';
+import { appSchema, type App } from './app.js';
 
 /** A record as read from somewhere; `source` names it in issues, for example a file path. */
 export type CatalogEntry = { source: string; value: unknown };
 export type CatalogInput = {
-  products?: readonly CatalogEntry[];
+  apps?: readonly CatalogEntry[];
   categories?: CatalogEntry;
   suggestions?: CatalogEntry;
   kindDecisions?: CatalogEntry;
   /** The marketplace's trust in publishers (`publisherTrustSchema`); without it all are community. */
   publisherTrust?: CatalogEntry;
-  items?: readonly { id: string; record?: CatalogEntry; listings: readonly CatalogEntry[] }[];
+  products?: readonly { id: string; record?: CatalogEntry; listings: readonly CatalogEntry[] }[];
 };
 export type CatalogIssue = { source: string; path: readonly PropertyKey[]; message: string };
 export type CatalogKind = Kind & { owner: string; status: KindStatus };
-export type CatalogItem = { id: string; record: ItemRecord; listings: Listing[] };
+export type CatalogProduct = { id: string; record: ProductRecord; listings: Listing[] };
 export type Catalog = {
-  products: Product[];
+  apps: App[];
   kinds: CatalogKind[];
   categories: Category[];
   suggestions: Suggestions;
   publisherTrust: PublisherTrust;
   /** Versions newest first. */
-  items: CatalogItem[];
+  products: CatalogProduct[];
 };
 
 /**
@@ -55,16 +55,15 @@ export function checkCatalog(input: CatalogInput): { catalog: Catalog; issues: C
     return result.success ? result.data : undefined;
   };
 
-  const products: Product[] = [];
-  const productSource = new Map<string, string>();
-  for (const entry of input.products ?? []) {
-    const product = parse(productSchema, entry);
-    if (!product) continue;
-    if (productSource.has(product.id))
-      report(entry.source, ['id'], `Product "${product.id}" is declared twice.`);
+  const apps: App[] = [];
+  const appSource = new Map<string, string>();
+  for (const entry of input.apps ?? []) {
+    const app = parse(appSchema, entry);
+    if (!app) continue;
+    if (appSource.has(app.id)) report(entry.source, ['id'], `App "${app.id}" is declared twice.`);
     else {
-      products.push(product);
-      productSource.set(product.id, entry.source);
+      apps.push(app);
+      appSource.set(app.id, entry.source);
     }
   }
 
@@ -77,15 +76,15 @@ export function checkCatalog(input: CatalogInput): { catalog: Catalog; issues: C
     status: 'approved',
   }));
   const formatOwner = new Map<string, string>();
-  for (const product of products)
-    product.kinds.forEach((kind, index) => {
+  for (const app of apps)
+    app.kinds.forEach((kind, index) => {
       if (kinds.some((other) => other.id === kind.id))
         return report(
-          productSource.get(product.id)!,
+          appSource.get(app.id)!,
           ['kinds', index, 'id'],
           `Kind "${kind.id}" is declared twice.`,
         );
-      kinds.push({ ...kind, owner: product.id, status: decisions[kind.id] ?? 'proposed' });
+      kinds.push({ ...kind, owner: app.id, status: decisions[kind.id] ?? 'proposed' });
     });
   for (const kind of kinds)
     for (const format of kind.formats) {
@@ -100,7 +99,7 @@ export function checkCatalog(input: CatalogInput): { catalog: Catalog; issues: C
     }
   for (const id of Object.keys(decisions))
     if (!kinds.some((kind) => kind.id === id))
-      report(input.kindDecisions!.source, [id], `No product declares the kind "${id}".`);
+      report(input.kindDecisions!.source, [id], `No app declares the kind "${id}".`);
 
   const publisherTrust = input.publisherTrust
     ? (parse(publisherTrustSchema, input.publisherTrust) ?? {})
@@ -134,55 +133,57 @@ export function checkCatalog(input: CatalogInput): { catalog: Catalog; issues: C
       else suggestions[contains] = target;
     }
 
-  const items: CatalogItem[] = [];
-  for (const item of input.items ?? []) {
-    if (items.some((other) => other.id === item.id)) {
-      report(item.record?.source ?? item.id, [], `Item "${item.id}" exists twice.`);
+  const products: CatalogProduct[] = [];
+  for (const product of input.products ?? []) {
+    if (products.some((other) => other.id === product.id)) {
+      report(product.record?.source ?? product.id, [], `Product "${product.id}" exists twice.`);
       continue;
     }
-    const record = item.record ? parse(itemRecordSchema, item.record) : itemRecordSchema.parse({});
+    const record = product.record
+      ? parse(productRecordSchema, product.record)
+      : productRecordSchema.parse({});
     if (!record) continue;
     record.categories.forEach((id, index) => {
       if (!category(id))
-        report(item.record!.source, ['categories', index], `Unknown category "${id}".`);
+        report(product.record!.source, ['categories', index], `Unknown category "${id}".`);
       else if (category(id)!.archived)
-        report(item.record!.source, ['categories', index], `Category "${id}" is archived.`);
+        report(product.record!.source, ['categories', index], `Category "${id}" is archived.`);
     });
     const listings: Listing[] = [];
-    for (const entry of item.listings) {
+    for (const entry of product.listings) {
       const listing = parse(listingSchema, entry);
       if (!listing) continue;
-      const problems = listingProblems(listing, item.id, kinds, products);
+      const problems = listingProblems(listing, product.id, kinds, apps);
       for (const [path, message] of problems) report(entry.source, path, message);
       if (listings.some((other) => other.version === listing.version))
         report(entry.source, ['version'], `Version ${listing.version} exists twice.`);
       else if (!problems.length) listings.push(listing);
     }
     listings.sort((a, b) => semver.rcompare(a.version, b.version));
-    items.push({ id: item.id, record, listings });
+    products.push({ id: product.id, record, listings });
   }
 
-  return { catalog: { products, kinds, categories, suggestions, publisherTrust, items }, issues };
+  return { catalog: { apps, kinds, categories, suggestions, publisherTrust, products }, issues };
 }
 
-/** References a listing makes: its item, kind, product, artifact and contents. */
+/** References a listing makes: its product, kind, app, artifact and contents. */
 function listingProblems(
   listing: Listing,
-  item: string,
+  product: string,
   kinds: readonly CatalogKind[],
-  products: readonly Product[],
+  apps: readonly App[],
 ): [readonly PropertyKey[], string][] {
   const problems: [readonly PropertyKey[], string][] = [];
-  if (listing.id !== item)
-    problems.push([['id'], `The listing belongs to "${listing.id}", not "${item}".`]);
+  if (listing.id !== product)
+    problems.push([['id'], `The listing belongs to "${listing.id}", not "${product}".`]);
   const kind = kinds.find((entry) => entry.id === listing.kind);
   if (!kind) return [...problems, [['kind'], `Unknown kind "${listing.kind}".`]];
   if (kind.status !== 'approved')
     problems.push([['kind'], `Kind "${kind.id}" is ${kind.status}, not approved.`]);
-  if (listing.product.id !== '*' && !products.some((product) => product.id === listing.product.id))
-    problems.push([['product', 'id'], `Unknown product "${listing.product.id}".`]);
-  if (kind.owner !== 'bitakit' && listing.product.id !== kind.owner)
-    problems.push([['product', 'id'], `A "${kind.id}" works only with "${kind.owner}".`]);
+  if (listing.app.id !== '*' && !apps.some((app) => app.id === listing.app.id))
+    problems.push([['app', 'id'], `Unknown app "${listing.app.id}".`]);
+  if (kind.owner !== 'bitakit' && listing.app.id !== kind.owner)
+    problems.push([['app', 'id'], `A "${kind.id}" works only with "${kind.owner}".`]);
   if (listing.artifact.type === 'npm' && kind.installWay !== 'build')
     problems.push([
       ['artifact'],

@@ -4,9 +4,9 @@
 // `@bitakit/ui/components`; `styles.css` adds the typography plugin for READMEs.
 export { Filters, SearchField, useActiveFilters } from './filters.js';
 export { InstallBadge } from './install-badge.js';
-export { ItemBrowser } from './item-browser.js';
-export { ItemCard, ItemGrid } from './item-card.js';
-export { ItemDetail, type ItemPageData } from './item-detail.js';
-export { fileUrl, Gallery, ItemCover, ItemIcon, Monogram } from './media.js';
-export { ProductCard } from './product-card.js';
+export { ProductBrowser } from './product-browser.js';
+export { ProductCard, ProductGrid } from './product-card.js';
+export { ProductDetail, type ProductPageData } from './product-detail.js';
+export { fileUrl, Gallery, ProductCover, ProductIcon, Monogram } from './media.js';
+export { AppCard } from './app-card.js';
 export { MarkdownText, type MarkdownFiles } from './text.js';

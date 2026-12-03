@@ -5,7 +5,7 @@ import { fileUrl } from './media.js';
 /** The files a README may show as pictures: its listing's own, served by the marketplace. */
 export type MarkdownFiles = {
   base: string;
-  item: { readonly id: string; readonly version: string };
+  product: { readonly id: string; readonly version: string };
   names: readonly string[];
 };
 
@@ -30,7 +30,7 @@ export function MarkdownText({
       if (files && files.names.includes(name))
         return (
           <img
-            src={fileUrl(files.base, files.item, name)}
+            src={fileUrl(files.base, files.product, name)}
             alt={alt ?? ''}
             loading="lazy"
             className="rounded-xl"

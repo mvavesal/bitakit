@@ -1,37 +1,37 @@
 import { z } from 'zod';
 import semver from 'semver';
 
-// Identifier shapes shared by every marketplace record. Product ids are BitaKit bundle ids, which
+// Identifier shapes shared by every marketplace record. App ids are BitaKit bundle ids, which
 // follow npm package names, so all ids use npm's lowercase, URL-safe name characters.
 const name = /^[a-z0-9][a-z0-9._-]*$/;
 const scoped = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
 
-/** A product: the app's `bitakit.bundle` (its package name when unset), for example `knightcms`. */
-export const productId = z
+/** An app's id: its `bitakit.bundle` (its package name when unset), for example `knightcms`. */
+export const appId = z
   .string()
   .max(214)
   .regex(scoped, 'Use a BitaKit bundle id, such as "knightcms".');
-/** A product an item works with: a product id, or `*` for every BitaKit app. */
-export const productRef = z.union([z.literal('*'), productId]);
-/** A kind: `<owner product>.<name>`, for example `knightcms.template` or `bitakit.plugin`. */
+/** An app a product works with: an app id, or `*` for every BitaKit app. */
+export const appRef = z.union([z.literal('*'), appId]);
+/** A kind: `<owner app>.<name>`, for example `knightcms.template` or `bitakit.plugin`. */
 export const kindId = z
   .string()
   .max(214)
-  .regex(/^.+\.[a-z0-9][a-z0-9_-]*$/, 'Use "<product>.<name>", such as "knightcms.template".')
+  .regex(/^.+\.[a-z0-9][a-z0-9_-]*$/, 'Use "<app>.<name>", such as "knightcms.template".')
   .refine(
-    (id) => productId.safeParse(id.slice(0, id.lastIndexOf('.'))).success,
-    'The owner must be a product id.',
+    (id) => appId.safeParse(id.slice(0, id.lastIndexOf('.'))).success,
+    'The owner must be an app id.',
   );
 /** A file format with its major version, for example `knightcms.template@1`. */
 export const formatId = z
   .string()
   .regex(/^[a-z0-9][a-z0-9._-]*@[1-9][0-9]*$/, 'Use "<name>@<major>".');
-/** An item, stable across its versions: `<publisher>/<slug>`, for example `acme/employee-onboarding`. */
-export const itemId = z
+/** A product, stable across its versions: `<publisher>/<slug>`, for example `acme/employee-onboarding`. */
+export const productId = z
   .string()
   .max(214)
   .regex(/^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*$/, 'Use "<publisher>/<slug>".');
-/** A publisher: the part of an item id before the slash, for example `acme`. */
+/** A publisher: the part of a product id before the slash, for example `acme`. */
 export const publisherId = z
   .string()
   .max(214)
@@ -41,7 +41,7 @@ export const categoryId = z
   .string()
   .max(64)
   .regex(name, 'Use lowercase letters, digits, ".", "_" or "-".');
-/** What a kind says an item can contain, for example `email-templates.emails`. */
+/** What a kind says a product can contain, for example `email-templates.emails`. */
 export const containsId = z.string().min(1).max(214);
 
 export const version = z

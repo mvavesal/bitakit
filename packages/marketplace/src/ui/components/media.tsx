@@ -9,40 +9,44 @@ import {
   type CarouselApi,
 } from '@bitakit/ui/components';
 import { apiPaths } from '../../api.js';
-import type { ItemCard } from '../../catalog-views.js';
+import type { ProductCard } from '../../catalog-views.js';
 
 type Version = { readonly id: string; readonly version: string };
 
 /**
- * The address of a file of one item version. Files live on the marketplace: `base` is its address
+ * The address of a file of one product version. Files live on the marketplace: `base` is its address
  * in an app (the `catalog.url` config) and `''` on the marketplace site itself.
  */
-export const fileUrl = (base: string, item: Version, path: string) =>
-  `${base.replace(/\/+$/, '')}${apiPaths.file(item.id, item.version, path)}`;
+export const fileUrl = (base: string, product: Version, path: string) =>
+  `${base.replace(/\/+$/, '')}${apiPaths.file(product.id, product.version, path)}`;
 
 const iconSizes = {
   sm: 'size-10 rounded-xl text-base',
   lg: 'size-14 rounded-2xl text-2xl',
 };
 
-/** The item's icon, or its first letter on a tinted tile when the listing has none. Decorative. */
-export function ItemIcon({
-  item,
+/** The product's icon, or its first letter on a tinted tile when the listing has none. Decorative. */
+export function ProductIcon({
+  product,
   base,
   size = 'sm',
 }: {
-  item: Pick<ItemCard, 'id' | 'version' | 'title' | 'media'>;
+  product: Pick<ProductCard, 'id' | 'version' | 'title' | 'media'>;
   base: string;
   size?: keyof typeof iconSizes;
 }) {
   const frame = `${iconSizes[size]} flex shrink-0 items-center justify-center overflow-hidden`;
-  if (item.media.icon)
+  if (product.media.icon)
     return (
       <span aria-hidden="true" className={`${frame} bg-muted`}>
-        <img src={fileUrl(base, item, item.media.icon)} alt="" className="size-full object-cover" />
+        <img
+          src={fileUrl(base, product, product.media.icon)}
+          alt=""
+          className="size-full object-cover"
+        />
       </span>
     );
-  return <Monogram text={item.title} className={frame} />;
+  return <Monogram text={product.title} className={frame} />;
 }
 
 /** The first letter of a name on a tinted tile: the icon of anything without one. Decorative. */
@@ -62,28 +66,28 @@ export function Monogram({
 
 /**
  * A card's picture: the listing's cover (or first image), else a quiet tinted placeholder with the
- * item's first letter, so a list without pictures still reads as one grid. Decorative.
+ * product's first letter, so a list without pictures still reads as one grid. Decorative.
  */
-export function ItemCover({
-  item,
+export function ProductCover({
+  product,
   base,
 }: {
-  item: Pick<ItemCard, 'id' | 'version' | 'title' | 'media'>;
+  product: Pick<ProductCard, 'id' | 'version' | 'title' | 'media'>;
   base: string;
 }) {
   return (
     <div aria-hidden="true" className="aspect-[16/9] w-full overflow-hidden bg-muted">
-      {item.media.cover ? (
+      {product.media.cover ? (
         <img
-          src={fileUrl(base, item, item.media.cover)}
+          src={fileUrl(base, product, product.media.cover)}
           alt=""
           loading="lazy"
-          className="size-full object-cover transition-transform duration-300 group-hover/item:scale-[1.02]"
+          className="size-full object-cover transition-transform duration-300 group-hover/product:scale-[1.02]"
         />
       ) : (
         <div className="flex size-full items-center justify-center bg-linear-to-br from-primary/15 via-muted to-muted">
           <span className="text-6xl font-semibold tracking-tight text-primary/25">
-            {item.title.trim().charAt(0).toLocaleUpperCase()}
+            {product.title.trim().charAt(0).toLocaleUpperCase()}
           </span>
         </div>
       )}
@@ -96,17 +100,17 @@ export function ItemCover({
  * Arrow keys, the arrows on the picture and the thumbnails move it.
  */
 export function Gallery({
-  item,
+  product,
   base,
 }: {
-  item: Version & {
+  product: Version & {
     readonly title: string;
     readonly files: { readonly cover?: string; readonly images: readonly string[] };
   };
   base: string;
 }) {
   const pictures = [
-    ...new Set([...(item.files.cover ? [item.files.cover] : []), ...item.files.images]),
+    ...new Set([...(product.files.cover ? [product.files.cover] : []), ...product.files.images]),
   ];
   const [api, setApi] = useState<CarouselApi>();
   const [current, setCurrent] = useState(0);
@@ -129,11 +133,11 @@ export function Gallery({
             <CarouselItem key={path}>
               <div className="aspect-[16/9] overflow-hidden rounded-2xl bg-muted">
                 <img
-                  src={fileUrl(base, item, path)}
+                  src={fileUrl(base, product, path)}
                   alt={
                     several
-                      ? `${item.title}, picture ${index + 1} of ${pictures.length}`
-                      : item.title
+                      ? `${product.title}, picture ${index + 1} of ${pictures.length}`
+                      : product.title
                   }
                   className="size-full object-cover"
                 />
@@ -162,7 +166,7 @@ export function Gallery({
               }`}
             >
               <img
-                src={fileUrl(base, item, path)}
+                src={fileUrl(base, product, path)}
                 alt=""
                 loading="lazy"
                 className="size-full object-cover"

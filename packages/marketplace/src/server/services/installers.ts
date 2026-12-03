@@ -6,37 +6,40 @@ import type {
   MarketplaceInstallerDefinition,
 } from '../../installer.js';
 import type { Listing } from '../../listing.js';
-import type { ItemCard } from '../../catalog-views.js';
+import type { ProductCard } from '../../catalog-views.js';
 
 /**
  * The installers the app's plugins contribute (`server/contributions/marketplace-installers/`), by
- * kind, and the install state they give each item. One installer per kind; a second one for the
+ * kind, and the install state they give each product. One installer per kind; a second one for the
  * same kind is refused when it registers.
  */
 export default defineService(() => {
   const byKind = new Map<string, MarketplaceInstallerDefinition>();
-  const unavailable = (card: Pick<ItemCard, 'kind' | 'product'>): InstallState => ({
+  const unavailable = (card: Pick<ProductCard, 'kind' | 'app'>): InstallState => ({
     state: 'unavailable',
     reason:
       card.kind.installWay === 'build'
         ? 'This is code: add it to the app and build it.'
-        : `This app cannot install ${card.kind.label.toLowerCase()} items.`,
+        : `This app cannot install ${card.kind.label.toLowerCase()} products.`,
   });
   const installedOf = async (kind: string, context: InstallerContext) => {
     const installer = byKind.get(kind);
     return new Map(
-      ((await installer?.installed?.(context)) ?? []).map((item) => [item.id, item.version]),
+      ((await installer?.installed?.(context)) ?? []).map((product) => [
+        product.id,
+        product.version,
+      ]),
     );
   };
   /** The cards with this app's install state; one `installed()` call per kind. */
-  async function states(cards: readonly ItemCard[], context: InstallerContext) {
+  async function states(cards: readonly ProductCard[], context: InstallerContext) {
     const kinds = [...new Set(cards.map((card) => card.kind.id))];
     const installed = new Map(
       await Promise.all(
         kinds.map(async (kind) => [kind, await installedOf(kind, context)] as const),
       ),
     );
-    return cards.map((card): ItemCard => {
+    return cards.map((card): ProductCard => {
       if (!byKind.has(card.kind.id)) return { ...card, install: unavailable(card) };
       const version = installed.get(card.kind.id)?.get(card.id);
       if (!version) return { ...card, install: { state: 'installable' } };
@@ -64,7 +67,7 @@ export default defineService(() => {
     states,
     /** One listing's state, with the installer's own check when it is not installed yet. */
     async state(
-      card: ItemCard,
+      card: ProductCard,
       listing: Listing,
       context: InstallerContext,
     ): Promise<InstallState> {

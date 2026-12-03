@@ -10,7 +10,7 @@ const labels: Record<InstallState['state'], string | undefined> = {
   unavailable: 'Not available here',
 };
 
-/** The app's install state of an item, when there is something to say. */
+/** The app's install state of a product, when there is something to say. */
 export function InstallBadge({ state }: { state?: InstallState }) {
   const label = state && labels[state.state];
   if (!label) return null;

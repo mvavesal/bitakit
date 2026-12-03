@@ -1,44 +1,44 @@
-// The BitaKit marketplace format: the records every marketplace part reads (listings, product
+// The BitaKit marketplace format: the records every marketplace part reads (listings, app
 // profiles, kinds, the super admin's curation), the check of a whole catalog, what a marketplace
 // shows (views), its public API (`/v1`) and the installer contract an app's plugins implement.
 // Headless: no React, no Node APIs, safe in the browser and on the server.
 import { z } from 'zod';
 import {
   categorySchema,
-  itemRecordSchema,
+  productRecordSchema,
   kindDecisionsSchema,
   publisherTrustSchema,
   suggestionsSchema,
 } from './curation.js';
 import { listingSchema } from './listing.js';
-import { productSchema } from './product.js';
+import { appSchema } from './app.js';
 
 export {
   categoryId,
   containsId,
   formatId,
-  itemId,
-  kindId,
   productId,
-  productRef,
+  kindId,
+  appId,
+  appRef,
   publisherId,
   range,
   relativePath,
   version,
 } from './ids.js';
 export { bitakitKinds, kindSchema, kindStatus, type Kind, type KindStatus } from './kind.js';
-export { productSchema, type Product } from './product.js';
+export { appSchema, type App } from './app.js';
 export { artifactSchema, listingSchema, type Artifact, type Listing } from './listing.js';
 export {
   categorySchema,
-  itemRecordSchema,
+  productRecordSchema,
   kindDecisionsSchema,
   publisherTrustSchema,
   suggestCategories,
   suggestionsSchema,
   trustLevel,
   type Category,
-  type ItemRecord,
+  type ProductRecord,
   type KindDecisions,
   type PublisherTrust,
   type Suggestions,
@@ -50,20 +50,20 @@ export {
   type CatalogEntry,
   type CatalogInput,
   type CatalogIssue,
-  type CatalogItem,
+  type CatalogProduct,
   type CatalogKind,
 } from './catalog.js';
 export {
-  findItems,
-  itemDetail,
+  findProducts,
+  productDetail,
   listingFiles,
-  productList,
+  appList,
   type Facet,
-  type ItemCard,
-  type ItemDetail,
-  type ItemFilters,
-  type ItemsView,
   type ProductCard,
+  type ProductDetail,
+  type ProductFilters,
+  type ProductsView,
+  type AppCard,
   type Scope,
 } from './catalog-views.js';
 export {
@@ -73,15 +73,15 @@ export {
   createCatalogClient,
   type ApiError,
   type CatalogClient,
-  type ItemAnswer,
-  type ItemQuery,
-  type ItemsAnswer,
+  type ProductAnswer,
+  type ProductQuery,
   type ProductsAnswer,
+  type AppsAnswer,
 } from './api.js';
 export {
   defineMarketplaceInstaller,
   discoverInstallers,
-  type InstalledItem,
+  type InstalledProduct,
   type InstallerContext,
   type InstallResult,
   type InstallState,
@@ -94,9 +94,9 @@ export function jsonSchemas() {
   const schema = (value: z.ZodType) => z.toJSONSchema(value, { io: 'input' });
   return {
     listing: schema(listingSchema),
-    product: schema(productSchema),
+    app: schema(appSchema),
     categories: schema(categorySchema.array()),
-    itemRecord: schema(itemRecordSchema),
+    productRecord: schema(productRecordSchema),
     suggestions: schema(suggestionsSchema),
     kindDecisions: schema(kindDecisionsSchema),
     publisherTrust: schema(publisherTrustSchema),

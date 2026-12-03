@@ -1,5 +1,5 @@
 // The filter keys of a marketplace list, as typed URL parsers (nuqs). The marketplace's pages, its
-// `/v1/items` route and an app's marketplace page read the same keys, so a filtered URL means the
+// `/v1/products` route and an app's marketplace page read the same keys, so a filtered URL means the
 // same everywhere. `nuqs/server` holds the parsers only; it runs on the server and in the browser.
 import {
   parseAsArrayOf,
@@ -8,9 +8,9 @@ import {
   type inferParserType,
 } from 'nuqs/server';
 
-export const scopes = ['all', 'product', 'general'] as const;
+export const scopes = ['all', 'app', 'general'] as const;
 
-/** Search, scope (this product, every BitaKit app, or both) and the kind, category and contents facets. */
+/** Search, scope (this app, every BitaKit app, or both) and the kind, category and contents facets. */
 export const filterParsers = {
   q: parseAsString.withDefault(''),
   scope: parseAsStringLiteral(scopes).withDefault('all'),
@@ -20,5 +20,5 @@ export const filterParsers = {
 };
 export type FilterValues = inferParserType<typeof filterParsers>;
 
-/** An item page's version; without it the page shows the newest. */
+/** A product page's version; without it the page shows the newest. */
 export const versionParser = { version: parseAsString };

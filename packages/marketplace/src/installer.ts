@@ -1,11 +1,11 @@
-// How an app installs marketplace items. The plugin that owns a format adds one file,
+// How an app installs marketplace products. The plugin that owns a format adds one file,
 // `server/contributions/marketplace-installers/<name>.ts`, exporting `defineMarketplaceInstaller`;
-// the marketplace plugin finds it by the item's kind and never reads the format itself.
+// the marketplace plugin finds it by the product's kind and never reads the format itself.
 import { expandContributions, type DiscoveredFile } from '@bitakit/core';
 import type { ApplicationInfo, OrganizationContext, ServerServices } from '@bitakit/core/server';
 import type { Listing } from './listing.js';
 
-/** Whether this app can install an item, as its page and cards show it. */
+/** Whether this app can install a product, as its page and cards show it. */
 export type InstallState =
   | { readonly state: 'installable' }
   | { readonly state: 'installed' }
@@ -15,8 +15,8 @@ export type InstallState =
   /** Not here at all: no installer for its kind, or it needs a build. */
   | { readonly state: 'unavailable'; readonly reason: string };
 
-/** An item this app has, with the marketplace version it came from. */
-export type InstalledItem = { readonly id: string; readonly version: string };
+/** A product this app has, with the marketplace version it came from. */
+export type InstalledProduct = { readonly id: string; readonly version: string };
 
 /** What an installer receives: the person's organization context and the app's server side. */
 export type InstallerContext = {
@@ -28,10 +28,10 @@ export type InstallerContext = {
 export type MarketplaceInstaller = {
   /** The kind it installs, such as `knightcms.template`; one installer per kind. */
   readonly kind: string;
-  /** The items from the marketplace this organization has: drives "installed" and "update". */
+  /** The products from the marketplace this organization has: drives "installed" and "update". */
   installed?(
     context: InstallerContext,
-  ): readonly InstalledItem[] | Promise<readonly InstalledItem[]>;
+  ): readonly InstalledProduct[] | Promise<readonly InstalledProduct[]>;
   /**
    * Whether the listing can be installed here, when it is not installed yet. Leave it out for
    * "installable"; answer `needs` with reasons, or `unavailable`.
@@ -46,7 +46,7 @@ export type MarketplaceInstaller = {
    * organization. Throw an `OperationError` to refuse with a message.
    */
   install(
-    item: { readonly listing: Listing; readonly file?: Uint8Array },
+    product: { readonly listing: Listing; readonly file?: Uint8Array },
     context: InstallerContext,
   ): InstallResult | Promise<InstallResult>;
 };

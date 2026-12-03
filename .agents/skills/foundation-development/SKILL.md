@@ -565,16 +565,20 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   lifecycle, registry, provider bootstrap, session store or preference store. Contracts via
   `defineContract`/`provides`/`requires`; optional services are not declared as installed by
   global types alone.
-- `@bitakit/marketplace` holds what the marketplace's parts share: the format (listings, product
+- `@bitakit/marketplace` holds what the marketplace's parts share: the format (listings, app
   profiles, kinds, the super admin's curation, `checkCatalog`, headless and file-agnostic), the
   read-only `/v1` API (`apiPaths`, `createCatalogClient`), the shared UI (`./ui`) and the in-app
   plugin `marketplace` (pages under `/marketplace`, `marketplace.open` placed by the host,
-  `marketplace.browse`, the `catalog.url` config). The app's product is `application.bundle`.
+  `marketplace.browse`, the `catalog.url` config). Its two nouns: an **app** is what gets
+  extended (KnightCMS; its id is the `bitakit.bundle`, profile `bitakit.app@1`), a **product** is
+  what a publisher offers for it (a theme, a template, a plugin; id `<publisher>/<slug>`, one
+  `bitakit.listing@1` per version). Never call an app a product or a product an item. The app's
+  own id is `application.bundle`.
   Installs run through the operations once `server.publish` lists them (browse-only otherwise)
   and through `marketplace.installers` contributions of the plugin that owns a kind
   (`defineMarketplaceInstaller`). The marketplace app (its catalog, publishing and administration)
-  lives in a separate private repository; none of its code belongs in this public repository. A
-  product's own formats stay with the product; never parse them in the marketplace package, and
+  lives in a separate private repository; none of its code belongs in this public repository. An
+  app's own formats stay with the app; never parse them in the marketplace package, and
   never put categories or curation into a listing.
 - Vendor integrations (`@bitakit/better-auth`, `@bitakit/better-auth-ui`, `@bitakit/query`,
   `@bitakit/strapi`, future CMS and auth providers) live in https://github.com/mvavesal/bitakit-integrations and use only published

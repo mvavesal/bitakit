@@ -2,9 +2,9 @@ import { z } from 'zod';
 import {
   containsId,
   formatId,
-  itemId,
+  productId,
   kindId,
-  productRef,
+  appRef,
   range,
   relativePath,
   version,
@@ -15,7 +15,7 @@ const npmName = z
   .max(214)
   .regex(/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/, 'Use an npm package name.');
 
-/** Where an item version's content is: a file next to the listing, or a published npm package. */
+/** Where a product version's content is: a file next to the listing, or a published npm package. */
 export const artifactSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('file'),
@@ -33,17 +33,17 @@ export const artifactSchema = z.discriminatedUnion('type', [
 export type Artifact = z.output<typeof artifactSchema>;
 
 /**
- * One version of an item (`bitakit.listing@1`). It holds facts and description only and never changes
- * once published. Categories, featured and hidden belong to the marketplace's item record.
+ * One version of a product (`bitakit.listing@1`). It holds facts and description only and never changes
+ * once published. Categories, featured and hidden belong to the marketplace's product record.
  */
 export const listingSchema = z.strictObject({
   format: z.literal('bitakit.listing@1'),
-  id: itemId,
+  id: productId,
   version,
   /** Follows from the artifact: `bitakit.plugin` for a package, the kind of the file's format otherwise. */
   kind: kindId,
-  /** The product and the versions it works with; `*` as id means every BitaKit app. */
-  product: z.strictObject({ id: productRef, range: range.default('*') }),
+  /** The app and the versions it works with; `*` as id means every BitaKit app. */
+  app: z.strictObject({ id: appRef, range: range.default('*') }),
   title: z.string().min(1),
   summary: z.string().min(1),
   icon: relativePath.optional(),
