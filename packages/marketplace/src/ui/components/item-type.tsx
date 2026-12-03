@@ -17,3 +17,15 @@ export function ItemTypeBadge({ installWay }: { installWay: InstallWay }) {
     </Badge>
   );
 }
+
+/** The icon of an item's type, for places that name the type in words. */
+export function ItemTypeIcon({
+  installWay,
+  className,
+}: {
+  installWay: InstallWay;
+  className?: string;
+}) {
+  const Icon = icons[installWay];
+  return <Icon aria-hidden="true" className={className} />;
+}

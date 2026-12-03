@@ -20,10 +20,15 @@ that shows the catalog in an app and installs items through installers of other 
 - **Listing** (`bitakit.listing@1`, `listingSchema`): one item version. `id` is
   `<publisher>/<slug>`, `version` semver, `product.id` the product's `bitakit.bundle` or `*` for
   every BitaKit app, `product.range` a semver range. `artifact` is a file (`path`, `format`,
-  `sha256`) or an npm package (`name`, `version`, `integrity`). Listings never carry categories,
-  featured or hidden; those are the marketplace's item record (`itemRecordSchema`).
+  `sha256`) or an npm package (`name`, `version`, `integrity`). `needs` lists required plugins
+  (`id`, optional `range`) and setup steps in words; `docs` is an optional https documentation
+  link. Listings never carry categories, featured or hidden; those are the marketplace's item
+  record (`itemRecordSchema`).
 - **Product profile** (`bitakit.product@1`, `productSchema`): `id` (= `bitakit.bundle`), name,
-  summary, optional homepage and logo, and the kinds the product owns, each `<product>.<name>`.
+  summary, optional homepage and logo, the kinds the product owns, each `<product>.<name>`, and
+  optionally its own `plugins` (`productPluginSchema`: `id` as listings name it in `needs.plugins`,
+  `name`, optional `summary` and https `docs`; each id once). Item pages show a required plugin by
+  that name with its summary and docs link (`RequiredPlugin` in `itemDetail`), else by its id.
 - **Kind** (`kindSchema`): `installWay` `in-app` (data the product installs itself, also on a
   shared cloud) or `build` (code), the file `formats` it owns and the `contains` ids a listing may
   count. BitaKit's own kinds are `bitakitKinds` (`bitakit.plugin`, build, npm packages).
@@ -69,16 +74,18 @@ is a `CatalogRequestError` with `status` and `code` (`NOT_FOUND`, `BAD_REQUEST`,
 ## Shared UI
 
 `@bitakit/marketplace/ui` exports `ItemBrowser` (a filterable list: facets beside the cards,
-search, count and clear above them), `SearchField`, `useActiveFilters`, `ItemGrid`, `ItemCard`, `ItemDetail`, `ItemTypeBadge`, `ProductCard`, `Filters`,
+search, count and clear above them), `SearchField`, `useActiveFilters`, `ItemGrid`, `ItemCard`, `ItemDetail`, `ItemTypeBadge`, `TrustBadge`, `ProductCard`, `Filters`,
 `InstallBadge`, `Gallery`, `ItemIcon`, `ItemCover`, `Monogram`, `MarkdownText` and `fileUrl`. They
 use `@bitakit/ui/components` and the app's theme; never restyle them locally. Props are plain data
 except `ItemDetail`'s `install` control: `basePath` prefixes item links, `filesBase` is where files
 load from (`''` on the marketplace itself, its address in an app). `@bitakit/marketplace/filters`
 holds the nuqs parsers of the filter URLs. Cards show the item's type as a badge
 (`ItemTypeBadge`), the item page names it in its About section, and `Filters` has a Type facet
-(`facets.installWays`; a marketplace without it sends none). `ItemDetail` shows the facts in plain
-sections beside the README (About, Categories, Requirements, Versions); `listHref` makes its
-categories links into that list, filtered. A package shows its npm command, never a "not available" state. A README shows only
+(`facets.installWays`; a marketplace without it sends none). `ItemDetail` shows the publisher's
+trust beside the title (`TrustBadge`: Official or Community; cards show only Official), a
+Documentation button when the listing has `docs`, and the facts in plain sections beside the
+README (About, Categories, Requirements, Versions); `listHref` makes its categories links into
+that list, filtered. Docs links open in a new tab. A package shows its npm command, never a "not available" state. A README shows only
 pictures its listing names (`cover`, `images`); other images render as their alt text.
 
 ## In-app plugin

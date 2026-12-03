@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   containsId,
   formatId,
+  httpsUrl,
   itemId,
   kindId,
   productRef,
@@ -50,6 +51,8 @@ export const listingSchema = z.strictObject({
   cover: relativePath.optional(),
   images: z.array(relativePath).default([]),
   readme: relativePath.optional(),
+  /** Where its documentation lives; the item page links to it. */
+  docs: httpsUrl.optional(),
   /** What is inside, by the kind's contains ids, with counts. */
   contains: z.array(z.strictObject({ id: containsId, count: z.int().positive() })).default([]),
   /** What must be there first: plugins (by id, optionally a range) and setup steps in words. */

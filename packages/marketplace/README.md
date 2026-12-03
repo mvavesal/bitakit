@@ -39,7 +39,22 @@ const { catalog, issues } = checkCatalog({
 | Item record              | Marketplace (curation)        | `itemRecordSchema`     |
 
 A listing names its pictures: `icon`, `cover` and `images` (paths next to it). Cards show the cover
-(else the first image, else a placeholder); the item page shows them as a gallery.
+(else the first image, else a placeholder); the item page shows them as a gallery. A listing's
+optional `docs` (https only) becomes a Documentation button on its page.
+
+A product profile may name its own plugins, so the requirements on item pages read as names and
+link to their documentation instead of showing bare ids:
+
+```json
+"plugins": [
+  {
+    "id": "email-templates",
+    "name": "Email templates",
+    "summary": "Multilingual emails with revisions and publishing.",
+    "docs": "https://example.com/docs/email-templates"
+  }
+]
+```
 
 ### Item types
 
@@ -85,11 +100,12 @@ The client never sends cookies; a failed answer is a `CatalogRequestError` (`sta
 ## Shared UI
 
 `@bitakit/marketplace/ui` renders the marketplace with the app's theme (`@bitakit/ui/components`):
-`ItemBrowser` (filters beside the cards, search and count above them), `SearchField`, `ItemGrid`, `ItemCard`, `ItemDetail`, `ItemTypeBadge`, `ProductCard`, `Filters`, `Gallery`, `ItemIcon`,
+`ItemBrowser` (filters beside the cards, search and count above them), `SearchField`, `ItemGrid`, `ItemCard`, `ItemDetail`, `ItemTypeBadge`, `TrustBadge`, `ProductCard`, `Filters`, `Gallery`, `ItemIcon`,
 `ItemCover`, `MarkdownText` and `fileUrl`. Every prop is plain data, so a server page can render
 them; `basePath` prefixes item links and `filesBase` is where files load from (`''` on the
 marketplace itself, its address in an app). `ItemDetail` puts the item's facts beside its README in
-plain sections (About, Categories, Requirements, Versions); with `listHref` its categories link to
+plain sections (About, Categories, Requirements, Versions) and the publisher's trust beside the
+title; with `listHref` its categories link to
 that list, filtered, and product ranges read as versions (`>=0.1.0 <1.0.0` is `0.1.0 – 0.x`). `@bitakit/marketplace/filters` holds the nuqs parsers of
 the filter URLs. Apps discover `styles.css` (the typography of READMEs) automatically; a host that
 renders the components without the plugin imports `@bitakit/marketplace/styles.css`.

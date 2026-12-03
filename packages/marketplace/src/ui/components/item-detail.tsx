@@ -2,23 +2,28 @@
 import type { ComponentType, ReactNode } from 'react';
 import { HostLink as Link } from './link.js';
 import ArrowLeft from 'reicon-react/icons/ArrowLeft';
+import ArrowUpRight from 'reicon-react/icons/ArrowUpRight';
+import Book from 'reicon-react/icons/Book';
 import Download from 'reicon-react/icons/Download';
 import ListCheck from 'reicon-react/icons/ListCheck';
 import Plug from 'reicon-react/icons/Plug';
 import PuzzlePiece from 'reicon-react/icons/PuzzlePiece';
 import { Badge, Button, PageHeader } from '@bitakit/ui/components';
-import type { ItemDetail as ItemDetailData } from '../../catalog-views.js';
+import type { ItemDetail as ItemDetailData, RequiredPlugin } from '../../catalog-views.js';
 import { installWays } from '../../install-ways.js';
 import { rangeText } from '../../range-text.js';
 import { InstallBadge, shownInstall } from './install-badge.js';
+import { ItemTypeIcon } from './item-type.js';
 import { Gallery, ItemIcon } from './media.js';
 import { MarkdownText } from './text.js';
+import { TrustBadge } from './trust-badge.js';
 
 export type ItemPageData = ItemDetailData & { readonly readme: string | null };
 
 /**
- * The page of one item version: its head with the main action, its pictures, README and contents,
- * and beside them plain sections for its details, categories, requirements and versions. Versions
+ * The page of one item version: its head with the publisher's trust, the documentation link and the
+ * main action, its pictures, README and contents, and beside them plain sections for its details,
+ * categories, requirements and versions. Required plugins the product names link to their docs. Versions
  * link to `<basePath>/<publisher>/<slug>?version=`. `filesBase` is where its files live (`''` on
  * the marketplace site, its address in an app). `download` offers the file artifact; `install` is
  * an app's install control, shown beside it. `listHref` is the list the item belongs to: its
@@ -59,6 +64,7 @@ export function ItemDetail({
           <>
             <ItemIcon item={item} base={filesBase} size="lg" />
             {item.title}
+            <TrustBadge trust={item.trust} />
           </>
         }
         subtitle={<p className="max-w-2xl text-base">{item.summary}</p>}
@@ -69,6 +75,15 @@ export function ItemDetail({
               <code className="rounded-lg bg-muted px-3 py-2 font-mono text-xs">
                 npm install {item.artifact.name}@{item.artifact.version}
               </code>
+            )}
+            {item.docs && (
+              <Button asChild variant="outline">
+                <a href={item.docs} target="_blank" rel="noopener noreferrer">
+                  <Book aria-hidden="true" data-icon="inline-start" />
+                  Documentation
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              </Button>
             )}
             {download && (
               <Button asChild variant={install ? 'outline' : 'default'}>
@@ -122,7 +137,7 @@ export function ItemDetail({
         </div>
         <aside aria-label="About this item" className="flex flex-col gap-8">
           <Section title="About">
-            <About item={item} />
+            <About item={item} page={page} />
           </Section>
           {item.categories.length > 0 && (
             <Section title="Categories">
@@ -181,7 +196,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** The item's facts as label and value rows. */
-function About({ item }: { item: ItemPageData }) {
+function About({ item, page }: { item: ItemPageData; page: string }) {
   const type = installWays[item.kind.installWay];
   const installed = installedText(item);
   const general = item.product.id === '*';
@@ -189,11 +204,26 @@ function About({ item }: { item: ItemPageData }) {
   return (
     <dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
       <Row label="Type">
-        {type.label}
+        <span className="flex items-center gap-1.5">
+          <ItemTypeIcon installWay={item.kind.installWay} className="size-4 shrink-0" />
+          {type.label}
+        </span>
         <span className="block text-muted-foreground">{type.description}</span>
       </Row>
       <Row label="Kind">{item.kind.label}</Row>
-      <Row label="Version">{item.version}</Row>
+      <Row label="Version">
+        {item.version}
+        {item.version === item.latest ? (
+          <span className="text-muted-foreground"> · latest</span>
+        ) : (
+          <>
+            <span className="text-muted-foreground"> · </span>
+            <Link href={page} className="underline underline-offset-4">
+              {item.latest} is the latest
+            </Link>
+          </>
+        )}
+      </Row>
       <Row label="Works with">
         {general ? 'Every BitaKit app' : item.product.name}
         {range && (
@@ -203,13 +233,7 @@ function About({ item }: { item: ItemPageData }) {
           </span>
         )}
       </Row>
-      <Row label="Publisher">
-        {item.publisher}
-        <span className="text-muted-foreground">
-          {' · '}
-          {item.trust === 'official' ? 'Official' : 'Community'}
-        </span>
-      </Row>
+      <Row label="Publisher">{item.publisher}</Row>
       {installed && <Row label={installed.label}>{installed.text}</Row>}
       {item.artifact.type === 'file' && (
         <Row label="SHA-256">
@@ -248,11 +272,7 @@ function installedText(item: ItemPageData) {
 function Requirements({ item }: { item: ItemPageData }) {
   const state = shownInstall(item);
   const needs: Line[] = [
-    ...item.needs.plugins.map((plugin) => ({
-      icon: Plug,
-      text: plugin.id,
-      note: plugin.range && plugin.range !== '*' ? rangeText(plugin.range) : undefined,
-    })),
+    ...item.needs.plugins.map(pluginLine),
     ...item.needs.setup.map((step) => ({ icon: ListCheck, text: step })),
     ...(state?.state === 'needs'
       ? state.reasons.map((reason) => ({ icon: ListCheck, text: reason }))
@@ -279,17 +299,46 @@ type Line = {
   icon: ComponentType<{ 'aria-hidden'?: boolean | 'true'; className?: string }>;
   text: string;
   note?: string;
+  summary?: string;
+  href?: string;
 };
+
+/** A required plugin as a line: its product's name for it, linked to its docs, else its id. */
+function pluginLine(plugin: RequiredPlugin): Line {
+  return {
+    icon: Plug,
+    text: plugin.name ?? plugin.id,
+    ...(plugin.range && plugin.range !== '*' ? { note: rangeText(plugin.range) } : {}),
+    ...(plugin.summary ? { summary: plugin.summary } : {}),
+    ...(plugin.docs ? { href: plugin.docs } : {}),
+  };
+}
 
 function Lines({ lines }: { lines: Line[] }) {
   return (
     <ul className="flex flex-col gap-3 text-sm">
-      {lines.map(({ icon: Icon, text, note }) => (
+      {lines.map(({ icon: Icon, text, note, summary, href }) => (
         <li key={text} className="flex items-start gap-2">
           <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-          <span className="min-w-0">
-            {text}
-            {note && <span className="text-muted-foreground"> {note}</span>}
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span>
+              {href ? (
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 underline underline-offset-4"
+                >
+                  {text}
+                  <ArrowUpRight aria-hidden="true" className="size-3.5" />
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              ) : (
+                text
+              )}
+              {note && <span className="text-muted-foreground"> {note}</span>}
+            </span>
+            {summary && <span className="text-muted-foreground">{summary}</span>}
           </span>
         </li>
       ))}

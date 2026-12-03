@@ -28,7 +28,7 @@ export {
 } from './ids.js';
 export { bitakitKinds, kindSchema, kindStatus, type Kind, type KindStatus } from './kind.js';
 export { installWayIds, installWays, type InstallWay } from './install-ways.js';
-export { productSchema, type Product } from './product.js';
+export { productPluginSchema, productSchema, type Product, type ProductPlugin } from './product.js';
 export { artifactSchema, listingSchema, type Artifact, type Listing } from './listing.js';
 export {
   categorySchema,
@@ -62,6 +62,7 @@ export {
   type Facet,
   type ItemCard,
   type ItemDetail,
+  type RequiredPlugin,
   type ItemFilters,
   type ItemsView,
   type ProductCard,

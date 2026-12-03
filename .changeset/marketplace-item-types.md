@@ -13,3 +13,8 @@ takes it as `packages=false`.
 The item page is calmer: its facts sit beside the README in plain sections (About, Categories,
 Requirements, Versions) instead of cards, product ranges read as versions (`0.1.0 – 0.x`), and the
 new `listHref` prop links its categories to the filtered list.
+
+Products may name their own plugins in the profile (`plugins`: `id`, `name`, optional `summary`
+and https `docs`), so an item's requirements show names, summaries and documentation links
+(`RequiredPlugin`); listings take an optional https `docs` link, shown as a Documentation button.
+The item page shows the publisher's trust beside the title (`TrustBadge`, Official or Community).

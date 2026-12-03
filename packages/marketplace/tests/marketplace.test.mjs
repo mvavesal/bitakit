@@ -283,3 +283,89 @@ test('rangeText reads common product ranges as versions and keeps the rest as wr
   assert.equal(rangeText('1.x || 2.x'), '1.x || 2.x');
   assert.equal(rangeText('not a range'), 'not a range');
 });
+
+test('a product names its plugins, so item pages show their names and docs links', () => {
+  const named = {
+    ...knightcms,
+    plugins: [
+      {
+        id: 'email-templates',
+        name: 'Email templates',
+        summary: 'Emails in every language.',
+        docs: 'https://docs.example.com/email-templates',
+      },
+      { id: 'visual-workflows', name: 'Visual workflows' },
+    ],
+  };
+  const needing = {
+    ...template,
+    docs: 'https://docs.example.com/shop-returns',
+    needs: {
+      plugins: [
+        { id: 'email-templates', range: '^0.3.0' },
+        { id: 'visual-workflows' },
+        { id: 'media' },
+      ],
+      setup: ['A mail sender'],
+    },
+  };
+  const { catalog: resolved, issues } = checkCatalog({
+    ...catalog(),
+    products: [entry('products/knightcms/product.json', named)],
+    items: [
+      {
+        id: 'knightcms/shop-returns',
+        record: entry('items/knightcms/shop-returns/item.json', { categories: ['email'] }),
+        listings: [entry('1.0.0', needing)],
+      },
+    ],
+  });
+  assert.deepEqual(issues, []);
+  const detail = itemDetail(resolved, 'knightcms/shop-returns');
+  assert.equal(detail.docs, 'https://docs.example.com/shop-returns');
+  assert.deepEqual(detail.needs, {
+    plugins: [
+      {
+        id: 'email-templates',
+        range: '^0.3.0',
+        name: 'Email templates',
+        summary: 'Emails in every language.',
+        docs: 'https://docs.example.com/email-templates',
+      },
+      { id: 'visual-workflows', name: 'Visual workflows' },
+      { id: 'media' },
+    ],
+    setup: ['A mail sender'],
+  });
+  // A product without plugins keeps working; its requirements show by id.
+  assert.deepEqual(itemDetail(checkCatalog(catalog()).catalog, 'knightcms/shop-returns').needs, {
+    plugins: [],
+    setup: [],
+  });
+});
+
+test('docs links are https only, and a product declares each plugin once', () => {
+  const plugin = (docs) => ({
+    ...knightcms,
+    plugins: [{ id: 'blueprints', name: 'Blueprints', docs }],
+  });
+  assert.equal(
+    productSchema.safeParse(plugin('https://docs.example.com/blueprints')).success,
+    true,
+  );
+  for (const docs of ['http://docs.example.com', 'javascript:alert(1)', 'data:text/html,x'])
+    assert.equal(productSchema.safeParse(plugin(docs)).success, false, docs);
+  assert.equal(
+    listingSchema.safeParse({ ...template, docs: 'javascript:alert(1)' }).success,
+    false,
+  );
+  const twice = productSchema.safeParse({
+    ...knightcms,
+    plugins: [
+      { id: 'blueprints', name: 'Blueprints' },
+      { id: 'blueprints', name: 'Blueprints again' },
+    ],
+  });
+  assert.equal(twice.success, false);
+  assert.match(twice.error.issues[0].message, /declared twice/);
+});

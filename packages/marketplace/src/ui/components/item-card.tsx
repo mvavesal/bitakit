@@ -12,6 +12,7 @@ import {
 import type { ItemCard as ItemCardData } from '../../catalog-views.js';
 import { InstallBadge, shownInstall } from './install-badge.js';
 import { ItemTypeBadge } from './item-type.js';
+import { TrustBadge } from './trust-badge.js';
 import { ItemCover, ItemIcon } from './media.js';
 
 /**
@@ -60,7 +61,7 @@ export function ItemCard({
             ' · ',
           )}
         </span>
-        {item.trust === 'official' && <Badge variant="outline">Official</Badge>}
+        {item.trust === 'official' && <TrustBadge trust="official" />}
         <InstallBadge state={shownInstall(item)} />
       </CardFooter>
     </Card>

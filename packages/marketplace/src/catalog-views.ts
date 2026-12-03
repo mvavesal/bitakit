@@ -6,6 +6,7 @@ import type { Trust } from './curation.js';
 import type { InstallState } from './installer.js';
 import { installWays, type InstallWay } from './install-ways.js';
 import type { Listing } from './listing.js';
+import type { ProductPlugin } from './product.js';
 
 /** Which items a list shows: those for the product, those for every BitaKit app, or both. */
 export type Scope = 'all' | 'product' | 'general';
@@ -72,11 +73,24 @@ export type ProductCard = {
   items: number;
   kinds: { id: string; label: string }[];
 };
+/**
+ * A plugin an item needs, named and linked by its product's profile when the product lists it
+ * (`name`, `summary`, `docs`); otherwise only its id and range.
+ */
+export type RequiredPlugin = {
+  id: string;
+  range?: string;
+  name?: string;
+  summary?: string;
+  docs?: string;
+};
 export type ItemDetail = ItemCard & {
   versions: string[];
   latest: string;
-  needs: Listing['needs'];
+  needs: { plugins: RequiredPlugin[]; setup: string[] };
   extends: string[];
+  /** The listing's documentation link. */
+  docs?: string;
   artifact: Listing['artifact'];
   files: { readme?: string; icon?: string; cover?: string; images: string[] };
 };
@@ -250,12 +264,17 @@ export function itemDetail(catalog: Catalog, id: string, version?: string): Item
     ? item.listings.find((entry) => entry.version === version)
     : item.listings[0];
   if (!listing) return undefined;
+  const product = catalog.products.find((entry) => entry.id === listing.product.id);
   return {
     ...card(catalog, item, listing),
     versions: item.listings.map((entry) => entry.version),
     latest: item.listings[0]!.version,
-    needs: listing.needs,
+    needs: {
+      plugins: listing.needs.plugins.map((plugin) => named(plugin, product?.plugins)),
+      setup: listing.needs.setup,
+    },
     extends: listing.extends,
+    ...(listing.docs ? { docs: listing.docs } : {}),
     artifact: listing.artifact,
     files: {
       ...(listing.readme ? { readme: listing.readme } : {}),
@@ -263,6 +282,21 @@ export function itemDetail(catalog: Catalog, id: string, version?: string): Item
       ...(listing.cover ? { cover: listing.cover } : {}),
       images: listing.images,
     },
+  };
+}
+
+/** A required plugin with the name, summary and docs link its product gives it, if any. */
+function named(
+  plugin: Listing['needs']['plugins'][number],
+  known: readonly ProductPlugin[] | undefined,
+): RequiredPlugin {
+  const entry = known?.find((candidate) => candidate.id === plugin.id);
+  if (!entry) return plugin;
+  return {
+    ...plugin,
+    name: entry.name,
+    ...(entry.summary ? { summary: entry.summary } : {}),
+    ...(entry.docs ? { docs: entry.docs } : {}),
   };
 }
 
