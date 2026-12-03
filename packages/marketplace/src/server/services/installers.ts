@@ -19,7 +19,7 @@ export default defineService(() => {
     state: 'unavailable',
     reason:
       card.kind.installWay === 'build'
-        ? 'This is code: add it to the app and build it.'
+        ? "A package: add it to the app's code and build the app."
         : `This app cannot install ${card.kind.label.toLowerCase()} items.`,
   });
   const installedOf = async (kind: string, context: InstallerContext) => {

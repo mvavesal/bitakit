@@ -569,7 +569,10 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   profiles, kinds, the super admin's curation, `checkCatalog`, headless and file-agnostic), the
   read-only `/v1` API (`apiPaths`, `createCatalogClient`), the shared UI (`./ui`) and the in-app
   plugin `marketplace` (pages under `/marketplace`, `marketplace.open` placed by the host,
-  `marketplace.browse`, the `catalog.url` config). The app's product is `application.bundle`.
+  `marketplace.browse`, the `catalog.url` and `catalog.packages` config). The app's product is
+  `application.bundle`. A kind's `installWay` is the item type people see (`installWays`: `build`
+  a Package that needs installation, `in-app` a Download that installs at run time); it stays a
+  property of the kind, never a field of its own.
   Installs run through the operations once `server.publish` lists them (browse-only otherwise)
   and through `marketplace.installers` contributions of the plugin that owns a kind
   (`defineMarketplaceInstaller`). The marketplace app (its catalog, publishing and administration)

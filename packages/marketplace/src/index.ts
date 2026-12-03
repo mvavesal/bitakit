@@ -27,6 +27,7 @@ export {
   version,
 } from './ids.js';
 export { bitakitKinds, kindSchema, kindStatus, type Kind, type KindStatus } from './kind.js';
+export { installWayIds, installWays, type InstallWay } from './install-ways.js';
 export { productSchema, type Product } from './product.js';
 export { artifactSchema, listingSchema, type Artifact, type Listing } from './listing.js';
 export {

@@ -1,5 +1,6 @@
 'use client';
 import { Badge } from '@bitakit/ui/components';
+import type { ItemCard } from '../../catalog-views.js';
 import type { InstallState } from '../../installer.js';
 
 const labels: Record<InstallState['state'], string | undefined> = {
@@ -9,6 +10,16 @@ const labels: Record<InstallState['state'], string | undefined> = {
   needs: 'Needs setup',
   unavailable: 'Not available here',
 };
+
+/**
+ * The install state worth showing for an item. An app never installs a package while it runs, and
+ * the item's type already says it needs a build, so a package's `unavailable` shows nothing.
+ */
+export function shownInstall(item: Pick<ItemCard, 'kind' | 'install'>): InstallState | undefined {
+  return item.kind.installWay === 'build' && item.install?.state === 'unavailable'
+    ? undefined
+    : item.install;
+}
 
 /** The app's install state of an item, when there is something to say. */
 export function InstallBadge({ state }: { state?: InstallState }) {

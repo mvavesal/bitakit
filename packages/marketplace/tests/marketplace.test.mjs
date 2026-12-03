@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   checkCatalog,
   findItems,
+  installWays,
   itemDetail,
   jsonSchemas,
   kindSchema,
@@ -214,10 +215,71 @@ test('publishers are community unless the marketplace marks them official', () =
     assert.equal(messages(catalog({ publisherTrust: entry('publisher trust', value) })).length, 1);
 });
 
+test('every item has a type: Package (build) or Download (in-app), with a facet and a filter', () => {
+  const resolved = checkCatalog(catalog()).catalog;
+  const types = (filters) =>
+    findItems(resolved, filters).items.map((card) => [card.id, card.kind.installWay]);
+  assert.deepEqual(installWays.build.label, 'Package');
+  assert.deepEqual(installWays['in-app'].label, 'Download');
+  const view = findItems(resolved, { product: 'knightcms' });
+  assert.deepEqual(view.facets.installWays, [
+    { id: 'in-app', label: 'Download', count: 1 },
+    { id: 'build', label: 'Package', count: 1 },
+  ]);
+  assert.deepEqual(types({ product: 'knightcms', installWay: ['build'] }), [
+    ['bitakit/quick-search', 'build'],
+  ]);
+  assert.deepEqual(types({ product: 'knightcms', installWay: ['in-app', 'build'] }).length, 2);
+  // The type facet counts like the kind facet: before its own filter.
+  assert.equal(
+    findItems(resolved, { product: 'knightcms', installWay: ['in-app'] }).facets.installWays.length,
+    2,
+  );
+  // The type's name is a search word.
+  assert.deepEqual(types({ q: 'package' }), [['bitakit/quick-search', 'build']]);
+});
+
+test('an app that cannot build leaves packages out of the list and every count', () => {
+  const resolved = checkCatalog(catalog()).catalog;
+  const view = findItems(resolved, { product: 'knightcms', packages: false });
+  assert.deepEqual(
+    view.items.map((card) => card.id),
+    ['knightcms/shop-returns'],
+  );
+  assert.deepEqual(view.facets.installWays, [{ id: 'in-app', label: 'Download', count: 1 }]);
+  assert.deepEqual(
+    view.facets.scope.map((facet) => [facet.id, facet.count]),
+    [
+      ['product', 1],
+      ['general', 0],
+    ],
+  );
+  assert.deepEqual(
+    view.facets.kinds.map((facet) => facet.id),
+    ['knightcms.template'],
+  );
+  // A person's filter cannot bring them back.
+  assert.deepEqual(findItems(resolved, { packages: false, installWay: ['build'] }).items, []);
+});
+
 test('JSON Schemas are exported for tools outside TypeScript', () => {
   const schemas = jsonSchemas();
   assert.equal(schemas.listing.properties.format.const, 'bitakit.listing@1');
   assert.ok(schemas.listing.required.includes('artifact'));
   assert.equal(schemas.product.additionalProperties, false);
   assert.deepEqual(schemas.publisherTrust.additionalProperties.enum, ['official', 'community']);
+});
+
+test('rangeText reads common product ranges as versions and keeps the rest as written', async () => {
+  const { rangeText } = await import('../dist/range-text.js');
+  assert.equal(rangeText('>=0.1.0 <1.0.0'), '0.1.0 – 0.x');
+  assert.equal(rangeText('^1.2.0'), '1.2.0 – 1.x');
+  assert.equal(rangeText('^0.3.0'), '0.3.0 – 0.3.x');
+  assert.equal(rangeText('~1.2.3'), '1.2.3 – 1.2.x');
+  assert.equal(rangeText('>=1.0.0'), '1.0.0 and later');
+  assert.equal(rangeText('*'), 'any version');
+  assert.equal(rangeText('1.0.0'), '1.0.0');
+  assert.equal(rangeText('>=1.0.0 <1.5.3'), '>=1.0.0 <1.5.3');
+  assert.equal(rangeText('1.x || 2.x'), '1.x || 2.x');
+  assert.equal(rangeText('not a range'), 'not a range');
 });

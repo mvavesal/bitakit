@@ -27,6 +27,10 @@ that shows the catalog in an app and installs items through installers of other 
 - **Kind** (`kindSchema`): `installWay` `in-app` (data the product installs itself, also on a
   shared cloud) or `build` (code), the file `formats` it owns and the `contains` ids a listing may
   count. BitaKit's own kinds are `bitakitKinds` (`bitakit.plugin`, build, npm packages).
+- **Item type**: what people see for a kind's install way (`installWays`, ids `installWayIds`):
+  `build` is a **Package** (needs installation: code added to the app and built), `in-app` a
+  **Download** (installs while the app runs). It is not a field of its own; never store or set it
+  apart from the kind.
 - **Curation**: `kindDecisionsSchema` (`approved` / `rejected`; no entry = proposed),
   `categorySchema` (`archived` keeps old references resolvable), `suggestionsSchema`
   (`contains id → category id`), `suggestCategories(contains, map)`, `publisherTrustSchema`
@@ -53,8 +57,10 @@ Listings with problems are left out of the resolved catalog; versions are sorted
 ## The `/v1` API
 
 The marketplace (`defaultMarketplaceUrl`, `https://marketplace.bitakit.app`) serves GET-only JSON
-open to every origin: `/v1/products`, `/v1/items` (filters `product`, `scope`, `kind`,
-`category`, `contains`, `q`; lists comma-separated) and `/v1/items/<publisher>/<slug>`
+open to every origin: `/v1/products`, `/v1/items` (filters `scope`, `installWay`, `kind`,
+`category`, `contains`, `q`, lists comma-separated; from the calling app `product` and
+`packages=false`, which leaves packages out of the list and every count) and
+`/v1/items/<publisher>/<slug>`
 (`?version=`). `apiPaths` builds these paths and `/files/<id>/<version>/<file>` for the files a
 listing names. `createCatalogClient({ url, fetch? })` reads them without cookies; a failed answer
 is a `CatalogRequestError` with `status` and `code` (`NOT_FOUND`, `BAD_REQUEST`, `UNAVAILABLE`,
@@ -63,13 +69,17 @@ is a `CatalogRequestError` with `status` and `code` (`NOT_FOUND`, `BAD_REQUEST`,
 ## Shared UI
 
 `@bitakit/marketplace/ui` exports `ItemBrowser` (a filterable list: facets beside the cards,
-search, count and clear above them), `SearchField`, `useActiveFilters`, `ItemGrid`, `ItemCard`, `ItemDetail`, `ProductCard`, `Filters`,
+search, count and clear above them), `SearchField`, `useActiveFilters`, `ItemGrid`, `ItemCard`, `ItemDetail`, `ItemTypeBadge`, `ProductCard`, `Filters`,
 `InstallBadge`, `Gallery`, `ItemIcon`, `ItemCover`, `Monogram`, `MarkdownText` and `fileUrl`. They
 use `@bitakit/ui/components` and the app's theme; never restyle them locally. Props are plain data
 except `ItemDetail`'s `install` control: `basePath` prefixes item links, `filesBase` is where files
 load from (`''` on the marketplace itself, its address in an app). `@bitakit/marketplace/filters`
-holds the nuqs parsers of the filter URLs. A README shows only pictures its listing names
-(`cover`, `images`); other images render as their alt text.
+holds the nuqs parsers of the filter URLs. Cards show the item's type as a badge
+(`ItemTypeBadge`), the item page names it in its About section, and `Filters` has a Type facet
+(`facets.installWays`; a marketplace without it sends none). `ItemDetail` shows the facts in plain
+sections beside the README (About, Categories, Requirements, Versions); `listHref` makes its
+categories links into that list, filtered. A package shows its npm command, never a "not available" state. A README shows only
+pictures its listing names (`cover`, `images`); other images render as their alt text.
 
 ## In-app plugin
 
@@ -81,12 +91,15 @@ Installing the package adds the plugin `marketplace` to an app:
 - the Action `marketplace.install`, visible only when the operations are served;
 - the client service `marketplace.browse` (`state`, `served`, `url`, `list`, `item`, `install`,
   `download`);
-- the config `catalog.url`: the marketplace's address;
+- the config `catalog.url`: the marketplace's address, and `catalog.packages` (default `true`):
+  `false` leaves packages out of the lists, for an app whose people cannot build it, such as a
+  shared cloud (their pages still open by address);
 - server services `marketplace.catalog` and `marketplace.installers`, and the operations
   `marketplace.items`, `marketplace.item` and `marketplace.install` (`access: 'organization'`).
 
-The app's product is `application.bundle` (`bitakit.bundle` in `package.json`), never the
-caller's input; lists show that product's items and items for every BitaKit app. It needs
+The app's product is `application.bundle` (`bitakit.bundle` in `package.json`) and whether
+packages show is `catalog.packages`, never the caller's input; lists show that product's items and
+items for every BitaKit app. It needs
 `@bitakit/core` 0.3.6 (`application` in services and operations) and `@bitakit/discovery` 0.3.4,
 which writes the bundle into the generated server file; with an older discovery the bundle is
 missing and lists span every product.
@@ -135,7 +148,8 @@ export default defineMarketplaceInstaller({
 - `install({ listing, file }, context)` gets the listing and the checked artifact bytes from the
   marketplace, never from the caller. Check the person's permission here (`ctx.can(...)`); throw
   an `OperationError` to refuse. Return `{ href?, message? }`.
-- Items of a kind without an installer, and `build` kinds (code), are `unavailable`.
+- Items of a kind without an installer, and `build` kinds (packages), are `unavailable`; the
+  shared UI shows a package's type and npm command instead of that state.
 
 ## Rules
 

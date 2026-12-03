@@ -1,6 +1,7 @@
 import { defineService } from '@bitakit/core';
 import { apiPaths, createCatalogClient, defaultMarketplaceUrl } from '../api.js';
 import type { ItemsView } from '../catalog-views.js';
+import type { InstallWay } from '../install-ways.js';
 import type { ItemPageData } from '../ui/components/item-detail.js';
 
 type Status = 'idle' | 'loading' | 'ready' | 'error';
@@ -10,6 +11,7 @@ type State = {
 };
 export type ListQuery = {
   scope?: 'all' | 'product' | 'general';
+  installWay?: InstallWay[];
   kind?: string[];
   category?: string[];
   contains?: string[];
@@ -26,7 +28,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
  * (`server.publish: ['marketplace.*']`); they add this organization's install state and the
  * installs. Without them the page is browse-only: it reads the marketplace's public API straight
  * from the browser, for this app's product (`application.bundle`), and offers downloads instead of
- * installs.
+ * installs. Both leave packages out when the config `catalog.packages` is false.
  */
 export default defineService(({ store, remote, config, application }) => {
   const state = store<State>({
@@ -38,13 +40,15 @@ export default defineService(({ store, remote, config, application }) => {
   const served = Object.hasOwn(remote, 'marketplace');
   /** The marketplace's address; its files (pictures, downloads) load from there. */
   const url = config.plugin.get('catalog.url', defaultMarketplaceUrl);
+  /** `false` on an app whose people cannot build it: its lists leave packages out. */
+  const packages = config.plugin.get<boolean>('catalog.packages', true) !== false;
   const catalog = served ? undefined : createCatalogClient({ url });
   let listRun = 0;
   let itemRun = 0;
 
   const readList = (query: ListQuery) =>
     catalog
-      ? catalog.items({ ...query, product: application.bundle })
+      ? catalog.items({ ...query, product: application.bundle, packages })
       : remote.marketplace.items(query);
   const readItem = async (id: string, version?: string): Promise<ItemPageData> => {
     if (!catalog) return remote.marketplace.item({ id, version });

@@ -40,6 +40,7 @@ export default function MarketplaceItemPage({
       item={data}
       back={{ href: '/marketplace', label: 'Marketplace' }}
       basePath="/marketplace"
+      listHref="/marketplace"
       filesBase={browse?.url}
       {...(browse?.served
         ? { install: <Install item={data} /> }

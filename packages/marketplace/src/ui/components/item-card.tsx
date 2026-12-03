@@ -10,13 +10,14 @@ import {
   CardTitle,
 } from '@bitakit/ui/components';
 import type { ItemCard as ItemCardData } from '../../catalog-views.js';
-import { InstallBadge } from './install-badge.js';
+import { InstallBadge, shownInstall } from './install-badge.js';
+import { ItemTypeBadge } from './item-type.js';
 import { ItemCover, ItemIcon } from './media.js';
 
 /**
- * One item in a list: its picture, icon, name, kind and what it is for, and an Official badge when
- * the marketplace vouches for its publisher (community items stay unmarked). The whole card is the
- * link. `filesBase` is where its pictures live (see `fileUrl`).
+ * One item in a list: its picture, icon, name, type (Package or Download), kind and what it is
+ * for, and an Official badge when the marketplace vouches for its publisher (community items stay
+ * unmarked). The whole card is the link. `filesBase` is where its pictures live (see `fileUrl`).
  */
 export function ItemCard({
   item,
@@ -49,16 +50,18 @@ export function ItemCard({
           </Link>
         </CardTitle>
         <CardAction>
-          <Badge variant="secondary">{item.kind.label}</Badge>
+          <ItemTypeBadge installWay={item.kind.installWay} />
         </CardAction>
         <CardDescription className="line-clamp-2">{item.summary}</CardDescription>
       </CardHeader>
       <CardFooter className="mt-auto flex items-center gap-2 text-xs text-muted-foreground">
         <span className="min-w-0 flex-1 truncate">
-          {[product, ...item.categories.map((category) => category.label)].join(' · ')}
+          {[item.kind.label, product, ...item.categories.map((category) => category.label)].join(
+            ' · ',
+          )}
         </span>
         {item.trust === 'official' && <Badge variant="outline">Official</Badge>}
-        <InstallBadge state={item.install} />
+        <InstallBadge state={shownInstall(item)} />
       </CardFooter>
     </Card>
   );

@@ -14,7 +14,7 @@ import {
 import { filterParsers, scopes } from '../../filters.js';
 import type { Facet, ItemsView } from '../../catalog-views.js';
 
-type ListKey = 'kind' | 'category' | 'contains';
+type ListKey = 'installWay' | 'kind' | 'category' | 'contains';
 
 /**
  * A list's facet filters, for a side column. They live only in the URL, so links and the back
@@ -30,10 +30,10 @@ export function Filters({
   shallow?: boolean;
 }) {
   const [filters, setFilters] = useQueryStates(filterParsers, { shallow });
-  const toggle = (key: ListKey, id: string, on: boolean) =>
-    setFilters({
-      [key]: on ? [...filters[key], id] : filters[key].filter((value) => value !== id),
-    });
+  const toggle = (key: ListKey, id: string, on: boolean) => {
+    const values: readonly string[] = filters[key];
+    setFilters({ [key]: on ? [...values, id] : values.filter((value) => value !== id) });
+  };
   const scopeLabels: Record<(typeof scopes)[number], string> = {
     all: 'Everything',
     product: facets.scope[0]?.label ?? 'For this product',
@@ -63,6 +63,13 @@ export function Filters({
           ))}
         </RadioGroup>
       </FieldSet>
+      <Choices
+        legend="Type"
+        name="installWay"
+        facets={facets.installWays ?? []}
+        selected={filters.installWay}
+        onToggle={toggle}
+      />
       <Choices
         legend="Kind"
         name="kind"
@@ -120,9 +127,20 @@ export function useActiveFilters(shallow = false) {
   const active =
     filters.q !== '' ||
     filters.scope !== 'all' ||
-    filters.kind.length + filters.category.length + filters.contains.length > 0;
+    filters.installWay.length +
+      filters.kind.length +
+      filters.category.length +
+      filters.contains.length >
+      0;
   const clear = () =>
-    setFilters({ q: null, scope: null, kind: null, category: null, contains: null });
+    setFilters({
+      q: null,
+      scope: null,
+      installWay: null,
+      kind: null,
+      category: null,
+      contains: null,
+    });
   return { active, clear };
 }
 
@@ -136,7 +154,7 @@ function Choices({
   legend: string;
   name: ListKey;
   facets: Facet[];
-  selected: string[];
+  selected: readonly string[];
   onToggle: (key: ListKey, id: string, on: boolean) => void;
 }) {
   // A selected value stays visible even when the other filters leave it no items.

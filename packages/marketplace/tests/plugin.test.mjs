@@ -68,6 +68,14 @@ test('the /v1 paths carry only the filters that are set, lists comma-separated',
     '/v1/items?product=knightcms&category=email%2Ccommerce&q=shop',
   );
   assert.equal(
+    apiPaths.items({ product: 'knightcms', packages: true, installWay: ['in-app'] }),
+    '/v1/items?product=knightcms&installWay=in-app',
+  );
+  assert.equal(
+    apiPaths.items({ product: 'knightcms', packages: false, installWay: ['in-app', 'build'] }),
+    '/v1/items?product=knightcms&packages=false&installWay=in-app%2Cbuild',
+  );
+  assert.equal(
     apiPaths.item('knightcms/shop-returns', '1.0.0'),
     '/v1/items/knightcms/shop-returns?version=1.0.0',
   );
@@ -190,7 +198,7 @@ test('the install state follows the installer of the kind, its installed list an
       { state: 'update', installed: '1.0.0' },
       { state: 'installable' },
       { state: 'unavailable', reason: 'This app cannot install template items.' },
-      { state: 'unavailable', reason: 'This is code: add it to the app and build it.' },
+      { state: 'unavailable', reason: "A package: add it to the app's code and build the app." },
     ],
   );
   // The installer's own check runs only for an item that is not installed yet.
@@ -251,6 +259,27 @@ test('without published operations the page reads the public API for its own pro
   await assert.rejects(
     browse.install({ id: 'knightcms/shop-returns', version: '1.2.0' }),
     /installs nothing/,
+  );
+});
+
+test('an app whose people cannot build it asks the marketplace without packages', async (t) => {
+  const answer = { items: [], facets: { scope: [], kinds: [], categories: [], contains: [] } };
+  const { fetch, calls } = stubFetch({
+    '/v1/items?product=knightcms&packages=false&installWay=in-app': json(answer),
+  });
+  t.mock.method(globalThis, 'fetch', fetch);
+  const runtime = createRuntime({
+    plugins: [marketplacePlugin()],
+    bundle: 'knightcms',
+    configOverrides: { marketplace: { catalog: { url: 'https://m.example', packages: false } } },
+  });
+  await runtime.start();
+  t.after(() => runtime.stop());
+  await runtime.services.marketplace.browse.list({ installWay: ['in-app'] });
+  assert.equal(runtime.services.marketplace.browse.state.get().list.status, 'ready');
+  assert.deepEqual(
+    calls.map((call) => call.url),
+    ['https://m.example/v1/items?product=knightcms&packages=false&installWay=in-app'],
   );
 });
 

@@ -7,13 +7,18 @@ import {
   parseAsStringLiteral,
   type inferParserType,
 } from 'nuqs/server';
+import { installWayIds } from './install-ways.js';
 
 export const scopes = ['all', 'product', 'general'] as const;
 
-/** Search, scope (this product, every BitaKit app, or both) and the kind, category and contents facets. */
+/**
+ * Search, scope (this product, every BitaKit app, or both) and the type (`installWay`), kind,
+ * category and contents facets.
+ */
 export const filterParsers = {
   q: parseAsString.withDefault(''),
   scope: parseAsStringLiteral(scopes).withDefault('all'),
+  installWay: parseAsArrayOf(parseAsStringLiteral(installWayIds)).withDefault([]),
   kind: parseAsArrayOf(parseAsString).withDefault([]),
   category: parseAsArrayOf(parseAsString).withDefault([]),
   contains: parseAsArrayOf(parseAsString).withDefault([]),

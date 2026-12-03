@@ -4,6 +4,7 @@
 import type { Catalog, CatalogItem, CatalogKind } from './catalog.js';
 import type { Trust } from './curation.js';
 import type { InstallState } from './installer.js';
+import { installWays, type InstallWay } from './install-ways.js';
 import type { Listing } from './listing.js';
 
 /** Which items a list shows: those for the product, those for every BitaKit app, or both. */
@@ -11,7 +12,14 @@ export type Scope = 'all' | 'product' | 'general';
 export type ItemFilters = {
   /** A product id; without it the list spans every product. */
   product?: string;
+  /**
+   * `false` leaves packages (`build` kinds) out of the list and all its counts: for an app whose
+   * people cannot build it, such as a shared cloud. Set by the app, never by a person's filter.
+   */
+  packages?: boolean;
   scope?: Scope;
+  /** The item types (`installWays`) a person picked. */
+  installWay?: readonly InstallWay[];
   kind?: readonly string[];
   category?: readonly string[];
   contains?: readonly string[];
@@ -42,8 +50,18 @@ export type ItemCard = {
 };
 export type ItemsView = {
   items: ItemCard[];
-  /** Counts within the product and search, before the kind, category and contents filters. */
-  facets: { scope: Facet[]; kinds: Facet[]; categories: Facet[]; contains: Facet[] };
+  /**
+   * Counts within the product and search, before the type, kind, category and contents filters.
+   * `installWays` counts the item types (labels from `installWays`); a marketplace older than the
+   * type filter leaves it out.
+   */
+  facets: {
+    scope: Facet[];
+    installWays?: Facet[];
+    kinds: Facet[];
+    categories: Facet[];
+    contains: Facet[];
+  };
 };
 export type ProductCard = {
   id: string;
@@ -150,13 +168,15 @@ export function findItems(catalog: Catalog, filters: ItemFilters = {}): ItemsVie
     .map(({ item, listing }) => card(catalog, item, listing))
     .filter((card) =>
       filters.product ? productOf(card) === filters.product || productOf(card) === general : true,
-    );
+    )
+    .filter((card) => filters.packages !== false || card.kind.installWay !== 'build');
   const searched = base.filter((card) => {
     if (!words.length) return true;
     const text = lower(
       [
         card.title,
         card.summary,
+        installWays[card.kind.installWay].label,
         card.kind.label,
         ...card.categories.map((category) => category.label),
         ...card.contains.map((entry) => entry.label),
@@ -174,6 +194,7 @@ export function findItems(catalog: Catalog, filters: ItemFilters = {}): ItemsVie
   const any = (selected: readonly string[] | undefined, values: string[]) =>
     !selected?.length || selected.some((value) => values.includes(value));
   const items = inScope
+    .filter((card) => any(filters.installWay, [card.kind.installWay]))
     .filter((card) => any(filters.kind, [card.kind.id]))
     .filter((card) =>
       any(
@@ -208,6 +229,12 @@ export function findItems(catalog: Catalog, filters: ItemFilters = {}): ItemsVie
           count: searched.filter((card) => productOf(card) === general).length,
         },
       ],
+      installWays: count(
+        inScope.map((card) => ({
+          id: card.kind.installWay,
+          label: installWays[card.kind.installWay].label,
+        })),
+      ),
       kinds: count(inScope.map((card) => ({ id: card.kind.id, label: card.kind.label }))),
       categories: count(inScope.flatMap((card) => card.categories)),
       contains: count(inScope.flatMap((card) => card.contains)),
