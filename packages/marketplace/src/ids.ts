@@ -31,6 +31,11 @@ export const itemId = z
   .string()
   .max(214)
   .regex(/^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*$/, 'Use "<publisher>/<slug>".');
+/** A publisher: the part of an item id before the slash, for example `acme`. */
+export const publisherId = z
+  .string()
+  .max(214)
+  .regex(name, 'Use lowercase letters, digits, ".", "_" or "-".');
 /** A category of the super admin's list, for example `email`. */
 export const categoryId = z
   .string()

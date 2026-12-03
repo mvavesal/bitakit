@@ -14,7 +14,8 @@ import { InstallBadge } from './install-badge.js';
 import { ItemCover, ItemIcon } from './media.js';
 
 /**
- * One item in a list: its picture, icon, name, kind and what it is for. The whole card is the
+ * One item in a list: its picture, icon, name, kind and what it is for, and an Official badge when
+ * the marketplace vouches for its publisher (community items stay unmarked). The whole card is the
  * link. `filesBase` is where its pictures live (see `fileUrl`).
  */
 export function ItemCard({
@@ -56,6 +57,7 @@ export function ItemCard({
         <span className="min-w-0 flex-1 truncate">
           {[product, ...item.categories.map((category) => category.label)].join(' · ')}
         </span>
+        {item.trust === 'official' && <Badge variant="outline">Official</Badge>}
         <InstallBadge state={item.install} />
       </CardFooter>
     </Card>

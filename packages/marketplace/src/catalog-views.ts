@@ -2,6 +2,7 @@
 // records: no files, no requests. The marketplace app serves them as its API (`api.ts`), and the
 // shared components render them.
 import type { Catalog, CatalogItem, CatalogKind } from './catalog.js';
+import type { Trust } from './curation.js';
 import type { InstallState } from './installer.js';
 import type { Listing } from './listing.js';
 
@@ -22,7 +23,10 @@ export type ItemCard = {
   version: string;
   title: string;
   summary: string;
+  /** The publisher's id: the item id's prefix. */
   publisher: string;
+  /** The marketplace's trust in the publisher (`catalog.publisherTrust`); community by default. */
+  trust: Trust;
   kind: { id: string; label: string; installWay: CatalogKind['installWay'] };
   product: { id: string; name: string; range: string };
   categories: { id: string; label: string }[];
@@ -72,12 +76,14 @@ function shown(catalog: Catalog): { item: CatalogItem; listing: Listing }[] {
 function card(catalog: Catalog, item: CatalogItem, listing: Listing): ItemCard {
   const kind = catalog.kinds.find((entry) => entry.id === listing.kind)!;
   const product = catalog.products.find((entry) => entry.id === listing.product.id);
+  const publisher = item.id.split('/')[0]!;
   return {
     id: item.id,
     version: listing.version,
     title: listing.title,
     summary: listing.summary,
-    publisher: item.id.split('/')[0]!,
+    publisher,
+    trust: catalog.publisherTrust[publisher] ?? 'community',
     kind: { id: kind.id, label: kind.label, installWay: kind.installWay },
     product: {
       id: listing.product.id,

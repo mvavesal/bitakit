@@ -161,7 +161,9 @@ export function ItemDetail({
             </div>
           </Fact>
           <Fact label="Publisher">
-            <p>{item.publisher}</p>
+            <p>
+              {item.publisher} · {item.trust === 'official' ? 'Official' : 'Community'}
+            </p>
           </Fact>
           {item.artifact.type === 'file' && (
             <Fact label="SHA-256">

@@ -20,19 +20,21 @@ const { catalog, issues } = checkCatalog({
   kindDecisions,
   categories,
   suggestions,
+  publisherTrust,
   items,
 });
 ```
 
-| Record                   | Owner                         | Schema                |
-| ------------------------ | ----------------------------- | --------------------- |
-| Listing, one per version | Publisher; never changes      | `listingSchema`       |
-| Product profile          | The product's repository      | `productSchema`       |
-| Kind                     | Declared in a product profile | `kindSchema`          |
-| Kind decisions           | Marketplace super admin       | `kindDecisionsSchema` |
-| Categories               | Marketplace super admin       | `categorySchema`      |
-| Suggestion map           | Marketplace super admin       | `suggestionsSchema`   |
-| Item record              | Marketplace (curation)        | `itemRecordSchema`    |
+| Record                   | Owner                         | Schema                 |
+| ------------------------ | ----------------------------- | ---------------------- |
+| Listing, one per version | Publisher; never changes      | `listingSchema`        |
+| Product profile          | The product's repository      | `productSchema`        |
+| Kind                     | Declared in a product profile | `kindSchema`           |
+| Kind decisions           | Marketplace super admin       | `kindDecisionsSchema`  |
+| Categories               | Marketplace super admin       | `categorySchema`       |
+| Suggestion map           | Marketplace super admin       | `suggestionsSchema`    |
+| Publisher trust          | Marketplace super admin       | `publisherTrustSchema` |
+| Item record              | Marketplace (curation)        | `itemRecordSchema`     |
 
 A listing names its pictures: `icon`, `cover` and `images` (paths next to it). Cards show the cover
 (else the first image, else a placeholder); the item page shows them as a gallery.

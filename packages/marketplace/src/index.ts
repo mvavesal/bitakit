@@ -7,6 +7,7 @@ import {
   categorySchema,
   itemRecordSchema,
   kindDecisionsSchema,
+  publisherTrustSchema,
   suggestionsSchema,
 } from './curation.js';
 import { listingSchema } from './listing.js';
@@ -20,6 +21,7 @@ export {
   kindId,
   productId,
   productRef,
+  publisherId,
   range,
   relativePath,
   version,
@@ -31,12 +33,16 @@ export {
   categorySchema,
   itemRecordSchema,
   kindDecisionsSchema,
+  publisherTrustSchema,
   suggestCategories,
   suggestionsSchema,
+  trustLevel,
   type Category,
   type ItemRecord,
   type KindDecisions,
+  type PublisherTrust,
   type Suggestions,
+  type Trust,
 } from './curation.js';
 export {
   checkCatalog,
@@ -93,5 +99,6 @@ export function jsonSchemas() {
     itemRecord: schema(itemRecordSchema),
     suggestions: schema(suggestionsSchema),
     kindDecisions: schema(kindDecisionsSchema),
+    publisherTrust: schema(publisherTrustSchema),
   };
 }

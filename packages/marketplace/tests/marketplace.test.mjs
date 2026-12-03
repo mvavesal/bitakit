@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   checkCatalog,
+  findItems,
+  itemDetail,
   jsonSchemas,
   kindSchema,
   listingSchema,
@@ -192,9 +194,30 @@ test('suggestions come from the super admin map', () => {
   ]);
 });
 
+test('publishers are community unless the marketplace marks them official', () => {
+  const trust = (input) =>
+    findItems(checkCatalog(input).catalog).items.map((card) => [card.publisher, card.trust]);
+  assert.deepEqual(trust(catalog()), [
+    ['bitakit', 'community'],
+    ['knightcms', 'community'],
+  ]);
+  const official = catalog({ publisherTrust: entry('publisher trust', { knightcms: 'official' }) });
+  assert.deepEqual(trust(official), [
+    ['bitakit', 'community'],
+    ['knightcms', 'official'],
+  ]);
+  assert.equal(
+    itemDetail(checkCatalog(official).catalog, 'knightcms/shop-returns').trust,
+    'official',
+  );
+  for (const value of [{ acme: 'verified' }, { Acme: 'official' }])
+    assert.equal(messages(catalog({ publisherTrust: entry('publisher trust', value) })).length, 1);
+});
+
 test('JSON Schemas are exported for tools outside TypeScript', () => {
   const schemas = jsonSchemas();
   assert.equal(schemas.listing.properties.format.const, 'bitakit.listing@1');
   assert.ok(schemas.listing.required.includes('artifact'));
   assert.equal(schemas.product.additionalProperties, false);
+  assert.deepEqual(schemas.publisherTrust.additionalProperties.enum, ['official', 'community']);
 });

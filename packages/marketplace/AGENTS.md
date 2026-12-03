@@ -29,13 +29,14 @@ that shows the catalog in an app and installs items through installers of other 
   count. BitaKit's own kinds are `bitakitKinds` (`bitakit.plugin`, build, npm packages).
 - **Curation**: `kindDecisionsSchema` (`approved` / `rejected`; no entry = proposed),
   `categorySchema` (`archived` keeps old references resolvable), `suggestionsSchema`
-  (`contains id → category id`), `suggestCategories(contains, map)`.
+  (`contains id → category id`), `suggestCategories(contains, map)`, `publisherTrustSchema`
+  (`publisher id → official / community`; no entry = community).
 
 ## Check a catalog
 
-`checkCatalog({ products, kindDecisions, categories, suggestions, items })` takes records as
-`{ source, value }` (the source names the record in issues, for example its file path) and
-returns `{ catalog, issues }`. It never throws for bad data. It rejects, per record:
+`checkCatalog({ products, kindDecisions, categories, suggestions, publisherTrust, items })` takes
+records as `{ source, value }` (the source names the record in issues, for example its file path)
+and returns `{ catalog, issues }`. It never throws for bad data. It rejects, per record:
 
 - unknown fields and malformed ids, versions, ranges and paths (no `..`, no absolute paths);
 - a product declaring another product's kind, a kind or product declared twice, a format owned
@@ -139,6 +140,9 @@ export default defineMarketplaceInstaller({
   marketplace never parses it.
 - Never set an item's kind by hand; it follows the artifact.
 - Store categories and curation on the marketplace's item record, never in a listing.
+- A publisher's trust belongs to the marketplace (`publisherTrust`, by the item id's prefix);
+  listings never carry it. Cards and answers show it as `trust`: the shared UI marks official
+  items with a badge and names both levels on the item page.
 - Read the catalog through `marketplace.browse` or `createCatalogClient`; do not fetch `/v1` by
   hand or keep a second copy of its state.
 - Add an installer for a new kind in the owning plugin's folder; never change the marketplace

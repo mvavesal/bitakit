@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { categoryId, containsId, kindId } from './ids.js';
+import { categoryId, containsId, kindId, publisherId } from './ids.js';
 import { kindStatus } from './kind.js';
 
 /** One category of the super admin's list, shared by all products. Archived ones stay resolvable. */
@@ -25,6 +25,17 @@ export type Suggestions = z.output<typeof suggestionsSchema>;
 /** The super admin's decisions on the kinds products declared. */
 export const kindDecisionsSchema = z.record(kindId, kindStatus.exclude(['proposed']));
 export type KindDecisions = z.output<typeof kindDecisionsSchema>;
+
+/** How far the marketplace vouches for a publisher: `official`, or `community` (the default). */
+export const trustLevel = z.enum(['official', 'community']);
+export type Trust = z.output<typeof trustLevel>;
+
+/**
+ * The marketplace's trust in publishers, by publisher id (the item id's prefix). A publisher it does
+ * not list is community. The marketplace decides it (D16); listings never carry it.
+ */
+export const publisherTrustSchema = z.record(publisherId, trustLevel);
+export type PublisherTrust = z.output<typeof publisherTrustSchema>;
 
 /** Categories the super admin's map suggests for an item, from what its listing contains. */
 export function suggestCategories(

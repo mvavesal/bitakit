@@ -4,9 +4,11 @@ import {
   categorySchema,
   itemRecordSchema,
   kindDecisionsSchema,
+  publisherTrustSchema,
   suggestionsSchema,
   type Category,
   type ItemRecord,
+  type PublisherTrust,
   type Suggestions,
 } from './curation.js';
 import { bitakitKinds, type Kind, type KindStatus } from './kind.js';
@@ -20,6 +22,8 @@ export type CatalogInput = {
   categories?: CatalogEntry;
   suggestions?: CatalogEntry;
   kindDecisions?: CatalogEntry;
+  /** The marketplace's trust in publishers (`publisherTrustSchema`); without it all are community. */
+  publisherTrust?: CatalogEntry;
   items?: readonly { id: string; record?: CatalogEntry; listings: readonly CatalogEntry[] }[];
 };
 export type CatalogIssue = { source: string; path: readonly PropertyKey[]; message: string };
@@ -30,6 +34,7 @@ export type Catalog = {
   kinds: CatalogKind[];
   categories: Category[];
   suggestions: Suggestions;
+  publisherTrust: PublisherTrust;
   /** Versions newest first. */
   items: CatalogItem[];
 };
@@ -97,6 +102,10 @@ export function checkCatalog(input: CatalogInput): { catalog: Catalog; issues: C
     if (!kinds.some((kind) => kind.id === id))
       report(input.kindDecisions!.source, [id], `No product declares the kind "${id}".`);
 
+  const publisherTrust = input.publisherTrust
+    ? (parse(publisherTrustSchema, input.publisherTrust) ?? {})
+    : {};
+
   const categories: Category[] = [];
   if (input.categories) {
     const list = parse(categorySchema.array(), input.categories) ?? [];
@@ -153,7 +162,7 @@ export function checkCatalog(input: CatalogInput): { catalog: Catalog; issues: C
     items.push({ id: item.id, record, listings });
   }
 
-  return { catalog: { products, kinds, categories, suggestions, items }, issues };
+  return { catalog: { products, kinds, categories, suggestions, publisherTrust, items }, issues };
 }
 
 /** References a listing makes: its item, kind, product, artifact and contents. */
