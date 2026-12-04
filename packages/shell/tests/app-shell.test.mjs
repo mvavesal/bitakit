@@ -299,6 +299,48 @@ test('navigation entries navigate through the router and run button actions', as
   }
 });
 
+// Regression: at 375 px the navbar's end controls (search, account) took the whole row and
+// painted over the menu button and brand. jsdom has no layout, so this pins the structure that
+// prevents it; the browser walk-through measures the geometry.
+test('navbar bar: the end moves to its own line instead of covering the menu button and brand', async () => {
+  const { tree } = setup({ layout: 'navbar' });
+  const shell = h(
+    AppShell,
+    { brand: h('b', null, 'Brand'), account: h('i', null, 'Me') },
+    h('p', null, 'Page'),
+  );
+  const view = await mount(tree('/docs', shell));
+  try {
+    await settle();
+    const bar = view.container.querySelector('[data-shell-layout="navbar"] > header');
+    const row = bar.firstElementChild;
+    const [start, center, end] = row.children;
+    const classes = (element) => element.className.split(/\s+/);
+    // Below lg one wrapping row: the end wraps under the start instead of sharing a grid
+    // column that leaves the start no width.
+    assert.ok(classes(row).includes('flex-wrap'), 'the bar wraps below lg');
+    assert.ok(!classes(row).includes('grid'), 'no two-column grid below lg');
+    assert.ok(classes(row).includes('lg:grid'), 'three columns from lg');
+    // The start keeps the width of its controls (no min-w-0 below lg), the end wraps its own.
+    assert.ok(classes(start).includes('flex-1'));
+    assert.ok(!classes(start).includes('min-w-0'), 'the start cannot shrink under its controls');
+    assert.ok(classes(end).includes('flex-wrap') && classes(end).includes('ms-auto'));
+    assert.ok(classes(center).includes('basis-full'), 'the center is a line of its own');
+    // The menu button and brand are in the start, search and account in the end.
+    assert.ok(start.querySelector('button[aria-label="Toggle navigation"]'));
+    assert.ok(start.querySelector('b'));
+    assert.ok(end.querySelector('[data-contribution="search"]'));
+    assert.ok(end.querySelector('i'));
+    // The links do not count toward the start's minimum width, and the menu itself scrolls:
+    // Radix wraps the list in a div that keeps its full width.
+    const menu = start.querySelector('nav[aria-label="Main navigation"]');
+    assert.ok(classes(menu).includes('w-0') && classes(menu).includes('overflow-x-auto'));
+    assert.ok(!classes(menu.querySelector('ul')).includes('overflow-x-auto'));
+  } finally {
+    await view.unmount();
+  }
+});
+
 test('mobile: the sidebar is a drawer the trigger opens and navigation closes', async () => {
   await setMedia({ mobile: true });
   const { tree } = setup();

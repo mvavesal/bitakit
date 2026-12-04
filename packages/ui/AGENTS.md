@@ -37,6 +37,8 @@ Import standard components from `@bitakit/ui/components` (`Button`, `Input`, `Ca
 `Field`, `Badge`, `Skeleton`, `PageHeader`, `Dialog`, `DropdownMenu`, `Sheet`, `Carousel`, ...). Style with
 the theme tokens (`text-muted-foreground`, `bg-card`) and layout utilities; no local colors,
 radii or a second component library.
+`AppBar` (`left`, `center`, `right`, `bottom`) never lets one side cover the other: below `lg`
+`right` moves to a line of its own when it does not fit beside the controls in `left`.
 A selected choice (choice card, pressed toggle) uses the theme's one selected state,
 `bg-selected` and `border-selected-border` (`--selected`, `--selected-border`); an app theme
 changes those two tokens, never a component.

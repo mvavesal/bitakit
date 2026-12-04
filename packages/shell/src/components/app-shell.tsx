@@ -381,14 +381,17 @@ function AppShellTopBar({ navigationSlot, brand, header, end }: AppShellTopBarPr
           <PluginSlot name="shell.brand" />
           <PluginSlot name="shell.header.start" />
           {/* One row from md up: the links follow the brand, never wrap and scroll sideways
-              when they do not fit. Phones open the same links from NavbarMenu instead. */}
+              when they do not fit. Phones open the same links from NavbarMenu instead. The zero
+              width keeps the links out of the bar's minimum start width, so they take the room
+              left beside the brand and the end controls instead of pushing those to a new line.
+              The menu itself scrolls: Radix wraps the list in a div that keeps its full width. */}
           {items.length ? (
             <NavigationMenu
               viewport={false}
               aria-label={t('shell.ui.navigation', undefined, 'Main navigation')}
-              className="hidden min-w-0 flex-1 justify-start md:flex"
+              className="hidden w-0 min-w-0 flex-1 justify-start overflow-x-auto md:flex"
             >
-              <NavigationMenuList className="flex-nowrap justify-start gap-1 overflow-x-auto">
+              <NavigationMenuList className="flex-nowrap justify-start gap-1">
                 {items.map((item) => (
                   <NavigationMenuItem key={item.key}>
                     <Item item={item} active={navigation.isActive(item.href)} layout="navbar" />
