@@ -1,5 +1,8 @@
 'use client';
+import { useEffect, useRef, useState } from 'react';
+import Play from 'reicon-react/icons/Play';
 import {
+  Badge,
   Carousel,
   CarouselContent,
   CarouselItem,
@@ -93,7 +96,12 @@ export function ItemCover({
 
 type Pictured = Version & {
   readonly title: string;
-  readonly files: { readonly cover?: string; readonly images: readonly string[] };
+  readonly files: {
+    readonly cover?: string;
+    readonly images: readonly string[];
+    /** Missing in answers of a marketplace older than videos. */
+    readonly videos?: readonly { readonly path: string; readonly poster?: string }[];
+  };
 };
 
 /** A listing's pictures in order, cover first, each once. */
@@ -101,25 +109,54 @@ export const itemPictures = (item: Pictured) => [
   ...new Set([...(item.files.cover ? [item.files.cover] : []), ...item.files.images]),
 ];
 
+/** A listing's videos in order; none from a marketplace older than videos. */
+export const itemVideos = (item: Pictured) => item.files.videos ?? [];
+
 /**
- * The listing's pictures, cover first, as a row that scrolls sideways like an app store's
- * screenshots: about two per row on wider screens, the next one peeking in at the edge. Arrow
- * keys and the arrows move it; nothing renders when it has none.
+ * The listing's videos, then its pictures (cover first), as a row that scrolls sideways like an
+ * app store's previews: about two per row on wider screens, the next one peeking in at the edge.
+ * A video shows its poster (or first frame) with a play button and plays in place. Arrow keys and
+ * the arrows move the row; dragging on a playing video seeks instead. Nothing renders when the
+ * listing has neither.
  */
 export function Gallery({ item, base }: { item: Pictured; base: string }) {
   const pictures = itemPictures(item);
-  if (!pictures.length) return null;
-  const several = pictures.length > 1;
+  const videos = itemVideos(item);
+  const several = videos.length + pictures.length > 1;
+  if (!videos.length && !pictures.length) return null;
+  const slide = 'basis-[85%] md:basis-[48%]';
   return (
-    <Carousel opts={{ align: 'start' }} aria-label="Pictures">
+    <Carousel
+      opts={{
+        align: 'start',
+        watchDrag: (_, event) =>
+          !(event.target instanceof Element && event.target.closest('video[controls]')),
+      }}
+      aria-label="Videos and pictures"
+    >
       <CarouselContent>
+        {videos.map((video, index) => (
+          <CarouselItem key={video.path} className={slide}>
+            <VideoTile
+              src={fileUrl(base, item, video.path)}
+              poster={video.poster ? fileUrl(base, item, video.poster) : undefined}
+              label={
+                videos.length > 1
+                  ? `${item.title}, video ${index + 1} of ${videos.length}`
+                  : `${item.title}, video`
+              }
+            />
+          </CarouselItem>
+        ))}
         {pictures.map((path, index) => (
-          <CarouselItem key={path} className="basis-[85%] md:basis-[48%]">
+          <CarouselItem key={path} className={slide}>
             <div className="aspect-[16/10] overflow-hidden rounded-2xl bg-muted">
               <img
                 src={fileUrl(base, item, path)}
                 alt={
-                  several ? `${item.title}, picture ${index + 1} of ${pictures.length}` : item.title
+                  pictures.length > 1
+                    ? `${item.title}, picture ${index + 1} of ${pictures.length}`
+                    : item.title
                 }
                 loading={index > 1 ? 'lazy' : undefined}
                 className="size-full object-cover"
@@ -135,5 +172,75 @@ export function Gallery({ item, base }: { item: Pictured; base: string }) {
         </>
       )}
     </Carousel>
+  );
+}
+
+/** A length in seconds as `m:ss`. */
+const clock = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+
+/**
+ * One video of the row: its poster under a frosted play button and a "Video · m:ss" badge; once
+ * started, the browser's own controls. It loads only its metadata until played and pauses when
+ * scrolled mostly out of view. Over a picture the button and badge use a fixed dark glass, so they
+ * read on any poster in either theme.
+ */
+function VideoTile({ src, poster, label }: { src: string; poster?: string; label: string }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [started, setStarted] = useState(false);
+  const [length, setLength] = useState<number>();
+  // The metadata of a server-rendered video may be there before React listens for it.
+  useEffect(() => {
+    const duration = video.current?.duration;
+    if (duration !== undefined && Number.isFinite(duration)) setLength(duration);
+  }, []);
+  useEffect(() => {
+    const element = video.current;
+    if (!element || !started) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry && entry.intersectionRatio < 0.5) element.pause();
+      },
+      { threshold: 0.5 },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [started]);
+  return (
+    <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-muted">
+      <video
+        ref={video}
+        src={src}
+        poster={poster}
+        preload="metadata"
+        playsInline
+        controls={started}
+        aria-label={label}
+        onLoadedMetadata={(event) => {
+          const { duration } = event.currentTarget;
+          if (Number.isFinite(duration)) setLength(duration);
+        }}
+        onPlay={() => setStarted(true)}
+        className={started ? 'size-full bg-black object-contain' : 'size-full object-cover'}
+      />
+      {!started && (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/10">
+          <button
+            type="button"
+            aria-label={`Play ${label}`}
+            onClick={() => {
+              setStarted(true);
+              void video.current?.play().catch(() => undefined);
+            }}
+            className="flex size-16 items-center justify-center rounded-full border border-white/30 bg-black/30 text-white shadow-lg backdrop-blur-xl backdrop-saturate-150 transition-colors outline-none hover:bg-black/40 focus-visible:ring-(length:--focus-ring-width) focus-visible:ring-ring/50"
+          >
+            <Play aria-hidden="true" className="size-7 translate-x-0.5" />
+          </button>
+          <Badge className="absolute bottom-3 left-3 border-white/30 bg-black/30 text-white backdrop-blur-md">
+            Video{length ? ` · ${clock(length)}` : ''}
+          </Badge>
+        </div>
+      )}
+    </div>
   );
 }

@@ -16,6 +16,12 @@ const npmName = z
   .max(214)
   .regex(/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/, 'Use an npm package name.');
 
+/** A video file next to the listing: MP4 only, since H.264 MP4 plays in every browser. */
+const videoPath = relativePath.refine(
+  (value) => value.toLowerCase().endsWith('.mp4'),
+  'Use an MP4 video (.mp4).',
+);
+
 /** Where an item version's content is: a file next to the listing, or a published npm package. */
 export const artifactSchema = z.discriminatedUnion('type', [
   z.strictObject({
@@ -50,6 +56,14 @@ export const listingSchema = z.strictObject({
   icon: relativePath.optional(),
   cover: relativePath.optional(),
   images: z.array(relativePath).default([]),
+  /**
+   * Up to three MP4 videos, shown before the pictures; `poster` is the picture shown until one
+   * plays (its first frame otherwise). The marketplace limits each file's size.
+   */
+  videos: z
+    .array(z.strictObject({ path: videoPath, poster: relativePath.optional() }))
+    .max(3, 'Show at most 3 videos.')
+    .default([]),
   readme: relativePath.optional(),
   /** Where its documentation lives; the item page links to it. */
   docs: httpsUrl.optional(),

@@ -22,8 +22,10 @@ that shows the catalog in an app and installs items through installers of other 
   every BitaKit app, `product.range` a semver range. `artifact` is a file (`path`, `format`,
   `sha256`) or an npm package (`name`, `version`, `integrity`). `needs` lists required plugins
   (`id`, optional `range`) and setup steps in words; `docs` is an optional https documentation
-  link. Listings never carry categories, featured or hidden; those are the marketplace's item
-  record (`itemRecordSchema`).
+  link. Pictures are `icon`, `cover` and `images`; `videos` names up to three MP4 files (`path`,
+  optional `poster`; the marketplace accepts each up to 100 MB). Every file path is relative to
+  the listing, and only files the listing names are served (`listingFiles`). Listings never carry
+  categories, featured or hidden; those are the marketplace's item record (`itemRecordSchema`).
 - **Product profile** (`bitakit.product@1`, `productSchema`): `id` (= `bitakit.bundle`), name,
   summary, optional homepage and logo, the kinds the product owns, each `<product>.<name>`, and
   optionally its own `plugins` (`productPluginSchema`: `id` as listings name it in `needs.plugins`,
@@ -86,9 +88,10 @@ Type facet (`facets.installWays`; a marketplace without it sends none).
 
 `ItemDetail` is laid out like an app store's item page: the icon, the title with the publisher's
 trust (`TrustBadge`: Official or Community; cards show only Official) and one Install control at
-the head's right edge, a row of key facts, the pictures as a sideways row (`Gallery`), the README,
-contents, requirements and an Information section (categories, the listing's `docs`, versions,
-file and checksum or npm package). `listHref` makes its categories links into that list,
+the head's right edge, a row of key facts, the videos and pictures as a sideways row (`Gallery`:
+videos first, each with a play button, playing in place), the README, contents, requirements and
+an Information section (categories, the listing's `docs`, versions, file and checksum or npm
+package). `listHref` makes its categories links into that list,
 filtered. Install is the main action of every item, a split button (`ButtonGroup`, @bitakit/ui
 0.3.4) with the other ways in its menu: a package's Install opens its steps (npm command, then a
 build) and its menu copies the command or opens npm; an Instant item's Install is `install`, the

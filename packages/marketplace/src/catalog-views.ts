@@ -92,7 +92,14 @@ export type ItemDetail = ItemCard & {
   /** The listing's documentation link. */
   docs?: string;
   artifact: Listing['artifact'];
-  files: { readme?: string; icon?: string; cover?: string; images: string[] };
+  files: {
+    readme?: string;
+    icon?: string;
+    cover?: string;
+    images: string[];
+    /** MP4 videos with their optional poster pictures, shown before the pictures. */
+    videos: { path: string; poster?: string }[];
+  };
 };
 
 const general = '*';
@@ -281,6 +288,7 @@ export function itemDetail(catalog: Catalog, id: string, version?: string): Item
       ...(listing.icon ? { icon: listing.icon } : {}),
       ...(listing.cover ? { cover: listing.cover } : {}),
       images: listing.images,
+      videos: listing.videos,
     },
   };
 }
@@ -307,6 +315,7 @@ export function listingFiles(listing: Listing): string[] {
     listing.icon,
     listing.cover,
     ...listing.images,
+    ...listing.videos.flatMap((video) => [video.path, video.poster]),
     listing.artifact.type === 'file' ? listing.artifact.path : undefined,
   ].filter((file): file is string => typeof file === 'string');
 }

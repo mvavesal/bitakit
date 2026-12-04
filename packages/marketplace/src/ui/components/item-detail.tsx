@@ -33,7 +33,7 @@ import { installWays } from '../../install-ways.js';
 import { rangeText } from '../../range-text.js';
 import { shownInstall } from './install-badge.js';
 import { ItemTypeIcon } from './item-type.js';
-import { Gallery, ItemIcon, itemPictures } from './media.js';
+import { Gallery, ItemIcon, itemPictures, itemVideos } from './media.js';
 import { MarkdownText } from './text.js';
 import { TrustBadge } from './trust-badge.js';
 
@@ -41,8 +41,8 @@ export type ItemPageData = ItemDetailData & { readonly readme: string | null };
 
 /**
  * The page of one item version, laid out like an app store's: a head with the icon, the
- * publisher's trust and one Install control at its right edge; a row of key facts; the pictures as
- * a sideways row; then the README, contents, requirements and an Information section with the
+ * publisher's trust and one Install control at its right edge; a row of key facts; the videos and
+ * pictures as a sideways row; then the README, contents, requirements and an Information section with the
  * remaining details (categories, documentation, versions, checksum).
  *
  * Install is the main action for every item. A package's Install opens its install steps (the npm
@@ -74,6 +74,11 @@ export function ItemDetail({
   const page = `${basePath}/${item.id}`;
   const readme = item.readme && withoutTitle(item.readme, item.title);
   const pictures = itemPictures(item).length;
+  const videos = itemVideos(item).length;
+  const previews = [
+    videos && (videos === 1 ? '1 video' : `${videos} videos`),
+    pictures && (pictures === 1 ? '1 picture' : `${pictures} pictures`),
+  ].filter(Boolean);
   const general = item.product.id === '*';
   return (
     <article className="flex flex-col gap-10">
@@ -107,14 +112,10 @@ export function ItemDetail({
         </header>
       </div>
       <Facts item={item} page={page} />
-      {pictures > 0 && (
+      {previews.length > 0 && (
         <Section
           title="Preview"
-          action={
-            <p className="text-sm text-muted-foreground">
-              {pictures === 1 ? '1 picture' : `${pictures} pictures`}
-            </p>
-          }
+          action={<p className="text-sm text-muted-foreground">{previews.join(' · ')}</p>}
         >
           <Gallery item={item} base={filesBase} />
         </Section>

@@ -40,7 +40,10 @@ const { catalog, issues } = checkCatalog({
 
 A listing names its pictures: `icon`, `cover` and `images` (paths next to it). Cards show the cover
 (else the first image, else a placeholder); the item page shows them as a sideways row of
-pictures. A listing's optional `docs` (https only) becomes a Documentation link on its page.
+pictures. It may also name up to three MP4 `videos` (`path`, optional `poster` picture; without
+one the first frame shows), which lead that row and play in place; the marketplace accepts each
+video up to 100 MB. A listing's optional `docs` (https only) becomes a Documentation link on its
+page.
 
 A product profile may name its own plugins, so the requirements on item pages read as names and
 link to their documentation instead of showing bare ids:
@@ -111,8 +114,8 @@ nuqs parsers of the filter URLs.
   the list, the featured items lead it as large banners (`FeaturedItems`).
 - `ItemDetail`: laid out like an app store's item page. The head holds the icon, the title with
   the publisher's trust and one **Install** control at its right edge; a row of key facts follows
-  (type, kind, version, product and range, contents, publisher), then the pictures as a sideways
-  row (`Gallery`), the README, contents, requirements and an Information section (categories,
+  (type, kind, version, product and range, contents, publisher), then the videos and pictures as
+  a sideways row (`Gallery`), the README, contents, requirements and an Information section (categories,
   documentation, versions, file and checksum or npm package). Product ranges read as versions
   (`>=0.1.0 <1.0.0` is `0.1.0 – 0.x`); with `listHref` its categories link to that list, filtered.
 

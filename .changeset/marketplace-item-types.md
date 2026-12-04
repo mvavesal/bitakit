@@ -20,6 +20,10 @@ as versions (`0.1.0 – 0.x`), and the new `listHref` prop links categories to t
 `ItemBrowser` leads with the featured items as banners (`FeaturedItems`) while nothing narrows the
 list. The package now needs `@bitakit/ui` 0.3.4 (`ButtonGroup`).
 
+Listings may name up to three MP4 `videos` (`path`, optional `poster`), served like pictures
+(`listingFiles`) and shown first in the item page's preview row with a play button; they play in
+place and pause when scrolled away.
+
 Products may name their own plugins in the profile (`plugins`: `id`, `name`, optional `summary`
 and https `docs`), so an item's requirements show names, summaries and documentation links
 (`RequiredPlugin`); listings take an optional https `docs` link, shown in the item's Information.

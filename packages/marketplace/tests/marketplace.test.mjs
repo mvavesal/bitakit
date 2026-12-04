@@ -7,6 +7,7 @@ import {
   itemDetail,
   jsonSchemas,
   kindSchema,
+  listingFiles,
   listingSchema,
   productSchema,
   suggestCategories,
@@ -370,4 +371,38 @@ test('docs links are https only, and a product declares each plugin once', () =>
   });
   assert.equal(twice.success, false);
   assert.match(twice.error.issues[0].message, /declared twice/);
+});
+
+test('a listing shows up to 3 MP4 videos, each with an optional poster, and may serve them', () => {
+  const video = (path, poster) => ({ path, ...(poster ? { poster } : {}) });
+  const parsed = listingSchema.parse({
+    ...template,
+    videos: [video('videos/tour.mp4', 'videos/tour.png'), video('videos/Setup.MP4')],
+  });
+  assert.deepEqual(parsed.videos, [
+    video('videos/tour.mp4', 'videos/tour.png'),
+    video('videos/Setup.MP4'),
+  ]);
+  assert.deepEqual(listingSchema.parse(template).videos, []);
+  assert.deepEqual(
+    listingFiles(parsed).filter((file) => file.startsWith('videos/')),
+    ['videos/tour.mp4', 'videos/tour.png', 'videos/Setup.MP4'],
+  );
+  const four = ['a', 'b', 'c', 'd'].map((name) => video(`videos/${name}.mp4`));
+  for (const videos of [
+    four,
+    [video('videos/tour.webm')],
+    [video('../tour.mp4')],
+    [{ ...video('videos/tour.mp4'), autoplay: true }],
+  ])
+    assert.equal(listingSchema.safeParse({ ...template, videos }).success, false);
+  assert.equal(listingSchema.safeParse({ ...template, videos: four.slice(0, 3) }).success, true);
+});
+
+test('an item page lists its videos', () => {
+  const withVideo = { ...template, version: '1.2.0', videos: [{ path: 'videos/tour.mp4' }] };
+  const input = catalog();
+  input.items[0] = { ...input.items[0], listings: [entry('1.2.0', withVideo)] };
+  const detail = itemDetail(checkCatalog(input).catalog, 'knightcms/shop-returns');
+  assert.deepEqual(detail.files.videos, [{ path: 'videos/tour.mp4' }]);
 });
