@@ -91,6 +91,13 @@ export {
   type ProductsAnswer,
 } from './api.js';
 export {
+  installedView,
+  inventoryPackages,
+  withPackageState,
+  type InstalledPackage,
+} from './installed.js';
+export type { InstallFilter } from './filters.js';
+export {
   defineMarketplaceInstaller,
   discoverInstallers,
   type InstalledItem,

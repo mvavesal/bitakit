@@ -25,5 +25,15 @@ export const filterParsers = {
 };
 export type FilterValues = inferParserType<typeof filterParsers>;
 
+/** The install filter: installed items (an update included), or only those with an update. */
+export const installFilters = ['installed', 'update'] as const;
+export type InstallFilter = (typeof installFilters)[number];
+
+/**
+ * An app's install filter (`status`: `installed` or `update`); without it every item shows. Only
+ * an app's marketplace page reads it: it filters by this organization's install state.
+ */
+export const statusParser = { status: parseAsStringLiteral(installFilters) };
+
 /** An item page's version; without it the page shows the newest. */
 export const versionParser = { version: parseAsString };

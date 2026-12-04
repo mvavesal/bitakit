@@ -12,8 +12,13 @@ import {
   defineMarketplaceInstaller,
   discoverInstallers,
   findItems,
+  installedView,
+  inventoryPackages,
+  withPackageState,
 } from '../dist/index.js';
 import marketplacePlugin from '../dist/plugin.js';
+import itemsOperation from '../dist/server/actions/items.js';
+import uninstallOperation from '../dist/server/actions/uninstall.js';
 import installersService from '../dist/server/services/installers.js';
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -260,6 +265,7 @@ test('without published operations the page reads the public API for its own pro
     browse.install({ id: 'knightcms/shop-returns', version: '1.2.0' }),
     /installs nothing/,
   );
+  await assert.rejects(browse.uninstall({ id: 'knightcms/shop-returns' }), /uninstalls nothing/);
 });
 
 test('an app whose people cannot build it asks the marketplace without packages', async (t) => {
@@ -285,14 +291,22 @@ test('an app whose people cannot build it asks the marketplace without packages'
 
 test('with published operations the page calls them, never the marketplace itself', async (t) => {
   const view = { items: [], facets: { scope: [], kinds: [], categories: [], contains: [] } };
-  const { fetch, calls } = stubFetch({ '/api/rpc/marketplace.items': json({ data: view }) });
+  const { fetch, calls } = stubFetch({
+    '/api/rpc/marketplace.items': json({ data: view }),
+    '/api/rpc/marketplace.uninstall': json({ data: { href: null, message: 'Removed.' } }),
+  });
   t.mock.method(globalThis, 'fetch', fetch);
   const runtime = createRuntime({
     plugins: [marketplacePlugin()],
     bundle: 'knightcms',
     remote: {
       endpoint: 'https://app.example/api/rpc',
-      operations: ['marketplace.items', 'marketplace.item', 'marketplace.install'],
+      operations: [
+        'marketplace.items',
+        'marketplace.item',
+        'marketplace.install',
+        'marketplace.uninstall',
+      ],
     },
   });
   await runtime.start();
@@ -301,9 +315,20 @@ test('with published operations the page calls them, never the marketplace itsel
   assert.equal(browse.served, true);
   await browse.list({ q: 'shop' });
   assert.deepEqual(browse.state.get().list, { view, status: 'ready', error: '' });
+  assert.deepEqual(await browse.uninstall({ id: 'knightcms/shop-returns' }), {
+    href: null,
+    message: 'Removed.',
+  });
   assert.deepEqual(
     calls.map((call) => [call.url, call.init.method, call.init.body]),
-    [['https://app.example/api/rpc/marketplace.items', 'POST', '{"q":"shop"}']],
+    [
+      ['https://app.example/api/rpc/marketplace.items', 'POST', '{"q":"shop"}'],
+      [
+        'https://app.example/api/rpc/marketplace.uninstall',
+        'POST',
+        '{"id":"knightcms/shop-returns"}',
+      ],
+    ],
   );
 });
 
@@ -346,4 +371,188 @@ test('cards carry the icon and the cover, the first image standing in for a miss
     icon: 'icon.png',
     cover: 'pictures/one.png',
   });
+});
+
+test('an installer with uninstall makes its items removable, and the operation finds the item', async () => {
+  const service = installersService.create({});
+  const removed = [];
+  service.register([
+    defineMarketplaceInstaller({
+      kind: 'knightcms.template',
+      installed: () => [{ id: 'a/kept', version: '1.0.0' }],
+      install: () => {},
+    }),
+    defineMarketplaceInstaller({
+      kind: 'knightcms.theme',
+      installed: () => [{ id: 'a/theme', version: '2.0.0' }],
+      install: () => {},
+      uninstall: (item, context) => {
+        removed.push([item, context.ctx.organization.id]);
+        return { message: 'Theme removed.' };
+      },
+    }),
+  ]);
+  const ctx = { organization: { id: 'org-1' } };
+  const context = { ctx, services: {}, application: {} };
+  const card = (id, version, kind) => ({
+    id,
+    version,
+    kind: { id: kind, label: 'Item', installWay: 'in-app' },
+  });
+  const states = await service.states(
+    [card('a/kept', '1.0.0', 'knightcms.template'), card('a/theme', '2.1.0', 'knightcms.theme')],
+    context,
+  );
+  assert.deepEqual(
+    states.map((entry) => entry.install),
+    [{ state: 'installed' }, { state: 'update', installed: '2.0.0', removable: true }],
+  );
+  assert.equal(await service.installedItem('a/kept', context), undefined);
+
+  const services = { marketplace: { installers: service } };
+  const run = (id) => uninstallOperation.execute({ input: { id }, ctx, services, application: {} });
+  assert.deepEqual(await run('a/theme'), { href: null, message: 'Theme removed.' });
+  assert.deepEqual(removed, [[{ id: 'a/theme', version: '2.0.0' }, 'org-1']]);
+  // Without an installer that can remove it, the organization has nothing to uninstall.
+  await assert.rejects(run('a/kept'), (error) => error.code === 'NOT_FOUND');
+  assert.equal(uninstallOperation.access, 'organization');
+});
+
+test('packages the app has are installed or have an update; the list counts and narrows both', async () => {
+  const inventory = {
+    static: {
+      plugins: [
+        { package: { name: '@acme/notes', version: '1.0.0' } },
+        { package: { name: '@acme/notes', version: '1.0.0' } },
+        { package: { name: '@acme/search', version: '2.0.0' } },
+        { package: { name: '@acme/old', version: '0.1.0' }, selected: false },
+        { package: { name: '@acme/local', version: null } },
+        { package: null },
+      ],
+    },
+  };
+  const packages = inventoryPackages(inventory);
+  assert.deepEqual(packages, [
+    { name: '@acme/notes', version: '1.0.0' },
+    { name: '@acme/search', version: '2.0.0' },
+  ]);
+  const unavailable = { state: 'unavailable', reason: 'A package.' };
+  const card = (id, npm, install) => ({
+    id,
+    ...(npm ? { package: npm } : {}),
+    ...(install ? { install } : {}),
+  });
+  const items = [
+    card('acme/notes', { name: '@acme/notes', version: '1.2.0' }, unavailable),
+    card('acme/search', { name: '@ACME/search', version: '2.0.0' }, unavailable),
+    card('acme/other', { name: '@acme/other', version: '1.0.0' }, unavailable),
+    card('knightcms/shop-returns', undefined, { state: 'installed' }),
+    card('knightcms/emails', undefined, { state: 'installable' }),
+  ].map((item) => withPackageState(item, packages));
+  assert.deepEqual(
+    items.map((item) => item.install),
+    [
+      { state: 'update', installed: '1.0.0', removable: true },
+      { state: 'installed', removable: true },
+      unavailable,
+      { state: 'installed' },
+      { state: 'installable' },
+    ],
+  );
+  // An item page has the npm artifact instead of the card's package field.
+  assert.deepEqual(
+    withPackageState(
+      { artifact: { type: 'npm', name: '@acme/notes', version: '1.0.0', integrity: 'x' } },
+      packages,
+    ).install,
+    { state: 'installed', removable: true },
+  );
+  // Names compare without case on both sides, also for a list not read by inventoryPackages.
+  assert.deepEqual(
+    withPackageState(card('acme/notes', { name: '@acme/notes', version: '1.0.0' }), [
+      { name: '@ACME/Notes', version: '1.0.0' },
+    ]).install,
+    { state: 'installed', removable: true },
+  );
+
+  const facets = { scope: [], kinds: [], categories: [], contains: [] };
+  const view = { items, facets };
+  const counts = [
+    { id: 'all', label: 'All items', count: 5 },
+    { id: 'installed', label: 'Installed', count: 3 },
+    { id: 'update', label: 'Update available', count: 1 },
+  ];
+  assert.deepEqual(installedView(view).facets.install, counts);
+  assert.equal(installedView(view).items.length, 5);
+  assert.deepEqual(
+    installedView(view, 'installed').items.map((item) => item.id),
+    ['acme/notes', 'acme/search', 'knightcms/shop-returns'],
+  );
+  assert.deepEqual(installedView(view, 'update').facets.install, counts);
+  assert.deepEqual(
+    installedView(view, 'update').items.map((item) => item.id),
+    ['acme/notes'],
+  );
+
+  // marketplace.items answers the same view for this organization, narrowed by `status`.
+  const answered = [];
+  const services = {
+    marketplace: {
+      catalog: {
+        items: async (query) => {
+          answered.push(query);
+          return { items: items.slice(3), facets };
+        },
+      },
+      installers: { states: async (cards) => cards },
+    },
+  };
+  const result = await itemsOperation.execute({
+    input: { q: 'shop', status: 'installed' },
+    ctx: {},
+    services,
+    application: { bundle: 'knightcms' },
+    config: { plugin: { get: (_key, fallback) => fallback } },
+  });
+  assert.deepEqual(answered, [{ q: 'shop', product: 'knightcms', packages: true }]);
+  assert.deepEqual(
+    result.items.map((item) => item.id),
+    ['knightcms/shop-returns'],
+  );
+  assert.deepEqual(
+    result.facets.install.map((facet) => facet.count),
+    [2, 1, 0],
+  );
+});
+
+test('a package card names its npm package, so an app can tell it has it', () => {
+  const entry = (source, value) => ({ source, value });
+  const { catalog, issues } = checkCatalog({
+    products: [],
+    kindDecisions: entry('kinds.json', {}),
+    categories: entry('categories.json', []),
+    suggestions: entry('suggestions.json', {}),
+    items: [
+      {
+        id: 'bitakit/notes',
+        listings: [
+          entry('1.0.0', {
+            ...listing,
+            id: 'bitakit/notes',
+            version: '1.0.0',
+            kind: 'bitakit.plugin',
+            product: { id: '*' },
+            artifact: {
+              type: 'npm',
+              name: '@acme/notes',
+              version: '1.0.1',
+              integrity: 'sha512-a=',
+            },
+          }),
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(issues, []);
+  assert.deepEqual(findItems(catalog).items[0].package, { name: '@acme/notes', version: '1.0.1' });
 });

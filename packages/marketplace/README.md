@@ -144,12 +144,12 @@ the plugin imports `@bitakit/marketplace/styles.css`.
 Installing the package adds the plugin `marketplace` to an app:
 
 - pages `/marketplace` and `/marketplace/<publisher>/<slug>`;
-- `marketplace.open` (Shop5 icon, no placement of its own: the host places it) and
-  `marketplace.install`;
+- `marketplace.open` (Shop5 icon, no placement of its own: the host places it),
+  `marketplace.install` and `marketplace.uninstall`;
 - the client service `marketplace.browse`, and on the server `marketplace.catalog` and
   `marketplace.installers`;
-- server operations `marketplace.items`, `marketplace.item` and `marketplace.install`, for members
-  of the active organization.
+- server operations `marketplace.items`, `marketplace.item`, `marketplace.install` and
+  `marketplace.uninstall`, for members of the active organization.
 
 The app's product is its `bitakit.bundle`; the list shows that product's items and those for every
 BitaKit app. Configure the marketplace's address and publish the operations in `bitakit.config.ts`:
@@ -162,8 +162,14 @@ export default defineBitaKit({
 ```
 
 With the operations published, the page shows this organization's install state and Install
-installs (or reads Installed, or Update to the newer version). Without them it is **browse-only**:
-it reads the public API from the browser, and Install explains the steps; the file is in its menu.
+installs (or reads Installed, or Update to the newer version); Uninstall in its menu removes the
+item again. Without them it is **browse-only**: it reads the public API from the browser, and
+Install explains the steps; the file is in its menu.
+
+The app's packages are recognized in both modes: the page matches its runtime inventory against
+the items' npm packages, so a package reads Installed or Update to the newer version, and its
+Uninstall shows the steps to remove it. A Status filter beside the list narrows it to installed
+items or those with an update.
 
 Packages need a build, so an app whose people cannot build it, such as a shared cloud, leaves them
 out of its lists with `configOverrides: { marketplace: { catalog: { packages: false } } }`. Their
@@ -190,13 +196,18 @@ export default defineMarketplaceInstaller({
     const template = await services.templates.import(file!, ctx);
     return { href: `/templates/${template.id}`, message: `${listing.title} is installed.` };
   },
+  // optional: removes an item `installed` lists, also one the catalog no longer lists
+  uninstall: async ({ id }, { ctx, services }) => {
+    await services.templates.removeFromMarketplace(id, ctx);
+    return { message: 'The template is removed.' };
+  },
 });
 ```
 
 An item whose kind has no installer shows as unavailable. A package (`build` kind) is unavailable
 to installers too; cards and pages show its type and npm command instead of that state. The
-operations only require a member of the active organization: `install` checks the person's own
-permission.
+operations only require a member of the active organization: `install` and `uninstall` check the
+person's own permission.
 
 ## Source responsibilities
 
@@ -213,13 +224,14 @@ permission.
 | `src/catalog-views.ts`       | Lists, facets and item pages from a resolved catalog             |
 | `src/api.ts`                 | The `/v1` paths, answers and client                              |
 | `src/filters.ts`             | The filter URL parsers (nuqs)                                    |
+| `src/installed.ts`           | The app's packages and the Installed / Update list               |
 | `src/range-text.ts`          | Version ranges in words for the item page                        |
 | `src/installer.ts`           | The installer contract and its contribution kind                 |
 | `src/index.ts`               | Public exports and `jsonSchemas()`                               |
 | `src/configs/catalog.ts`     | The marketplace's address and whether lists show packages        |
 | `src/services/browse.ts`     | The page's data, through the operations or the public API        |
-| `src/actions/`               | `marketplace.open`, `marketplace.install`                        |
-| `src/server/`                | Catalog client, installers registry, the three operations        |
+| `src/actions/`               | `marketplace.open`, `.install` and `.uninstall`                  |
+| `src/server/`                | Catalog client, installers registry, the four operations         |
 | `src/ui/components/`         | The shared UI (`@bitakit/marketplace/ui`)                        |
 | `src/ui/pages/`              | The in-app pages                                                 |
 | `discovery.mjs`              | The `marketplace.installers` contribution kind                   |

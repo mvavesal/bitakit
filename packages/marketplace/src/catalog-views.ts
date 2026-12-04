@@ -47,6 +47,8 @@ export type ItemCard = {
    * first image when it names no cover. Both are optional: components draw a placeholder.
    */
   media: { icon?: string; cover?: string };
+  /** A package's npm name and version (npm artifacts only), so an app can tell it has it. */
+  package?: { name: string; version: string };
   /** Only in an app: whether this app can install the item (from its installers). */
   install?: InstallState;
 };
@@ -63,6 +65,11 @@ export type ItemsView = {
     kinds: Facet[];
     categories: Facet[];
     contains: Facet[];
+    /**
+     * Only in an app (`installedView`): all items (`all`), those it has installed (`installed`)
+     * and those with an update (`update`), counted before the install filter.
+     */
+    install?: Facet[];
   };
 };
 export type ProductCard = {
@@ -142,6 +149,9 @@ function card(catalog: Catalog, item: CatalogItem, listing: Listing): ItemCard {
       count: entry.count,
     })),
     featured: item.record.featured,
+    ...(listing.artifact.type === 'npm'
+      ? { package: { name: listing.artifact.name, version: listing.artifact.version } }
+      : {}),
     media: {
       ...(listing.icon ? { icon: listing.icon } : {}),
       ...((listing.cover ?? listing.images[0])

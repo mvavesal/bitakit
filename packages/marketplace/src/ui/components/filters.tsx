@@ -15,14 +15,16 @@ import {
   RadioGroup,
   RadioGroupItem,
 } from '@bitakit/ui/components';
-import { filterParsers, scopes } from '../../filters.js';
+import { filterParsers, installFilters, scopes, statusParser } from '../../filters.js';
 import type { Facet, ItemsView } from '../../catalog-views.js';
 
 type ListKey = 'installWay' | 'kind' | 'category' | 'contains';
 
 /**
  * A list's facet filters, for a side column, one group per filter with a divider between them.
- * They live only in the URL, so links and the back button keep the selection; `SearchField` and `useActiveFilters` share the same URL keys.
+ * In an app, whose list counts its install states (`facets.install`), Status comes first: every
+ * item, those installed or those with an update (`status`). They live only in the URL, so links
+ * and the back button keep the selection; `SearchField` and `useActiveFilters` share the same URL keys.
  * `shallow: false` (the marketplace site) renders the list again on the server; an app's page
  * keeps them shallow and loads the list itself when they change.
  */
@@ -33,7 +35,7 @@ export function Filters({
   facets: ItemsView['facets'];
   shallow?: boolean;
 }) {
-  const [filters, setFilters] = useQueryStates(filterParsers, { shallow });
+  const [filters, setFilters] = useQueryStates({ ...filterParsers, ...statusParser }, { shallow });
   const toggle = (key: ListKey, id: string, on: boolean) => {
     const values: readonly string[] = filters[key];
     setFilters({ [key]: on ? [...values, id] : values.filter((value) => value !== id) });
@@ -54,7 +56,32 @@ export function Filters({
     { legend: 'Category', name: 'category', facets: facets.categories },
     { legend: 'Contains', name: 'contains', facets: facets.contains },
   ];
+  const install = facets.install;
+  const status = install && (
+    <FieldSet key="status">
+      <FieldLegend variant="label">Status</FieldLegend>
+      <RadioGroup
+        value={filters.status ?? 'all'}
+        onValueChange={(value) =>
+          setFilters({
+            status: installFilters.find((filter) => filter === value) ?? null,
+          })
+        }
+      >
+        {install.map((facet) => (
+          <Field key={facet.id} orientation="horizontal">
+            <RadioGroupItem value={facet.id} id={`catalog-status-${facet.id}`} />
+            <FieldLabel htmlFor={`catalog-status-${facet.id}`} className="font-normal">
+              {facet.label}
+              <Count value={facet.count} />
+            </FieldLabel>
+          </Field>
+        ))}
+      </RadioGroup>
+    </FieldSet>
+  );
   const groups = [
+    ...(status ? [status] : []),
     <FieldSet key="scope">
       <FieldLegend variant="label">Works with</FieldLegend>
       <RadioGroup
@@ -126,9 +153,10 @@ export function SearchField({
 
 /** Whether any filter or search narrows the list, and a way to drop them all. */
 export function useActiveFilters(shallow = false) {
-  const [filters, setFilters] = useQueryStates(filterParsers, { shallow });
+  const [filters, setFilters] = useQueryStates({ ...filterParsers, ...statusParser }, { shallow });
   const active =
     filters.q !== '' ||
+    filters.status !== null ||
     filters.scope !== 'all' ||
     filters.installWay.length +
       filters.kind.length +
@@ -143,6 +171,7 @@ export function useActiveFilters(shallow = false) {
       kind: null,
       category: null,
       contains: null,
+      status: null,
     });
   return { active, clear };
 }

@@ -92,7 +92,9 @@ app's theme; never restyle them locally. Props are plain data except `ItemDetail
 control: `basePath` prefixes item links, `filesBase` is where files load from (`''` on the
 marketplace itself, its address in an app). `@bitakit/marketplace/filters` holds the nuqs parsers
 of the filter URLs. Cards show the item's type as a badge (`ItemTypeBadge`) and `Filters` has a
-Type facet (`facets.installWays`; a marketplace without it sends none).
+Type facet (`facets.installWays`; a marketplace without it sends none). In an app, `Filters`
+leads with a Status facet (`facets.install`: all items, installed, update available) under the
+URL key `status` (`statusParser`); the marketplace itself sends no such facet.
 
 `ItemDetail` is laid out like an app store's item page: the icon, the title with the publisher's
 trust (`TrustBadge`: Official or Community; cards show only Official) and one Install control at
@@ -102,10 +104,15 @@ package's Permissions (one line per resource with what it adds and checks; nothi
 record) and an Information section (categories, the listing's `docs`, versions, file and checksum or npm
 package). `listHref` makes its categories links into that list,
 filtered. Install is the main action of every item, a split button (`ButtonGroup`, @bitakit/ui
-0.3.4) with the other ways in its menu: a package's Install opens its steps (npm command, granting the
-permissions it adds to roles in the app's `roles.ts`, then a build) and its menu copies the command or opens npm; an Instant item's Install is `install`, the
-app's own control, when given, else a dialog with the steps in the product's app, and its menu
-offers `download`. Never put a second primary button beside it. Docs links open in a new tab. A
+0.3.4) with the other ways in its menu: a package's Install opens its steps (npm command,
+granting the permissions it adds to roles in the app's `roles.ts`, then a build) and its menu
+copies the command or opens npm; an Instant item's Install is `install`, the app's own control,
+when given, else a dialog with the steps in the product's app, and its menu offers `download`.
+Once the app has an item, the button reads Installed, or Update to the newer version (a package's
+opens the update steps), and a `removable` item's menu ends with Uninstall: a package's shows the
+steps to remove it (`npm uninstall`, taking its permissions out of `roles.ts`, then a build), an
+Instant item's is `uninstall`, the app's own menu entry. Never put a second primary button beside
+it. Docs links open in a new tab. A
 README shows only pictures its listing names (`cover`, `images`); other images render as their alt
 text.
 
@@ -116,14 +123,17 @@ Installing the package adds the plugin `marketplace` to an app:
 - pages `/marketplace` and `/marketplace/<publisher>/<slug>`;
 - the Action `marketplace.open` (Shop5 icon, `href: '/marketplace'`) with no placement of its own:
   the host places it, for example in a navigation slot or with `useAction('marketplace.open')`;
-- the Action `marketplace.install`, visible only when the operations are served;
+- the Actions `marketplace.install` and `marketplace.uninstall` (asks first), visible only when
+  the operations are served;
 - the client service `marketplace.browse` (`state`, `served`, `url`, `list`, `item`, `install`,
-  `download`);
+  `uninstall`, `download`);
 - the config `catalog.url`: the marketplace's address, and `catalog.packages` (default `true`):
   `false` leaves packages out of the lists, for an app whose people cannot build it, such as a
   shared cloud (their pages still open by address);
 - server services `marketplace.catalog` and `marketplace.installers`, and the operations
-  `marketplace.items`, `marketplace.item` and `marketplace.install` (`access: 'organization'`).
+  `marketplace.items`, `marketplace.item`, `marketplace.install` and `marketplace.uninstall`
+  (`access: 'organization'`). `marketplace.items` answers `facets.install` and takes `status`
+  (`installed` or `update`) to list only those items.
 
 The app's product is `application.bundle` (`bitakit.bundle` in `package.json`) and whether
 packages show is `catalog.packages`, never the caller's input; lists show that product's items and
@@ -141,9 +151,16 @@ export default defineBitaKit({
 ```
 
 - **Served** (`server.publish` lists the operations): pages read through the app's server, show
-  this organization's install state and install (Install, Installed or Update to a newer version).
+  this organization's install state and install (Install, Installed or Update to a newer version)
+  and uninstall through the installers.
 - **Browse-only** (nothing published): pages read the public API from the browser; Install
-  explains the steps and its menu offers the file. `install` rejects and there is no install state.
+  explains the steps and its menu offers the file. `install` and `uninstall` reject and Instant
+  items have no install state.
+- **Packages** are recognized in both modes where the app runs: the pages match the runtime
+  inventory's package names and versions (`useRuntimeInventory`, `inventoryPackages`) against the
+  items' npm artifacts (`withPackageState`; cards carry `package`), and `installedView` adds the
+  Status facet and filter. The server cannot know the app's packages, so `marketplace.items` counts
+  only what installers report.
 - To leave the plugin out of an app, set `packages: { '@bitakit/marketplace': false }`.
 
 ## Installers
@@ -163,6 +180,10 @@ export default defineMarketplaceInstaller({
     const template = await services.templates.import(file!, ctx);
     return { href: `/templates/${template.id}`, message: `${listing.title} is installed.` };
   },
+  uninstall: async ({ id }, { ctx, services }) => {
+    await services.templates.removeFromMarketplace(id, ctx);
+    return { message: 'The template is removed.' };
+  },
 });
 ```
 
@@ -176,6 +197,10 @@ export default defineMarketplaceInstaller({
 - `install({ listing, file }, context)` gets the listing and the checked artifact bytes from the
   marketplace, never from the caller. Check the person's permission here (`ctx.can(...)`); throw
   an `OperationError` to refuse. Return `{ href?, message? }`.
+- `uninstall(item, context)` is optional and needs `installed`: it removes an item `installed`
+  reports (`{ id, version }`), also one the catalog no longer lists, and makes its items
+  `removable`. Check the person's permission here and throw an `OperationError` to refuse. Return
+  `{ href?, message? }`. Without it the page offers no Uninstall for that kind.
 - Items of a kind without an installer, and `build` kinds (packages), are `unavailable`; the
   shared UI shows a package's type and npm command instead of that state.
 

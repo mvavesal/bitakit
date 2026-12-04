@@ -37,3 +37,12 @@ grant the permissions it adds to roles in the app's `roles.ts`.
 
 The list's filters are divided into groups (`FieldSeparator`), its search field shows a search
 icon (`InputGroup`, @bitakit/ui 0.3.4), and the count and Clear filters sit at the right edge.
+
+Items can be uninstalled: installers may add `uninstall(item, context)`, which makes their
+installed items `removable`, and the new operation and Action `marketplace.uninstall` (it asks
+first) remove an item through it, also one the catalog no longer lists; `marketplace.browse` has
+`uninstall`. The in-app pages recognize the app's own packages from the runtime inventory
+(`inventoryPackages`, `withPackageState`; cards carry `package`), so a package reads Installed or
+Update to the newer version, and its Uninstall shows the steps to remove it. A Status filter
+(`facets.install`, URL key `status`, `statusParser`, `installedView`) narrows an app's list to
+installed items or those with an update; `marketplace.items` takes `status` too.

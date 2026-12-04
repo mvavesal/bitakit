@@ -11,6 +11,7 @@ import ListCheck from 'reicon-react/icons/ListCheck';
 import Plug from 'reicon-react/icons/Plug';
 import PuzzlePiece from 'reicon-react/icons/PuzzlePiece';
 import TickCircle from 'reicon-react/icons/TickCircle';
+import Trash from 'reicon-react/icons/Trash';
 import {
   Badge,
   Button,
@@ -23,10 +24,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@bitakit/ui/components';
 import type { ItemDetail as ItemDetailData, RequiredPlugin } from '../../catalog-views.js';
@@ -48,13 +49,15 @@ export type ItemPageData = ItemDetailData & { readonly readme: string | null };
  * checksum).
  *
  * Install is the main action for every item. A package's Install opens its install steps (the npm
- * command, then a build). An Instant item uses `install`, the app's own control, when given (an
- * app that serves the marketplace's operations); otherwise Install explains how to install it from
- * the product's app. Install's menu holds `download` (the file) and, for a package, its npm
- * command and page. Versions link to `<basePath>/<publisher>/<slug>?version=`; `filesBase` is
+ * command, then a build); with the app's install state (`item.install`) it reads Installed or
+ * Update to its newer version, and its menu offers Uninstall with the steps to remove it. An
+ * Instant item uses `install`, the app's own control, when given (an app that serves the
+ * marketplace's operations); otherwise Install explains how to install it from the product's
+ * app. Install's menu holds `download` (the file), a package's npm command and page, and for an
+ * installed Instant item the app's `uninstall` entry (a `DropdownMenuItem`). Versions link to `<basePath>/<publisher>/<slug>?version=`; `filesBase` is
  * where its files live (`''` on the marketplace site, its address in an app); `listHref` is the
- * list the item belongs to, so its categories link there, filtered. All props but `install` are
- * plain data, so a server page can render it.
+ * list the item belongs to, so its categories link there, filtered. All props but `install` and
+ * `uninstall` are plain data, so a server page can render it.
  */
 export function ItemDetail({
   item,
@@ -64,6 +67,7 @@ export function ItemDetail({
   listHref,
   download,
   install,
+  uninstall,
 }: {
   item: ItemPageData;
   back: { href: string; label: string };
@@ -72,6 +76,7 @@ export function ItemDetail({
   listHref?: string;
   download?: string;
   install?: ReactNode;
+  uninstall?: ReactNode;
 }) {
   const page = `${basePath}/${item.id}`;
   const readme = item.readme && withoutTitle(item.readme, item.title);
@@ -108,7 +113,12 @@ export function ItemDetail({
               {general ? 'every BitaKit app' : item.product.name}
             </p>
             <div className="mt-2 sm:col-start-2 sm:row-start-1 sm:mt-0 sm:self-center">
-              <InstallControl item={item} download={download} install={install} />
+              <InstallControl
+                item={item}
+                download={download}
+                install={install}
+                uninstall={uninstall}
+              />
             </div>
           </div>
         </header>
@@ -180,55 +190,115 @@ function Section({
   );
 }
 
+/** What a steps dialog explains: installing, updating or removing a package (or an Instant item). */
+type StepsKind = 'install' | 'update' | 'uninstall';
+
 /**
  * Install as a split button: the main action, and a menu with the other ways to get the item
- * (its file, or a package's npm command and page). Without anything for the menu, only Install.
+ * (its file, or a package's npm command and page) and, once it is installed, Uninstall. Without
+ * anything for the menu, only the main action.
  */
 function InstallControl({
   item,
   download,
   install,
+  uninstall,
 }: {
   item: ItemPageData;
   download?: string;
   install?: ReactNode;
+  uninstall?: ReactNode;
 }) {
+  // The dialog keeps its last kind while it closes, so its text does not change on the way out.
+  const [steps, setSteps] = useState<{ kind: StepsKind; open: boolean }>({
+    kind: 'install',
+    open: false,
+  });
+  const show = (kind: StepsKind) => setSteps({ kind, open: true });
   const npm = item.artifact.type === 'npm' ? item.artifact : undefined;
+  const state = shownInstall(item);
+  const removal =
+    (state?.state === 'installed' || state?.state === 'update') && state.removable ? (
+      npm ? (
+        <DropdownMenuItem variant="destructive" onSelect={() => show('uninstall')}>
+          <Trash aria-hidden="true" />
+          Uninstall
+        </DropdownMenuItem>
+      ) : (
+        uninstall
+      )
+    ) : undefined;
   const main =
-    item.kind.installWay === 'in-app' && install ? install : <InstallSteps item={item} />;
-  if (!download && !npm) return main;
+    item.kind.installWay === 'in-app' && install ? (
+      install
+    ) : npm && state?.state === 'installed' ? (
+      <Button disabled>
+        <TickCircle aria-hidden="true" data-icon="inline-start" />
+        Installed
+      </Button>
+    ) : npm && state?.state === 'update' ? (
+      <Button onClick={() => show('update')}>
+        <ItemTypeIcon installWay={item.kind.installWay} data-icon="inline-start" />
+        Update to {npm.version}
+      </Button>
+    ) : (
+      <Button onClick={() => show('install')}>
+        <ItemTypeIcon installWay={item.kind.installWay} data-icon="inline-start" />
+        Install
+      </Button>
+    );
+  const dialog = (
+    <StepsDialog
+      item={item}
+      kind={steps.kind}
+      open={steps.open}
+      onClose={() => setSteps((current) => ({ ...current, open: false }))}
+    />
+  );
+  if (!download && !npm && !removal)
+    return (
+      <>
+        {main}
+        {dialog}
+      </>
+    );
   return (
-    <ButtonGroup>
-      {main}
-      <ButtonGroupSeparator />
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button size="icon" aria-label="More ways to install">
-            <ChevronDown aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {download && (
-            <DropdownMenuItem asChild>
-              <a href={download} download>
-                <Download aria-hidden="true" />
-                Download file
-              </a>
-            </DropdownMenuItem>
-          )}
-          {npm && <CopyCommandItem command={npmCommand(npm)} />}
-          {npm && (
-            <DropdownMenuItem asChild>
-              <a href={npmPage(npm)} target="_blank" rel="noopener noreferrer">
-                <ArrowUpRight aria-hidden="true" />
-                View on npm
-                <span className="sr-only"> (opens in a new tab)</span>
-              </a>
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </ButtonGroup>
+    <>
+      <ButtonGroup>
+        {main}
+        <ButtonGroupSeparator />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="icon" aria-label="More options">
+              <ChevronDown aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {download && (
+              <DropdownMenuItem asChild>
+                <a href={download} download>
+                  <Download aria-hidden="true" />
+                  Download file
+                </a>
+              </DropdownMenuItem>
+            )}
+            {npm && <CopyCommandItem command={npmCommand(npm)} />}
+            {npm && (
+              <DropdownMenuItem asChild>
+                <a href={npmPage(npm)} target="_blank" rel="noopener noreferrer">
+                  <ArrowUpRight aria-hidden="true" />
+                  View on npm
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              </DropdownMenuItem>
+            )}
+            {removal && (download || npm) && <DropdownMenuSeparator />}
+            {removal}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </ButtonGroup>
+      {dialog}
+    </>
   );
 }
 
@@ -270,52 +340,78 @@ function CopyCommandItem({ command }: { command: string }) {
 }
 
 /**
- * Install where this page cannot install by itself: a dialog with the steps. A package is added to
- * the app's code and built; an Instant item installs from the Marketplace page of the product's
- * app, without a build.
+ * The steps where this page cannot act by itself, as a dialog. A package is added to the app's
+ * code, updated or removed, then the app is built; its added permissions are granted to (or taken
+ * from) the app's roles. An Instant item installs from the Marketplace page of the product's app,
+ * without a build.
  */
-function InstallSteps({ item }: { item: ItemPageData }) {
+function StepsDialog({
+  item,
+  kind,
+  open,
+  onClose,
+}: {
+  item: ItemPageData;
+  kind: StepsKind;
+  open: boolean;
+  onClose: () => void;
+}) {
   const { copied, copy } = useCopy();
   const npm = item.artifact.type === 'npm' ? item.artifact : undefined;
   const product = item.product.id === '*' ? 'your BitaKit app' : item.product.name;
+  const permissions = addedPermissions(item);
+  const command = npm && (kind === 'uninstall' ? `npm uninstall ${npm.name}` : npmCommand(npm));
+  const texts = {
+    install: {
+      title: `Install ${item.title}`,
+      description: "A package adds code to your app, so it's installed with a build.",
+      command: 'Add it to your app:',
+      permissions: "Grant the permissions it adds to roles in your app's",
+    },
+    update: {
+      title: `Update ${item.title}`,
+      description: "An update changes your app's code, so it comes with a build.",
+      command: 'Update it in your app:',
+      permissions: "Grant the permissions it adds to roles in your app's",
+    },
+    uninstall: {
+      title: `Uninstall ${item.title}`,
+      description: "A package's code is part of your app, so it's removed with a build.",
+      command: 'Remove it from your app:',
+      permissions: "Take its permissions out of the roles in your app's",
+    },
+  }[kind];
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button>
-          <ItemTypeIcon installWay={item.kind.installWay} data-icon="inline-start" />
-          Install
-        </Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Install {item.title}</DialogTitle>
+          <DialogTitle>{npm ? texts.title : `Install ${item.title}`}</DialogTitle>
           <DialogDescription>
             {npm
-              ? "A package adds code to your app, so it's installed with a build."
+              ? texts.description
               : `An Instant item installs while ${product} runs, no build needed.`}
           </DialogDescription>
         </DialogHeader>
-        {npm ? (
+        {npm && command ? (
           <ol className="flex list-decimal flex-col gap-3 ps-5 text-sm">
             {/* A flex list item would lose its number, so the command sits in a block of its own. */}
             <li>
-              Add it to your app:
+              {texts.command}
               <span className="mt-2 flex items-center gap-2 rounded-lg bg-muted py-1 ps-3 pe-1">
-                <code className="min-w-0 flex-1 truncate font-mono text-xs">{npmCommand(npm)}</code>
+                <code className="min-w-0 flex-1 truncate font-mono text-xs">{command}</code>
                 <Button
                   size="icon-sm"
                   variant="ghost"
                   aria-label={copied ? 'Copied' : 'Copy the command'}
-                  onClick={() => void copy(npmCommand(npm))}
+                  onClick={() => void copy(command)}
                 >
                   {copied ? <TickCircle aria-hidden="true" /> : <Copy aria-hidden="true" />}
                 </Button>
               </span>
             </li>
-            {addedPermissions(item).length > 0 && (
+            {permissions.length > 0 && (
               <li>
-                Grant the permissions it adds to roles in your app's <code>roles.ts</code>:{' '}
-                {addedPermissions(item).join('; ')}.
+                {texts.permissions} <code>roles.ts</code>: {permissions.join('; ')}.
               </li>
             )}
             <li>Build and deploy your app.</li>

@@ -101,13 +101,29 @@ export default defineService(({ store, remote, config, application }) => {
     }
   }
 
+  /** Reads the open item again when it is this one, so its page shows its new state. */
+  const reread = (id: string) => {
+    const open = state.get().item;
+    if (open.data?.id === id) void item(id, open.key.split('@')[1] || undefined);
+  };
+
   /** Installs, then reads the item again so its page shows the new state. Needs `served`. */
   async function install(input: { id: string; version: string }) {
     if (!served)
       throw new Error('This app installs nothing from the marketplace; download the item instead.');
     const result = await remote.marketplace.install(input);
-    const open = state.get().item;
-    if (open.data?.id === input.id) void item(input.id, open.key.split('@')[1] || undefined);
+    reread(input.id);
+    return result;
+  }
+
+  /**
+   * Uninstalls an item this organization has, then reads it again. Needs `served`; a package is
+   * removed from the app's code instead (its page shows the steps).
+   */
+  async function uninstall(input: { id: string }) {
+    if (!served) throw new Error('This app uninstalls nothing from the marketplace.');
+    const result = await remote.marketplace.uninstall(input);
+    reread(input.id);
     return result;
   }
 
@@ -117,5 +133,5 @@ export default defineService(({ store, remote, config, application }) => {
       ? new URL(apiPaths.file(data.id, data.version, data.artifact.path), url).href
       : undefined;
 
-  return { state, served, url, list, item, install, download };
+  return { state, served, url, list, item, install, uninstall, download };
 });

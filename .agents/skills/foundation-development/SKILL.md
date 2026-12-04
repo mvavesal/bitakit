@@ -578,9 +578,11 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   stays a property of the kind, never a field of its own. Install is every item's one primary
   action (a split button: `ButtonGroup` from `@bitakit/ui/components`), with downloads and npm
   links in its menu; never add a second primary button to the item page.
-  Installs run through the operations once `server.publish` lists them (browse-only otherwise)
-  and through `marketplace.installers` contributions of the plugin that owns a kind
-  (`defineMarketplaceInstaller`). The marketplace app (its catalog, publishing and administration)
+  Installs and uninstalls run through the operations once `server.publish` lists them
+  (browse-only otherwise) and through `marketplace.installers` contributions of the plugin that
+  owns a kind (`defineMarketplaceInstaller`; `uninstall` is optional). The app's packages are
+  recognized where the app runs, from the runtime inventory (`inventoryPackages`,
+  `withPackageState`); never ask the server for them or keep a second installed list. The marketplace app (its catalog, publishing and administration)
   lives in a separate private repository; none of its code belongs in this public repository. A
   product's own formats stay with the product; never parse them in the marketplace package, and
   never put categories or curation into a listing.
