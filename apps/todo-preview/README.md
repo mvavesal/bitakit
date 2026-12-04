@@ -51,7 +51,9 @@ configured. Do not use real passwords or customer data.
 - `src/server/auth.ts`: the local native memory adapter and seed, shared across Next route
   modules and development reloads.
 - `src/components/workspace.tsx`: native composition. Public auth forms remain mounted
-  during session revalidation, so switching browser focus does not erase typed input.
+  during session revalidation, so switching browser focus does not erase typed input. In the
+  navbar header on phones the account menu shows only its avatar (Better Auth UI's
+  `size="icon"`); from `sm` and in the sidebar it shows the name and email.
 
 ## Verify
 
