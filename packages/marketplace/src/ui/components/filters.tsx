@@ -1,13 +1,17 @@
 'use client';
 import { debounce, useQueryStates } from 'nuqs';
+import SearchIcon from 'reicon-react/icons/Search';
 import {
   Checkbox,
   Field,
   FieldGroup,
   FieldLabel,
   FieldLegend,
+  FieldSeparator,
   FieldSet,
-  Input,
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
   RadioGroup,
   RadioGroupItem,
 } from '@bitakit/ui/components';
@@ -17,8 +21,8 @@ import type { Facet, ItemsView } from '../../catalog-views.js';
 type ListKey = 'installWay' | 'kind' | 'category' | 'contains';
 
 /**
- * A list's facet filters, for a side column. They live only in the URL, so links and the back
- * button keep the selection; `SearchField` and `useActiveFilters` share the same URL keys.
+ * A list's facet filters, for a side column, one group per filter with a divider between them.
+ * They live only in the URL, so links and the back button keep the selection; `SearchField` and `useActiveFilters` share the same URL keys.
  * `shallow: false` (the marketplace site) renders the list again on the server; an app's page
  * keeps them shallow and loads the list itself when they change.
  */
@@ -44,58 +48,53 @@ export function Filters({
   );
   scopeCounts.all = facets.scope.reduce((total, facet) => total + facet.count, 0);
 
+  const lists: { legend: string; name: ListKey; facets: Facet[] }[] = [
+    { legend: 'Type', name: 'installWay', facets: facets.installWays ?? [] },
+    { legend: 'Kind', name: 'kind', facets: facets.kinds },
+    { legend: 'Category', name: 'category', facets: facets.categories },
+    { legend: 'Contains', name: 'contains', facets: facets.contains },
+  ];
+  const groups = [
+    <FieldSet key="scope">
+      <FieldLegend variant="label">Works with</FieldLegend>
+      <RadioGroup
+        value={filters.scope}
+        onValueChange={(value) => setFilters({ scope: value as (typeof scopes)[number] })}
+      >
+        {scopes.map((scope) => (
+          <Field key={scope} orientation="horizontal">
+            <RadioGroupItem value={scope} id={`catalog-scope-${scope}`} />
+            <FieldLabel htmlFor={`catalog-scope-${scope}`} className="font-normal">
+              {scopeLabels[scope]}
+              <Count value={scopeCounts[scope] ?? 0} />
+            </FieldLabel>
+          </Field>
+        ))}
+      </RadioGroup>
+    </FieldSet>,
+    ...lists
+      .filter((list) => shownFacets(list.facets, filters[list.name]).length > 0)
+      .map((list) => (
+        <Choices
+          key={list.name}
+          legend={list.legend}
+          name={list.name}
+          facets={list.facets}
+          selected={filters[list.name]}
+          onToggle={toggle}
+        />
+      )),
+  ];
   return (
     <FieldGroup>
-      <FieldSet>
-        <FieldLegend variant="label">Works with</FieldLegend>
-        <RadioGroup
-          value={filters.scope}
-          onValueChange={(value) => setFilters({ scope: value as (typeof scopes)[number] })}
-        >
-          {scopes.map((scope) => (
-            <Field key={scope} orientation="horizontal">
-              <RadioGroupItem value={scope} id={`catalog-scope-${scope}`} />
-              <FieldLabel htmlFor={`catalog-scope-${scope}`} className="font-normal">
-                {scopeLabels[scope]}
-                <Count value={scopeCounts[scope] ?? 0} />
-              </FieldLabel>
-            </Field>
-          ))}
-        </RadioGroup>
-      </FieldSet>
-      <Choices
-        legend="Type"
-        name="installWay"
-        facets={facets.installWays ?? []}
-        selected={filters.installWay}
-        onToggle={toggle}
-      />
-      <Choices
-        legend="Kind"
-        name="kind"
-        facets={facets.kinds}
-        selected={filters.kind}
-        onToggle={toggle}
-      />
-      <Choices
-        legend="Category"
-        name="category"
-        facets={facets.categories}
-        selected={filters.category}
-        onToggle={toggle}
-      />
-      <Choices
-        legend="Contains"
-        name="contains"
-        facets={facets.contains}
-        selected={filters.contains}
-        onToggle={toggle}
-      />
+      {groups.flatMap((group, index) =>
+        index ? [<FieldSeparator key={`separator-${group.key}`} />, group] : [group],
+      )}
     </FieldGroup>
   );
 }
 
-/** The list's search box; the text lives in the URL (`q`) like the other filters. */
+/** The list's search box, with a search icon; the text lives in the URL (`q`) like the filters. */
 export function SearchField({
   shallow = false,
   className,
@@ -105,19 +104,23 @@ export function SearchField({
 }) {
   const [{ q }, setFilters] = useQueryStates({ q: filterParsers.q }, { shallow });
   return (
-    <Input
-      type="search"
-      aria-label="Search the marketplace"
-      placeholder="Search by name, kind or contents"
-      value={q}
-      className={className}
-      onChange={(event) =>
-        setFilters(
-          { q: event.target.value },
-          { limitUrlUpdates: event.target.value ? debounce(300) : undefined },
-        )
-      }
-    />
+    <InputGroup className={className}>
+      <InputGroupInput
+        type="search"
+        aria-label="Search the marketplace"
+        placeholder="Search by name, kind or contents"
+        value={q}
+        onChange={(event) =>
+          setFilters(
+            { q: event.target.value },
+            { limitUrlUpdates: event.target.value ? debounce(300) : undefined },
+          )
+        }
+      />
+      <InputGroupAddon>
+        <SearchIcon aria-hidden="true" />
+      </InputGroupAddon>
+    </InputGroup>
   );
 }
 
@@ -144,6 +147,14 @@ export function useActiveFilters(shallow = false) {
   return { active, clear };
 }
 
+/** A filter's entries: its facets, and a selected value even when the others leave it no items. */
+const shownFacets = (facets: readonly Facet[], selected: readonly string[]): Facet[] => [
+  ...facets,
+  ...selected
+    .filter((id) => !facets.some((facet) => facet.id === id))
+    .map((id) => ({ id, label: id, count: 0 })),
+];
+
 function Choices({
   legend,
   name,
@@ -157,13 +168,7 @@ function Choices({
   selected: readonly string[];
   onToggle: (key: ListKey, id: string, on: boolean) => void;
 }) {
-  // A selected value stays visible even when the other filters leave it no items.
-  const shown = [
-    ...facets,
-    ...selected
-      .filter((id) => !facets.some((facet) => facet.id === id))
-      .map((id) => ({ id, label: id, count: 0 })),
-  ];
+  const shown = shownFacets(facets, selected);
   if (!shown.length) return null;
   return (
     <FieldSet>

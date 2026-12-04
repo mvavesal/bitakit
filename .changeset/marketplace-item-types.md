@@ -34,3 +34,6 @@ records into the field (refusing a record with unresolved files), `samePermissio
 two, and `permissionManifestSchema` describes the file. A file artifact with `permissions` is a
 catalog problem. The item page shows a Permissions section, and a package's install steps say to
 grant the permissions it adds to roles in the app's `roles.ts`.
+
+The list's filters are divided into groups (`FieldSeparator`), its search field shows a search
+icon (`InputGroup`, @bitakit/ui 0.3.4), and the count and Clear filters sit at the right edge.
