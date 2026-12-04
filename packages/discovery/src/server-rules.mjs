@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { describeDefinitions } from './definition-info.mjs';
+import { accessValue } from './permission-info.mjs';
 
 /**
  * Fields of a client Action (the button) that a server Action (the operation) never has. The
@@ -60,8 +61,9 @@ function booleanLiteral(node, { unwrap, ts }) {
  * The server Actions of one module's `server/actions/**`, read statically. Every definition the
  * parser resolves must have `access`, no client-only field, `expose` as a boolean literal (or
  * none) and no reserved name segment; a violation is a generation error naming the file.
- * Returns `[{ id, key, file, entry, exposed }]` (`entry` is the discovered file, `key` the record
- * path inside it). Definitions the parser cannot resolve are left to Core's startup checks.
+ * Returns `[{ id, key, file, entry, exposed, access }]` (`entry` is the discovered file, `key` the
+ * record path inside it, `access` the literal access as data or null when it is not a literal).
+ * Definitions the parser cannot resolve are left to Core's startup checks.
  */
 export async function serverActionsOf(entries, { moduleId, relativeTo }) {
   const { definitions } = await describeDefinitions(entries, {
@@ -71,6 +73,7 @@ export async function serverActionsOf(entries, { moduleId, relativeTo }) {
     inspect: (fields, helpers) => ({
       fields: [...fields.keys()],
       expose: booleanLiteral(fields.get('expose'), helpers),
+      access: fields.has('access') ? accessValue(fields.get('access'), helpers.unwrap) : null,
     }),
   });
   const shown = (file) => path.relative(relativeTo, file).split(path.sep).join('/');
@@ -103,6 +106,7 @@ export async function serverActionsOf(entries, { moduleId, relativeTo }) {
       file: definition.file,
       entry: entries.find((entry) => entry.file === definition.file),
       exposed: definition.expose === true,
+      access: definition.access,
     });
   }
   return operations;

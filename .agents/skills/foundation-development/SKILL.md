@@ -253,7 +253,10 @@ defineAction({ access, expose?, input?, output?, requires?, title?, description?
   immutable declared inventory, not readiness or proof of a mounted renderer.
 - `bitakit add slot-definition` writes `slots/`; `bitakit add slot` still writes `ui/slots/`.
   `bitakit build` generates types and `dist/plugin.slots.json` static hints from source.
-  Never maintain the sidecar by hand. Doctor never executes contributions; computed/imported
+  It also ships `permissions.ts` (which must default-export `definePermissions`) and writes
+  `dist/plugin.permissions.json` (declared permissions, literal operation `access`,
+  `unresolved` files) for the marketplace, which fills and checks a listing's `permissions` from
+  it. Never maintain the sidecars by hand. Doctor never executes contributions; computed/imported
   collections are reported as unresolved, not guessed. Runtime duplicate checks are authoritative.
   `bitakit slots` lists the same set doctor counts, with static `ui/slots` and literal Action
   `slots` contributions; sidecars carry no payload, so package payloads stay `null`.

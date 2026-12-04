@@ -5,6 +5,7 @@ import type { Catalog, CatalogItem, CatalogKind } from './catalog.js';
 import type { Trust } from './curation.js';
 import type { InstallState } from './installer.js';
 import { installWays, type InstallWay } from './install-ways.js';
+import type { ListingPermissions } from './listing-permissions.js';
 import type { Listing } from './listing.js';
 import type { ProductPlugin } from './product.js';
 
@@ -91,6 +92,8 @@ export type ItemDetail = ItemCard & {
   extends: string[];
   /** The listing's documentation link. */
   docs?: string;
+  /** A package's permissions (`adds`, `checks`); missing when the marketplace has no record. */
+  permissions?: ListingPermissions;
   artifact: Listing['artifact'];
   files: {
     readme?: string;
@@ -282,6 +285,7 @@ export function itemDetail(catalog: Catalog, id: string, version?: string): Item
     },
     extends: listing.extends,
     ...(listing.docs ? { docs: listing.docs } : {}),
+    ...(listing.permissions ? { permissions: listing.permissions } : {}),
     artifact: listing.artifact,
     files: {
       ...(listing.readme ? { readme: listing.readme } : {}),

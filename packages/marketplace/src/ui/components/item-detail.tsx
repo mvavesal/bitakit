@@ -6,6 +6,7 @@ import ArrowUpRight from 'reicon-react/icons/ArrowUpRight';
 import ChevronDown from 'reicon-react/icons/ChevronDown';
 import Copy from 'reicon-react/icons/Copy';
 import Download from 'reicon-react/icons/Download';
+import Key from 'reicon-react/icons/Key';
 import ListCheck from 'reicon-react/icons/ListCheck';
 import Plug from 'reicon-react/icons/Plug';
 import PuzzlePiece from 'reicon-react/icons/PuzzlePiece';
@@ -42,8 +43,9 @@ export type ItemPageData = ItemDetailData & { readonly readme: string | null };
 /**
  * The page of one item version, laid out like an app store's: a head with the icon, the
  * publisher's trust and one Install control at its right edge; a row of key facts; the videos and
- * pictures as a sideways row; then the README, contents, requirements and an Information section with the
- * remaining details (categories, documentation, versions, checksum).
+ * pictures as a sideways row; then the README, contents, requirements, a package's permissions and
+ * an Information section with the remaining details (categories, documentation, versions,
+ * checksum).
  *
  * Install is the main action for every item. A package's Install opens its install steps (the npm
  * command, then a build). An Instant item uses `install`, the app's own control, when given (an
@@ -149,6 +151,7 @@ export function ItemDetail({
         </Section>
       )}
       <Requirements item={item} />
+      <Permissions item={item} />
       <Section title="Information">
         <Information item={item} page={page} listHref={listHref} />
       </Section>
@@ -309,6 +312,12 @@ function InstallSteps({ item }: { item: ItemPageData }) {
                 </Button>
               </span>
             </li>
+            {addedPermissions(item).length > 0 && (
+              <li>
+                Grant the permissions it adds to roles in your app's <code>roles.ts</code>:{' '}
+                {addedPermissions(item).join('; ')}.
+              </li>
+            )}
             <li>Build and deploy your app.</li>
           </ol>
         ) : (
@@ -578,6 +587,51 @@ function Requirements({ item }: { item: ItemPageData }) {
         </Section>
       )}
     </>
+  );
+}
+
+/** The permissions a package adds, as `resource: operation, …` texts. */
+const addedPermissions = (item: ItemPageData) =>
+  Object.entries(item.permissions?.adds ?? {}).map(
+    ([resource, operations]) => `${resource}: ${operations.join(', ')}`,
+  );
+
+/**
+ * A package's permissions as the marketplace read them from its build: one line per resource with
+ * what it adds (for the app's roles) and what its operations check of the caller. Nothing shows
+ * without a record; a package with none says so.
+ */
+function Permissions({ item }: { item: ItemPageData }) {
+  const { permissions } = item;
+  if (!permissions) return null;
+  const resources = [
+    ...new Set([...Object.keys(permissions.adds), ...Object.keys(permissions.checks)]),
+  ].sort();
+  const lines: Line[] = resources.map((resource) => {
+    const added = permissions.adds[resource];
+    const checked = permissions.checks[resource];
+    return {
+      icon: Key,
+      text: resource,
+      summary: [added && `Adds ${added.join(', ')}`, checked && `Checks ${checked.join(', ')}`]
+        .filter(Boolean)
+        .join(' · '),
+    };
+  });
+  return (
+    <Section title="Permissions">
+      {lines.length ? (
+        <div className="flex flex-col gap-6">
+          <p className="max-w-2xl text-sm text-muted-foreground">
+            Read from the package's build. Its operations check these permissions of the person
+            calling them; grant the ones it adds to roles in your app.
+          </p>
+          <Lines lines={lines} />
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">It adds and checks no permissions.</p>
+      )}
+    </Section>
   );
 }
 

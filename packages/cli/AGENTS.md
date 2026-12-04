@@ -85,3 +85,10 @@ Info text includes runtime plugin IDs and labels unselected physical copies sepa
 disabled plugins. JSON includes `selected` and `diagnostics.identityConflicts`; Info and Doctor
 use the same passive startup collision evidence. Unknown package versions are never printed
 as JavaScript undefined. Inventory record keys can change when packages are hoisted differently.
+
+`bitakit build` ships a plugin's `permissions.ts` in both entries and records
+`dist/plugin.permissions.json`: what it declares, each server operation's literal `access` and
+the `unresolved` files whose values are not literals. Keep it in the published `dist` and never
+edit it; the marketplace reads it from the npm tarball. Write permissions and `access` as
+literals (a local `const` is fine). Name other code anything but `permissions.ts`: a
+`permissions.ts` without a default export fails the build.

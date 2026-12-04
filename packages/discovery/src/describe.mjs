@@ -70,6 +70,8 @@ async function contributionsOf(
   result.events = events ? [{ path: '', file: relative(events) }] : [];
   const settings = list.find((file) => file === path.join(base, 'settings.ts'));
   result.settings = settings ? [{ path: '', file: relative(settings) }] : [];
+  const permissions = list.find((file) => file === path.join(base, 'permissions.ts'));
+  result.permissions = permissions ? [{ path: '', file: relative(permissions) }] : [];
   const settingsPage = list.find((file) => file === path.join(base, 'ui', 'settings', 'page.tsx'));
   if (settingsPage) result.settingsPage = relative(settingsPage);
   const layouts = layoutEntries(list, path.join(base, ...(app ? ['layouts'] : ['ui', 'layouts'])));

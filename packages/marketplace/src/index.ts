@@ -31,6 +31,16 @@ export { installWayIds, installWays, type InstallWay } from './install-ways.js';
 export { productPluginSchema, productSchema, type Product, type ProductPlugin } from './product.js';
 export { artifactSchema, listingSchema, type Artifact, type Listing } from './listing.js';
 export {
+  listingPermissionsSchema,
+  packagePermissions,
+  permissionManifestSchema,
+  permissionRecordSchema,
+  samePermissions,
+  type ListingPermissions,
+  type PermissionManifest,
+  type PermissionRecord,
+} from './listing-permissions.js';
+export {
   categorySchema,
   itemRecordSchema,
   kindDecisionsSchema,

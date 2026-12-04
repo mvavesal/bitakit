@@ -10,6 +10,7 @@ import {
   relativePath,
   version,
 } from './ids.js';
+import { listingPermissionsSchema } from './listing-permissions.js';
 
 const npmName = z
   .string()
@@ -67,6 +68,11 @@ export const listingSchema = z.strictObject({
   readme: relativePath.optional(),
   /** Where its documentation lives; the item page links to it. */
   docs: httpsUrl.optional(),
+  /**
+   * A package's permissions (`adds`, `checks`), as its build records them; only for npm
+   * artifacts. The marketplace fills it from the package and refuses one that differs.
+   */
+  permissions: listingPermissionsSchema.optional(),
   /** What is inside, by the kind's contains ids, with counts. */
   contains: z.array(z.strictObject({ id: containsId, count: z.int().positive() })).default([]),
   /** What must be there first: plugins (by id, optionally a range) and setup steps in words. */

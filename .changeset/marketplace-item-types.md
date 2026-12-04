@@ -27,3 +27,10 @@ place and pause when scrolled away.
 Products may name their own plugins in the profile (`plugins`: `id`, `name`, optional `summary`
 and https `docs`), so an item's requirements show names, summaries and documentation links
 (`RequiredPlugin`); listings take an optional https `docs` link, shown in the item's Information.
+
+A package's listing may carry `permissions` (`adds`, `checks`), read from its build rather than
+written by hand: `packagePermissions` turns the `dist/plugin.permissions.json` that `bitakit build`
+records into the field (refusing a record with unresolved files), `samePermissions` compares
+two, and `permissionManifestSchema` describes the file. A file artifact with `permissions` is a
+catalog problem. The item page shows a Permissions section, and a package's install steps say to
+grant the permissions it adds to roles in the app's `roles.ts`.

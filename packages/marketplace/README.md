@@ -45,6 +45,12 @@ one the first frame shows), which lead that row and play in place; the marketpla
 video up to 100 MB. A listing's optional `docs` (https only) becomes a Documentation link on its
 page.
 
+A package's `permissions` say what it adds (`adds`, for the app's roles) and what its server
+operations check (`checks`), each `{ resource: [operations] }`. Publishers do not write them:
+`bitakit build` records them in `dist/plugin.permissions.json`, and the marketplace reads that
+file from the npm tarball (`packagePermissions`), fills the field in and refuses a listing whose
+`permissions` differ (`samePermissions`). A file artifact has none.
+
 A product profile may name its own plugins, so the requirements on item pages read as names and
 link to their documentation instead of showing bare ids:
 
@@ -115,8 +121,9 @@ nuqs parsers of the filter URLs.
 - `ItemDetail`: laid out like an app store's item page. The head holds the icon, the title with
   the publisher's trust and one **Install** control at its right edge; a row of key facts follows
   (type, kind, version, product and range, contents, publisher), then the videos and pictures as
-  a sideways row (`Gallery`), the README, contents, requirements and an Information section (categories,
-  documentation, versions, file and checksum or npm package). Product ranges read as versions
+  a sideways row (`Gallery`), the README, contents, requirements, a package's permissions (each
+  resource with what it adds and checks) and an Information section (categories, documentation,
+  versions, file and checksum or npm package). Product ranges read as versions
   (`>=0.1.0 <1.0.0` is `0.1.0 – 0.x`); with `listHref` its categories link to that list, filtered.
 
 Install is the main action of every item, a split button whose menu holds the other ways to get
@@ -124,7 +131,7 @@ it:
 
 | Item                     | Install                                                  | Its menu                          |
 | ------------------------ | -------------------------------------------------------- | --------------------------------- |
-| Package                  | A dialog: the npm command, then build and deploy         | Copy install command, View on npm |
+| Package                  | A dialog: npm command, grant its permissions, build      | Copy install command, View on npm |
 | Instant, `install` given | The app's own control (an app serving the operations)    | Download file (`download`)        |
 | Instant, no `install`    | A dialog: install it from the product's Marketplace page | Download file (`download`)        |
 
@@ -193,27 +200,28 @@ permission.
 
 ## Source responsibilities
 
-| File                     | Owns                                                             |
-| ------------------------ | ---------------------------------------------------------------- |
-| `src/ids.ts`             | Id, version, range and path shapes                               |
-| `src/kind.ts`            | Kinds, their status and BitaKit's own kinds                      |
-| `src/install-ways.ts`    | Install ways and the item types people see (Package, Instant)    |
-| `src/product.ts`         | Product profiles                                                 |
-| `src/listing.ts`         | Listings and artifacts                                           |
-| `src/curation.ts`        | Categories, item records, suggestions, kind decisions            |
-| `src/catalog.ts`         | `checkCatalog`: references between records, the resolved catalog |
-| `src/catalog-views.ts`   | Lists, facets and item pages from a resolved catalog             |
-| `src/api.ts`             | The `/v1` paths, answers and client                              |
-| `src/filters.ts`         | The filter URL parsers (nuqs)                                    |
-| `src/range-text.ts`      | Version ranges in words for the item page                        |
-| `src/installer.ts`       | The installer contract and its contribution kind                 |
-| `src/index.ts`           | Public exports and `jsonSchemas()`                               |
-| `src/configs/catalog.ts` | The marketplace's address and whether lists show packages        |
-| `src/services/browse.ts` | The page's data, through the operations or the public API        |
-| `src/actions/`           | `marketplace.open`, `marketplace.install`                        |
-| `src/server/`            | Catalog client, installers registry, the three operations        |
-| `src/ui/components/`     | The shared UI (`@bitakit/marketplace/ui`)                        |
-| `src/ui/pages/`          | The in-app pages                                                 |
-| `discovery.mjs`          | The `marketplace.installers` contribution kind                   |
+| File                         | Owns                                                             |
+| ---------------------------- | ---------------------------------------------------------------- |
+| `src/ids.ts`                 | Id, version, range and path shapes                               |
+| `src/kind.ts`                | Kinds, their status and BitaKit's own kinds                      |
+| `src/install-ways.ts`        | Install ways and the item types people see (Package, Instant)    |
+| `src/product.ts`             | Product profiles                                                 |
+| `src/listing.ts`             | Listings and artifacts                                           |
+| `src/listing-permissions.ts` | A package's permissions, read from its build                     |
+| `src/curation.ts`            | Categories, item records, suggestions, kind decisions            |
+| `src/catalog.ts`             | `checkCatalog`: references between records, the resolved catalog |
+| `src/catalog-views.ts`       | Lists, facets and item pages from a resolved catalog             |
+| `src/api.ts`                 | The `/v1` paths, answers and client                              |
+| `src/filters.ts`             | The filter URL parsers (nuqs)                                    |
+| `src/range-text.ts`          | Version ranges in words for the item page                        |
+| `src/installer.ts`           | The installer contract and its contribution kind                 |
+| `src/index.ts`               | Public exports and `jsonSchemas()`                               |
+| `src/configs/catalog.ts`     | The marketplace's address and whether lists show packages        |
+| `src/services/browse.ts`     | The page's data, through the operations or the public API        |
+| `src/actions/`               | `marketplace.open`, `marketplace.install`                        |
+| `src/server/`                | Catalog client, installers registry, the three operations        |
+| `src/ui/components/`         | The shared UI (`@bitakit/marketplace/ui`)                        |
+| `src/ui/pages/`              | The in-app pages                                                 |
+| `discovery.mjs`              | The `marketplace.installers` contribution kind                   |
 
 See `AGENTS.md` for the rules.

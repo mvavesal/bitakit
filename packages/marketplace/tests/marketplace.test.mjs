@@ -9,7 +9,9 @@ import {
   kindSchema,
   listingFiles,
   listingSchema,
+  packagePermissions,
   productSchema,
+  samePermissions,
   suggestCategories,
 } from '../dist/index.js';
 
@@ -405,4 +407,68 @@ test('an item page lists its videos', () => {
   input.items[0] = { ...input.items[0], listings: [entry('1.2.0', withVideo)] };
   const detail = itemDetail(checkCatalog(input).catalog, 'knightcms/shop-returns');
   assert.deepEqual(detail.files.videos, [{ path: 'videos/tour.mp4' }]);
+});
+
+const manifest = (overrides = {}) => ({
+  version: 1,
+  pluginId: 'notes',
+  declares: { notes: ['write', 'read'] },
+  operations: [
+    { id: 'notes.add', access: { permission: { notes: ['write'] } } },
+    { id: 'notes.share', access: { permission: { notes: ['write'], members: ['read'] } } },
+    { id: 'notes.feed', access: 'public' },
+  ],
+  unresolved: [],
+  ...overrides,
+});
+
+test("a package's permissions come from its build: what it adds and what it checks", () => {
+  assert.deepEqual(packagePermissions(manifest()), {
+    permissions: {
+      adds: { notes: ['read', 'write'] },
+      checks: { members: ['read'], notes: ['write'] },
+    },
+  });
+  assert.deepEqual(packagePermissions(manifest({ declares: {}, operations: [] })), {
+    permissions: { adds: {}, checks: {} },
+  });
+  assert.match(
+    packagePermissions(manifest({ unresolved: ['server/actions/archive.ts'] })).error,
+    /could not read the permissions of server\/actions\/archive\.ts/,
+  );
+  for (const bad of [{}, manifest({ version: 2 }), manifest({ declares: { Notes: ['read'] } })])
+    assert.match(packagePermissions(bad).error, /not a permission record/);
+  assert.equal(
+    samePermissions(
+      { adds: { notes: ['write', 'read'] }, checks: {} },
+      { adds: { notes: ['read', 'write'] }, checks: {} },
+    ),
+    true,
+  );
+  assert.equal(
+    samePermissions({ adds: { notes: ['read'] }, checks: {} }, { adds: {}, checks: {} }),
+    false,
+  );
+});
+
+test('only a package lists permissions, and its item page shows them', () => {
+  const permissions = { adds: { search: ['use'] }, checks: { search: ['use'] } };
+  assert.deepEqual(listingSchema.parse({ ...plugin, permissions: { adds: {} } }).permissions, {
+    adds: {},
+    checks: {},
+  });
+  for (const value of [{ adds: { search: [] } }, { adds: {}, grants: {} }])
+    assert.equal(listingSchema.safeParse({ ...plugin, permissions: value }).success, false);
+  const input = catalog();
+  input.items[1] = { ...input.items[1], listings: [entry('0.3.1', { ...plugin, permissions })] };
+  const { catalog: resolved, issues } = checkCatalog(input);
+  assert.deepEqual(issues, []);
+  assert.deepEqual(itemDetail(resolved, 'bitakit/quick-search').permissions, permissions);
+  assert.equal(itemDetail(resolved, 'knightcms/shop-returns').permissions, undefined);
+  const onFile = catalog();
+  onFile.items[0] = {
+    ...onFile.items[0],
+    listings: [entry('1.0.0', { ...template, permissions })],
+  };
+  assert.match(messages(onFile).join('\n'), /a file artifact has none/);
 });

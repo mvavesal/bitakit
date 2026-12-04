@@ -1127,6 +1127,7 @@ test('describeBitaKit and describeModule summarize modules, packages and warning
       installers: [],
       events: [{ path: '', file: 'src/events.ts' }],
       settings: [],
+      permissions: [],
       layouts: [],
       server: { actions: [], services: [], interceptors: [], installers: [], contributions: {} },
     });
@@ -1152,6 +1153,7 @@ test('describeBitaKit and describeModule summarize modules, packages and warning
         installers: [],
         events: [],
         settings: [],
+        permissions: [],
         server: { actions: [], services: [], interceptors: [], installers: [], contributions: {} },
       },
     ]);
@@ -1174,6 +1176,7 @@ test('describeBitaKit and describeModule summarize modules, packages and warning
       'interceptors',
       'locales',
       'pages',
+      'permissions',
       'providers',
       'server',
       'services',

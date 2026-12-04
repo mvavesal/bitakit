@@ -26,6 +26,13 @@ that shows the catalog in an app and installs items through installers of other 
   optional `poster`; the marketplace accepts each up to 100 MB). Every file path is relative to
   the listing, and only files the listing names are served (`listingFiles`). Listings never carry
   categories, featured or hidden; those are the marketplace's item record (`itemRecordSchema`).
+- **Permissions** (`listingPermissionsSchema`): a package's `permissions`, `adds` (what its
+  `permissions.ts` declares; apps grant it to roles) and `checks` (what its server operations ask
+  of the caller), each `{ resource: [operations] }`; only for npm artifacts. `bitakit build`
+  records them in `dist/plugin.permissions.json` (`permissionManifestSchema`);
+  `packagePermissions(manifest)` turns that into the field and refuses a record with `unresolved`
+  files; `samePermissions(a, b)` compares two. The marketplace fills the field from the package
+  and refuses a listing that differs; never write it by hand.
 - **Product profile** (`bitakit.product@1`, `productSchema`): `id` (= `bitakit.bundle`), name,
   summary, optional homepage and logo, the kinds the product owns, each `<product>.<name>`, and
   optionally its own `plugins` (`productPluginSchema`: `id` as listings name it in `needs.plugins`,
@@ -54,7 +61,8 @@ and returns `{ catalog, issues }`. It never throws for bad data. It rejects, per
   by two kinds;
 - a listing whose kind is unknown or not approved, whose artifact does not match its kind (npm
   only for `build` kinds; a file's format must be one of the kind's formats), whose contents the
-  kind does not list, or whose product is unknown; a product's kind works only with that product;
+  kind does not list, or whose product is unknown, or that names `permissions` for a file
+  artifact; a product's kind works only with that product;
 - item records naming unknown or archived categories; suggestions with unknown contents or
   inactive categories; duplicate item versions.
 
@@ -89,12 +97,13 @@ Type facet (`facets.installWays`; a marketplace without it sends none).
 `ItemDetail` is laid out like an app store's item page: the icon, the title with the publisher's
 trust (`TrustBadge`: Official or Community; cards show only Official) and one Install control at
 the head's right edge, a row of key facts, the videos and pictures as a sideways row (`Gallery`:
-videos first, each with a play button, playing in place), the README, contents, requirements and
-an Information section (categories, the listing's `docs`, versions, file and checksum or npm
+videos first, each with a play button, playing in place), the README, contents, requirements, a
+package's Permissions (one line per resource with what it adds and checks; nothing without a
+record) and an Information section (categories, the listing's `docs`, versions, file and checksum or npm
 package). `listHref` makes its categories links into that list,
 filtered. Install is the main action of every item, a split button (`ButtonGroup`, @bitakit/ui
-0.3.4) with the other ways in its menu: a package's Install opens its steps (npm command, then a
-build) and its menu copies the command or opens npm; an Instant item's Install is `install`, the
+0.3.4) with the other ways in its menu: a package's Install opens its steps (npm command, granting the
+permissions it adds to roles in the app's `roles.ts`, then a build) and its menu copies the command or opens npm; an Instant item's Install is `install`, the
 app's own control, when given, else a dialog with the steps in the product's app, and its menu
 offers `download`. Never put a second primary button beside it. Docs links open in a new tab. A
 README shows only pictures its listing names (`cover`, `images`); other images render as their alt
