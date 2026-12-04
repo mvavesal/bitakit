@@ -1,14 +1,16 @@
 'use client';
 import { useEffect } from 'react';
 import { useQueryStates } from 'nuqs';
+import Flash from 'reicon-react/icons/Flash';
+import TickCircle from 'reicon-react/icons/TickCircle';
 import { Action, useService, useServiceState } from '@bitakit/ui';
 import { Button, Skeleton } from '@bitakit/ui/components';
 import { versionParser } from '../../../filters.js';
 import { ItemDetail, type ItemPageData } from '../../components/item-detail.js';
 
-// Served at /marketplace/<publisher>/<slug>: one item, its state in this organization and the
-// Install button; browse-only (no server operations), its download instead. `?version=` opens an
-// older version.
+// Served at /marketplace/<publisher>/<slug>: one item and its state in this organization. Install
+// installs an Instant item where the app serves the marketplace's operations; browse-only (none
+// served) it explains how, and the file is in Install's menu. `?version=` opens an older version.
 export default function MarketplaceItemPage({
   params,
 }: {
@@ -42,23 +44,38 @@ export default function MarketplaceItemPage({
       basePath="/marketplace"
       listHref="/marketplace"
       filesBase={browse?.url}
-      {...(browse?.served
-        ? { install: <Install item={data} /> }
-        : { download: browse?.download(data) })}
+      download={browse?.download(data)}
+      install={browse?.served ? <Install item={data} /> : undefined}
     />
   );
 }
 
 /**
- * The Install (or Update) button while this organization can install the item; ItemDetail says
- * why not otherwise.
+ * The Install (or Update) button while this organization can install the item; otherwise a
+ * disabled Installed or Install button, and ItemDetail's Requirements and Information say why.
  */
 function Install({ item }: { item: ItemPageData }) {
   const state = item.install?.state ?? 'installable';
-  if (state !== 'installable' && state !== 'update') return null;
+  if (state === 'installed')
+    return (
+      <Button disabled>
+        <TickCircle aria-hidden="true" data-icon="inline-start" />
+        Installed
+      </Button>
+    );
+  if (state !== 'installable' && state !== 'update')
+    return (
+      <Button disabled>
+        <Flash aria-hidden="true" data-icon="inline-start" />
+        Install
+      </Button>
+    );
   return (
     <Action id="marketplace.install" input={{ id: item.id, version: item.version }}>
-      <Button>{state === 'update' ? `Update to ${item.version}` : undefined}</Button>
+      <Button>
+        <Flash aria-hidden="true" data-icon="inline-start" />
+        {state === 'update' ? `Update to ${item.version}` : 'Install'}
+      </Button>
     </Action>
   );
 }

@@ -7,7 +7,7 @@ export type InstallWay = (typeof installWayIds)[number];
 
 /**
  * What people see for each install way: the item's type and what it means. A Package needs
- * installation (code added to the app and built); a Download installs while the app runs.
+ * installation (code added to the app and built); an Instant item installs while the app runs.
  */
 export const installWays: Readonly<Record<InstallWay, { label: string; description: string }>> =
   Object.freeze({
@@ -16,7 +16,7 @@ export const installWays: Readonly<Record<InstallWay, { label: string; descripti
       description: "Needs installation: add it to the app's code and build the app.",
     },
     'in-app': {
-      label: 'Download',
+      label: 'Instant',
       description: 'Installs while the app runs, without a build.',
     },
   });

@@ -11,7 +11,7 @@ export const kindSchema = z.strictObject({
   id: kindId,
   label: z.string().min(1),
   /**
-   * The item type (`installWays`): `in-app` (Download) is data the product installs itself, also on
+   * The item type (`installWays`): `in-app` (Instant) is data the product installs itself, also on
    * a shared cloud; `build` (Package) is code that needs a build.
    */
   installWay: z.enum(installWayIds),

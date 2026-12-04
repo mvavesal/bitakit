@@ -215,15 +215,15 @@ test('publishers are community unless the marketplace marks them official', () =
     assert.equal(messages(catalog({ publisherTrust: entry('publisher trust', value) })).length, 1);
 });
 
-test('every item has a type: Package (build) or Download (in-app), with a facet and a filter', () => {
+test('every item has a type: Package (build) or Instant (in-app), with a facet and a filter', () => {
   const resolved = checkCatalog(catalog()).catalog;
   const types = (filters) =>
     findItems(resolved, filters).items.map((card) => [card.id, card.kind.installWay]);
   assert.deepEqual(installWays.build.label, 'Package');
-  assert.deepEqual(installWays['in-app'].label, 'Download');
+  assert.deepEqual(installWays['in-app'].label, 'Instant');
   const view = findItems(resolved, { product: 'knightcms' });
   assert.deepEqual(view.facets.installWays, [
-    { id: 'in-app', label: 'Download', count: 1 },
+    { id: 'in-app', label: 'Instant', count: 1 },
     { id: 'build', label: 'Package', count: 1 },
   ]);
   assert.deepEqual(types({ product: 'knightcms', installWay: ['build'] }), [
@@ -237,6 +237,8 @@ test('every item has a type: Package (build) or Download (in-app), with a facet 
   );
   // The type's name is a search word.
   assert.deepEqual(types({ q: 'package' }), [['bitakit/quick-search', 'build']]);
+  assert.ok(types({ q: 'instant' }).every(([, way]) => way === 'in-app'));
+  assert.ok(types({ q: 'instant' }).length > 0);
 });
 
 test('an app that cannot build leaves packages out of the list and every count', () => {
@@ -246,7 +248,7 @@ test('an app that cannot build leaves packages out of the list and every count',
     view.items.map((card) => card.id),
     ['knightcms/shop-returns'],
   );
-  assert.deepEqual(view.facets.installWays, [{ id: 'in-app', label: 'Download', count: 1 }]);
+  assert.deepEqual(view.facets.installWays, [{ id: 'in-app', label: 'Instant', count: 1 }]);
   assert.deepEqual(
     view.facets.scope.map((facet) => [facet.id, facet.count]),
     [

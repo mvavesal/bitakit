@@ -2,7 +2,7 @@
 '@bitakit/marketplace': patch
 ---
 
-Show every item's type: a Package (`build` kind, code that needs installation) or a Download
+Show every item's type: a Package (`build` kind, code that needs installation) or Instant
 (`in-app` kind, installed while the app runs). Cards carry an `ItemTypeBadge`, lists
 filter and count by type (`installWay`, `facets.installWays`) and search finds the type's name;
 `installWays` and `installWayIds` export the labels and ids. A package shows its npm command
@@ -10,11 +10,16 @@ instead of a "Not available here" state. The new config `catalog.packages: false
 out of an app's lists, for apps whose people cannot build them such as a shared cloud; `/v1/items`
 takes it as `packages=false`.
 
-The item page is calmer: its facts sit beside the README in plain sections (About, Categories,
-Requirements, Versions) instead of cards, product ranges read as versions (`0.1.0 – 0.x`), and the
-new `listHref` prop links its categories to the filtered list.
+The item page is laid out like an app store's: the icon, the title with the publisher's trust
+(`TrustBadge`, Official or Community) and one Install control in its head, a row of key facts,
+the pictures as a sideways row (`Gallery`), then the README, contents, requirements and an
+Information section. Install is the main action of every item, a split button: a package's opens
+its install steps, an Instant item's installs through the app's control (`install`) or explains
+the steps, and its menu offers the file download or the npm command and page. Product ranges read
+as versions (`0.1.0 – 0.x`), and the new `listHref` prop links categories to the filtered list.
+`ItemBrowser` leads with the featured items as banners (`FeaturedItems`) while nothing narrows the
+list. The package now needs `@bitakit/ui` 0.3.4 (`ButtonGroup`).
 
 Products may name their own plugins in the profile (`plugins`: `id`, `name`, optional `summary`
 and https `docs`), so an item's requirements show names, summaries and documentation links
-(`RequiredPlugin`); listings take an optional https `docs` link, shown as a Documentation button.
-The item page shows the publisher's trust beside the title (`TrustBadge`, Official or Community).
+(`RequiredPlugin`); listings take an optional https `docs` link, shown in the item's Information.

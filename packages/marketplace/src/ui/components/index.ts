@@ -3,6 +3,7 @@
 // app's marketplace page render these; the host names the links. They use the app theme through
 // `@bitakit/ui/components`; `styles.css` adds the typography plugin for READMEs.
 export { Filters, SearchField, useActiveFilters } from './filters.js';
+export { FeaturedItems } from './featured-items.js';
 export { InstallBadge } from './install-badge.js';
 export { ItemBrowser } from './item-browser.js';
 export { ItemCard, ItemGrid } from './item-card.js';

@@ -33,8 +33,8 @@ that shows the catalog in an app and installs items through installers of other 
   shared cloud) or `build` (code), the file `formats` it owns and the `contains` ids a listing may
   count. BitaKit's own kinds are `bitakitKinds` (`bitakit.plugin`, build, npm packages).
 - **Item type**: what people see for a kind's install way (`installWays`, ids `installWayIds`):
-  `build` is a **Package** (needs installation: code added to the app and built), `in-app` a
-  **Download** (installs while the app runs). It is not a field of its own; never store or set it
+  `build` is a **Package** (needs installation: code added to the app and built), `in-app` an
+  **Instant** (installs while the app runs). It is not a field of its own; never store or set it
   apart from the kind.
 - **Curation**: `kindDecisionsSchema` (`approved` / `rejected`; no entry = proposed),
   `categorySchema` (`archived` keeps old references resolvable), `suggestionsSchema`
@@ -74,19 +74,28 @@ is a `CatalogRequestError` with `status` and `code` (`NOT_FOUND`, `BAD_REQUEST`,
 ## Shared UI
 
 `@bitakit/marketplace/ui` exports `ItemBrowser` (a filterable list: facets beside the cards,
-search, count and clear above them), `SearchField`, `useActiveFilters`, `ItemGrid`, `ItemCard`, `ItemDetail`, `ItemTypeBadge`, `TrustBadge`, `ProductCard`, `Filters`,
-`InstallBadge`, `Gallery`, `ItemIcon`, `ItemCover`, `Monogram`, `MarkdownText` and `fileUrl`. They
-use `@bitakit/ui/components` and the app's theme; never restyle them locally. Props are plain data
-except `ItemDetail`'s `install` control: `basePath` prefixes item links, `filesBase` is where files
-load from (`''` on the marketplace itself, its address in an app). `@bitakit/marketplace/filters`
-holds the nuqs parsers of the filter URLs. Cards show the item's type as a badge
-(`ItemTypeBadge`), the item page names it in its About section, and `Filters` has a Type facet
-(`facets.installWays`; a marketplace without it sends none). `ItemDetail` shows the publisher's
-trust beside the title (`TrustBadge`: Official or Community; cards show only Official), a
-Documentation button when the listing has `docs`, and the facts in plain sections beside the
-README (About, Categories, Requirements, Versions); `listHref` makes its categories links into
-that list, filtered. Docs links open in a new tab. A package shows its npm command, never a "not available" state. A README shows only
-pictures its listing names (`cover`, `images`); other images render as their alt text.
+search, count and clear above them; while nothing narrows it, the featured items lead as banners),
+`FeaturedItems`, `SearchField`, `useActiveFilters`, `ItemGrid`, `ItemCard`, `ItemDetail`,
+`ItemTypeBadge`, `TrustBadge`, `ProductCard`, `Filters`, `InstallBadge`, `Gallery`, `ItemIcon`,
+`ItemCover`, `Monogram`, `MarkdownText` and `fileUrl`. They use `@bitakit/ui/components` and the
+app's theme; never restyle them locally. Props are plain data except `ItemDetail`'s `install`
+control: `basePath` prefixes item links, `filesBase` is where files load from (`''` on the
+marketplace itself, its address in an app). `@bitakit/marketplace/filters` holds the nuqs parsers
+of the filter URLs. Cards show the item's type as a badge (`ItemTypeBadge`) and `Filters` has a
+Type facet (`facets.installWays`; a marketplace without it sends none).
+
+`ItemDetail` is laid out like an app store's item page: the icon, the title with the publisher's
+trust (`TrustBadge`: Official or Community; cards show only Official) and one Install control at
+the head's right edge, a row of key facts, the pictures as a sideways row (`Gallery`), the README,
+contents, requirements and an Information section (categories, the listing's `docs`, versions,
+file and checksum or npm package). `listHref` makes its categories links into that list,
+filtered. Install is the main action of every item, a split button (`ButtonGroup`, @bitakit/ui
+0.3.4) with the other ways in its menu: a package's Install opens its steps (npm command, then a
+build) and its menu copies the command or opens npm; an Instant item's Install is `install`, the
+app's own control, when given, else a dialog with the steps in the product's app, and its menu
+offers `download`. Never put a second primary button beside it. Docs links open in a new tab. A
+README shows only pictures its listing names (`cover`, `images`); other images render as their alt
+text.
 
 ## In-app plugin
 
@@ -107,9 +116,9 @@ Installing the package adds the plugin `marketplace` to an app:
 The app's product is `application.bundle` (`bitakit.bundle` in `package.json`) and whether
 packages show is `catalog.packages`, never the caller's input; lists show that product's items and
 items for every BitaKit app. It needs
-`@bitakit/core` 0.3.6 (`application` in services and operations) and `@bitakit/discovery` 0.3.4,
-which writes the bundle into the generated server file; with an older discovery the bundle is
-missing and lists span every product.
+`@bitakit/core` 0.3.6 (`application` in services and operations), `@bitakit/ui` 0.3.4
+(`ButtonGroup`) and `@bitakit/discovery` 0.3.4, which writes the bundle into the generated server
+file; with an older discovery the bundle is missing and lists span every product.
 
 ```ts
 // bitakit.config.ts
@@ -120,9 +129,9 @@ export default defineBitaKit({
 ```
 
 - **Served** (`server.publish` lists the operations): pages read through the app's server, show
-  this organization's install state and install.
-- **Browse-only** (nothing published): pages read the public API from the browser and offer the
-  file as a download; `install` rejects and there is no install state.
+  this organization's install state and install (Install, Installed or Update to a newer version).
+- **Browse-only** (nothing published): pages read the public API from the browser; Install
+  explains the steps and its menu offers the file. `install` rejects and there is no install state.
 - To leave the plugin out of an app, set `packages: { '@bitakit/marketplace': false }`.
 
 ## Installers

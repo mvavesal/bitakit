@@ -16,7 +16,7 @@ import { TrustBadge } from './trust-badge.js';
 import { ItemCover, ItemIcon } from './media.js';
 
 /**
- * One item in a list: its picture, icon, name, type (Package or Download), kind and what it is
+ * One item in a list: its picture, icon, name, type (Package or Instant), kind and what it is
  * for, and an Official badge when the marketplace vouches for its publisher (community items stay
  * unmarked). The whole card is the link. `filesBase` is where its pictures live (see `fileUrl`).
  */

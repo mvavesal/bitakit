@@ -1,12 +1,10 @@
 'use client';
-import { useEffect, useState } from 'react';
 import {
   Carousel,
   CarouselContent,
   CarouselItem,
   CarouselNext,
   CarouselPrevious,
-  type CarouselApi,
 } from '@bitakit/ui/components';
 import { apiPaths } from '../../api.js';
 import type { ItemCard } from '../../catalog-views.js';
@@ -23,6 +21,8 @@ export const fileUrl = (base: string, item: Version, path: string) =>
 const iconSizes = {
   sm: 'size-10 rounded-xl text-base',
   lg: 'size-14 rounded-2xl text-2xl',
+  /** The item page's head. */
+  xl: 'size-20 rounded-3xl text-4xl sm:size-28 sm:text-5xl',
 };
 
 /** The item's icon, or its first letter on a tinted tile when the listing has none. Decorative. */
@@ -91,86 +91,49 @@ export function ItemCover({
   );
 }
 
+type Pictured = Version & {
+  readonly title: string;
+  readonly files: { readonly cover?: string; readonly images: readonly string[] };
+};
+
+/** A listing's pictures in order, cover first, each once. */
+export const itemPictures = (item: Pictured) => [
+  ...new Set([...(item.files.cover ? [item.files.cover] : []), ...item.files.images]),
+];
+
 /**
- * The listing's pictures, cover first, as a carousel with thumbnails; nothing when it has none.
- * Arrow keys, the arrows on the picture and the thumbnails move it.
+ * The listing's pictures, cover first, as a row that scrolls sideways like an app store's
+ * screenshots: about two per row on wider screens, the next one peeking in at the edge. Arrow
+ * keys and the arrows move it; nothing renders when it has none.
  */
-export function Gallery({
-  item,
-  base,
-}: {
-  item: Version & {
-    readonly title: string;
-    readonly files: { readonly cover?: string; readonly images: readonly string[] };
-  };
-  base: string;
-}) {
-  const pictures = [
-    ...new Set([...(item.files.cover ? [item.files.cover] : []), ...item.files.images]),
-  ];
-  const [api, setApi] = useState<CarouselApi>();
-  const [current, setCurrent] = useState(0);
-  useEffect(() => {
-    if (!api) return;
-    const select = () => setCurrent(api.selectedScrollSnap());
-    select();
-    api.on('select', select);
-    return () => {
-      api.off('select', select);
-    };
-  }, [api]);
+export function Gallery({ item, base }: { item: Pictured; base: string }) {
+  const pictures = itemPictures(item);
   if (!pictures.length) return null;
   const several = pictures.length > 1;
   return (
-    <section aria-label="Pictures" className="flex flex-col gap-3">
-      <Carousel setApi={setApi}>
-        <CarouselContent>
-          {pictures.map((path, index) => (
-            <CarouselItem key={path}>
-              <div className="aspect-[16/9] overflow-hidden rounded-2xl bg-muted">
-                <img
-                  src={fileUrl(base, item, path)}
-                  alt={
-                    several
-                      ? `${item.title}, picture ${index + 1} of ${pictures.length}`
-                      : item.title
-                  }
-                  className="size-full object-cover"
-                />
-              </div>
-            </CarouselItem>
-          ))}
-        </CarouselContent>
-        {several && (
-          <>
-            <CarouselPrevious className="left-3" />
-            <CarouselNext className="right-3" />
-          </>
-        )}
-      </Carousel>
-      {several && (
-        <div className="grid grid-cols-4 gap-3 sm:grid-cols-6">
-          {pictures.map((path, index) => (
-            <button
-              key={path}
-              type="button"
-              aria-label={`Show picture ${index + 1}`}
-              aria-pressed={index === current}
-              onClick={() => api?.scrollTo(index)}
-              className={`aspect-[16/9] overflow-hidden rounded-lg bg-muted outline-none transition-opacity focus-visible:ring-(length:--focus-ring-width) focus-visible:ring-ring/50 ${
-                index === current ? 'ring-2 ring-primary' : 'opacity-60 hover:opacity-100'
-              }`}
-            >
+    <Carousel opts={{ align: 'start' }} aria-label="Pictures">
+      <CarouselContent>
+        {pictures.map((path, index) => (
+          <CarouselItem key={path} className="basis-[85%] md:basis-[48%]">
+            <div className="aspect-[16/10] overflow-hidden rounded-2xl bg-muted">
               <img
                 src={fileUrl(base, item, path)}
-                alt=""
-                loading="lazy"
+                alt={
+                  several ? `${item.title}, picture ${index + 1} of ${pictures.length}` : item.title
+                }
+                loading={index > 1 ? 'lazy' : undefined}
                 className="size-full object-cover"
               />
-            </button>
-          ))}
-        </div>
+            </div>
+          </CarouselItem>
+        ))}
+      </CarouselContent>
+      {several && (
+        <>
+          <CarouselPrevious className="left-3" />
+          <CarouselNext className="right-3" />
+        </>
       )}
-    </section>
+    </Carousel>
   );
 }

@@ -571,8 +571,10 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   plugin `marketplace` (pages under `/marketplace`, `marketplace.open` placed by the host,
   `marketplace.browse`, the `catalog.url` and `catalog.packages` config). The app's product is
   `application.bundle`. A kind's `installWay` is the item type people see (`installWays`: `build`
-  a Package that needs installation, `in-app` a Download that installs at run time); it stays a
-  property of the kind, never a field of its own.
+  a Package that needs installation, `in-app` an Instant item that installs at run time); it
+  stays a property of the kind, never a field of its own. Install is every item's one primary
+  action (a split button: `ButtonGroup` from `@bitakit/ui/components`), with downloads and npm
+  links in its menu; never add a second primary button to the item page.
   Installs run through the operations once `server.publish` lists them (browse-only otherwise)
   and through `marketplace.installers` contributions of the plugin that owns a kind
   (`defineMarketplaceInstaller`). The marketplace app (its catalog, publishing and administration)

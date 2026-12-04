@@ -1,34 +1,58 @@
 'use client';
-import type { ComponentType, ReactNode } from 'react';
+import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { HostLink as Link } from './link.js';
 import ArrowLeft from 'reicon-react/icons/ArrowLeft';
 import ArrowUpRight from 'reicon-react/icons/ArrowUpRight';
-import Book from 'reicon-react/icons/Book';
+import ChevronDown from 'reicon-react/icons/ChevronDown';
+import Copy from 'reicon-react/icons/Copy';
 import Download from 'reicon-react/icons/Download';
 import ListCheck from 'reicon-react/icons/ListCheck';
 import Plug from 'reicon-react/icons/Plug';
 import PuzzlePiece from 'reicon-react/icons/PuzzlePiece';
-import { Badge, Button, PageHeader } from '@bitakit/ui/components';
+import TickCircle from 'reicon-react/icons/TickCircle';
+import {
+  Badge,
+  Button,
+  ButtonGroup,
+  ButtonGroupSeparator,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@bitakit/ui/components';
 import type { ItemDetail as ItemDetailData, RequiredPlugin } from '../../catalog-views.js';
 import { installWays } from '../../install-ways.js';
 import { rangeText } from '../../range-text.js';
-import { InstallBadge, shownInstall } from './install-badge.js';
+import { shownInstall } from './install-badge.js';
 import { ItemTypeIcon } from './item-type.js';
-import { Gallery, ItemIcon } from './media.js';
+import { Gallery, ItemIcon, itemPictures } from './media.js';
 import { MarkdownText } from './text.js';
 import { TrustBadge } from './trust-badge.js';
 
 export type ItemPageData = ItemDetailData & { readonly readme: string | null };
 
 /**
- * The page of one item version: its head with the publisher's trust, the documentation link and the
- * main action, its pictures, README and contents, and beside them plain sections for its details,
- * categories, requirements and versions. Required plugins the product names link to their docs. Versions
- * link to `<basePath>/<publisher>/<slug>?version=`. `filesBase` is where its files live (`''` on
- * the marketplace site, its address in an app). `download` offers the file artifact; `install` is
- * an app's install control, shown beside it. `listHref` is the list the item belongs to: its
- * categories link there, filtered. All props but `install` are plain data, so a server page can
- * render it.
+ * The page of one item version, laid out like an app store's: a head with the icon, the
+ * publisher's trust and one Install control at its right edge; a row of key facts; the pictures as
+ * a sideways row; then the README, contents, requirements and an Information section with the
+ * remaining details (categories, documentation, versions, checksum).
+ *
+ * Install is the main action for every item. A package's Install opens its install steps (the npm
+ * command, then a build). An Instant item uses `install`, the app's own control, when given (an
+ * app that serves the marketplace's operations); otherwise Install explains how to install it from
+ * the product's app. Install's menu holds `download` (the file) and, for a package, its npm
+ * command and page. Versions link to `<basePath>/<publisher>/<slug>?version=`; `filesBase` is
+ * where its files live (`''` on the marketplace site, its address in an app); `listHref` is the
+ * list the item belongs to, so its categories link there, filtered. All props but `install` are
+ * plain data, so a server page can render it.
  */
 export function ItemDetail({
   item,
@@ -49,182 +73,367 @@ export function ItemDetail({
 }) {
   const page = `${basePath}/${item.id}`;
   const readme = item.readme && withoutTitle(item.readme, item.title);
+  const pictures = itemPictures(item).length;
+  const general = item.product.id === '*';
   return (
-    <article className="flex flex-col gap-8">
-      <PageHeader
-        before={
-          <Button asChild variant="link" className="px-0">
-            <Link href={back.href}>
-              <ArrowLeft aria-hidden="true" data-icon="inline-start" />
-              {back.label}
-            </Link>
-          </Button>
-        }
-        title={
-          <>
-            <ItemIcon item={item} base={filesBase} size="lg" />
-            {item.title}
-            <TrustBadge trust={item.trust} />
-          </>
-        }
-        subtitle={<p className="max-w-2xl text-base">{item.summary}</p>}
-        trailing={
-          <>
-            <InstallBadge state={shownInstall(item)} />
-            {item.artifact.type === 'npm' && (
-              <code className="rounded-lg bg-muted px-3 py-2 font-mono text-xs">
-                npm install {item.artifact.name}@{item.artifact.version}
-              </code>
-            )}
-            {item.docs && (
-              <Button asChild variant="outline">
-                <a href={item.docs} target="_blank" rel="noopener noreferrer">
-                  <Book aria-hidden="true" data-icon="inline-start" />
-                  Documentation
-                  <span className="sr-only"> (opens in a new tab)</span>
-                </a>
-              </Button>
-            )}
-            {download && (
-              <Button asChild variant={install ? 'outline' : 'default'}>
-                <a href={download} download>
-                  <Download aria-hidden="true" data-icon="inline-start" />
-                  Download
-                </a>
-              </Button>
-            )}
-            {install}
-          </>
-        }
-      />
-      <div className="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="flex min-w-0 flex-col gap-8">
-          <Gallery item={item} base={filesBase} />
-          <section aria-labelledby="item-overview" className="flex flex-col gap-4">
-            <h2 id="item-overview" className="text-xl font-semibold tracking-tight">
-              Overview
-            </h2>
-            {readme ? (
-              <MarkdownText
-                size="base"
-                files={{
-                  base: filesBase,
-                  item,
-                  names: [...(item.files.cover ? [item.files.cover] : []), ...item.files.images],
-                }}
-              >
-                {readme}
-              </MarkdownText>
-            ) : (
-              <p className="text-muted-foreground">{item.summary}</p>
-            )}
-          </section>
-          {item.contains.length > 0 && (
-            <section aria-labelledby="item-contents" className="flex flex-col gap-4">
-              <h2 id="item-contents" className="text-xl font-semibold tracking-tight">
-                What&apos;s inside
-              </h2>
-              <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                {item.contains.map((entry) => (
-                  <div key={entry.id} className="flex flex-col gap-1">
-                    <dt className="text-sm text-muted-foreground">{entry.label}</dt>
-                    <dd className="text-2xl font-semibold tabular-nums">{entry.count}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          )}
-        </div>
-        <aside aria-label="About this item" className="flex flex-col gap-8">
-          <Section title="About">
-            <About item={item} page={page} />
-          </Section>
-          {item.categories.length > 0 && (
-            <Section title="Categories">
-              <div className="flex flex-wrap gap-1.5">
-                {item.categories.map((category) =>
-                  listHref ? (
-                    <Badge key={category.id} asChild variant="secondary">
-                      <Link href={`${listHref}?category=${encodeURIComponent(category.id)}`}>
-                        {category.label}
-                      </Link>
-                    </Badge>
-                  ) : (
-                    <Badge key={category.id} variant="secondary">
-                      {category.label}
-                    </Badge>
-                  ),
-                )}
-              </div>
-            </Section>
-          )}
-          <Requirements item={item} />
-          {item.versions.length > 1 && (
-            <Section title="Versions">
-              <div className="flex flex-wrap gap-1.5">
-                {item.versions.map((version) => (
-                  <Badge
-                    key={version}
-                    asChild
-                    variant={version === item.version ? 'default' : 'secondary'}
-                  >
-                    <Link
-                      href={version === item.latest ? page : `${page}?version=${version}`}
-                      aria-current={version === item.version ? 'page' : undefined}
-                    >
-                      {version}
-                    </Link>
-                  </Badge>
-                ))}
-              </div>
-            </Section>
-          )}
-        </aside>
+    <article className="flex flex-col gap-10">
+      <div className="flex flex-col gap-6">
+        <Button asChild variant="link" className="self-start px-0">
+          <Link href={back.href}>
+            <ArrowLeft aria-hidden="true" data-icon="inline-start" />
+            {back.label}
+          </Link>
+        </Button>
+        <header className="flex items-start gap-4 sm:gap-6">
+          <ItemIcon item={item} base={filesBase} size="xl" />
+          {/* Install shares the title's row at the right edge from sm, so the summary keeps the
+              full width; on phones it follows the text. */}
+          <div className="grid min-w-0 flex-1 grid-cols-1 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-6">
+            <h1 className="flex flex-wrap items-center gap-3 text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">
+              {item.title}
+              <TrustBadge trust={item.trust} />
+            </h1>
+            <p className="max-w-2xl text-base text-muted-foreground sm:col-span-2">
+              {item.summary}
+            </p>
+            <p className="text-sm text-muted-foreground sm:col-span-2">
+              {item.publisher} · {item.kind.label} for{' '}
+              {general ? 'every BitaKit app' : item.product.name}
+            </p>
+            <div className="mt-2 sm:col-start-2 sm:row-start-1 sm:mt-0 sm:self-center">
+              <InstallControl item={item} download={download} install={install} />
+            </div>
+          </div>
+        </header>
       </div>
+      <Facts item={item} page={page} />
+      {pictures > 0 && (
+        <Section
+          title="Preview"
+          action={
+            <p className="text-sm text-muted-foreground">
+              {pictures === 1 ? '1 picture' : `${pictures} pictures`}
+            </p>
+          }
+        >
+          <Gallery item={item} base={filesBase} />
+        </Section>
+      )}
+      <Section title="About">
+        {readme ? (
+          <MarkdownText
+            size="base"
+            files={{
+              base: filesBase,
+              item,
+              names: [...(item.files.cover ? [item.files.cover] : []), ...item.files.images],
+            }}
+          >
+            {readme}
+          </MarkdownText>
+        ) : (
+          <p className="text-muted-foreground">{item.summary}</p>
+        )}
+      </Section>
+      {item.contains.length > 0 && (
+        <Section title="What's inside">
+          <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {item.contains.map((entry) => (
+              <div key={entry.id} className="flex flex-col gap-1">
+                <dt className="text-sm text-muted-foreground">{entry.label}</dt>
+                <dd className="text-2xl font-semibold tabular-nums">{entry.count}</dd>
+              </div>
+            ))}
+          </dl>
+        </Section>
+      )}
+      <Requirements item={item} />
+      <Section title="Information">
+        <Information item={item} page={page} listHref={listHref} />
+      </Section>
     </article>
   );
 }
 
-/** One titled section of the side column. */
-function Section({ title, children }: { title: string; children: ReactNode }) {
+/** One titled section of the page; every section has the same heading and spacing. */
+function Section({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <section aria-label={title} className="flex flex-col gap-3">
-      <h2 className="text-sm font-semibold">{title}</h2>
+    <section aria-label={title} className="flex min-w-0 flex-col gap-4">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+        {action}
+      </div>
       {children}
     </section>
   );
 }
 
-/** The item's facts as label and value rows. */
-function About({ item, page }: { item: ItemPageData; page: string }) {
+/**
+ * Install as a split button: the main action, and a menu with the other ways to get the item
+ * (its file, or a package's npm command and page). Without anything for the menu, only Install.
+ */
+function InstallControl({
+  item,
+  download,
+  install,
+}: {
+  item: ItemPageData;
+  download?: string;
+  install?: ReactNode;
+}) {
+  const npm = item.artifact.type === 'npm' ? item.artifact : undefined;
+  const main =
+    item.kind.installWay === 'in-app' && install ? install : <InstallSteps item={item} />;
+  if (!download && !npm) return main;
+  return (
+    <ButtonGroup>
+      {main}
+      <ButtonGroupSeparator />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button size="icon" aria-label="More ways to install">
+            <ChevronDown aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {download && (
+            <DropdownMenuItem asChild>
+              <a href={download} download>
+                <Download aria-hidden="true" />
+                Download file
+              </a>
+            </DropdownMenuItem>
+          )}
+          {npm && <CopyCommandItem command={npmCommand(npm)} />}
+          {npm && (
+            <DropdownMenuItem asChild>
+              <a href={npmPage(npm)} target="_blank" rel="noopener noreferrer">
+                <ArrowUpRight aria-hidden="true" />
+                View on npm
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </ButtonGroup>
+  );
+}
+
+type NpmArtifact = { name: string; version: string };
+const npmCommand = ({ name, version }: NpmArtifact) => `npm install ${name}@${version}`;
+const npmPage = ({ name, version }: NpmArtifact) =>
+  `https://www.npmjs.com/package/${name}/v/${encodeURIComponent(version)}`;
+
+/** Copies text to the clipboard; `copied` stays true for two seconds after. */
+function useCopy() {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const copy = (text: string) =>
+    navigator.clipboard.writeText(text).then(
+      () => setCopied(true),
+      () => setCopied(false),
+    );
+  return { copied, copy };
+}
+
+/** The menu's copy entry; it stays open and says "Copied" once the command is copied. */
+function CopyCommandItem({ command }: { command: string }) {
+  const { copied, copy } = useCopy();
+  return (
+    <DropdownMenuItem
+      onSelect={(event) => {
+        event.preventDefault();
+        void copy(command);
+      }}
+    >
+      {copied ? <TickCircle aria-hidden="true" /> : <Copy aria-hidden="true" />}
+      <span aria-live="polite">{copied ? 'Copied' : 'Copy install command'}</span>
+    </DropdownMenuItem>
+  );
+}
+
+/**
+ * Install where this page cannot install by itself: a dialog with the steps. A package is added to
+ * the app's code and built; an Instant item installs from the Marketplace page of the product's
+ * app, without a build.
+ */
+function InstallSteps({ item }: { item: ItemPageData }) {
+  const { copied, copy } = useCopy();
+  const npm = item.artifact.type === 'npm' ? item.artifact : undefined;
+  const product = item.product.id === '*' ? 'your BitaKit app' : item.product.name;
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button>
+          <ItemTypeIcon installWay={item.kind.installWay} data-icon="inline-start" />
+          Install
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Install {item.title}</DialogTitle>
+          <DialogDescription>
+            {npm
+              ? "A package adds code to your app, so it's installed with a build."
+              : `An Instant item installs while ${product} runs, no build needed.`}
+          </DialogDescription>
+        </DialogHeader>
+        {npm ? (
+          <ol className="flex list-decimal flex-col gap-3 ps-5 text-sm">
+            {/* A flex list item would lose its number, so the command sits in a block of its own. */}
+            <li>
+              Add it to your app:
+              <span className="mt-2 flex items-center gap-2 rounded-lg bg-muted py-1 ps-3 pe-1">
+                <code className="min-w-0 flex-1 truncate font-mono text-xs">{npmCommand(npm)}</code>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={copied ? 'Copied' : 'Copy the command'}
+                  onClick={() => void copy(npmCommand(npm))}
+                >
+                  {copied ? <TickCircle aria-hidden="true" /> : <Copy aria-hidden="true" />}
+                </Button>
+              </span>
+            </li>
+            <li>Build and deploy your app.</li>
+          </ol>
+        ) : (
+          <ol className="flex list-decimal flex-col gap-2 ps-5 text-sm">
+            <li>Open Marketplace in your {product} app.</li>
+            <li>Find {item.title} and choose Install.</li>
+          </ol>
+        )}
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button>Done</Button>
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type Fact = { label: string; value: ReactNode; caption: ReactNode; icon?: ReactNode };
+
+/**
+ * The key facts as one row of six from xl, two rows of three below it. Lines run only between
+ * facts and between the two rows, never around the outside.
+ */
+function Facts({ item, page }: { item: ItemPageData; page: string }) {
+  const general = item.product.id === '*';
+  const parts = item.contains.reduce((total, entry) => total + entry.count, 0);
+  const facts: Fact[] = [
+    {
+      label: 'Type',
+      value: installWays[item.kind.installWay].label,
+      icon: <ItemTypeIcon installWay={item.kind.installWay} className="size-4 sm:size-5" />,
+      caption: item.kind.installWay === 'build' ? 'Needs a build' : 'No build needed',
+    },
+    { label: 'Kind', value: item.kind.label, caption: kindOwner(item) },
+    {
+      label: 'Version',
+      value: item.version,
+      caption:
+        item.version === item.latest ? (
+          'Latest'
+        ) : (
+          <Link href={page} className="underline underline-offset-4">
+            {item.latest} is the latest
+          </Link>
+        ),
+    },
+    {
+      label: 'Works with',
+      value: general ? 'Any app' : item.product.name,
+      caption: general ? (
+        'Every BitaKit app'
+      ) : (
+        <span title={item.product.range}>{rangeText(item.product.range)}</span>
+      ),
+    },
+    parts > 0
+      ? { label: 'Contains', value: parts, caption: parts === 1 ? 'part' : 'parts' }
+      : {
+          label: 'Versions',
+          value: item.versions.length,
+          caption: item.versions.length === 1 ? 'version' : 'versions',
+        },
+    {
+      label: 'Publisher',
+      value: item.publisher,
+      caption: item.trust === 'official' ? 'Official' : 'Community',
+    },
+  ];
+  return (
+    <dl className="grid grid-cols-3 xl:grid-cols-6">
+      {facts.map(({ label, value, icon, caption }, index) => (
+        <div
+          key={label}
+          className={[
+            'flex min-w-0 flex-col items-center gap-1 px-2 py-4 text-center sm:px-4 xl:py-1',
+            index % 3 ? 'border-l' : index === 3 ? 'xl:border-l' : '',
+            index < 3 ? 'border-b xl:border-b-0' : '',
+          ].join(' ')}
+        >
+          <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            {label}
+          </dt>
+          <dd className="flex max-w-full min-w-0 items-center gap-1.5 text-base font-semibold sm:text-lg">
+            {icon}
+            <span className="truncate">{value}</span>
+          </dd>
+          <dd className="max-w-full truncate text-xs text-muted-foreground">{caption}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Who a kind belongs to, from its id's prefix: the item's product, BitaKit or that prefix. */
+function kindOwner(item: ItemPageData) {
+  const owner = item.kind.id.split('.')[0]!;
+  if (owner === item.product.id) return item.product.name;
+  return owner === 'bitakit' ? 'BitaKit' : owner;
+}
+
+/** The remaining details as label and value pairs in columns. */
+function Information({
+  item,
+  page,
+  listHref,
+}: {
+  item: ItemPageData;
+  page: string;
+  listHref?: string;
+}) {
   const type = installWays[item.kind.installWay];
   const installed = installedText(item);
   const general = item.product.id === '*';
   const range = general ? undefined : rangeText(item.product.range);
   return (
-    <dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
-      <Row label="Type">
-        <span className="flex items-center gap-1.5">
-          <ItemTypeIcon installWay={item.kind.installWay} className="size-4 shrink-0" />
-          {type.label}
-        </span>
+    <dl className="grid gap-x-8 gap-y-6 text-sm sm:grid-cols-2 lg:grid-cols-3">
+      <Pair label="Publisher">
+        {item.publisher} · {item.trust === 'official' ? 'Official' : 'Community'}
+      </Pair>
+      <Pair label="Type">
+        {type.label}
         <span className="block text-muted-foreground">{type.description}</span>
-      </Row>
-      <Row label="Kind">{item.kind.label}</Row>
-      <Row label="Version">
-        {item.version}
-        {item.version === item.latest ? (
-          <span className="text-muted-foreground"> · latest</span>
-        ) : (
-          <>
-            <span className="text-muted-foreground"> · </span>
-            <Link href={page} className="underline underline-offset-4">
-              {item.latest} is the latest
-            </Link>
-          </>
-        )}
-      </Row>
-      <Row label="Works with">
+      </Pair>
+      <Pair label="Kind">{item.kind.label}</Pair>
+      <Pair label="Works with">
         {general ? 'Every BitaKit app' : item.product.name}
         {range && (
           <span className="text-muted-foreground" title={item.product.range}>
@@ -232,29 +441,97 @@ function About({ item, page }: { item: ItemPageData; page: string }) {
             {range}
           </span>
         )}
-      </Row>
-      <Row label="Publisher">{item.publisher}</Row>
-      {installed && <Row label={installed.label}>{installed.text}</Row>}
-      {item.artifact.type === 'file' && (
-        <Row label="SHA-256">
-          <span
-            className="block truncate font-mono text-xs leading-5 text-muted-foreground"
-            title={item.artifact.sha256}
+      </Pair>
+      {installed && <Pair label={installed.label}>{installed.text}</Pair>}
+      {item.artifact.type === 'npm' ? (
+        <Pair label="npm package">
+          <a
+            href={npmPage(item.artifact)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex max-w-full items-center gap-1 underline underline-offset-4"
           >
-            {item.artifact.sha256}
+            <span className="truncate">{item.artifact.name}</span>
+            <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0" />
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        </Pair>
+      ) : (
+        <>
+          <Pair label="File">{item.artifact.format}</Pair>
+          <Pair label="SHA-256">
+            <span
+              className="block truncate font-mono text-xs leading-5"
+              title={item.artifact.sha256}
+            >
+              {item.artifact.sha256}
+            </span>
+          </Pair>
+        </>
+      )}
+      {item.categories.length > 0 && (
+        <Pair label="Categories">
+          <span className="flex flex-wrap gap-1.5">
+            {item.categories.map((category) =>
+              listHref ? (
+                <Badge key={category.id} asChild variant="secondary">
+                  <Link href={`${listHref}?category=${encodeURIComponent(category.id)}`}>
+                    {category.label}
+                  </Link>
+                </Badge>
+              ) : (
+                <Badge key={category.id} variant="secondary">
+                  {category.label}
+                </Badge>
+              ),
+            )}
           </span>
-        </Row>
+        </Pair>
+      )}
+      {item.docs && (
+        <Pair label="Documentation">
+          <a
+            href={item.docs}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex max-w-full items-center gap-1 underline underline-offset-4"
+          >
+            <span className="truncate">{new URL(item.docs).host}</span>
+            <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0" />
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        </Pair>
+      )}
+      {item.versions.length > 1 && (
+        <Pair label="Versions">
+          <span className="flex flex-wrap gap-1.5">
+            {item.versions.map((version) => (
+              <Badge
+                key={version}
+                asChild
+                variant={version === item.version ? 'default' : 'secondary'}
+              >
+                <Link
+                  href={version === item.latest ? page : `${page}?version=${version}`}
+                  aria-current={version === item.version ? 'page' : undefined}
+                >
+                  {version}
+                </Link>
+              </Badge>
+            ))}
+          </span>
+        </Pair>
       )}
     </dl>
   );
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+function Pair({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <>
+    <div className="flex min-w-0 flex-col gap-1">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="min-w-0">{children}</dd>
-    </>
+    </div>
   );
 }
 
@@ -268,7 +545,15 @@ function installedText(item: ItemPageData) {
   return undefined;
 }
 
-/** What must be there first: plugins it needs and setup steps, then the plugins it adds to. */
+type Line = {
+  icon: ComponentType<{ 'aria-hidden'?: boolean | 'true'; className?: string }>;
+  text: string;
+  note?: string;
+  summary?: string;
+  href?: string;
+};
+
+/** What must be there first (plugins it needs, setup steps), then the plugins it adds to. */
 function Requirements({ item }: { item: ItemPageData }) {
   const state = shownInstall(item);
   const needs: Line[] = [
@@ -295,14 +580,6 @@ function Requirements({ item }: { item: ItemPageData }) {
   );
 }
 
-type Line = {
-  icon: ComponentType<{ 'aria-hidden'?: boolean | 'true'; className?: string }>;
-  text: string;
-  note?: string;
-  summary?: string;
-  href?: string;
-};
-
 /** A required plugin as a line: its product's name for it, linked to its docs, else its id. */
 function pluginLine(plugin: RequiredPlugin): Line {
   return {
@@ -314,14 +591,17 @@ function pluginLine(plugin: RequiredPlugin): Line {
   };
 }
 
+/** Lines as a flow: as many columns of at least 12rem as fit, the rest wrap below. */
 function Lines({ lines }: { lines: Line[] }) {
   return (
-    <ul className="flex flex-col gap-3 text-sm">
+    <ul className="grid grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] gap-x-8 gap-y-6">
       {lines.map(({ icon: Icon, text, note, summary, href }) => (
-        <li key={text} className="flex items-start gap-2">
-          <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-          <span className="flex min-w-0 flex-col gap-0.5">
-            <span>
+        <li key={text} className="flex items-start gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted">
+            <Icon aria-hidden="true" className="size-5 text-muted-foreground" />
+          </span>
+          <span className="flex min-w-0 flex-col gap-0.5 text-sm">
+            <span className="font-medium">
               {href ? (
                 <a
                   href={href}
@@ -336,7 +616,7 @@ function Lines({ lines }: { lines: Line[] }) {
               ) : (
                 text
               )}
-              {note && <span className="text-muted-foreground"> {note}</span>}
+              {note && <span className="font-normal text-muted-foreground"> {note}</span>}
             </span>
             {summary && <span className="text-muted-foreground">{summary}</span>}
           </span>
