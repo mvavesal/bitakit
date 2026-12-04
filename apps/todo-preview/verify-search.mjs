@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import { chromium, expect } from '@playwright/test';
 
@@ -73,8 +74,14 @@ try {
   await expect(dialog).not.toBeVisible();
   await setting.click();
   await expect(setting).toBeChecked();
+  // Recently opened results are hidden by default (`quick-search.showRecentResults`); show them
+  // so the history check below can see them.
+  const recent = page.getByRole('switch', { name: 'Show recently opened items' });
+  await expect(recent).not.toBeChecked();
+  await recent.click();
+  await expect(recent).toBeChecked();
   await page.screenshot({
-    path: new URL('settings.png', artifacts).pathname,
+    path: fileURLToPath(new URL('settings.png', artifacts)),
     animations: 'disabled',
   });
   await open();
@@ -157,7 +164,7 @@ try {
       `AppBar trigger uses the central field surface and fits the viewport: ${JSON.stringify(field)}`,
     );
     await page.screenshot({
-      path: new URL(`trigger${suffix}.png`, artifacts).pathname,
+      path: fileURLToPath(new URL(`trigger${suffix}.png`, artifacts)),
       animations: 'disabled',
     });
     await trigger.click();
@@ -182,7 +189,7 @@ try {
     });
     assert.ok(compact.inside && compact.compact, 'Compact single row and dialog fit the viewport');
     await page.screenshot({
-      path: new URL(`search${suffix}.png`, artifacts).pathname,
+      path: fileURLToPath(new URL(`search${suffix}.png`, artifacts)),
       animations: 'disabled',
     });
   }

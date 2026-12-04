@@ -79,9 +79,10 @@ cross-organization preservation, context changes during confirmation, stale scop
 anonymous requests. They never send email or mutate a shared database.
 
 The search check adds a temporary task and verifies its search result, source icon,
-Settings source preferences, compact category filtering, native hash link, history and
-organization isolation. It checks the trigger's central field surface, its icon-only form on
-mobile (accessible name kept) and dialog bounds in light/dark modes on desktop and mobile.
+Settings source preferences, compact category filtering, native hash link, history (it turns on
+**Show recently opened items**, which is off by default) and organization isolation. It checks
+the trigger's central field surface, its icon-only form on mobile (accessible name kept) and
+dialog bounds in light/dark modes on desktop and mobile.
 
 The platform's clean installation and development/production CSS acceptance live in
 `scripts/verify-generated.mjs` at the repository root; this sample is not a substitute
