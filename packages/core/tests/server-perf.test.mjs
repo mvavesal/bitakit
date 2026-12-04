@@ -35,8 +35,10 @@ test('per-call overhead does not grow with the number of operations; p50 ≤ 10 
 });
 
 test('boot grows at most linearly with the number of operations', async () => {
-  const small = await bootTime(1000);
-  const large = await bootTime(4000);
+  // Single boots of 4,000 operations vary by about 3x (garbage collection pauses), and a shared CI
+  // runner adds its own; the best of seven keeps one slow run from deciding the ratio.
+  const small = await bootTime(1000, 7);
+  const large = await bootTime(4000, 7);
   // Linear growth gives a ratio near 4; quadratic would give 16. Allow CI noise.
   assert.ok(large / small <= 8, `1,000: ${small.toFixed(1)} ms, 4,000: ${large.toFixed(1)} ms`);
 });
