@@ -46,3 +46,10 @@ first) remove an item through it, also one the catalog no longer lists; `marketp
 Update to the newer version, and its Uninstall shows the steps to remove it. A Status filter
 (`facets.install`, URL key `status`, `statusParser`, `installedView`) narrows an app's list to
 installed items or those with an update; `marketplace.items` takes `status` too.
+
+Empty lists show an `Empty` state with an icon that says why (no results for the search, no match
+for the filters, nothing installed, everything up to date) and offers Clear filters or Browse all
+items; `ItemGrid`'s `empty` also takes a whole empty state. `useActiveFilters` also returns
+`narrowed`, `query` and `status`. Facet counts are secondary badges, Clear filters has an icon,
+and the in-app page has the marketplace icon in its header and an error state with Try again.
+The package now also needs `Empty` and `PageHeader`'s `icon` from `@bitakit/ui` 0.3.4.

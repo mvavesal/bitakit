@@ -1,10 +1,14 @@
 'use client';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import Shop5 from 'reicon-react/icons/Shop5';
+import Warning from 'reicon-react/icons/Warning';
+import Refresh from 'reicon-react/icons/Refresh';
 import { useQueryStates } from 'nuqs';
 import { useRuntimeInventory, useService, useServiceState } from '@bitakit/ui';
-import { PageHeader, Skeleton } from '@bitakit/ui/components';
+import { Button, PageHeader, Skeleton } from '@bitakit/ui/components';
 import { filterParsers, statusParser } from '../../filters.js';
 import { installedView, inventoryPackages, withPackageState } from '../../installed.js';
+import { EmptyItems } from '../components/empty-items.js';
 import { ItemBrowser } from '../components/item-browser.js';
 
 // Served at /marketplace: what the marketplace has for this app and for every BitaKit app. The
@@ -23,9 +27,11 @@ export default function MarketplacePage() {
     error: '',
   });
   const query = JSON.stringify(filters);
+  // Try again loads the same list once more.
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     void browse?.list(JSON.parse(query));
-  }, [browse, query]);
+  }, [browse, query, attempt]);
   const view = useMemo(
     () =>
       list.view &&
@@ -39,19 +45,30 @@ export default function MarketplacePage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
+        icon={<Shop5 aria-hidden="true" />}
         title="Marketplace"
         subtitle={`Templates, plugins and more${product ? ` for ${product}` : ''} and every BitaKit app.`}
       />
       {list.status === 'error' && !view ? (
-        <p role="alert" className="text-sm text-destructive">
-          {list.error}
-        </p>
+        <div role="alert">
+          <EmptyItems
+            icon={<Warning aria-hidden="true" />}
+            title="The marketplace could not be loaded"
+            description={list.error}
+            action={
+              <Button variant="outline" onClick={() => setAttempt((count) => count + 1)}>
+                <Refresh aria-hidden="true" data-icon="inline-start" />
+                Try again
+              </Button>
+            }
+          />
+        </div>
       ) : !view ? (
         <Skeleton className="h-40 w-full" />
       ) : (
         <ItemBrowser
           view={view}
-          empty="Nothing matches these filters."
+          empty="The marketplace has nothing for this app yet."
           basePath="/marketplace"
           filesBase={browse?.url}
           shallow

@@ -1,5 +1,8 @@
 'use client';
+import type { ReactNode } from 'react';
+import Shop5 from 'reicon-react/icons/Shop5';
 import { HostLink as Link } from './link.js';
+import { EmptyItems } from './empty-items.js';
 import {
   Badge,
   Card,
@@ -69,7 +72,8 @@ export function ItemCard({
 }
 
 /**
- * A grid of item cards, or a short note when nothing matches. Each card links to
+ * A grid of item cards, or an empty state when there are none: `empty` is its title (with the
+ * marketplace icon) or a whole empty state of the caller's (`EmptyItems`). Each card links to
  * `<basePath>/<publisher>/<slug>` (`basePath` `''` on the marketplace site, `/marketplace` in an
  * app); `filesBase` is where their pictures live (`''` on the site, its address in an app).
  */
@@ -80,12 +84,16 @@ export function ItemGrid({
   filesBase = '',
 }: {
   items: readonly ItemCardData[];
-  empty: string;
+  empty: ReactNode;
   basePath?: string;
   filesBase?: string;
 }) {
   if (!items.length)
-    return <p className="py-12 text-center text-sm text-muted-foreground">{empty}</p>;
+    return typeof empty === 'string' ? (
+      <EmptyItems icon={<Shop5 aria-hidden="true" />} title={empty} />
+    ) : (
+      <>{empty}</>
+    );
   return (
     // Columns follow the grid's own width, so it fits beside a filter column or the full page.
     <div className="@container">

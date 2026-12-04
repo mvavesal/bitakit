@@ -94,7 +94,14 @@ marketplace itself, its address in an app). `@bitakit/marketplace/filters` holds
 of the filter URLs. Cards show the item's type as a badge (`ItemTypeBadge`) and `Filters` has a
 Type facet (`facets.installWays`; a marketplace without it sends none). In an app, `Filters`
 leads with a Status facet (`facets.install`: all items, installed, update available) under the
-URL key `status` (`statusParser`); the marketplace itself sends no such facet.
+URL key `status` (`statusParser`); the marketplace itself sends no such facet. Facet counts
+are secondary `Badge`s.
+
+An empty list is an `Empty` state (the standard one from `@bitakit/ui/components`) with an icon
+and a way back: `ItemBrowser` says why (no results for the search, no match for the filters,
+nothing installed, everything up to date) and offers Clear filters or Browse all items; while
+nothing narrows the list, `empty` is its title. `ItemGrid`'s `empty` is a title (shown with the
+marketplace icon) or a whole empty state of the caller's. Never show a bare line of text instead.
 
 `ItemDetail` is laid out like an app store's item page: the icon, the title with the publisher's
 trust (`TrustBadge`: Official or Community; cards show only Official) and one Install control at
@@ -139,7 +146,7 @@ The app's product is `application.bundle` (`bitakit.bundle` in `package.json`) a
 packages show is `catalog.packages`, never the caller's input; lists show that product's items and
 items for every BitaKit app. It needs
 `@bitakit/core` 0.3.6 (`application` in services and operations), `@bitakit/ui` 0.3.4
-(`ButtonGroup`, `InputGroup`) and `@bitakit/discovery` 0.3.4, which writes the bundle into the generated server
+(`ButtonGroup`, `InputGroup`, `Empty`, `PageHeader`'s `icon`) and `@bitakit/discovery` 0.3.4, which writes the bundle into the generated server
 file; with an older discovery the bundle is missing and lists span every product.
 
 ```ts

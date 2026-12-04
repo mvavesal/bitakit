@@ -2,6 +2,7 @@
 import { debounce, useQueryStates } from 'nuqs';
 import SearchIcon from 'reicon-react/icons/Search';
 import {
+  Badge,
   Checkbox,
   Field,
   FieldGroup,
@@ -151,18 +152,21 @@ export function SearchField({
   );
 }
 
-/** Whether any filter or search narrows the list, and a way to drop them all. */
+/**
+ * Whether any filter or search narrows the list (`active`; `narrowed` leaves the install status
+ * out), the search text (`query`) and install status, and a way to drop them all.
+ */
 export function useActiveFilters(shallow = false) {
   const [filters, setFilters] = useQueryStates({ ...filterParsers, ...statusParser }, { shallow });
-  const active =
+  const narrowed =
     filters.q !== '' ||
-    filters.status !== null ||
     filters.scope !== 'all' ||
     filters.installWay.length +
       filters.kind.length +
       filters.category.length +
       filters.contains.length >
       0;
+  const active = narrowed || filters.status !== null;
   const clear = () =>
     setFilters({
       q: null,
@@ -173,7 +177,7 @@ export function useActiveFilters(shallow = false) {
       contains: null,
       status: null,
     });
-  return { active, clear };
+  return { active, narrowed, query: filters.q, status: filters.status, clear };
 }
 
 /** A filter's entries: its facets, and a selected value even when the others leave it no items. */
@@ -224,6 +228,11 @@ function Choices({
   );
 }
 
+/** A facet's item count: the standard secondary `Badge`, at the row's end. */
 function Count({ value }: { value: number }) {
-  return <span className="ms-auto text-muted-foreground tabular-nums">{value}</span>;
+  return (
+    <Badge variant="secondary" className="ms-auto tabular-nums">
+      {value}
+    </Badge>
+  );
 }

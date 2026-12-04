@@ -7,6 +7,7 @@ export * from './components/primitives/sidebar.js';
 export * from './components/primitives/navigation-menu.js';
 export * from './components/primitives/input.js';
 export * from './components/primitives/input-group.js';
+export * from './components/primitives/empty.js';
 export * from './components/primitives/separator.js';
 export * from './components/primitives/sheet.js';
 export * from './components/primitives/skeleton.js';
