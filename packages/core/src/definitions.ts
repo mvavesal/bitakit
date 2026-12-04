@@ -182,6 +182,11 @@ export type ActionSpecInput<Input = unknown, Result = unknown> = {
   title?: Dynamic<Input, string>;
   description?: Dynamic<Input, string | undefined>;
   tooltip?: Dynamic<Input, string | undefined>;
+  /**
+   * A count or a short literal beside the title (`3`, `'New'`), never translated. Renderers show
+   * nothing for `undefined`, `''` or `0`, so `() => count || undefined` hides an empty count.
+   */
+  badge?: Dynamic<Input, string | number | undefined>;
   /** Static: a component value cannot be told apart from a presentation function. */
   icon?: PresentationType<'icon'>;
   variant?: Dynamic<Input, 'default' | 'destructive' | undefined>;

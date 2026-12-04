@@ -556,3 +556,109 @@ test('a package card names its npm package, so an app can tell it has it', () =>
   assert.deepEqual(issues, []);
   assert.deepEqual(findItems(catalog).items[0].package, { name: '@acme/notes', version: '1.0.1' });
 });
+
+test('marketplace.open shows how many items have an update, counted in marketplace.browse', async (t) => {
+  const facets = { scope: [], kinds: [], categories: [], contains: [] };
+  const card = (id, npm, install) => ({
+    id,
+    ...(npm ? { package: npm } : {}),
+    ...(install ? { install } : {}),
+  });
+  const unavailable = { state: 'unavailable', reason: 'A package.' };
+  let instant = { state: 'update', installed: '1.0.0', removable: true };
+  const view = () => ({
+    items: [
+      card('acme/notes', { name: '@acme/notes', version: '1.2.0' }, unavailable),
+      card('acme/search', { name: '@acme/search', version: '2.0.0' }, unavailable),
+      card('knightcms/shop-returns', undefined, instant),
+      card('knightcms/emails', undefined, { state: 'installable' }),
+    ],
+    facets,
+  });
+  const { fetch, calls } = stubFetch({
+    '/api/rpc/marketplace.items': () => Response.json({ data: view() }),
+    '/api/rpc/marketplace.uninstall': json({ data: { message: 'Removed.' } }),
+  });
+  t.mock.method(globalThis, 'fetch', fetch);
+  const runtime = createRuntime({
+    plugins: [marketplacePlugin()],
+    bundle: 'knightcms',
+    remote: {
+      endpoint: 'https://app.example/api/rpc',
+      operations: ['marketplace.items', 'marketplace.uninstall'],
+    },
+  });
+  await runtime.start();
+  t.after(() => runtime.stop());
+  const browse = runtime.services.marketplace.browse;
+  const open = () => runtime.actions.get('marketplace.open');
+  assert.deepEqual(browse.state.get().updates, { count: 0, status: 'idle' });
+  assert.equal(open().badge, undefined, 'no badge before the first count');
+  assert.equal(open().tooltip, undefined);
+
+  await browse.checkUpdates([
+    { name: '@acme/notes', version: '1.0.0' },
+    { name: '@acme/search', version: '2.0.0' },
+  ]);
+  assert.deepEqual(browse.state.get().updates, { count: 2, status: 'ready' });
+  assert.equal(open().badge, 2, 'one package and one Instant item have an update');
+  assert.equal(open().tooltip, '2 updates available');
+  assert.deepEqual(
+    calls.map((call) => [call.url, call.init.body]),
+    [['https://app.example/api/rpc/marketplace.items', '{}']],
+  );
+
+  // An uninstall counts again with the same packages.
+  instant = { state: 'installed', removable: true };
+  await browse.uninstall({ id: 'knightcms/shop-returns' });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(calls.at(-1).url, 'https://app.example/api/rpc/marketplace.items');
+  assert.deepEqual(browse.state.get().updates, { count: 1, status: 'ready' });
+  assert.equal(open().tooltip, '1 update available');
+
+  // A failed count keeps the last one.
+  t.mock.method(globalThis, 'fetch', async () => new Response('down', { status: 503 }));
+  await browse.checkUpdates([]);
+  assert.deepEqual(browse.state.get().updates, { count: 1, status: 'error' });
+});
+
+test('browse-only, the update count asks only for packages, and catalog.updates: false turns it off', async (t) => {
+  const facets = { scope: [], kinds: [], categories: [], contains: [] };
+  const { fetch, calls } = stubFetch({
+    '/v1/items?product=knightcms&installWay=build': json({
+      items: [{ id: 'acme/notes', package: { name: '@acme/notes', version: '1.2.0' } }],
+      facets,
+    }),
+  });
+  t.mock.method(globalThis, 'fetch', fetch);
+  const start = async (catalog) => {
+    const runtime = createRuntime({
+      plugins: [marketplacePlugin()],
+      bundle: 'knightcms',
+      configOverrides: { marketplace: { catalog: { url: 'https://m.example', ...catalog } } },
+    });
+    await runtime.start();
+    t.after(() => runtime.stop());
+    return runtime;
+  };
+  const notes = [{ name: '@acme/notes', version: '1.0.0' }];
+
+  const browseOnly = await start({});
+  await browseOnly.services.marketplace.browse.checkUpdates([]);
+  assert.equal(calls.length, 0, 'an app without packages has nothing to update browse-only');
+  await browseOnly.services.marketplace.browse.checkUpdates(notes);
+  assert.deepEqual(
+    calls.map((call) => call.url),
+    ['https://m.example/v1/items?product=knightcms&installWay=build'],
+  );
+  assert.equal(browseOnly.actions.get('marketplace.open').badge, 1);
+
+  const off = await start({ updates: false });
+  await off.services.marketplace.browse.checkUpdates(notes);
+  assert.equal(calls.length, 1, 'catalog.updates: false loads nothing');
+  assert.deepEqual(off.services.marketplace.browse.state.get().updates, {
+    count: 0,
+    status: 'idle',
+  });
+  assert.equal(off.actions.get('marketplace.open').badge, undefined);
+});

@@ -129,14 +129,25 @@ Installing the package adds the plugin `marketplace` to an app:
 
 - pages `/marketplace` and `/marketplace/<publisher>/<slug>`;
 - the Action `marketplace.open` (Shop5 icon, `href: '/marketplace'`) with no placement of its own:
-  the host places it, for example in a navigation slot or with `useAction('marketplace.open')`;
+  the host places it, for example in a navigation slot or with `useAction('marketplace.open')`.
+  Its `badge` is the number of items with an update (`state.updates.count`; none at 0) and its
+  `tooltip` says so ("2 updates available");
 - the Actions `marketplace.install` and `marketplace.uninstall` (asks first), visible only when
   the operations are served;
 - the client service `marketplace.browse` (`state`, `served`, `url`, `list`, `item`, `install`,
-  `uninstall`, `download`);
-- the config `catalog.url`: the marketplace's address, and `catalog.packages` (default `true`):
+  `uninstall`, `download`, `checkUpdates`);
+- the provider `marketplace.updates` (`ui/providers/updates.tsx`): once the app runs, it hands the
+  app's packages (`inventoryPackages` of the runtime inventory) to `checkUpdates`, which loads the
+  list once and counts the items with an update into `state.updates` (`{ count, status }`):
+  packages by version, Instant items from the served install state (browse-only: packages only,
+  read with `installWay=build`). It counts again when the packages, the signed-in person or the
+  active organization (`auth` snapshot) change, and after `install` and `uninstall`. Services
+  cannot read the inventory, so this provider is the one bridge; never count or keep installed
+  items elsewhere;
+- the config `catalog.url`: the marketplace's address, `catalog.packages` (default `true`):
   `false` leaves packages out of the lists, for an app whose people cannot build it, such as a
-  shared cloud (their pages still open by address);
+  shared cloud (their pages still open by address), and `catalog.updates` (default `true`):
+  `false` turns the update count, its one list request and the badge off;
 - server services `marketplace.catalog` and `marketplace.installers`, and the operations
   `marketplace.items`, `marketplace.item`, `marketplace.install` and `marketplace.uninstall`
   (`access: 'organization'`). `marketplace.items` answers `facets.install` and takes `status`
@@ -147,7 +158,9 @@ packages show is `catalog.packages`, never the caller's input; lists show that p
 items for every BitaKit app. It needs
 `@bitakit/core` 0.3.6 (`application` in services and operations), `@bitakit/ui` 0.3.4
 (`ButtonGroup`, `InputGroup`, `Empty`, `PageHeader`'s `icon`) and `@bitakit/discovery` 0.3.4, which writes the bundle into the generated server
-file; with an older discovery the bundle is missing and lists span every product.
+file; with an older discovery the bundle is missing and lists span every product. The update
+badge needs `@bitakit/core` 0.3.7 (the Action `badge` field) and a renderer that shows it
+(Shell 0.3.3, or `ActionBadge` from `@bitakit/ui` 0.3.4); older versions simply show no badge.
 
 ```ts
 // bitakit.config.ts

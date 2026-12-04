@@ -144,8 +144,8 @@ the plugin imports `@bitakit/marketplace/styles.css`.
 Installing the package adds the plugin `marketplace` to an app:
 
 - pages `/marketplace` and `/marketplace/<publisher>/<slug>`;
-- `marketplace.open` (Shop5 icon, no placement of its own: the host places it),
-  `marketplace.install` and `marketplace.uninstall`;
+- `marketplace.open` (Shop5 icon, no placement of its own: the host places it; its badge counts
+  the items with an update), `marketplace.install` and `marketplace.uninstall`;
 - the client service `marketplace.browse`, and on the server `marketplace.catalog` and
   `marketplace.installers`;
 - server operations `marketplace.items`, `marketplace.item`, `marketplace.install` and
@@ -175,6 +175,14 @@ Packages need a build, so an app whose people cannot build it, such as a shared 
 out of its lists with `configOverrides: { marketplace: { catalog: { packages: false } } }`. Their
 pages still open by address and say how to install them. By default (`true`) lists show packages
 with their npm command.
+
+Wherever the host places `marketplace.open` (a navigation slot, a toolbar, a menu), it shows how
+many items have an update as a badge, for example "Marketplace 2", with "2 updates available" as
+its hint. Once the app starts, the plugin loads the list one time and counts packages with a newer
+version and, with the operations published, Instant items with an update. It counts again after an
+install or uninstall and when the signed-in person or the active organization changes. `catalog: { updates: false }` turns the count and the badge off. The badge
+needs `@bitakit/core` 0.3.7 and a renderer that shows Action badges: Shell 0.3.3 or
+`@bitakit/ui` 0.3.4 components.
 
 ### Installers
 
@@ -228,8 +236,9 @@ person's own permission.
 | `src/range-text.ts`          | Version ranges in words for the item page                        |
 | `src/installer.ts`           | The installer contract and its contribution kind                 |
 | `src/index.ts`               | Public exports and `jsonSchemas()`                               |
-| `src/configs/catalog.ts`     | The marketplace's address and whether lists show packages        |
-| `src/services/browse.ts`     | The page's data, through the operations or the public API        |
+| `src/configs/catalog.ts`     | The address, whether lists show packages, the update count       |
+| `src/services/browse.ts`     | The page's data and the update count, from either source         |
+| `src/ui/providers/`          | Starts the update count with the app's packages                  |
 | `src/actions/`               | `marketplace.open`, `.install` and `.uninstall`                  |
 | `src/server/`                | Catalog client, installers registry, the four operations         |
 | `src/ui/components/`         | The shared UI (`@bitakit/marketplace/ui`)                        |

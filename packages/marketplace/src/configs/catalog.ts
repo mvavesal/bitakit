@@ -5,4 +5,8 @@ import { defaultMarketplaceUrl } from '../api.js';
 // bitakit.config.ts: `configOverrides: { marketplace: { catalog: { url: 'http://localhost:3230' } } }`.
 // `packages: false` leaves packages (code that needs a build) out of the lists, for an app whose
 // people cannot build it, such as a shared cloud; they still open by their address.
-export default defineConfig({ defaults: { url: defaultMarketplaceUrl, packages: true } });
+// `updates: false` turns off the update count, the one list request at start and the badge of
+// `marketplace.open`.
+export default defineConfig({
+  defaults: { url: defaultMarketplaceUrl, packages: true, updates: true },
+});

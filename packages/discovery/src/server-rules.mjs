@@ -20,6 +20,7 @@ export const clientOnlyFields = [
   'shortcut',
   'icon',
   'tooltip',
+  'badge',
   'variant',
   'checked',
   'value',

@@ -21,6 +21,7 @@ export type ControlState = Pick<
   | 'title'
   | 'description'
   | 'tooltip'
+  | 'badge'
   | 'icon'
   | 'href'
   | 'variant'
@@ -103,6 +104,7 @@ export function buildControl<Id extends string>(
     title: resolved.title,
     description: resolved.description,
     tooltip: resolved.tooltip,
+    badge: resolved.badge,
     icon: resolved.icon,
     href: resolved.href,
     variant: resolved.variant,

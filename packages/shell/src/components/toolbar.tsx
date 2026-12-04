@@ -1,6 +1,18 @@
 'use client';
-import { Action, useSlot, useTranslation } from '@bitakit/ui';
-import { Button } from '@bitakit/ui/components';
+import { Action, useSlot, useTranslation, type ActionControl } from '@bitakit/ui';
+import { ActionBadge, Button } from '@bitakit/ui/components';
+
+/** The icon, the title and the Action's `badge`. */
+function Content({ action }: { action: ActionControl }) {
+  const Icon = action.icon;
+  return (
+    <>
+      {Icon ? <Icon aria-hidden="true" /> : null}
+      {action.title}
+      <ActionBadge badge={action.badge} />
+    </>
+  );
+}
 
 /** Standard Action controls in the trailing header area of either Shell layout. */
 export function ShellToolbar() {
@@ -18,12 +30,16 @@ export function ShellToolbar() {
         item.action.href !== undefined ? (
           <Button key={item.key} asChild>
             <Action id={item.action} kind="link">
-              <a />
+              <a>
+                <Content action={item.action} />
+              </a>
             </Action>
           </Button>
         ) : (
           <Action key={item.key} id={item.action}>
-            <Button />
+            <Button>
+              <Content action={item.action} />
+            </Button>
           </Action>
         ),
       )}

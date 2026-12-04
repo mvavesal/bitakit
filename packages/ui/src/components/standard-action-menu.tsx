@@ -11,6 +11,7 @@ import {
   DropdownMenuShortcut,
 } from './primitives/dropdown-menu.js';
 import { ActionShortcutLabel } from './action-shortcut-label.js';
+import { ActionBadge } from './action-badge.js';
 
 /**
  * Standard menu presentation of bound action groups, using the host theme tokens. Navigation
@@ -49,11 +50,13 @@ export function StandardActionMenu({
                     <a {...props}>
                       {Icon && <Icon aria-hidden="true" />}
                       {item.title}
+                      <ActionBadge badge={item.badge} className="ms-auto" />
                     </a>
                   ) : (
                     <>
                       {Icon && <Icon aria-hidden="true" />}
                       {item.title}
+                      <ActionBadge badge={item.badge} className="ms-auto" />
                       {item.shortcut && (
                         <DropdownMenuShortcut>
                           <ActionShortcutLabel keys={item.shortcut.keys} />

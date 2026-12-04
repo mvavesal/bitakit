@@ -162,8 +162,11 @@ The optional `./components` entry exports `Button`, `Input`, `Field`, `Label`, `
 `Checkbox`, `RadioGroup`, `RadioGroupItem`, `Dialog`, `DropdownMenu`, `Sidebar`,
 `NavigationMenu`, `Sheet`, `Skeleton`, `Tooltip`, `Carousel` (Embla), `ButtonGroup`,
 `InputGroup`, `Empty`, `Separator`, `PageHeader` (optional `icon`), `AppBar`, `StandardActionMenu`, `ActionSidebarNavigation`,
-`ActionNavigationMenu` and `standardBitaKitUI`. These compose the host theme tokens and
-contain no app, Settings or Shell behavior. `./theme.css` exports the shared theme tokens and
+`ActionNavigationMenu`, `ActionBadge` and `standardBitaKitUI`. These compose the host theme tokens and
+contain no app, Settings or Shell behavior. `ActionBadge` renders an Action's `badge` (a count or
+short text, on every control as `control.badge`) as the secondary `Badge` and nothing for
+`undefined`, `''` or `0`; the standard menu and navigation renderers put it after the title.
+`<Action>` with an empty child does not render it, because the root entry has no visual components. `./theme.css` exports the shared theme tokens and
 control geometry; generated apps import it through `src/bitakit.gen.css`.
 
 ## Testing

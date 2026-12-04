@@ -3,6 +3,7 @@ import { useContext, type ElementType } from 'react';
 import { UIContext } from '../providers/action-context.js';
 import { useActionGroups } from '../hooks/use-action-group.js';
 import { Action } from './action.js';
+import { ActionBadge } from './action-badge.js';
 import { Button } from './primitives/button.js';
 import {
   SidebarGroup,
@@ -70,10 +71,12 @@ function Navigation({
                               <LinkComponent>
                                 {Icon && <Icon aria-hidden="true" />}
                                 <span className="truncate">{item.title}</span>
+                                <ActionBadge badge={item.badge} className="ms-auto" />
                               </LinkComponent>
                             ) : (
                               <button type="button" className="w-full text-left">
                                 <span className="truncate">{item.title}</span>
+                                <ActionBadge badge={item.badge} className="ms-auto" />
                               </button>
                             )}
                           </Action>
@@ -108,9 +111,14 @@ function Navigation({
                         <LinkComponent>
                           {Icon && <Icon aria-hidden="true" />}
                           <span>{item.title}</span>
+                          <ActionBadge badge={item.badge} className="ms-auto" />
                         </LinkComponent>
                       ) : (
-                        <button type="button" />
+                        <button type="button">
+                          {Icon && <Icon aria-hidden="true" />}
+                          <span>{item.title}</span>
+                          <ActionBadge badge={item.badge} className="ms-auto" />
+                        </button>
                       )}
                     </Action>
                   </Button>

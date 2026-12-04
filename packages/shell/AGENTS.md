@@ -39,6 +39,9 @@ It is a discovered plugin with the ID `shell`; create-app installs it by default
 | `shell.brand`                                     | component | Sidebar header, navbar start, auth layout |
 
 A navigation link is an Action: `defineAction({ title: 'Notes', href: '/notes', slots: ['shell.navigation'] })`.
+Its `badge` (a count or short text, for example `badge: ({ services }) => unread(services)`) shows
+after the title in the sidebar, the navigation bar and the phone drawer, and on toolbar Actions;
+`0`, `''` and `undefined` show nothing. A custom `NavigationItem` renders `ActionBadge` itself.
 A header widget is a file `src/plugins/<id>/ui/slots/shell.header.end.tsx`. Content that must
 show in both layouts goes into header or content slots; `sidebar.*` does not render in navbar.
 

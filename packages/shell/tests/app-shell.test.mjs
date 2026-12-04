@@ -2,7 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mount, settle, setMedia, click, deferred } from './support.mjs';
 import { Component, createElement as h, act, useEffect } from 'react';
-import { createMemorySettingsStorage, defineAction, definePlugin } from '@bitakit/core';
+import {
+  createMemorySettingsStorage,
+  defineAction,
+  definePlugin,
+  defineService,
+} from '@bitakit/core';
 import {
   BitaKitRuntimeProvider,
   useBitaKit,
@@ -626,6 +631,59 @@ test('one Action can have two keyed navigation placements without merging their 
           .length,
         1,
       );
+    }
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('navigation entries and toolbar Actions show their live badge in both layouts', async () => {
+  const counter = defineService(({ store }) => {
+    const state = store({ count: 0 });
+    return { state, add: () => state.set((current) => ({ count: current.count + 1 })) };
+  });
+  const updates = definePlugin({
+    id: 'updates',
+    services: { counter },
+    actions: {
+      open: defineAction({
+        title: 'Updates',
+        href: '/updates',
+        slots: ['shell.navigation'],
+        badge: ({ services }) => services.updates.counter.state.get().count,
+      }),
+      check: defineAction({
+        title: 'Check',
+        slots: ['shell.toolbar'],
+        badge: 'Beta',
+        execute() {},
+      }),
+    },
+  });
+  const { tree, runtime } = setup({ plugins: [shellPlugin(), updates] });
+  const view = await mount(tree('/', h(AppShell, null, 'Page')));
+  const badge = (scope) => scope.querySelector('[data-slot="badge"]')?.textContent;
+  try {
+    await settle();
+    for (const layout of ['sidebar', 'navbar']) {
+      await act(() => runtime().settings.set('shell.layout', layout));
+      const nav = view.container.querySelector('nav[aria-label="Main navigation"]');
+      const entry = link(nav, 'Updates');
+      assert.ok(entry, `${layout}: a 0 badge leaves the title alone`);
+      assert.equal(badge(entry), undefined);
+      const toolbar = view.container.querySelector('[aria-label="App actions"]');
+      assert.deepEqual(texts(toolbar.querySelectorAll('button')), ['CheckBeta']);
+      assert.equal(badge(toolbar), 'Beta');
+    }
+    await act(async () => runtime().services.updates.counter.add());
+    await act(async () => runtime().services.updates.counter.add());
+    for (const layout of ['sidebar', 'navbar']) {
+      await act(() => runtime().settings.set('shell.layout', layout));
+      const nav = view.container.querySelector('nav[aria-label="Main navigation"]');
+      const entry = link(nav, 'Updates2');
+      assert.ok(entry, `${layout}: the badge follows the store`);
+      assert.equal(badge(entry), '2');
+      assert.equal(entry.getAttribute('href'), '/updates');
     }
   } finally {
     await view.unmount();

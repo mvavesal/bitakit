@@ -541,6 +541,7 @@ test('client-only fields, a non-boolean expose, non-schemas and missing services
       /client-only field "enabled".*actions\/bad\.ts/,
     ],
     [{ access: 'public', confirm: 'Sure?', execute: () => 1 }, /client-only field "confirm"/],
+    [{ access: 'public', badge: 2, execute: () => 1 }, /client-only field "badge"/],
     [
       { access: 'public', expose: 'false', execute: () => 1 },
       /has expose "false"; use true or false/,

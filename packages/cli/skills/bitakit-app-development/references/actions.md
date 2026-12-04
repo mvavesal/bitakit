@@ -35,9 +35,14 @@ export default defineAction<string>({
 });
 ```
 
-- `title`, `description`, `tooltip`, `variant`, `href`, `enabled`, `visible`, `checked` and `value`
-  take a value or a function of `{ input, services, config, settings, app }`. Functions re-run when
-  a store or setting they read changes; `input` there is raw and may be `undefined` (menus, search).
+- `title`, `description`, `tooltip`, `badge`, `variant`, `href`, `enabled`, `visible`, `checked`
+  and `value` take a value or a function of `{ input, services, config, settings, app }`. Functions
+  re-run when a store or setting they read changes; `input` there is raw and may be `undefined`
+  (menus, search).
+- `badge` is a count or short text after the title in Shell's navigation, its toolbar and the
+  standard menus (`0`, `''` and `undefined` show nothing; never translated):
+  `badge: ({ services }) => services.inbox.messages.state.get().unread`. Add a `tooltip` that
+  says what the number means.
 - `enabled: false` disables bound controls and `visible: false` renders nothing; both block
   execution. They are UI rules, not server authorization.
 - `input: z.string().trim().min(1)` (any Standard Schema or object with `parse`) replaces

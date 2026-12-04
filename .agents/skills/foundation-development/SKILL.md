@@ -170,10 +170,13 @@ defineAction({ access, expose?, input?, output?, requires?, title?, description?
   registration during awaited startup is allowed until disposal; closed scopes reject `own`.
   Optional service reads use `app.has(name)` (or `name in services` in a factory); missing
   reads always throw, including `auth`/`i18n`. `requires` remains consumer-owned.
-- **Actions** have one shape. Presentation fields (`title`, `description`, `tooltip`, `icon`,
-  `variant`, `href`, `enabled`, `visible`, `checked`, `value`) take a value or a function of
+- **Actions** have one shape. Presentation fields (`title`, `description`, `tooltip`, `badge`,
+  `icon`, `variant`, `href`, `enabled`, `visible`, `checked`, `value`) take a value or a function of
   `{ input, services, config, settings, app }`, evaluated per binding input and on store or
-  setting changes. Presentation and `confirm` `input` is typed `Input | undefined`: unbound
+  setting changes. `badge` (a count or short text, never translated, client-only like `tooltip`)
+  renders through `ActionBadge` from `@bitakit/ui/components` in the standard menu and navigation
+  renderers and Shell's navigation and toolbar, never through the headless `<Action>` default
+  content; renderers show nothing for `undefined`, `''` or `0`. Presentation and `confirm` `input` is typed `Input | undefined`: unbound
   snapshots, group items and unmapped slot placements evaluate without input, and they see the
   raw value before validation; only `execute` gets the parsed input. Input-dependent presentation
   must also handle absent input during Action enumeration. Call-site input stays
@@ -584,7 +587,10 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   (browse-only otherwise) and through `marketplace.installers` contributions of the plugin that
   owns a kind (`defineMarketplaceInstaller`; `uninstall` is optional). The app's packages are
   recognized where the app runs, from the runtime inventory (`inventoryPackages`,
-  `withPackageState`); never ask the server for them or keep a second installed list. The marketplace app (its catalog, publishing and administration)
+  `withPackageState`); never ask the server for them or keep a second installed list. Services
+  cannot read the inventory, so the plugin's provider `marketplace.updates` hands the packages to
+  `marketplace.browse.checkUpdates`, whose store (`state.updates.count`) is the badge of
+  `marketplace.open`; `catalog.updates: false` turns it off. The marketplace app (its catalog, publishing and administration)
   lives in a separate private repository; none of its code belongs in this public repository. A
   product's own formats stay with the product; never parse them in the marketplace package, and
   never put categories or curation into a listing.

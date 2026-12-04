@@ -27,6 +27,12 @@ routes on the client and cancels the click, so the menu does not see a selection
 its `open` state and close it with `linkProps({ onExecuted: () => setOpen(false) })`.
 `StandardActionMenu` does this already.
 
+An Action's `badge` (a count or short text) is on every control as `control.badge`. The standard
+renderers (`StandardActionMenu`, `ActionSidebarNavigation`, `ActionNavigationMenu`, Shell's
+navigation and toolbar) show it after the title; a custom renderer adds
+`<ActionBadge badge={control.badge} />` from `@bitakit/ui/components`, which renders nothing for
+`undefined`, `''` or `0`. `<Action>` with an empty child shows only the icon and title.
+
 `PluginSlot`: `fallback` renders when nothing is placed and replaces a failing occupant of a
 `single` slot; `children` are passed to the occupant (a layout wraps the page).
 `useSlot(name).diagnostics` explains an empty outlet (`reason`, `excluded`, `candidates`).

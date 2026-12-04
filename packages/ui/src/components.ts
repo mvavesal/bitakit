@@ -1,5 +1,6 @@
 'use client';
 export { StandardActionMenu } from './components/standard-action-menu.js';
+export { ActionBadge, hasActionBadge, type ActionBadgeProps } from './components/action-badge.js';
 export * from './components/primitives/button.js';
 export * from './components/primitives/button-group.js';
 export * from './components/primitives/dropdown-menu.js';
