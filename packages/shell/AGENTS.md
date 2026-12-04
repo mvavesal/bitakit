@@ -41,6 +41,9 @@ It is a discovered plugin with the ID `shell`; create-app installs it by default
 A navigation link is an Action: `defineAction({ title: 'Notes', href: '/notes', slots: ['shell.navigation'] })`.
 A header widget is a file `src/plugins/<id>/ui/slots/shell.header.end.tsx`. Content that must
 show in both layouts goes into header or content slots; `sidebar.*` does not render in navbar.
+Below 1024 px the top bar moves its end (`app-bar.end`, toolbar, `shell.header.end`, `account`)
+to a line of its own when it does not fit beside the start (menu button, brand, `header`), so
+keep header widgets compact and add no CSS that forces the bar onto one row.
 
 ## Replace parts (single slots)
 

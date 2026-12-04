@@ -12,7 +12,15 @@ export type AppBarProps = {
   className?: string;
 };
 
-/** Composable application header; product content and navigation are supplied by the consumer. */
+/**
+ * Composable application header; product content and navigation are supplied by the consumer.
+ *
+ * Below `lg` the bar is one wrapping row. `left` never gets narrower than its controls (text in
+ * it wraps; a part that should shrink instead, such as scrolling links, sets `w-0 flex-1`), and
+ * `right` moves to its own line when both do not fit, wrapping its own controls there, so
+ * neither side covers the other. From `lg` three columns keep `center` centered; below it
+ * `center` is a full-width last line.
+ */
 export function AppBar({ left, center, right, bottom, className }: AppBarProps) {
   const foundation = useContext(BitaKitContext);
   return (
@@ -22,12 +30,10 @@ export function AppBar({ left, center, right, bottom, className }: AppBarProps) 
         className,
       )}
     >
-      <div className="grid min-h-14 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-        <div className="flex min-w-0 items-center gap-3">{left}</div>
-        <div className="order-last col-span-2 min-w-0 empty:hidden lg:order-none lg:col-span-1">
-          {center}
-        </div>
-        <div className="flex min-w-0 items-center justify-end gap-3 lg:col-start-3">
+      <div className="flex min-h-14 min-w-0 flex-wrap items-center gap-3 px-4 py-2 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+        <div className="flex flex-1 items-center gap-3 lg:min-w-0">{left}</div>
+        <div className="order-last min-w-0 basis-full empty:hidden lg:order-none">{center}</div>
+        <div className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-3 lg:col-start-3">
           {foundation && <PluginSlot name="app-bar.end" />}
           {right}
         </div>
