@@ -76,20 +76,23 @@ The central theme supplies the default appearance. For deliberate application-sp
 adjustments, import ordinary CSS after the generated root styles. These existing/public
 entry points belong to Quick Search:
 
-| Class                                             | Purpose and existing states                                                                             |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `.quick-search-trigger`                           | AppBar button with the central input surface and Search icon; native focus and `aria-haspopup="dialog"` |
-| `.quick-search`                                   | Command content inside the host's portaled dialog                                                       |
-| `.quick-search-controls`                          | Compact category filter row; trigger uses `aria-expanded`                                               |
-| `.quick-search-category-menu`                     | Portaled category popup; Radix `data-state`, items use `aria-checked`                                   |
-| `.quick-search-list`                              | Result scroll area; uses `aria-busy`                                                                    |
-| `.quick-search-item`, `.quick-search-link`        | Result row/native link; cmdk `data-selected` and `data-disabled`                                        |
-| `.quick-search-sources`, `.quick-search-settings` | Settings source rows and content; switches use `aria-checked` and `disabled`                            |
+| Class                                             | Purpose and existing states                                                                                                    |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `.quick-search-trigger`                           | AppBar button with the central input surface and Search icon (icon only below `sm`); native focus and `aria-haspopup="dialog"` |
+| `.quick-search`                                   | Command content inside the host's portaled dialog                                                                              |
+| `.quick-search-controls`                          | Compact category filter row; trigger uses `aria-expanded`                                                                      |
+| `.quick-search-category-menu`                     | Portaled category popup; Radix `data-state`, items use `aria-checked`                                                          |
+| `.quick-search-list`                              | Result scroll area; uses `aria-busy`                                                                                           |
+| `.quick-search-item`, `.quick-search-link`        | Result row/native link; cmdk `data-selected` and `data-disabled`                                                               |
+| `.quick-search-sources`, `.quick-search-settings` | Settings source rows and content; switches use `aria-checked` and `disabled`                                                   |
 
 The trigger composes the central Button's dimensions and keyboard behavior with the central
 input surface (`data-slot="input"`, medium round radius and input border). It keeps native
 button semantics, a muted placeholder-style label and the existing keyboard-hint keycap with
-its platform-aware shortcut; typing starts in the dialog after opening it.
+its platform-aware shortcut; typing starts in the dialog after opening it. Below `sm` (phones)
+it is compact: only the Search icon shows, in the central icon Button's square (`size-9`); the
+label (`.quick-search-trigger-label`) stays visually hidden as the accessible name and the
+keyboard hint is not shown. From `sm` the label and hint return.
 
 The category menu is portaled: target its class directly, not as a descendant of the trigger.
 Reuse native focus/hover and the listed attributes instead of adding parallel state classes.

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import { chromium, expect } from '@playwright/test';
 
@@ -73,8 +74,14 @@ try {
   await expect(dialog).not.toBeVisible();
   await setting.click();
   await expect(setting).toBeChecked();
+  // Recently opened results are hidden by default (`quick-search.showRecentResults`); show them
+  // so the history check below can see them.
+  const recent = page.getByRole('switch', { name: 'Show recently opened items' });
+  await expect(recent).not.toBeChecked();
+  await recent.click();
+  await expect(recent).toBeChecked();
   await page.screenshot({
-    path: new URL('settings.png', artifacts).pathname,
+    path: fileURLToPath(new URL('settings.png', artifacts)),
     animations: 'disabled',
   });
   await open();
@@ -119,7 +126,10 @@ try {
       const key = getComputedStyle(element.querySelector('kbd'));
       return {
         tag: element.tagName,
+        width: bounds.width,
         height: bounds.height,
+        labelShown: element.querySelector('.quick-search-trigger-label').offsetWidth > 1,
+        keyShown: key.display !== 'none',
         inside: bounds.left >= 0 && bounds.right <= innerWidth,
         backgroundImage: style.backgroundImage,
         surface: style.backgroundColor === input.backgroundColor,
@@ -133,6 +143,16 @@ try {
     });
     assert.equal(field.tag, 'BUTTON');
     assert.equal(field.height, 36);
+    // Phones (below sm): only the Search icon in the central icon Button's square; the label
+    // stays the accessible name and the keyboard hint is hidden. From sm: label and hint.
+    const phone = width < 640;
+    assert.deepEqual(
+      { square: field.width === 36, labelShown: field.labelShown, keyShown: field.keyShown },
+      { square: phone, labelShown: !phone, keyShown: !phone },
+      `AppBar trigger is compact only on phones: ${JSON.stringify(field)}`,
+    );
+    if (phone) await expect(trigger).toHaveAccessibleName('Quick search');
+    else await expect(trigger).toHaveAccessibleName(/^Quick search\b/);
     assert.equal(field.backgroundImage, 'none');
     assert.ok(
       field.inside &&
@@ -144,7 +164,7 @@ try {
       `AppBar trigger uses the central field surface and fits the viewport: ${JSON.stringify(field)}`,
     );
     await page.screenshot({
-      path: new URL(`trigger${suffix}.png`, artifacts).pathname,
+      path: fileURLToPath(new URL(`trigger${suffix}.png`, artifacts)),
       animations: 'disabled',
     });
     await trigger.click();
@@ -169,7 +189,7 @@ try {
     });
     assert.ok(compact.inside && compact.compact, 'Compact single row and dialog fit the viewport');
     await page.screenshot({
-      path: new URL(`search${suffix}.png`, artifacts).pathname,
+      path: fileURLToPath(new URL(`search${suffix}.png`, artifacts)),
       animations: 'disabled',
     });
   }

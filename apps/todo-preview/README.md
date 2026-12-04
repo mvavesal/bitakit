@@ -34,7 +34,8 @@ configured. Do not use real passwords or customer data.
   narrows only this dialog. `/settings/quick-search` owns the persistent source choice and shows
   its icon/title/description beside a Switch. Results link to the task's native hash anchor;
   recent results are re-read through the server operation `todos.list`, scoped to the active organization.
-  The AppBar trigger keeps its native button behavior with the central input appearance and Search icon.
+  The AppBar trigger keeps its native button behavior with the central input appearance and Search icon;
+  on phones it shows only the icon.
 - `src/plugins/todos/setup.ts`: the owned optional search contribution; no host search registry.
 - `src/plugins/todos`: service-owned state and operations, with ordinary `defineAction`
   bindings. No copied action registry or separate client session store.
@@ -50,7 +51,9 @@ configured. Do not use real passwords or customer data.
 - `src/server/auth.ts`: the local native memory adapter and seed, shared across Next route
   modules and development reloads.
 - `src/components/workspace.tsx`: native composition. Public auth forms remain mounted
-  during session revalidation, so switching browser focus does not erase typed input.
+  during session revalidation, so switching browser focus does not erase typed input. In the
+  navbar header on phones the account menu shows only its avatar (Better Auth UI's
+  `size="icon"`); from `sm` and in the sidebar it shows the name and email.
 
 ## Verify
 
@@ -76,9 +79,10 @@ cross-organization preservation, context changes during confirmation, stale scop
 anonymous requests. They never send email or mutate a shared database.
 
 The search check adds a temporary task and verifies its search result, source icon,
-Settings source preferences, compact category filtering, native hash link, history and
-organization isolation. It checks the trigger's central field surface and dialog bounds in
-light/dark modes on desktop and mobile.
+Settings source preferences, compact category filtering, native hash link, history (it turns on
+**Show recently opened items**, which is off by default) and organization isolation. It checks
+the trigger's central field surface, its icon-only form on mobile (accessible name kept) and
+dialog bounds in light/dark modes on desktop and mobile.
 
 The platform's clean installation and development/production CSS acceptance live in
 `scripts/verify-generated.mjs` at the repository root; this sample is not a substitute

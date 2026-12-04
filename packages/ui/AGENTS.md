@@ -49,6 +49,8 @@ an input with an icon or button inside its border is an `InputGroup` (`InputGrou
 results, nothing yet, an error) is an `Empty` (`EmptyHeader`, `EmptyMedia variant="icon"`,
 `EmptyTitle`, `EmptyDescription`, `EmptyContent` for its action), never a bare line of muted
 text; the theme frames it. `PageHeader` takes an optional decorative `icon` beside its title.
+`AppBar` (`left`, `center`, `right`, `bottom`) never lets one side cover the other: below `lg`
+`right` moves to a line of its own when it does not fit beside the controls in `left`.
 A selected choice (choice card, pressed toggle) uses the theme's one selected state,
 `bg-selected` and `border-selected-border` (`--selected`, `--selected-border`); an app theme
 changes those two tokens, never a component.

@@ -549,6 +549,13 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   Quick Search's default trigger. Account for that when adding a secondary host banner; do not
   accidentally duplicate application controls or register another search Action. Provider
   placement changes slot participation even when an AppBar's explicit props stay unchanged.
+- Below `lg` the `AppBar` is one wrapping flex row: the start keeps its controls' width and the
+  end moves to its own line. Never give the end an `auto` grid column beside a `minmax(0,1fr)`
+  start: once the end is wider than the row, the start gets no width and the end paints over
+  the menu button and brand. A start part that should shrink (the navbar links) sets
+  `w-0 flex-1`, or its min-content counts toward the start. Scroll on the Radix
+  `NavigationMenu` root, not its list: Radix wraps the list in a div that keeps its full width.
+  Check 375 px with the widest real header (organization switcher, search, account menu).
 - Standard trigger wrappers using `asChild` overwrite a Button's `data-slot` with their own
   marker (`dropdown-menu-trigger`, `sheet-trigger`). The central control finish in
   `theme.css` therefore matches `data-slot="button"` or the Button's `group/button` class, so
