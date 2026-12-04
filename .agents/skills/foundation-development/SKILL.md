@@ -546,10 +546,12 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   Quick Search's default trigger. Account for that when adding a secondary host banner; do not
   accidentally duplicate application controls or register another search Action. Provider
   placement changes slot participation even when an AppBar's explicit props stay unchanged.
-- Standard trigger wrappers using `asChild` can overwrite a Button's `data-slot` with their
-  own marker. The central control finish targets `data-slot="button"`; preserve that marker
-  on a SheetTrigger wrapping Button when the button must retain its standard border, gradient
-  and inset/drop shadows. Do not imitate those effects with local per-button CSS.
+- Standard trigger wrappers using `asChild` overwrite a Button's `data-slot` with their own
+  marker (`dropdown-menu-trigger`, `sheet-trigger`). The central control finish in
+  `theme.css` therefore matches `data-slot="button"` or the Button's `group/button` class, so
+  a trigger Button keeps its border, gradient and inset/drop shadows. Keep both selectors
+  when changing the finish; do not restore `data-slot` on a trigger or imitate the effects
+  with local per-button CSS.
 
 ## Package boundaries
 

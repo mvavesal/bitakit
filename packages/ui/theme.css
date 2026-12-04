@@ -235,13 +235,15 @@
 }
 
 /* Theme finish only. Component dimensions, radii and interaction logic stay in Vega. */
+/* A Button is `[data-slot='button']` or its `group/button` class: a Radix trigger rendered through
+   it (`DropdownMenuTrigger asChild`) replaces `data-slot`, and the class keeps its finish. */
 @layer utilities {
   @media (forced-colors: none) {
     /* Compose with Tailwind's ring layers so focus and validation remain visible. */
     :is(
-      [data-slot='button'][data-variant='default'],
-      [data-slot='button'][data-variant='secondary'],
-      [data-slot='button'][data-variant='outline'],
+      :is([data-slot='button'], .group\/button)[data-variant='default'],
+      :is([data-slot='button'], .group\/button)[data-variant='secondary'],
+      :is([data-slot='button'], .group\/button)[data-variant='outline'],
       [data-slot='select-trigger'],
       [data-slot='input'],
       [data-slot='textarea'],
@@ -258,7 +260,7 @@
         var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
     }
 
-    [data-slot='button']:is(
+    :is([data-slot='button'], .group\/button):is(
       [data-variant='default'],
       [data-variant='secondary'],
       [data-variant='outline']
@@ -277,7 +279,7 @@
       );
     }
 
-    [data-slot='button'][data-variant='default'] {
+    :is([data-slot='button'], .group\/button)[data-variant='default'] {
       --control-fill: var(--primary);
       --control-top: color-mix(in oklab, var(--primary), white var(--control-primary-lift));
       --control-bottom: color-mix(in oklab, var(--primary), black var(--control-primary-shade));
@@ -285,7 +287,10 @@
     }
 
     [data-slot='select-trigger'],
-    [data-slot='button']:is([data-variant='secondary'], [data-variant='outline']) {
+    :is([data-slot='button'], .group\/button):is(
+      [data-variant='secondary'],
+      [data-variant='outline']
+    ) {
       --control-depth-shadow: var(
         --theme-shadow-control,
         inset 0 1px 0 var(--control-highlight),
@@ -302,11 +307,11 @@
       --control-idle-border: var(--input);
     }
 
-    [data-slot='button'][data-variant='secondary'] {
+    :is([data-slot='button'], .group\/button)[data-variant='secondary'] {
       --control-fill: var(--secondary);
     }
 
-    [data-slot='button']:is(
+    :is([data-slot='button'], .group\/button):is(
         [data-variant='default'],
         [data-variant='secondary'],
         [data-variant='outline']
@@ -315,7 +320,7 @@
     }
 
     @media (hover: hover) {
-      [data-slot='button']:is(
+      :is([data-slot='button'], .group\/button):is(
           [data-variant='default'],
           [data-variant='secondary'],
           [data-variant='outline']
@@ -339,7 +344,7 @@
       }
     }
 
-    [data-slot='button']:is(
+    :is([data-slot='button'], .group\/button):is(
         [data-variant='default'],
         [data-variant='secondary'],
         [data-variant='outline']
@@ -473,7 +478,7 @@
   --primary-hover-shade: oklch(0 0 0 / 12%);
 }
 @media (forced-colors: none) {
-  :is([data-slot='button'][data-variant='default'], .button.button--primary) {
+  :is(:is([data-slot='button'], .group\/button)[data-variant='default'], .button.button--primary) {
     transition-property: color, background-color, border-color, box-shadow, transform;
     --primary-glow-light: transparent;
     --primary-glow-shade: transparent;
@@ -487,10 +492,10 @@
     transition-timing-function: var(--theme-motion-ease, ease-in-out);
   }
   @media (hover: hover) {
-    :is([data-slot='button'][data-variant='default'], .button.button--primary):is(
-        :hover,
-        [data-hovered='true']
-      ):not(
+    :is(
+        :is([data-slot='button'], .group\/button)[data-variant='default'],
+        .button.button--primary
+      ):is(:hover, [data-hovered='true']):not(
         :disabled,
         [aria-disabled='true'],
         [data-disabled='true'],
@@ -514,7 +519,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  :is([data-slot='button'][data-variant='default'], .button.button--primary) {
+  :is(:is([data-slot='button'], .group\/button)[data-variant='default'], .button.button--primary) {
     transition-duration: 0s;
   }
 }
@@ -537,7 +542,7 @@
   --tw-shadow: var(--theme-shadow-overlay, 0 0 #0000);
   box-shadow: var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
-[data-slot='button']:active:not([aria-haspopup]) {
+:is([data-slot='button'], .group\/button):active:not([aria-haspopup]) {
   scale: var(--theme-control-pressed-scale, 1);
 }
 
