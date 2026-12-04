@@ -1,6 +1,7 @@
 'use client';
 export { StandardActionMenu } from './components/standard-action-menu.js';
 export * from './components/primitives/button.js';
+export * from './components/primitives/button-group.js';
 export * from './components/primitives/dropdown-menu.js';
 export * from './components/primitives/sidebar.js';
 export * from './components/primitives/navigation-menu.js';
