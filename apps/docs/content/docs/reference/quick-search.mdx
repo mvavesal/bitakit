@@ -7,7 +7,9 @@ Quick Search opens with Mod+K or the AppBar search button. It searches navigatio
 and contributions from installed plugins. A plugin can add courses, projects or categories
 from its own folder without changing the search package or the host provider.
 The AppBar trigger uses the central input appearance and a Search icon while remaining an
-accessible button with its keyboard shortcut. The editable search field lives in the dialog.
+accessible button with its keyboard shortcut. On phones (below `sm`) it shows only the icon, in
+the central icon Button's square; the title stays its accessible name and the shortcut hint is
+hidden. The editable search field lives in the dialog.
 
 Install `@bitakit/quick-search` in a host with BitaKit discovery. Discovery includes its plugin,
 translations, stylesheet and typed `quick-search.sources` data slot. App Preferences renders

@@ -217,6 +217,58 @@ async function openSearch({ plugins = [], list = createActionList(), results, co
   };
 }
 
+test('the AppBar trigger is compact below sm: icon only, the label stays its accessible name', async () => {
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () =>
+      root.render(
+        h(
+          BitaKitRuntimeProvider,
+          {
+            plugins: [quickSearchPlugin({ title: 'Find anything' })],
+            actionOptions: { list: createActionList(), shortcuts: false },
+            ui: standardBitaKitUI,
+            labels,
+          },
+          h(AppBar),
+        ),
+      ),
+    );
+    const triggers = container.querySelectorAll('.quick-search-trigger');
+    assert.equal(triggers.length, 1, 'one trigger at every width, never a second phone button');
+    const [trigger] = triggers;
+    // A native button: the central Button's default size and the input surface; below `sm` the
+    // central icon Button's square (`size-9`) instead of a local dimension.
+    assert.equal(trigger.tagName, 'BUTTON');
+    assert.equal(trigger.type, 'button');
+    assert.equal(trigger.disabled, false);
+    assert.equal(trigger.getAttribute('aria-haspopup'), 'dialog');
+    assert.equal(trigger.dataset.slot, 'input');
+    assert.equal(trigger.dataset.size, 'default');
+    const classes = trigger.className.split(/\s+/);
+    for (const name of ['h-9', 'max-sm:size-9', 'max-sm:px-0'])
+      assert.ok(classes.includes(name), `trigger class ${name}`);
+    // Icon, label, keyboard hint: on phones only the icon shows; the label is visually hidden but
+    // remains the accessible name, and the hint is not rendered.
+    const [icon, label, hint] = trigger.children;
+    assert.equal(icon.tagName.toLowerCase(), 'svg');
+    assert.equal(icon.getAttribute('aria-hidden'), 'true');
+    assert.ok(label.classList.contains('quick-search-trigger-label'));
+    assert.ok(label.classList.contains('max-sm:sr-only'));
+    assert.equal(label.getAttribute('aria-hidden'), null);
+    assert.equal(label.textContent, 'Find anything');
+    assert.equal(hint.tagName, 'KBD');
+    assert.ok(hint.classList.contains('quick-search-shortcut'));
+    assert.ok(hint.classList.contains('max-sm:hidden'));
+    assert.equal(trigger.children.length, 3);
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+  }
+});
+
 test('results name their type and owning plugin, derived from existing registrations', async () => {
   const { SearchSettingsPage } = await import('../dist/ui/settings/page.js');
   const { defineAction: defineURLAction, destinationMetadata } = await import('@bitakit/core');

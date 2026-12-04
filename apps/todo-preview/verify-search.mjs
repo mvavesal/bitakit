@@ -119,7 +119,10 @@ try {
       const key = getComputedStyle(element.querySelector('kbd'));
       return {
         tag: element.tagName,
+        width: bounds.width,
         height: bounds.height,
+        labelShown: element.querySelector('.quick-search-trigger-label').offsetWidth > 1,
+        keyShown: key.display !== 'none',
         inside: bounds.left >= 0 && bounds.right <= innerWidth,
         backgroundImage: style.backgroundImage,
         surface: style.backgroundColor === input.backgroundColor,
@@ -133,6 +136,16 @@ try {
     });
     assert.equal(field.tag, 'BUTTON');
     assert.equal(field.height, 36);
+    // Phones (below sm): only the Search icon in the central icon Button's square; the label
+    // stays the accessible name and the keyboard hint is hidden. From sm: label and hint.
+    const phone = width < 640;
+    assert.deepEqual(
+      { square: field.width === 36, labelShown: field.labelShown, keyShown: field.keyShown },
+      { square: phone, labelShown: !phone, keyShown: !phone },
+      `AppBar trigger is compact only on phones: ${JSON.stringify(field)}`,
+    );
+    if (phone) await expect(trigger).toHaveAccessibleName('Quick search');
+    else await expect(trigger).toHaveAccessibleName(/^Quick search\b/);
     assert.equal(field.backgroundImage, 'none');
     assert.ok(
       field.inside &&

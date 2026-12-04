@@ -73,6 +73,8 @@ export default setup;
 - Authorize on the server: a visible or remembered result never grants access.
 - `resolve` re-reads the item; history stores only IDs and queries.
 - Keep the trigger in `app-bar.end`; a custom header renders `QuickSearchTrigger` or that slot.
+  Below `sm` (phones) it shows only its Search icon; the title stays its accessible name and the
+  shortcut hint is hidden. Do not add a second phone search button.
 - Style changes go through the central theme; the README lists the public classes for
   deliberate app CSS.
 
