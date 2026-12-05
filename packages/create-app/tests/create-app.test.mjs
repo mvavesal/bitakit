@@ -10,6 +10,7 @@ import {
   symlink,
   access,
   chmod,
+  stat,
 } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import os from 'node:os';
@@ -1185,6 +1186,9 @@ test('a starter from the marketplace becomes the app: checked, unpacked, named a
       .replace('KNIGHTCMS_URL=', 'KNIGHTCMS_URL=https://acme.example')
       .replace('KNIGHTCMS_API_KEY=', 'KNIGHTCMS_API_KEY="a key #1"'),
   );
+  // It may hold keys: nobody else on the computer reads it. Windows has no such file modes.
+  if (process.platform !== 'win32')
+    assert.equal((await stat(path.join(target, '.env.local'))).mode & 0o777, 0o600);
   assert.equal(await read(target, '.env.example'), starterExample);
   // Only the lockfile of the package manager that installs stays.
   await exists(target, 'pnpm-lock.yaml');

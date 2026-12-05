@@ -107,7 +107,8 @@ npx @bitakit/create-app my-shop --starter acme/storefront
    starter may hold (only files and folders inside the project, no environment file but
    `.env.example`, no `node_modules` or Git repository), and only then unpacks it.
 4. It asks the app's own questions: each variable of its `.env.example`, with the comment above
-   it as the question. The answers are written to `.env.local` and go nowhere else.
+   it as the question. The answers are written to `.env.local`, a file only you can read, and
+   go nowhere else. Enter keeps the example; a setting you leave empty is named at the end.
 5. It names the package after the folder, removes the lockfiles of other package managers,
    installs, and prints the starter's setup steps with the command that starts the app.
 

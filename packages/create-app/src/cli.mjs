@@ -328,8 +328,13 @@ async function fromStarter(directory, options, { interactive, answer }) {
     ...(where === '.' ? [] : [`cd ${where}`]),
     ...(plan.install ? [] : [`${plan.packageManager} install`]),
     ...(scripts?.dev ? [runScript(plan.packageManager, 'dev')] : []),
+    // Asked, a person left these empty on purpose (a setting may be optional); unasked, nobody
+    // has seen them yet.
     ...(open.length
-      ? ['', `Fill in .env.local first: ${open.map(({ name }) => name).join(', ')}.`]
+      ? [
+          '',
+          `${interactive ? 'Left empty in .env.local' : 'Fill in .env.local first'}: ${open.map(({ name }) => name).join(', ')}.`,
+        ]
       : []),
     // What the starter's page says must be there before it works.
     ...(starter.setup.length

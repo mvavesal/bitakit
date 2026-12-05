@@ -207,8 +207,9 @@ export async function createStarterApp(
   manifest.name = plan.name;
   await writeFile(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
 
+  // The answers may be keys: only the person who created the app reads the file.
   if (download.example !== undefined)
-    await writeFile(at('.env.local'), setupText(download.example, answers));
+    await writeFile(at('.env.local'), setupText(download.example, answers), { mode: 0o600 });
   for (const [manager, files] of Object.entries(lockfiles))
     if (manager !== plan.packageManager)
       for (const file of files) await rm(at(file), { force: true });
