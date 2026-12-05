@@ -670,10 +670,17 @@ ${installed.plugins
     root,
     output,
     relativeTo,
-    // Enabled package plugins that ship a server half (`bitakit.server`); catalog packages stay
-    // browser-only until they load.
+    // Enabled package plugins that ship a server half (`bitakit.server`). A catalog package's half is
+    // written apart (`catalogServers`): in the build, never started, its operations never exposed. An
+    // app that decides per request whether such a package is on may read its contributions.
     packageServers: installed.plugins
       .filter((entry) => !isLazy(entry) && installed.servers?.[entry])
+      .map((entry) => ({
+        ...installed.servers[entry],
+        origin: installed.pluginPackages[entry].origin,
+      })),
+    catalogServers: installed.plugins
+      .filter((entry) => isLazy(entry) && installed.servers?.[entry])
       .map((entry) => ({
         ...installed.servers[entry],
         origin: installed.pluginPackages[entry].origin,
