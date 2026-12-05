@@ -297,7 +297,7 @@ export function formatLogin(result) {
   const { publisher, key, marketplace, shadowed } = result;
   return [
     `Signed in to ${marketplace} for ${named(publisher)}.`,
-    `This computer has its own key${key.name ? ` ("${key.name}")` : ''}${day(key.expiresAt) ? ` until ${day(key.expiresAt)}` : ''}. It can hand in, submit and withdraw versions and product profiles for that publisher, and nothing else.`,
+    `This computer has its own key${key.name ? ` ("${key.name}")` : ''}${day(key.expiresAt) ? ` until ${day(key.expiresAt)}` : ''}. It can hand in, submit and withdraw versions, page changes and product profiles for that publisher, and nothing else.`,
     `Revoke it with bitakit logout, or on the marketplace under Settings › Organization › API keys.`,
     ...(shadowed ? [`Note: ${tokenVariable} is set and wins over this key in every command.`] : []),
   ];

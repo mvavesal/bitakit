@@ -25,6 +25,7 @@ checks a project. It also ships the `bitakit-app-development` skill, which `crea
 | `npx bitakit check-page /<path> --json`                         | Opens the page headlessly and reports headings and errors (Playwright)                                |
 | `npx bitakit publish --dry-run [--json]`                        | In a plugin package: the marketplace listing and files it would hand in; sends nothing                |
 | `npx bitakit whoami --json`, `marketplace status --json`        | Which publishers this computer publishes for; what was handed in and the reviewer's notes             |
+| `npx bitakit marketplace pull --dry-run --json`                 | What pulling the item's page from the marketplace would write and remove in `marketplace/`            |
 | `npx bitakit init --update-agent-files`                         | Refreshes AGENTS.md's BitaKit block and unedited skill copies                                         |
 
 `add` never overwrites a file. Run `npm run typecheck` and `npx bitakit doctor` after changes;
@@ -90,6 +91,16 @@ and never write a key into a file, an argument or a log.
   `npm publish` unless the user asked for it.
 - `npx bitakit publish <folder>` hands in a folder that holds one complete version (a
   `listing.json` with its `artifact`) as it is.
+- An item has one page beside its versions, and `marketplace/` is that page. For a version
+  that is published already, `publish` hands in only the folder's changed page (`change: 'page'`
+  in the JSON) or nothing (`change: 'none'`, exit 0). When the page was also edited on the
+  marketplace's website and the folder's changed too, the command stops with an issue: the user
+  decides between `--page folder` (the folder's page replaces the website's) and `--page site`
+  (the website's stays). Never choose for them.
+- `npx bitakit marketplace pull` writes the page as the marketplace shows it into
+  `marketplace/` (text, pictures, videos; `title`, `summary`, `docs` in `listing.json`) and
+  removes files that are no longer on the page. Show the user `--dry-run --json` (`write`,
+  `remove`) first and run it with `--yes` only when they agree to the removals.
 
 ## Explicit updates
 

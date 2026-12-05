@@ -365,10 +365,44 @@ marketplace/
   this machine); the default is `https://marketplace.bitakit.app`.
 - `--yes` asks nothing: the proposed item id is taken, and a draft is submitted only with
   `--submit`. `--json` prints one object (`version: 1`): `ok`, `item`, `itemVersion`, `listing`,
-  `files`, `hints`, `issues`, `draft: { id, preview }` and `status` (`draft`, `submitted` or
-  `approved`); a setup problem is `{ ok: false, error: { message } }`.
+  `files`, `hints`, `issues`, `change` (`version`, `page` or `none`, see the item's page below),
+  `draft: { id, preview }` and `status` (`draft`, `submitted` or `approved`); a setup problem is
+  `{ ok: false, error: { message } }`.
 - `npx bitakit publish <folder>` hands in a folder that already holds one complete version (a
   `listing.json` with its `artifact`, and the files it names) exactly as it is.
+
+### The item's page
+
+An item has one page that everyone sees (title, summary, text, pictures, videos, documentation
+link) beside its versions, which never change. The `marketplace/` folder is that page:
+
+- **Change the page without a new version.** Edit the folder and run `npx bitakit publish`
+  again. A version that is published already is not handed in again: the command hands in only
+  the page, as a draft with its own preview link (`--submit` hands it in for review; an official
+  publisher's page is shown at once). When the page is the folder's already, it says that
+  nothing needs handing in and exits with 0.
+- **The page can also be edited on the marketplace**, on the publisher's desk. The command
+  never overwrites such an edit silently:
+
+  | The folder's page | The website's page | `bitakit publish`                                        |
+  | ----------------- | ------------------ | -------------------------------------------------------- |
+  | Unchanged         | Unchanged          | Hands in the version; nothing else to do                 |
+  | Changed           | Unchanged          | Hands in the folder's page                               |
+  | Unchanged         | Edited             | Keeps the website's page and suggests `marketplace pull` |
+  | Changed           | Edited             | Asks which one stays; outside a terminal it stops        |
+
+  `--page folder` (the folder's page replaces the website's) or `--page site` (the website's
+  page stays) answers the question in a script or CI job.
+
+- **`npx bitakit marketplace pull`** writes the page as the marketplace shows it into
+  `marketplace/`: the text to `README.md`, `icon.*`, `cover.*`, pictures to `screenshots/`
+  (named so that file-name order is the page's order), videos and posters to `videos/`, and
+  `title`, `summary` and `docs` to `listing.json` where they differ from what the package says.
+  Files of those roles that are no longer on the page are removed, after a yes in a terminal or
+  with `--yes`; without one nothing is written. `--dry-run` prints what would change. Commit
+  the result: the next `bitakit publish` takes the folder as unchanged. A `listing.json` that
+  sets `icon`, `cover`, `images`, `videos` or `readme` itself is not rewritten: remove those
+  fields first.
 
 ### Sign in
 
@@ -376,6 +410,7 @@ marketplace/
 npx bitakit login                # prints a code and opens the marketplace
 npx bitakit whoami               # the publishers this computer publishes for
 npx bitakit marketplace status   # what you handed in, and what the reviewer said
+npx bitakit marketplace pull     # the page as the marketplace shows it, into marketplace/
 npx bitakit logout               # deletes the key here and on the marketplace
 ```
 
@@ -383,8 +418,8 @@ npx bitakit logout               # deletes the key here and on the marketplace
 always, compare the code and confirm. The terminal then receives a **publisher key of its own**,
 for the publisher that is active in the marketplace's organization menu:
 
-- It is a key, not your sign-in. It can hand in, submit and withdraw versions and product
-  profiles for that one publisher and read their status. It cannot change members or settings,
+- It is a key, not your sign-in. It can hand in, submit and withdraw versions, page changes
+  and product profiles for that one publisher and read their status. It cannot change members or settings,
   review anything or act for another publisher.
 - It lasts 90 days and is listed on the marketplace under Settings › Organization › API keys,
   named after you and the computer, where an owner or admin can revoke it. Only owners and admins
@@ -400,7 +435,7 @@ for the publisher that is active in the marketplace's organization menu:
 
 `bitakit marketplace status` lists your publisher's versions handed in, newest first: draft,
 submitted, approved or rejected with the reviewer's note, each with its address. `whoami`,
-`logout` and `marketplace status` take `--json`.
+`logout`, `marketplace status` and `marketplace pull` take `--json`.
 
 ### In CI
 

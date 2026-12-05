@@ -26,6 +26,12 @@ that shows the catalog in an app and installs items through installers of other 
   optional `poster`; the marketplace accepts each up to 100 MB). Every file path is relative to
   the listing, and only files the listing names are served (`listingFiles`). Listings never carry
   categories, featured or hidden; those are the marketplace's item record (`itemRecordSchema`).
+- **Page** (`bitakit.page@1`, `pageSchema`): what an item's page says and shows, apart from its
+  versions: `id`, `title`, `summary`, `icon`, `cover`, `images`, `videos`, `readme` and `docs`,
+  exactly the fields a listing has for them (`pageFields`). A publisher changes it without a new
+  version; a listing still carries the page its version came with (`listingPage(listing)`).
+  `pageFiles(page)` lists the files it names. A page never carries a version, artifact, kind,
+  permissions or compatibility: those stay sealed in the listing.
 - **Permissions** (`listingPermissionsSchema`): a package's `permissions`, `adds` (what its
   `permissions.ts` declares; apps grant it to roles) and `checks` (what its server operations ask
   of the caller), each `{ resource: [operations] }`; only for npm artifacts. `bitakit build`
@@ -52,7 +58,8 @@ that shows the catalog in an app and installs items through installers of other 
 
 A plugin package's listing is not written by hand: `npx bitakit publish` (from `@bitakit/cli`)
 writes it from `package.json`, npm and the package's `marketplace/` folder and hands the version
-in as a draft; `--dry-run` only prints it. That CLI's `AGENTS.md` has the conventions.
+in as a draft; `--dry-run` only prints it. For a version that is published already it hands in
+only the folder's changed page. That CLI's `AGENTS.md` has the conventions.
 
 ## Check a catalog
 
@@ -68,9 +75,14 @@ and returns `{ catalog, issues }`. It never throws for bad data. It rejects, per
   kind does not list, or whose product is unknown, or that names `permissions` for a file
   artifact; a product's kind works only with that product;
 - item records naming unknown or archived categories; suggestions with unknown contents or
-  inactive categories; duplicate item versions.
+  inactive categories; duplicate item versions;
+- an item's page (`items[].page`, optional) that belongs to another item or uses a path the
+  item's versions use for their artifact.
 
 Listings with problems are left out of the resolved catalog; versions are sorted newest first.
+An item with a page shows it at every version (`title`, `summary`, `docs` and `files` of cards
+and `itemDetail`); an item without one shows the page of the listing. The facts (kind, product,
+artifact, needs, permissions) always come from the version's listing.
 `jsonSchemas()` returns the record schemas as JSON Schema for tools outside TypeScript.
 
 ## The `/v1` API
@@ -81,7 +93,7 @@ open to every origin: `/v1/products`, `/v1/items` (filters `scope`, `installWay`
 `packages=false`, which leaves packages out of the list and every count) and
 `/v1/items/<publisher>/<slug>`
 (`?version=`). `apiPaths` builds these paths and `/files/<id>/<version>/<file>` for the files a
-listing names. `createCatalogClient({ url, fetch? })` reads them without cookies; a failed answer
+listing or the item's page names. `createCatalogClient({ url, fetch? })` reads them without cookies; a failed answer
 is a `CatalogRequestError` with `status` and `code` (`NOT_FOUND`, `BAD_REQUEST`, `UNAVAILABLE`,
 `INTEGRITY`). `artifact(listing)` returns a file artifact's bytes only when they match its sha256.
 

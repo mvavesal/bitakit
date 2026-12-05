@@ -23,6 +23,7 @@ import {
   readMarketplaceFolder,
   slugOf,
 } from './publish-listing.mjs';
+import { pageChoices, pageDigest, pageOf, pagePlan } from './publish-page.mjs';
 
 const usage =
   'Run "bitakit publish" inside a plugin package (a package.json with a bitakit.plugin entry), or name a folder that holds one version with its complete listing.json.';
@@ -231,6 +232,12 @@ async function packageVersion(project, context) {
  * given only in a terminal: without it nothing is asked, the proposed item id is taken and a
  * draft is submitted only with `submit`. `dryRun` reads and sends nothing to the marketplace.
  *
+ * An item has one page beside its versions. A version that is published already is not handed in
+ * again: only the folder's page is, when it changed (`change: 'page'`), or nothing
+ * (`change: 'none'`). When the page was edited on the website and the folder's changed too, a
+ * person decides: `page` is `'folder'` (the folder's page replaces the website's) or `'site'`
+ * (the website's stays), asked in a terminal and an issue elsewhere.
+ *
  * The publisher key comes from `BITAKIT_MARKETPLACE_TOKEN`, else from `bitakit login` (the key
  * stored on this computer for the item's publisher); it is sent only to the marketplace's own
  * operations. Setup problems throw; what the developer has to fix is in `issues`.
@@ -240,6 +247,7 @@ export async function publish({
   folder,
   submit = false,
   dryRun = false,
+  page: pageChoice,
   marketplace,
   env = process.env,
   prompt,
@@ -249,6 +257,8 @@ export async function publish({
   wait = delay,
 } = {}) {
   const site = marketplaceAddress(marketplace || env[urlVariable] || defaultMarketplaceUrl);
+  if (pageChoice !== undefined && !pageChoices.includes(pageChoice))
+    throw new Error(`--page takes "folder" or "site", not "${pageChoice}".`);
   const target = path.resolve(cwd, folder ?? '.');
   const isDirectory = await stat(target).then(
     (found) => found.isDirectory(),
@@ -307,15 +317,78 @@ export async function publish({
   if (source.issues.length) return failed(source.issues);
   if (dryRun) return { ...base, ok: true };
 
-  log(`Checking ${listing.id} ${listing.version} with ${site}`);
-  const started = await client.start(
-    entries.map(({ path: file, size, text }) => ({
-      path: file,
-      size,
-      ...(text === undefined ? {} : { text }),
-    })),
+  // What this hand-in means for the item's page. A marketplace without item pages says nothing
+  // and takes the version as before.
+  const local = new Map(entries.map((entry) => [entry.path, entry]));
+  const pageRecord = pageOf(listing);
+  const state = await client.pageState(listing.id, listing.version);
+  let plan;
+  let digest;
+  if (state) {
+    digest = await pageDigest(pageRecord, (name) => local.get(name).file);
+    plan = pagePlan({ state, digest, choice: pageChoice });
+    if (plan.action === 'ask') {
+      const pull =
+        source.type === 'package'
+          ? ` bitakit marketplace pull writes the website's page into ${marketplaceFolder}/ first.`
+          : '';
+      if (!prompt)
+        return failed([
+          {
+            source: 'page',
+            message: `The page of ${listing.id} was edited on the website, and this folder's page changed too. Run again with --page folder (the folder's page replaces the website's) or --page site (the website's page stays).${pull}`,
+          },
+        ]);
+      const replace = await prompt.confirm(
+        `The page of ${listing.id} was edited on the website, and this folder's page changed too. Replace the website's page with the folder's?`,
+      );
+      plan = pagePlan({ state, digest, choice: replace ? 'folder' : 'site' });
+    }
+    // The website's page stays: say so, and how the folder gets it.
+    if (plan.edited && (plan.action === 'none' || plan.page?.mode === 'keep'))
+      hints.push(
+        `The page of ${listing.id} was edited on the website and stays as it is there.${
+          source.type === 'package'
+            ? ` bitakit marketplace pull writes it into ${marketplaceFolder}/.`
+            : ''
+        }`,
+      );
+    if (plan.action === 'none') return { ...base, ok: true, change: 'none', files: [] };
+  }
+  // A published version never changes: only its item's page is handed in.
+  const onlyPage = plan?.action === 'page';
+  const change = onlyPage ? 'page' : 'version';
+  const pageNames = namedFiles(pageRecord);
+  const sent = onlyPage
+    ? {
+        ...base,
+        change,
+        files: pageNames.map((name) => ({ path: name, size: local.get(name).size })),
+      }
+    : { ...base, change };
+  const stopped = (issues, extra = {}) => ({ ...sent, ...extra, ok: false, issues });
+
+  log(
+    onlyPage
+      ? `Checking the page of ${listing.id} with ${site}`
+      : `Checking ${listing.id} ${listing.version} with ${site}`,
   );
-  if (Array.isArray(started.issues)) return failed(started.issues);
+  const started = onlyPage
+    ? await client.pageStart({
+        text: JSON.stringify(pageRecord),
+        files: sent.files,
+        origin: 'folder',
+        digest,
+      })
+    : await client.start(
+        entries.map(({ path: file, size, text }) => ({
+          path: file,
+          size,
+          ...(text === undefined ? {} : { text }),
+        })),
+        plan?.page,
+      );
+  if (Array.isArray(started.issues)) return stopped(started.issues);
 
   // The marketplace took the id, so it is kept: the team and the CI job publish the same item.
   const wrote = [];
@@ -328,7 +401,6 @@ export async function publish({
     wrote.push(path.relative(cwd, source.typedFile).split(path.sep).join('/'));
   }
 
-  const local = new Map(entries.map((entry) => [entry.path, entry]));
   for (const upload of started.files ?? []) {
     const entry = local.get(upload.path);
     if (!entry?.file)
@@ -338,24 +410,33 @@ export async function publish({
     log(`Uploading ${upload.path} (${formatSize(entry.size)})`);
     await client.put(upload, entry.file);
   }
-  const finished = await client.finish(started.id);
-  if (Array.isArray(finished.issues)) return failed(finished.issues, { wrote });
+  const finished = onlyPage ? await client.pageFinish(started.id) : await client.finish(started.id);
+  if (Array.isArray(finished.issues)) return stopped(finished.issues, { wrote });
 
-  const draft = { id: finished.id, preview: client.previewUrl(finished.id) };
-  const done = { ...base, wrote, draft };
+  const draft = {
+    id: finished.id,
+    preview: onlyPage ? client.pagePreviewUrl(finished.id) : client.previewUrl(finished.id),
+  };
+  const done = { ...sent, wrote, draft };
   const wanted =
     submit ||
     (prompt
-      ? await prompt.confirm(`Submit ${listing.id} ${listing.version} for review now?`)
+      ? await prompt.confirm(
+          onlyPage
+            ? `Submit the page of ${listing.id} for review now?`
+            : `Submit ${listing.id} ${listing.version} for review now?`,
+        )
       : false);
   if (!wanted) return { ...done, ok: true, status: 'draft' };
   try {
-    const { status } = await client.submit(finished.id);
+    const { status } = onlyPage
+      ? await client.pageSubmit(finished.id)
+      : await client.submit(finished.id);
     return {
       ...done,
       ok: true,
       status,
-      // An official publisher's version is in the catalog at once, on its item page.
+      // An official publisher's version or page is in the catalog at once, on its item page.
       ...(status === 'approved' ? { page: `${site}/${listing.id}` } : {}),
     };
   } catch (error) {
@@ -380,14 +461,16 @@ export function formatSize(bytes) {
 export function formatPublish(result) {
   const lines = [];
   const what = result.type === 'package' ? 'npm package' : 'version folder';
-  lines.push(
-    `${result.item} ${result.itemVersion} (${what}) → ${result.marketplace}`,
-    '',
-    result.dryRun ? 'Would hand in:' : 'Files:',
-  );
-  const width = Math.max(0, ...result.files.map((file) => file.path.length));
-  for (const file of result.files)
-    lines.push(`  ${file.path.padEnd(width)}  ${formatSize(file.size)}`);
+  lines.push(`${result.item} ${result.itemVersion} (${what}) → ${result.marketplace}`);
+  if (result.files.length) {
+    lines.push(
+      '',
+      result.dryRun ? 'Would hand in:' : result.change === 'page' ? "The page's files:" : 'Files:',
+    );
+    const width = Math.max(0, ...result.files.map((file) => file.path.length));
+    for (const file of result.files)
+      lines.push(`  ${file.path.padEnd(width)}  ${formatSize(file.size)}`);
+  }
   if (result.dryRun) lines.push('', 'listing.json:', JSON.stringify(result.listing, null, 2));
   if (result.ignored.length)
     lines.push('', 'Not part of the page (no role in the folder):', ...indent(result.ignored));
@@ -399,15 +482,21 @@ export function formatPublish(result) {
       lines.push(`  - ${issue.source ? `${issue.source}: ` : ''}${issue.message}`);
   }
   if (result.draft) {
+    const page = result.change === 'page';
     const state = {
-      draft: 'Draft saved. Only members of your publisher see it:',
-      submitted: 'Submitted for review. Follow it here:',
-      approved: 'Published:',
+      draft: `${page ? 'Page change saved as a draft' : 'Draft saved'}. Only members of your publisher see it:`,
+      submitted: `${page ? 'Page change submitted' : 'Submitted'} for review. Follow it here:`,
+      approved: page ? 'Page published:' : 'Published:',
     }[result.status];
     lines.push('', state ?? 'Draft:', `  ${result.page ?? result.draft.preview}`);
     if (result.status === 'draft' && result.ok)
       lines.push('', 'Submit it on that page, or run this command again with --submit.');
-  } else if (result.dryRun && result.ok) lines.push('', 'Nothing was sent (--dry-run).');
+  } else if (result.change === 'none')
+    lines.push(
+      '',
+      `Nothing to hand in: ${result.item} ${result.itemVersion} is published, and its page stays as it is.`,
+    );
+  else if (result.dryRun && result.ok) lines.push('', 'Nothing was sent (--dry-run).');
   return lines;
 }
 

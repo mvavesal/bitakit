@@ -7,9 +7,17 @@ import {
   completeListing,
   defaultMarketplaceUrl as cliMarketplaceUrl,
   namedFiles,
+  pageOf,
   readMarketplaceFolder,
 } from '@bitakit/cli';
-import { defaultMarketplaceUrl, listingFiles, listingSchema } from '../dist/index.js';
+import {
+  defaultMarketplaceUrl,
+  listingFiles,
+  listingPage,
+  listingSchema,
+  pageFiles,
+  pageSchema,
+} from '../dist/index.js';
 
 // `bitakit publish` cannot depend on this package (it needs React and @bitakit/ui), so the CLI
 // writes listings without the schema. These tests are the link between the two: what the CLI
@@ -81,6 +89,11 @@ test('the listing bitakit publish writes from a package is a valid listing', asy
   assert.deepEqual(namedFiles(listing), [...new Set(listingFiles(parsed))]);
   // Every named file has a place on disk.
   for (const file of namedFiles(listing)) assert.ok(folder.files.has(file), file);
+
+  // The page the CLI hands in for a published version is the format's page of that listing.
+  const page = pageSchema.parse(pageOf(listing));
+  assert.deepEqual(page, listingPage(parsed));
+  assert.deepEqual(namedFiles(pageOf(listing)), pageFiles(page));
 });
 
 test('a package without a marketplace folder still gives a valid listing', async () => {
@@ -99,6 +112,8 @@ test('a package without a marketplace folder still gives a valid listing', async
   assert.equal(parsed.title, 'Price field');
   assert.equal(parsed.docs, 'https://example.com/price-field');
   assert.deepEqual(listingFiles(parsed), []);
+  // A page without pictures or text is a valid page too.
+  assert.deepEqual(pageSchema.parse(pageOf(listing)), listingPage(parsed));
 });
 
 test('fields typed in marketplace/listing.json reach the schema as they are', async (t) => {

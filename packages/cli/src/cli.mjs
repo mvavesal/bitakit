@@ -282,11 +282,15 @@ program
   .option('--json', 'machine-readable output; asks nothing')
   .option('-y, --yes', 'ask nothing: take the proposed item id, submit only with --submit')
   .option(
+    '--page <folder|site>',
+    "when the item's page was edited on the website and the folder's changed too: which one stays",
+  )
+  .option(
     '--marketplace <url>',
     'another marketplace (default: BITAKIT_MARKETPLACE_URL, else marketplace.bitakit.app)',
   )
   .description(
-    'Hand a plugin package in to the BitaKit marketplace as a draft: its marketplace/ folder, package.json and npm say what it is. Uses the key from bitakit login, or BITAKIT_MARKETPLACE_TOKEN.',
+    "Hand a plugin package in to the BitaKit marketplace as a draft: its marketplace/ folder, package.json and npm say what it is. A version that is published already hands in only the item's changed page. Uses the key from bitakit login, or BITAKIT_MARKETPLACE_TOKEN.",
   )
   .action(async (folder, options) => {
     const { formatPublish, publish } = await import('./publish.mjs');
@@ -298,6 +302,7 @@ program
         folder,
         submit: options.submit,
         dryRun: options.dryRun,
+        page: options.page,
         marketplace: options.marketplace,
         prompt: interactive ? await terminalPrompt() : undefined,
         log: options.json ? undefined : (line) => console.log(styleText('dim', line)),
@@ -406,6 +411,38 @@ marketplace
       () => marketplaceStatus({ marketplace: options.marketplace, publisher: options.publisher }),
       formatStatus,
     );
+  });
+
+marketplace
+  .command('pull')
+  .option(...marketplaceOption)
+  .option('--dry-run', 'print what would be written and removed; change nothing')
+  .option('-y, --yes', 'ask nothing: also remove files that are no longer on the page')
+  .option('--json', 'machine-readable output; asks nothing')
+  .description(
+    "Write the item's page as the marketplace shows it into this package's marketplace/ folder: the text, pictures, videos, title and summary, for example after the page was edited on the website.",
+  )
+  .action(async (options) => {
+    const { formatPull, pullPage } = await import('./marketplace-pull.mjs');
+    const interactive =
+      !options.yes && !options.json && process.stdin.isTTY && process.stdout.isTTY;
+    let failed = false;
+    await answered(
+      options,
+      async () => {
+        const result = await pullPage({
+          marketplace: options.marketplace,
+          yes: options.yes,
+          dryRun: options.dryRun,
+          prompt: interactive ? await terminalPrompt() : undefined,
+          log: options.json ? undefined : (line) => console.log(styleText('dim', line)),
+        });
+        failed = !result.ok;
+        return result;
+      },
+      formatPull,
+    );
+    if (failed) process.exitCode = 1;
   });
 
 program

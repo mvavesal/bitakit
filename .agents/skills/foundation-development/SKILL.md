@@ -617,6 +617,21 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   marketplace address and publisher; the item id's publisher picks among several). A key is sent
   only to the marketplace's operations, never to an upload address, and never printed or put in
   a result object. `--dry-run` never calls the marketplace.
+- An item has one page beside its sealed versions (`bitakit.page@1`, `pageSchema`,
+  `packages/marketplace/src/page.ts`; a listing spreads the same `pageFields`, and the views
+  show `item.page ?? listing`). The CLI's half is `publish-page.mjs` and `marketplace-pull.mjs`:
+  before a hand-in it asks `publish.pages.state` (`undefined` from a marketplace without item
+  pages, which then gets the version as before), and `pagePlan` decides: a new version carries
+  `page: { mode: 'folder', digest }` or `{ mode: 'keep' }` in `publish.uploads.start`; a
+  published version hands in only the page (`publish.pages.start`, `finish`, `submit`); a page
+  edited on the website while the folder's changed too is never decided by the command
+  (`--page folder|site`, a question in a terminal, an issue elsewhere). The digest is the CLI's
+  own mark of a page's content (texts and file bytes in order, not paths); the site stores and
+  returns it and reads no meaning into it. `bitakit marketplace pull` reads `publish.items.get`
+  and the public file route, writes the folder by its conventions, removes role files only
+  with consent, and calls `publish.pages.synced` only when the folder then says the same page.
+  `packages/marketplace/tests/publish-listing.test.mjs` proves that the CLI's page is the
+  format's `listingPage`.
 - `bitakit login` is OAuth's device authorization (RFC 8628) against the marketplace site's
   `POST /api/auth/device/code` and `POST /api/auth/device/publisher-key` with the client id
   `bitakit-cli`. The site answers with a **publisher key** for one publisher, never a person's

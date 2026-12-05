@@ -7,6 +7,7 @@ import type { InstallState } from './installer.js';
 import { installWays, type InstallWay } from './install-ways.js';
 import type { ListingPermissions } from './listing-permissions.js';
 import type { Listing } from './listing.js';
+import type { PageContent } from './page.js';
 import type { ProductPlugin } from './product.js';
 
 /** Which items a list shows: those for the product, those for every BitaKit app, or both. */
@@ -122,15 +123,19 @@ function shown(catalog: Catalog): { item: CatalogItem; listing: Listing }[] {
     .map((item) => ({ item, listing: item.listings[0]! }));
 }
 
+/** What an item's page shows: its own page record, else the page fields of the given listing. */
+const pageOf = (item: CatalogItem, listing: Listing): PageContent => item.page ?? listing;
+
 function card(catalog: Catalog, item: CatalogItem, listing: Listing): ItemCard {
+  const page = pageOf(item, listing);
   const kind = catalog.kinds.find((entry) => entry.id === listing.kind)!;
   const product = catalog.products.find((entry) => entry.id === listing.product.id);
   const publisher = item.id.split('/')[0]!;
   return {
     id: item.id,
     version: listing.version,
-    title: listing.title,
-    summary: listing.summary,
+    title: page.title,
+    summary: page.summary,
     publisher,
     trust: catalog.publisherTrust[publisher] ?? 'community',
     kind: { id: kind.id, label: kind.label, installWay: kind.installWay },
@@ -153,10 +158,8 @@ function card(catalog: Catalog, item: CatalogItem, listing: Listing): ItemCard {
       ? { package: { name: listing.artifact.name, version: listing.artifact.version } }
       : {}),
     media: {
-      ...(listing.icon ? { icon: listing.icon } : {}),
-      ...((listing.cover ?? listing.images[0])
-        ? { cover: listing.cover ?? listing.images[0] }
-        : {}),
+      ...(page.icon ? { icon: page.icon } : {}),
+      ...((page.cover ?? page.images[0]) ? { cover: page.cover ?? page.images[0] } : {}),
     },
   };
 }
@@ -276,7 +279,11 @@ export function findItems(catalog: Catalog, filters: ItemFilters = {}): ItemsVie
   };
 }
 
-/** One item at a version (the newest by default), or undefined when it is unknown or hidden. */
+/**
+ * One item at a version (the newest by default), or undefined when it is unknown or hidden. Its
+ * title, summary, documentation link and `files` come from the item's own page when it has one,
+ * at every version; the facts always come from the version's listing.
+ */
 export function itemDetail(catalog: Catalog, id: string, version?: string): ItemDetail | undefined {
   const item = catalog.items.find((entry) => entry.id === id);
   if (!item || item.record.hidden || !item.listings.length) return undefined;
@@ -284,6 +291,7 @@ export function itemDetail(catalog: Catalog, id: string, version?: string): Item
     ? item.listings.find((entry) => entry.version === version)
     : item.listings[0];
   if (!listing) return undefined;
+  const page = pageOf(item, listing);
   const product = catalog.products.find((entry) => entry.id === listing.product.id);
   return {
     ...card(catalog, item, listing),
@@ -294,15 +302,15 @@ export function itemDetail(catalog: Catalog, id: string, version?: string): Item
       setup: listing.needs.setup,
     },
     extends: listing.extends,
-    ...(listing.docs ? { docs: listing.docs } : {}),
+    ...(page.docs ? { docs: page.docs } : {}),
     ...(listing.permissions ? { permissions: listing.permissions } : {}),
     artifact: listing.artifact,
     files: {
-      ...(listing.readme ? { readme: listing.readme } : {}),
-      ...(listing.icon ? { icon: listing.icon } : {}),
-      ...(listing.cover ? { cover: listing.cover } : {}),
-      images: listing.images,
-      videos: listing.videos,
+      ...(page.readme ? { readme: page.readme } : {}),
+      ...(page.icon ? { icon: page.icon } : {}),
+      ...(page.cover ? { cover: page.cover } : {}),
+      images: page.images,
+      videos: page.videos,
     },
   };
 }
@@ -322,7 +330,10 @@ function named(
   };
 }
 
-/** The files a listing names: only these may be served for it. */
+/**
+ * The files a listing names: its page's files and a file artifact. Only these and the files of
+ * the item's own page (`pageFiles`) may be served for a version.
+ */
 export function listingFiles(listing: Listing): string[] {
   return [
     listing.readme,

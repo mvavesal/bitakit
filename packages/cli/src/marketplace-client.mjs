@@ -71,8 +71,12 @@ export function createPublishClient({ url, token, source, fetch: request = fetch
     site,
     /** The publisher behind the key: `{ publisher: { slug, name, trust }, canSubmit, … }`. */
     overview: () => call('publish.overview'),
-    /** `files`: `{ path, size, text? }`; answers `{ issues }` or `{ id, files: [{ path, url, headers }] }`. */
-    start: (files) => call('publish.uploads.start', { files }),
+    /**
+     * `files`: `{ path, size, text? }`; answers `{ issues }` or `{ id, files: [{ path, url, headers }] }`.
+     * `page` says what the version means for the item's page (`{ mode: 'folder', digest }` or
+     * `{ mode: 'keep' }`); send it only to a marketplace that answered `pageState`.
+     */
+    start: (files, page) => call('publish.uploads.start', { files, ...(page ? { page } : {}) }),
     /** Puts one local file at the address `start` answered for it. */
     async put(target, file) {
       const address = new URL(target.url, `${site}/`);
@@ -96,12 +100,77 @@ export function createPublishClient({ url, token, source, fetch: request = fetch
     finish: (id) => call('publish.uploads.finish', { id }),
     /** Answers `{ status: 'submitted' | 'approved' }`. */
     submit: (id) => call('publish.submit', { id }),
+    /**
+     * What the marketplace knows about an item's page before a hand-in:
+     * `{ exists, origin, digest, revision, pending, versionPublished }`. Undefined from a
+     * marketplace without item pages, which takes versions as before.
+     */
+    async pageState(id, version) {
+      try {
+        return await call('publish.pages.state', { id, ...(version ? { version } : {}) });
+      } catch (error) {
+        if (unknownOperation(error)) return undefined;
+        throw error;
+      }
+    },
+    /**
+     * Opens a page change: `{ text, files: [{ path, size }], origin, digest? }` (`text`: the
+     * page as `bitakit.page@1` JSON). Answers `{ issues }` or `{ id, files }` like `start`.
+     */
+    pageStart: (input) => call('publish.pages.start', input),
+    /** Answers `{ id }` of the page change kept as a draft, or `{ issues }`. */
+    pageFinish: (id) => call('publish.pages.finish', { id }),
+    /** Answers `{ status: 'submitted' | 'approved' }`. */
+    pageSubmit: (id) => call('publish.pages.submit', { id }),
+    /**
+     * One of the publisher's items as its desk shows it: `{ latest, page, readme, revision,
+     * origin, … }`, the page people see now with its README text.
+     */
+    async item(id) {
+      try {
+        return await call('publish.items.get', { id });
+      } catch (error) {
+        if (unknownOperation(error))
+          throw new MarketplaceError(`${site} has no item pages yet.`, { cause: error });
+        throw error;
+      }
+    },
+    /** Tells the marketplace that the folder now holds the page at `revision`. */
+    pageSynced: (id, digest, revision) =>
+      call('publish.pages.synced', { id, digest, revision: revision ?? null }),
+    /**
+     * A public file of an item's page at a version, as a stream. Sent without the key: the
+     * address may answer with a redirect into storage.
+     */
+    async file(id, version, name) {
+      const encode = (value) => value.split('/').map(encodeURIComponent).join('/');
+      const address = `${site}/files/${encode(id)}/${encodeURIComponent(version)}/${encode(name)}`;
+      let response;
+      try {
+        response = await request(address);
+      } catch (error) {
+        throw new MarketplaceError(`${name} could not be read from ${site}.`, { cause: error });
+      }
+      if (!response.ok || !response.body)
+        throw new MarketplaceError(`${name} could not be read (${response.status}).`, {
+          status: response.status,
+        });
+      return response.body;
+    },
     /** Deletes the key that makes the call on the marketplace (`bitakit logout`). */
     revoke: () => call('api-keys.current.revoke'),
     /** The draft as its item page; only the publisher's members can open it. */
     previewUrl: (id) => `${site}/publish/submissions/${encodeURIComponent(id)}`,
+    /** A page change as the item page it would give; only the publisher's members can open it. */
+    pagePreviewUrl: (id) => `${site}/publish/pages/${encodeURIComponent(id)}`,
   };
 }
+
+/** True for the answer of a site that does not have the operation (an older marketplace). */
+const unknownOperation = (error) =>
+  error instanceof MarketplaceError &&
+  error.status === 404 &&
+  error.message === 'Operation not found.';
 
 /** Reads `{ "data": … }` or `{ "error": { code, message } }`; anything else is a failure. */
 function answer(site, response, text, refused) {

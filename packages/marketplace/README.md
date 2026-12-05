@@ -30,6 +30,7 @@ const { catalog, issues } = checkCatalog({
 | Record                   | Owner                         | Schema                 |
 | ------------------------ | ----------------------------- | ---------------------- |
 | Listing, one per version | Publisher; never changes      | `listingSchema`        |
+| Page, one per item       | Publisher; can change         | `pageSchema`           |
 | Product profile          | The product's repository      | `productSchema`        |
 | Kind                     | Declared in a product profile | `kindSchema`           |
 | Kind decisions           | Marketplace super admin       | `kindDecisionsSchema`  |
@@ -44,6 +45,12 @@ pictures. It may also name up to three MP4 `videos` (`path`, optional `poster` p
 one the first frame shows), which lead that row and play in place; the marketplace accepts each
 video up to 100 MB. A listing's optional `docs` (https only) becomes a Documentation link on its
 page.
+
+These fields (title, summary, text, pictures, videos, documentation link) are the item's **page**.
+A listing carries the page its version came with. The publisher can change the page later without
+a new version: the marketplace then keeps a page record (`bitakit.page@1`, `pageSchema`) beside
+the item's versions and shows it at every version. What a version installs, needs and may do
+never changes.
 
 A package's `permissions` say what it adds (`adds`, for the app's roles) and what its server
 operations check (`checks`), each `{ resource: [operations] }`. Publishers do not write them:
@@ -84,8 +91,10 @@ Nobody writes the listing of an npm package by hand. Inside a plugin package,
 `npx bitakit publish` (from `@bitakit/cli`) writes it from `package.json`, npm's integrity of
 the version and the package's `marketplace/` folder (icon, cover, `screenshots/`, `videos/`, an
 optional `README.md` and a `listing.json` with only the fields set by hand), and hands the
-version in to the marketplace as a draft. `--dry-run` prints the listing without sending it. The
-[CLI's README](https://www.npmjs.com/package/@bitakit/cli) lists what each field is read from.
+version in to the marketplace as a draft. `--dry-run` prints the listing without sending it. For
+a version that is published already the command hands in only the folder's changed page, and
+`npx bitakit marketplace pull` writes a page that was edited on the website back into the folder.
+The [CLI's README](https://www.npmjs.com/package/@bitakit/cli) lists what each field is read from.
 
 ## The `/v1` API
 
@@ -96,7 +105,7 @@ The marketplace serves GET-only JSON, open to every origin and cacheable:
 | `/v1/products`                        | `ProductsAnswer`                        |
 | `/v1/items?product=&scope=&kind=&...` | `ItemsAnswer` (filters as in `filters`) |
 | `/v1/items/<publisher>/<slug>`        | `ItemAnswer` (`?version=` for an older) |
-| `/files/<id>/<version>/<file>`        | A file the listing names, nothing else  |
+| `/files/<id>/<version>/<file>`        | A file the listing or the page names    |
 
 The item filters are `scope`, `installWay`, `kind`, `category`, `contains` and `q`. Two keys come
 from the calling app, not from a person: `product` (its bundle id) and `packages=false` (it lists no
@@ -235,6 +244,7 @@ person's own permission.
 | `src/install-ways.ts`        | Install ways and the item types people see (Package, Instant)    |
 | `src/product.ts`             | Product profiles                                                 |
 | `src/listing.ts`             | Listings and artifacts                                           |
+| `src/page.ts`                | An item's page: the fields a listing and a page record share     |
 | `src/listing-permissions.ts` | A package's permissions, read from its build                     |
 | `src/curation.ts`            | Categories, item records, suggestions, kind decisions            |
 | `src/catalog.ts`             | `checkCatalog`: references between records, the resolved catalog |

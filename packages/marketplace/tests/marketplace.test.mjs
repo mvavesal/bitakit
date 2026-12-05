@@ -8,8 +8,11 @@ import {
   jsonSchemas,
   kindSchema,
   listingFiles,
+  listingPage,
   listingSchema,
   packagePermissions,
+  pageFiles,
+  pageSchema,
   productSchema,
   samePermissions,
   suggestCategories,
@@ -471,4 +474,106 @@ test('only a package lists permissions, and its item page shows them', () => {
     listings: [entry('1.0.0', { ...template, permissions })],
   };
   assert.match(messages(onFile).join('\n'), /a file artifact has none/);
+});
+
+const page = {
+  format: 'bitakit.page@1',
+  id: 'knightcms/shop-returns',
+  title: 'Returns for shops',
+  summary: 'Return requests, rewritten on the website.',
+  icon: 'icon.svg',
+  images: ['screenshots/01-list.png'],
+  videos: [{ path: 'videos/tour.mp4', poster: 'videos/tour.png' }],
+  readme: 'README.md',
+  docs: 'https://docs.example.com/returns',
+};
+const withPage = (value = page) => {
+  const input = catalog();
+  input.items[0] = { ...input.items[0], page: entry('page.json', value) };
+  return input;
+};
+
+test('an item page record has the page fields of a listing and nothing else', () => {
+  assert.equal(pageSchema.safeParse(page).success, true);
+  for (const value of [
+    { ...page, format: 'bitakit.page@2' },
+    { ...page, version: '1.0.0' },
+    { ...page, artifact: template.artifact },
+    { ...page, title: '' },
+    { ...page, docs: 'http://docs.example.com' },
+    { ...page, videos: [{ path: 'videos/tour.webm' }] },
+    { ...page, images: ['../outside.png'] },
+  ])
+    assert.equal(pageSchema.safeParse(value).success, false);
+  assert.equal(typeof jsonSchemas().page, 'object');
+  assert.deepEqual(pageFiles(pageSchema.parse(page)), [
+    'README.md',
+    'icon.svg',
+    'screenshots/01-list.png',
+    'videos/tour.mp4',
+    'videos/tour.png',
+  ]);
+  // The page a version came with: its listing's page fields, without its facts.
+  const listing = listingSchema.parse({ ...template, cover: 'cover.png', images: ['a.png'] });
+  assert.deepEqual(listingPage(listing), {
+    format: 'bitakit.page@1',
+    id: 'knightcms/shop-returns',
+    title: 'Shop returns',
+    summary: 'Return requests with emails and a workflow.',
+    cover: 'cover.png',
+    images: ['a.png'],
+    videos: [],
+  });
+  assert.equal(pageSchema.safeParse(listingPage(listing)).success, true);
+});
+
+test("an item's own page is what lists and item pages show, at every version", () => {
+  const { catalog: resolved, issues } = checkCatalog(withPage());
+  assert.deepEqual(issues, []);
+  const [card] = findItems(resolved, { q: 'rewritten' }).items;
+  assert.equal(card.title, 'Returns for shops');
+  assert.equal(card.summary, 'Return requests, rewritten on the website.');
+  assert.deepEqual(card.media, { icon: 'icon.svg', cover: 'screenshots/01-list.png' });
+  // The words of the version's own page no longer find it.
+  assert.deepEqual(findItems(resolved, { q: 'emails and a workflow' }).items, []);
+  for (const version of [undefined, '1.0.0']) {
+    const detail = itemDetail(resolved, 'knightcms/shop-returns', version);
+    assert.equal(detail.title, 'Returns for shops');
+    assert.equal(detail.docs, 'https://docs.example.com/returns');
+    assert.deepEqual(detail.files, {
+      readme: 'README.md',
+      icon: 'icon.svg',
+      images: ['screenshots/01-list.png'],
+      videos: [{ path: 'videos/tour.mp4', poster: 'videos/tour.png' }],
+    });
+    // The facts stay the version's.
+    assert.equal(detail.version, version ?? '1.2.0');
+    assert.equal(detail.artifact.path, 'shop-returns.json');
+    assert.deepEqual(detail.contains, [
+      { id: 'email-templates.emails', label: 'Emails', count: 2 },
+    ]);
+  }
+  // An item without a page shows its newest version's page fields, as before.
+  assert.equal(itemDetail(resolved, 'bitakit/quick-search').title, 'Quick Search');
+  assert.equal(
+    itemDetail(checkCatalog(catalog()).catalog, 'knightcms/shop-returns').title,
+    'Shop returns',
+  );
+});
+
+test('a page with problems is left out, and the item shows its version', () => {
+  const shown = (input) => itemDetail(checkCatalog(input).catalog, 'knightcms/shop-returns').title;
+  const other = withPage({ ...page, id: 'knightcms/other' });
+  assert.match(messages(other).join('\n'), /The page belongs to "knightcms\/other"/);
+  assert.equal(shown(other), 'Shop returns');
+  // One address serves a version's files and the page's, so a page cannot take the artifact's.
+  const taken = withPage({ ...page, images: ['shop-returns.json'] });
+  assert.match(
+    messages(taken).join('\n'),
+    /"shop-returns\.json" is the file of version 1\.2\.0; a page cannot use its path/,
+  );
+  assert.equal(shown(taken), 'Shop returns');
+  const broken = withPage({ ...page, summary: '' });
+  assert.equal(checkCatalog(broken).issues[0].source, 'page.json');
+  assert.equal(shown(broken), 'Shop returns');
 });
