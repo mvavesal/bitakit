@@ -11,7 +11,7 @@ import ListCheck from 'reicon-react/icons/ListCheck';
 import Plug from 'reicon-react/icons/Plug';
 import PuzzlePiece from 'reicon-react/icons/PuzzlePiece';
 import TickCircle from 'reicon-react/icons/TickCircle';
-import Trash from 'reicon-react/icons/Trash';
+import Trash from 'reicon-react/icons/Trash2';
 import {
   Badge,
   Button,

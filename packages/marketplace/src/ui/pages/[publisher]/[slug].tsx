@@ -3,7 +3,7 @@ import { useEffect, useMemo } from 'react';
 import { useQueryStates } from 'nuqs';
 import Flash from 'reicon-react/icons/Flash';
 import TickCircle from 'reicon-react/icons/TickCircle';
-import Trash from 'reicon-react/icons/Trash';
+import Trash from 'reicon-react/icons/Trash2';
 import { Action, useRuntimeInventory, useService, useServiceState } from '@bitakit/ui';
 import { Button, DropdownMenuItem, Skeleton } from '@bitakit/ui/components';
 import { versionParser } from '../../../filters.js';
