@@ -49,9 +49,9 @@ import {
   resolveBitaKitConfig,
 } from '../dist/core.js';
 
-const coreRuntime = new URL('../dist/core.js', import.meta.url).pathname;
-const coreTypes = new URL('../dist/core.d.ts', import.meta.url).pathname;
-const actionTypes = new URL('../dist/actions/core.d.ts', import.meta.url).pathname;
+const coreRuntime = fileURLToPath(new URL('../dist/core.js', import.meta.url));
+const coreTypes = fileURLToPath(new URL('../dist/core.d.ts', import.meta.url));
+const actionTypes = fileURLToPath(new URL('../dist/actions/core.d.ts', import.meta.url));
 
 /** A temporary project. The root is resolved so it matches the paths discovery reports. */
 async function fixture(run) {

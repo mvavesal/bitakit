@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createJiti } from 'jiti';
 import ts from 'typescript';
 import { generateBitaKit, describeBitaKit, describeModule } from '@bitakit/discovery';
@@ -11,11 +12,12 @@ import { contributionKindSpecs, discoverEntries } from '../../discovery/src/entr
 import { createRuntime } from '../dist/core.js';
 import { fetchHandler } from '../dist/server/index.js';
 
-const coreRuntime = new URL('../dist/core.js', import.meta.url).pathname;
-const coreServer = new URL('../dist/server/index.js', import.meta.url).pathname;
-const coreTypes = new URL('../dist/core.d.ts', import.meta.url).pathname;
-const serverTypes = new URL('../dist/server/index.d.ts', import.meta.url).pathname;
-const actionTypes = new URL('../dist/actions/core.d.ts', import.meta.url).pathname;
+// A file path, not `URL.pathname`: that keeps spaces encoded (%20) and misses the file.
+const coreRuntime = fileURLToPath(new URL('../dist/core.js', import.meta.url));
+const coreServer = fileURLToPath(new URL('../dist/server/index.js', import.meta.url));
+const coreTypes = fileURLToPath(new URL('../dist/core.d.ts', import.meta.url));
+const serverTypes = fileURLToPath(new URL('../dist/server/index.d.ts', import.meta.url));
+const actionTypes = fileURLToPath(new URL('../dist/actions/core.d.ts', import.meta.url));
 
 /** A temporary project. The root is resolved so it matches the paths discovery reports. */
 async function fixture(run) {
@@ -486,6 +488,82 @@ export default function serverPlugin() {
       generateBitaKit(root, { quiet: true }),
       /server\.publish in bitakit\.config\.ts/,
     );
+  }));
+
+test('a catalog package\'s server half is in the build but apart: never started, never exposed', () =>
+  fixture(async (root, put) => {
+    await installCore(put);
+    await put('package.json', JSON.stringify({ dependencies: { '@acme/billing': '1.0.0' } }));
+    await put(
+      'node_modules/@acme/billing/package.json',
+      JSON.stringify({
+        name: '@acme/billing',
+        version: '1.0.0',
+        dependencies: { '@bitakit/core': '0.3.2' },
+        exports: {
+          './package.json': './package.json',
+          './plugin': { types: './plugin.d.mts', default: './plugin.mjs' },
+          './server': { types: './server.d.mts', default: './server.mjs' },
+        },
+        bitakit: { id: 'billing', plugin: './plugin', server: './server' },
+      }),
+    );
+    await put('node_modules/@acme/billing/plugin.mjs', `export default () => ({ id: 'billing' });`);
+    await put(
+      'node_modules/@acme/billing/plugin.d.mts',
+      `export default function plugin(): import('@bitakit/core').Plugin & { readonly id: 'billing' };\n`,
+    );
+    await put(
+      'node_modules/@acme/billing/server.mjs',
+      `import { defineAction, discoveredFile, discoverActions } from '@bitakit/core/server';
+const charge = defineAction({ access: 'public', expose: true, execute: () => 42 });
+export default function serverPlugin() {
+  return {
+    id: 'billing',
+    actions: discoverActions([discoveredFile(charge, 'charge', 'server/actions/charge.ts')], 'billing'),
+    contributions: { 'acme.routes': [{ path: '/billing' }] },
+  };
+}
+`,
+    );
+    await put(
+      'node_modules/@acme/billing/server.d.mts',
+      `export default function serverPlugin(): import('@bitakit/core').Plugin;\n`,
+    );
+    await put(
+      'node_modules/@acme/billing/server.json',
+      JSON.stringify({ version: 1, pluginId: 'billing', operations: [{ id: 'billing.charge', exposed: true }] }),
+    );
+    // Listed under catalog and published: still not started and not served.
+    await put(
+      'bitakit.config.ts',
+      `export default { catalog: ['@acme/billing'], server: { publish: ['billing.*'] } };`,
+    );
+    const result = await generateBitaKit(root, { quiet: true });
+    const source = await readFile(result.server, 'utf8');
+    assert.match(source, /import catalogServer0 from "@acme\/billing\/server";/);
+    assert.doesNotMatch(source, /packageServer0/);
+    assert.deepEqual(operationsOf(source), []);
+    assert.doesNotMatch(await readFile(result.generated, 'utf8'), /billing\.charge/);
+    assert.deepEqual(typeErrors([result.server, result.generated], root), []);
+    const loaded = await loadGenerated(result.server);
+    try {
+      assert.deepEqual(loaded.createBitaKitServerConfig().plugins.map((plugin) => plugin.id), []);
+      assert.deepEqual(
+        (await loaded.server.operations()).map(({ id }) => id),
+        [],
+      );
+      const [billing] = loaded.createCatalogServerPlugins();
+      assert.equal(billing.id, 'billing');
+      assert.deepEqual(billing.contributions, { 'acme.routes': [{ path: '/billing' }] });
+    } finally {
+      await loaded.server.stop();
+    }
+    // Without catalog the same package is an ordinary server half again, and the function is gone.
+    await put('bitakit.config.ts', `export default {};`);
+    const ordinary = await readFile((await generateBitaKit(root, { quiet: true })).server, 'utf8');
+    assert.match(ordinary, /import packageServer0 from "@acme\/billing\/server";/);
+    assert.doesNotMatch(ordinary, /createCatalogServerPlugins/);
   }));
 
 test('dependencies on package plugins are dropped from the server file; disabled and package plugins stay out', () =>

@@ -147,10 +147,12 @@ export async function serverHalf({
   output,
   relativeTo,
   packageServers = [],
+  catalogServers = [],
   publish = [],
 }) {
   const hasContent =
     packageServers.length > 0 ||
+    catalogServers.length > 0 ||
     modules.some(
       (module) =>
         module.actions.length ||
@@ -186,7 +188,9 @@ export async function serverHalf({
     .map((entry) => entry.file)[0];
   await assertServerCore(
     root,
-    firstFile ? relativeTo(firstFile) : `the server entry of ${packageServers[0].specifier}`,
+    firstFile
+      ? relativeTo(firstFile)
+      : `the server entry of ${(packageServers[0] ?? catalogServers[0]).specifier}`,
   );
 
   const emitter = createEmitter(output, relativeTo, {
@@ -293,6 +297,13 @@ export async function serverHalf({
   );
   for (const [index, item] of packageServers.entries())
     definitions.push(`withPluginOrigin(packageServer${index}(), ${quote(item.origin)})`);
+  // Catalog packages' halves: imported so the build holds them, created on request, never started.
+  const catalogImports = catalogServers.map(
+    (item, index) => `import catalogServer${index} from ${quote(item.specifier)};`,
+  );
+  const catalogDefinitions = catalogServers.map(
+    (item, index) => `withPluginOrigin(catalogServer${index}(), ${quote(item.origin)})`,
+  );
   const exposed = [
     ...operations.filter((item) => item.exposed).map((item) => item.id),
     ...packageServers.flatMap((item) =>
@@ -331,7 +342,7 @@ import {
 ${values.map((value) => `  ${value},`).join('\n')}
 } from '@bitakit/core/server';
 ${emitter.imports.join('\n')}
-${packageImports.join('\n')}
+${packageImports.join('\n')}${catalogImports.length ? `\n${catalogImports.join('\n')}` : ''}
 
 type DiscoveredServerServices = ${serviceTypes.join(' & ') || '{}'};${switchedOffTypes.length ? `\ntype SwitchedOffServerServices = ${emitter.withoutEnabled(switchedOffTypes, ['DiscoveredServerServices'])};` : ''}
 ${kindDeclarations ? `${kindDeclarations}\n` : ''}declare module '@bitakit/core' {
@@ -358,7 +369,22 @@ ${own.permissions ? `    permissions: ${own.permissions},\n` : ''}    services: 
   } satisfies ServerConfig;
 }
 
-/** The app's server kernel. Importing it boots nothing; the first call does. */
+${
+  catalogServers.length
+    ? `/**
+ * The server halves of the build's catalog packages (\`catalog\` in bitakit.config.ts). They are in
+ * the build but never started, and their operations are not exposed. An app that decides per request
+ * whether such a package is on may read their contributions; it must refuse them when unsure.
+ */
+export function createCatalogServerPlugins(): NonNullable<ServerConfig['plugins']> {
+  return [
+    ${catalogDefinitions.join(',\n    ')}
+  ];
+}
+
+`
+    : ''
+}/** The app's server kernel. Importing it boots nothing; the first call does. */
 export const server = createServer(createBitaKitServerConfig(), {
   instance: 'bitakit',
   endpoint: ${quote(endpoint)},${rateLimit === undefined ? '' : `\n  rateLimit: ${quote(rateLimit)},`}
