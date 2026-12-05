@@ -1,5 +1,44 @@
 # @bitakit/ui
 
+## 0.3.4
+
+### Patch Changes
+
+- 8187dde: Actions take an optional `badge`: a count or short text after the title, such as unread messages
+  or available updates. Like `title` or `enabled` it is a value or a function of
+  `{ input, services, config, settings, app }` that re-runs when a store or setting it reads
+  changes; it is never translated, and a server Action with `badge` fails like the other
+  client-only fields (Core at startup, discovery at generation).
+
+  `useAction`, `useSlot` and `useNavigation` controls carry `badge`. `@bitakit/ui/components` adds
+  `ActionBadge` (and `hasActionBadge`), the secondary `Badge` that renders nothing for `undefined`,
+  `''` or `0`; `StandardActionMenu`, `ActionSidebarNavigation` and `ActionNavigationMenu` show it
+  after the title. `<Action>` with an empty child still renders only the icon and the title. Shell
+  shows the badge on navigation entries (at the row's end in the sidebar, beside the title in the
+  navigation bar and its phone drawer) and on toolbar Actions. The app skill's Action recipe
+  documents the field.
+
+- 4039515: `AppBar` no longer lets its end cover its start on narrow screens. Below `lg` the bar is one
+  wrapping row: `left` keeps the width of its controls and `right` moves to a line of its own when
+  both do not fit, wrapping its controls there. From `lg` the three-column layout is unchanged.
+- 1314217: `@bitakit/ui/components` adds the shadcn `ButtonGroup` (`ButtonGroup`, `ButtonGroupSeparator`,
+  `ButtonGroupText`) in the theme's button radius, for joined controls such as a split button.
+- dbc80fe: `@bitakit/ui/components` adds the shadcn `Empty` (`Empty`, `EmptyHeader`, `EmptyMedia`,
+  `EmptyTitle`, `EmptyDescription`, `EmptyContent`), the shared version of the copies in Shell and
+  App Preferences, for places with nothing to show: no results, nothing yet or an error. The theme
+  already frames it. `PageHeader` takes an optional decorative `icon`, shown in a muted tile beside
+  the title and subtitle.
+- d63f96c: `@bitakit/ui/components` adds the shadcn `InputGroup` (`InputGroup`, `InputGroupAddon`,
+  `InputGroupButton`, `InputGroupText`, `InputGroupInput`) with the theme's border and focus ring
+  widths, for inputs with an icon, text or a small button inside their border, such as a search
+  field with its icon.
+- d985347: A `Button` used as a Radix trigger (`DropdownMenuTrigger asChild`, `PopoverTrigger asChild`, ...)
+  keeps the theme's control finish: the trigger replaced its `data-slot`, so a split button's menu
+  half and outline filter or menu triggers looked flat next to the other buttons. `theme.css` now
+  also recognizes a Button by its `group/button` class.
+- Updated dependencies [8187dde]
+  - @bitakit/core@0.3.7
+
 ## 0.3.3
 
 ### Patch Changes

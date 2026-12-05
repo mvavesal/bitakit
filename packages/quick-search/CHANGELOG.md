@@ -1,5 +1,21 @@
 # @bitakit/quick-search
 
+## 0.3.2
+
+### Patch Changes
+
+- d96ba21: The AppBar trigger is compact on phones. Below `sm` it shows only its Search icon, in the central
+  icon Button's square; the title stays its accessible name and the keyboard hint is hidden. From
+  `sm` it is unchanged.
+- Updated dependencies [8187dde]
+- Updated dependencies [4039515]
+- Updated dependencies [1314217]
+- Updated dependencies [dbc80fe]
+- Updated dependencies [d63f96c]
+- Updated dependencies [d985347]
+  - @bitakit/core@0.3.7
+  - @bitakit/ui@0.3.4
+
 ## 0.3.1
 
 ### Patch Changes
