@@ -795,6 +795,7 @@ export const describeBitaKit = async (...args) => {
     'semver',
     'npm-check-updates',
     'package-manager-detector',
+    'env-paths',
   ])
     await symlink(
       path.join(repo, 'node_modules', name),

@@ -226,9 +226,11 @@ on npm and the \`marketplace/\` folder. Nothing in that folder is required:
 | \`README.md\` | The page's text, when it should differ from this README |
 | \`listing.json\` | Only what you set yourself; the first publish writes the item id into it |
 
-It needs a publisher key in \`BITAKIT_MARKETPLACE_TOKEN\`: owners and admins of a publisher create
-one on the marketplace under Settings › Organization › API keys. Keep the key out of the
-repository. \`--submit\` hands the draft in for review at once.
+Sign this computer in once with \`npx bitakit login\`: it shows a code, you confirm it on the
+marketplace, and the computer gets a key of its own for your publisher (owners and admins can
+confirm). A CI job uses a key from the marketplace's Settings › Organization › API keys in
+\`BITAKIT_MARKETPLACE_TOKEN\` instead. Keep keys out of the repository. \`--submit\` hands the draft
+in for review at once; \`npx bitakit marketplace status\` shows what the reviewer said.
 `;
 }
 
@@ -256,8 +258,8 @@ through \`bitakit.plugin\` in package.json; nothing needs registering.
   \`README.md\` and \`listing.json\` with only the fields set by hand. \`npx bitakit publish --dry-run\`
   shows the listing; \`npx bitakit check-page /${id} --screenshot marketplace/screenshots/01-<name>.png\`
   takes a picture of the running playground. Run \`npx bitakit publish\` without \`--dry-run\` only
-  when the user asks: it uploads with their publisher key (\`BITAKIT_MARKETPLACE_TOKEN\`), which never
-  goes into a file.
+  when the user asks: it uploads with their publisher key (from \`npx bitakit login\`, which the user
+  confirms in their browser, or \`BITAKIT_MARKETPLACE_TOKEN\` in CI). A key never goes into a file.
 
 <!-- END:bitakit-agent-rules -->
 `;

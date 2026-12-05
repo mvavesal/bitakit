@@ -33,7 +33,12 @@ export {
   wrapNextConfig,
 } from './init.mjs';
 export { findProject, findProjectRoot, packagePluginId } from './project.mjs';
-export { createPublishClient, defaultMarketplaceUrl } from './marketplace-client.mjs';
+export {
+  createLoginClient,
+  createPublishClient,
+  defaultMarketplaceUrl,
+} from './marketplace-client.mjs';
+export { login, logout, marketplaceStatus, whoami } from './login.mjs';
 export { publish } from './publish.mjs';
 export {
   completeListing,

@@ -24,6 +24,7 @@ checks a project. It also ships the `bitakit-app-development` skill, which `crea
 | `npx bitakit doctor [--json]`                                   | Wiring, versions, routes, links, slots, replaceable parts, server boundary, agent files               |
 | `npx bitakit check-page /<path> --json`                         | Opens the page headlessly and reports headings and errors (Playwright)                                |
 | `npx bitakit publish --dry-run [--json]`                        | In a plugin package: the marketplace listing and files it would hand in; sends nothing                |
+| `npx bitakit whoami --json`, `marketplace status --json`        | Which publishers this computer publishes for; what was handed in and the reviewer's notes             |
 | `npx bitakit init --update-agent-files`                         | Refreshes AGENTS.md's BitaKit block and unedited skill copies                                         |
 
 `add` never overwrites a file. Run `npm run typecheck` and `npx bitakit doctor` after changes;
@@ -56,8 +57,20 @@ contracts and checks there and update them with the code; shared rules stay in t
 
 `npx bitakit publish` hands one version of a plugin package in to a BitaKit marketplace as a
 draft and prints its preview link; `--submit` also hands it in for review. It uploads with the
-user's publisher key from `BITAKIT_MARKETPLACE_TOKEN`: run it without `--dry-run` only when the
-user asks, and never write the key into a file, an argument or a log.
+user's publisher key: `BITAKIT_MARKETPLACE_TOKEN` when set (CI jobs and servers), else the key
+`npx bitakit login` stored on this computer. Run it without `--dry-run` only when the user asks,
+and never write a key into a file, an argument or a log.
+
+- `npx bitakit login` prints a code and opens the marketplace; the user confirms it in their
+  browser and the computer receives a key for one publisher (90 days, revocable on the
+  marketplace). Run it only when the user asks to sign in or to publish, tell them the code, and
+  wait: you cannot confirm it for them. Never open, print or copy the keys file
+  (`bitakit/marketplace.json` in the user's config folder).
+- "No publisher key" means the user has to run `npx bitakit login` (their own computer) or set
+  `BITAKIT_MARKETPLACE_TOKEN` (CI). A refused stored key means signing in again.
+- `npx bitakit whoami --json` and `npx bitakit marketplace status --json` are read-only:
+  publishers, key end dates and states; versions handed in with `status`, the reviewer's `note`
+  and an `address`. Use the note to fix a rejected version. `npx bitakit logout` only on request.
 
 - The listing is written for you: `id` from `marketplace/listing.json`, `version` and the npm
   `artifact` from `package.json` and npm, `title` from `bitakit.title`, `summary` from

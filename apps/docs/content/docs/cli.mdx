@@ -339,12 +339,13 @@ Only published operations that declare `expose: true` are served and known to `r
 Inside a plugin package, `bitakit publish` hands one version in to a BitaKit marketplace as a draft and prints its preview link. It writes the listing itself from `package.json`, npm and the package's `marketplace/` folder:
 
 ```sh
+npx bitakit login
 npx bitakit publish --dry-run
 npx bitakit publish
 npx bitakit publish --submit
 ```
 
-`--dry-run` prints the listing and the files, sends nothing and needs no key. Without it the command uploads a draft; `--submit` also hands the draft in for review. The version must be on npm first: in a terminal the command offers to run `npm publish`, elsewhere it stops and says so.
+`bitakit login` signs this computer in once (see below). `--dry-run` prints the listing and the files, sends nothing and needs no key. Without it the command uploads a draft; `--submit` also hands the draft in for review. The version must be on npm first: in a terminal the command offers to run `npm publish`, elsewhere it stops and says so.
 
 | Listing field              | Read from                                                                                               |
 | -------------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -366,15 +367,35 @@ The `marketplace/` folder is the item's page. Nothing in it is required; the com
 | `screenshots/`          | Pictures, shown in file-name order (`01-list.png`, `02-editor.png`)                                                    |
 | `videos/`               | MP4 files; a picture with a video's name (`tour.png` beside `tour.mp4`) is its poster                                  |
 
-| Option or variable          | Does                                                                                                                                                                                |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BITAKIT_MARKETPLACE_TOKEN` | The publisher key, created on the marketplace under Settings › Organization › API keys. Read from the environment only; sent only to the marketplace, in the `Authorization` header |
-| `--marketplace <url>`       | Another marketplace (https, or http on this machine); also `BITAKIT_MARKETPLACE_URL`. Default: `https://marketplace.bitakit.app`                                                    |
-| `--yes`                     | Asks nothing: takes the proposed item id; a draft is submitted only with `--submit`                                                                                                 |
-| `--json`                    | One object (`version: 1`) with `ok`, `listing`, `files`, `hints`, `issues`, `draft` and `status`                                                                                    |
-| `[folder]`                  | A plugin package elsewhere, or a folder that holds one complete version (`listing.json` with its `artifact`), handed in as it is                                                    |
+| Option or variable          | Does                                                                                                                                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BITAKIT_MARKETPLACE_TOKEN` | A publisher key for CI jobs and servers, created on the marketplace under Settings › Organization › API keys. It wins over the key from `bitakit login`; sent only to the marketplace |
+| `--marketplace <url>`       | Another marketplace (https, or http on this machine); also `BITAKIT_MARKETPLACE_URL`. Default: `https://marketplace.bitakit.app`                                                      |
+| `--yes`                     | Asks nothing: takes the proposed item id; a draft is submitted only with `--submit`                                                                                                   |
+| `--json`                    | One object (`version: 1`) with `ok`, `listing`, `files`, `hints`, `issues`, `draft` and `status`                                                                                      |
+| `[folder]`                  | A plugin package elsewhere, or a folder that holds one complete version (`listing.json` with its `artifact`), handed in as it is                                                      |
 
 The marketplace checks the listing before a file is sent and again when all have arrived; its issues are printed with the file they concern, and the exit code is then 1. In CI, publish to npm in one step and run `npx bitakit publish --submit --yes` in the next, with the key from the job's secrets.
+
+### Sign in to the marketplace
+
+```sh
+npx bitakit login
+npx bitakit whoami
+npx bitakit marketplace status
+npx bitakit logout
+```
+
+`bitakit login` prints a code and opens the marketplace. You sign in there as always, compare the code and confirm; the terminal then receives a publisher key of its own for the publisher that is active in the marketplace's organization menu. Only owners and admins of a publisher can confirm.
+
+| Command                      | Does                                                                                                                                                 |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bitakit login`              | Stores a key for one publisher in your user config folder (`bitakit/marketplace.json`, readable only by you). `--no-browser` only prints the address |
+| `bitakit whoami`             | The publishers this computer publishes for, each key's name and end date and whether the marketplace still accepts it. Never prints a key            |
+| `bitakit marketplace status` | Your publisher's versions handed in, newest first: draft, submitted, approved or rejected with the reviewer's note, each with its address            |
+| `bitakit logout`             | Revokes the keys on the marketplace and deletes them here; `--publisher <slug>` for one                                                              |
+
+The key is not your sign-in: it hands in, submits and withdraws versions and product profiles for that one publisher and reads their status, and it can do nothing else. It lasts 90 days and is listed on the marketplace under Settings › Organization › API keys, where it can be revoked. Signing in again with another active publisher adds that publisher; a command uses the key whose publisher starts the item id, else the one signed in last. `whoami`, `logout` and `marketplace status` take `--json` and `--marketplace <url>`.
 
 ## Inspect and migrate slot placement
 

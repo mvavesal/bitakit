@@ -59,5 +59,6 @@ the package. App-specific paths in other recipes must be adapted to this package
 The package's `marketplace/` folder is its page on the BitaKit marketplace (icon, cover,
 `screenshots/`, `videos/`, optional `README.md` and `listing.json`). `npx bitakit publish
 --dry-run` shows the listing and what the page still lacks. Run `npx bitakit publish` without
-`--dry-run` only when the user asks: it uploads with their publisher key from
-`BITAKIT_MARKETPLACE_TOKEN`, which never goes into a file.
+`--dry-run` only when the user asks: it uploads with their publisher key, the one from
+`npx bitakit login` (the user confirms a code in their browser) or `BITAKIT_MARKETPLACE_TOKEN` in
+CI. A key never goes into a project file.

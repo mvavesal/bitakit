@@ -320,6 +320,7 @@ export fails the build: the name is reserved for `definePermissions`.
 It writes the listing (`bitakit.listing@1`) itself, so nobody copies a version or a hash by hand:
 
 ```sh
+npx bitakit login              # once per computer: confirm a code in the browser
 npx bitakit publish --dry-run  # the listing and the files; sends nothing and needs no key
 npx bitakit publish            # uploads a draft and prints its preview link
 npx bitakit publish --submit   # also hands the draft in for review
@@ -356,10 +357,10 @@ marketplace/
   is then 1.
 - The version must be on npm. In a terminal the command offers to run `npm publish` (or
   `pnpm publish`, `bun publish`) first; elsewhere it stops and says so.
-- The publisher key comes from `BITAKIT_MARKETPLACE_TOKEN` and nowhere else. Owners and admins of
-  a publisher create one on the marketplace under Settings › Organization › API keys. The key
-  goes only to the marketplace, in the `Authorization` header; the files go straight to the
-  addresses the marketplace answers, without it.
+- The command publishes with a publisher key: the one in `BITAKIT_MARKETPLACE_TOKEN` when that
+  is set, else the one `bitakit login` stored on this computer (see below). The key goes only to
+  the marketplace, in the `Authorization` header; the files go straight to the addresses the
+  marketplace answers, without it.
 - `--marketplace <url>` or `BITAKIT_MARKETPLACE_URL` names another marketplace (https, or http on
   this machine); the default is `https://marketplace.bitakit.app`.
 - `--yes` asks nothing: the proposed item id is taken, and a draft is submitted only with
@@ -369,7 +370,43 @@ marketplace/
 - `npx bitakit publish <folder>` hands in a folder that already holds one complete version (a
   `listing.json` with its `artifact`, and the files it names) exactly as it is.
 
-In CI, publish to npm first, then hand the version in:
+### Sign in
+
+```sh
+npx bitakit login                # prints a code and opens the marketplace
+npx bitakit whoami               # the publishers this computer publishes for
+npx bitakit marketplace status   # what you handed in, and what the reviewer said
+npx bitakit logout               # deletes the key here and on the marketplace
+```
+
+`bitakit login` shows a code and opens the marketplace's page for it. You sign in there as
+always, compare the code and confirm. The terminal then receives a **publisher key of its own**,
+for the publisher that is active in the marketplace's organization menu:
+
+- It is a key, not your sign-in. It can hand in, submit and withdraw versions and product
+  profiles for that one publisher and read their status. It cannot change members or settings,
+  review anything or act for another publisher.
+- It lasts 90 days and is listed on the marketplace under Settings › Organization › API keys,
+  named after you and the computer, where an owner or admin can revoke it. Only owners and admins
+  can confirm a sign-in.
+- It is stored in your user config folder (`bitakit/marketplace.json`), readable only by you, one
+  key per marketplace and publisher. Signing in again with another active publisher adds that
+  publisher; a command then uses the key whose publisher starts the item id (`acme/…`), else
+  the publisher signed in last. `bitakit whoami` lists them with their end dates and never
+  prints a key.
+- `bitakit logout` revokes the keys on the marketplace and deletes them here
+  (`--publisher <slug>` for one).
+- `--no-browser` only prints the address, for a terminal on another machine.
+
+`bitakit marketplace status` lists your publisher's versions handed in, newest first: draft,
+submitted, approved or rejected with the reviewer's note, each with its address. `whoami`,
+`logout` and `marketplace status` take `--json`.
+
+### In CI
+
+A CI job or a server does not sign in. An owner or admin creates a key on the marketplace under
+Settings › Organization › API keys and stores it as a secret; `BITAKIT_MARKETPLACE_TOKEN` always
+wins over a key from `bitakit login`. Publish to npm first, then hand the version in:
 
 ```yaml
 - run: npm ci && npm run build

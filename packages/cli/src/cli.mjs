@@ -286,7 +286,7 @@ program
     'another marketplace (default: BITAKIT_MARKETPLACE_URL, else marketplace.bitakit.app)',
   )
   .description(
-    'Hand a plugin package in to the BitaKit marketplace as a draft: its marketplace/ folder, package.json and npm say what it is. Needs a publisher key in BITAKIT_MARKETPLACE_TOKEN.',
+    'Hand a plugin package in to the BitaKit marketplace as a draft: its marketplace/ folder, package.json and npm say what it is. Uses the key from bitakit login, or BITAKIT_MARKETPLACE_TOKEN.',
   )
   .action(async (folder, options) => {
     const { formatPublish, publish } = await import('./publish.mjs');
@@ -314,6 +314,98 @@ program
     if (options.json) console.log(JSON.stringify(result, null, 2));
     else console.log(`\n${formatPublish(result).join('\n')}\n`);
     if (!result.ok) process.exitCode = 1;
+  });
+
+const marketplaceOption = [
+  '--marketplace <url>',
+  'another marketplace (default: BITAKIT_MARKETPLACE_URL, else marketplace.bitakit.app)',
+];
+
+/** Runs a marketplace command; with `--json` a failure is printed in the result's shape. */
+async function answered(options, run, format) {
+  let result;
+  try {
+    result = await run();
+  } catch (error) {
+    if (!options.json) throw error;
+    console.log(
+      JSON.stringify({ version: 1, ok: false, error: { message: error.message } }, null, 2),
+    );
+    process.exitCode = 1;
+    return;
+  }
+  if (options.json) console.log(JSON.stringify(result, null, 2));
+  else console.log(`\n${format(result).join('\n')}\n`);
+}
+
+program
+  .command('login')
+  .option(...marketplaceOption)
+  .option('--no-browser', 'only print the address; do not open the browser')
+  .description(
+    'Sign this computer in to the BitaKit marketplace: confirm a code in the browser and it receives a publisher key of its own. CI jobs and servers use BITAKIT_MARKETPLACE_TOKEN instead.',
+  )
+  .action(async (options) => {
+    const { formatLogin, login } = await import('./login.mjs');
+    const opens = options.browser && process.stdout.isTTY;
+    const result = await login({
+      marketplace: options.marketplace,
+      log: (line) => console.log(line),
+      open: opens
+        ? async (address) => void (await (await import('open')).default(address))
+        : undefined,
+    });
+    console.log(`\n${formatLogin(result).join('\n')}\n`);
+  });
+
+program
+  .command('logout')
+  .option(...marketplaceOption)
+  .option('--publisher <slug>', 'only the key of this publisher')
+  .option('--json', 'machine-readable output')
+  .description(
+    'Sign this computer out of the BitaKit marketplace: its keys are deleted here and revoked there.',
+  )
+  .action(async (options) => {
+    const { formatLogout, logout } = await import('./login.mjs');
+    await answered(
+      options,
+      () => logout({ marketplace: options.marketplace, publisher: options.publisher }),
+      formatLogout,
+    );
+  });
+
+program
+  .command('whoami')
+  .option(...marketplaceOption)
+  .option('--json', 'machine-readable output; never contains a key')
+  .description(
+    'The publishers this computer can publish for on the BitaKit marketplace, and when each key ends.',
+  )
+  .action(async (options) => {
+    const { formatWhoami, whoami } = await import('./login.mjs');
+    await answered(options, () => whoami({ marketplace: options.marketplace }), formatWhoami);
+  });
+
+const marketplace = program
+  .command('marketplace')
+  .description('What you have handed in to the BitaKit marketplace.');
+
+marketplace
+  .command('status')
+  .option(...marketplaceOption)
+  .option('--publisher <slug>', 'the publisher to ask about, when this computer has several keys')
+  .option('--json', 'machine-readable output')
+  .description(
+    "Your publisher's versions handed in (draft, submitted, approved, rejected with the reviewer's note) and its items in the marketplace.",
+  )
+  .action(async (options) => {
+    const { formatStatus, marketplaceStatus } = await import('./login.mjs');
+    await answered(
+      options,
+      () => marketplaceStatus({ marketplace: options.marketplace, publisher: options.publisher }),
+      formatStatus,
+    );
   });
 
 program

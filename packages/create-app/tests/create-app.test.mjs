@@ -846,6 +846,7 @@ test('a plugin package has the same folders as an app plugin, a headless test an
   assert.match(readme, /npx bitakit publish --dry-run/);
   assert.match(readme, /\| `screenshots\/` \| Pictures, shown in file-name order/);
   assert.match(readme, /BITAKIT_MARKETPLACE_TOKEN/);
+  assert.match(readme, /npx bitakit login/);
   assert.match(
     await read(plan.target, 'AGENTS.md'),
     /`marketplace\/` holds this plugin's marketplace page[\s\S]*check-page \/my-notes --screenshot marketplace\/screenshots\/01-<name>\.png[\s\S]*only\s+when the user asks/,

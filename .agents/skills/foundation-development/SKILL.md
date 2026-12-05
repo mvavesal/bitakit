@@ -611,9 +611,19 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   judges it with `listingSchema`, and `packages/marketplace/tests/publish-listing.test.mjs`
   proves here that what the CLI writes passes that schema. Change the folder conventions and the
   derivation table together with the places that list them: the CLI README and guide, `cli.mdx`
-  and create-app's plugin README template. The key is read only from
-  `BITAKIT_MARKETPLACE_TOKEN`, sent only to the marketplace's operations, never to an upload
-  address, and never printed. `--dry-run` never calls the marketplace.
+  and create-app's plugin README template. The key is
+  `BITAKIT_MARKETPLACE_TOKEN` when set, else the one `bitakit login` stored
+  (`marketplace-keys.mjs`: the user's config folder through `env-paths`, mode 0600, one key per
+  marketplace address and publisher; the item id's publisher picks among several). A key is sent
+  only to the marketplace's operations, never to an upload address, and never printed or put in
+  a result object. `--dry-run` never calls the marketplace.
+- `bitakit login` is OAuth's device authorization (RFC 8628) against the marketplace site's
+  `POST /api/auth/device/code` and `POST /api/auth/device/publisher-key` with the client id
+  `bitakit-cli`. The site answers with a **publisher key** for one publisher, never a person's
+  session; do not add a session, a bearer session token or a personal token to the CLI. The
+  browser opens only an address on the marketplace's own origin (`open`). `logout` calls
+  `api-keys.current.revoke` with the key itself; `whoami` and `marketplace status` read
+  `publish.overview`. Tests set `BITAKIT_CONFIG_DIR` so a developer's own keys are never read.
 - Vendor integrations (`@bitakit/better-auth`, `@bitakit/better-auth-ui`, `@bitakit/query`,
   `@bitakit/strapi`, future CMS and auth providers) live in https://github.com/mvavesal/bitakit-integrations and use only published
   `@bitakit/*` APIs. A gap they hit is fixed and released here first; this repository's apps

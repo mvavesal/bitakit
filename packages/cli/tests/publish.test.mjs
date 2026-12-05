@@ -82,6 +82,8 @@ async function stub(t, state = {}) {
   const env = {
     BITAKIT_MARKETPLACE_URL: origin,
     BITAKIT_MARKETPLACE_TOKEN: key,
+    // Never the developer's own keys from bitakit login.
+    BITAKIT_CONFIG_DIR: await project({}, t),
     npm_config_registry: `${origin}/registry`,
   };
   return { origin, env, calls, puts, state };
@@ -448,7 +450,10 @@ test('publish explains a missing key, a refused key and an unsafe address', asyn
     'publish',
   );
   assert.equal(none.code, 1);
-  assert.match(none.stderr, /No publisher key: set BITAKIT_MARKETPLACE_TOKEN/);
+  assert.match(
+    none.stderr,
+    /No publisher key for http.*run bitakit login.*set BITAKIT_MARKETPLACE_TOKEN/,
+  );
 
   const wrong = await bitakitWith(
     { ...market.env, BITAKIT_MARKETPLACE_TOKEN: 'bmk_revoked' },

@@ -10,6 +10,7 @@ import {
   tokenVariable,
   urlVariable,
 } from './marketplace-client.mjs';
+import { resolveKey } from './marketplace-keys.mjs';
 import { findProject } from './project.mjs';
 import {
   completeListing,
@@ -230,8 +231,9 @@ async function packageVersion(project, context) {
  * given only in a terminal: without it nothing is asked, the proposed item id is taken and a
  * draft is submitted only with `submit`. `dryRun` reads and sends nothing to the marketplace.
  *
- * The publisher key comes from `BITAKIT_MARKETPLACE_TOKEN`; it is sent only to the marketplace's
- * own operations. Setup problems throw; what the developer has to fix is in `issues`.
+ * The publisher key comes from `BITAKIT_MARKETPLACE_TOKEN`, else from `bitakit login` (the key
+ * stored on this computer for the item's publisher); it is sent only to the marketplace's own
+ * operations. Setup problems throw; what the developer has to fix is in `issues`.
  */
 export async function publish({
   cwd = process.cwd(),
@@ -264,12 +266,25 @@ export async function publish({
     if (project?.kind !== 'plugin') throw new Error(usage);
   }
 
-  const token = env[tokenVariable];
-  if (!dryRun && !token)
-    throw new Error(
-      `No publisher key: set ${tokenVariable}. Owners and admins create one on the marketplace under Settings › Organization › API keys. Keep it out of the repository; --dry-run needs none.`,
-    );
-  const client = dryRun ? undefined : createPublishClient({ url: site, token, fetch: request });
+  let client;
+  if (!dryRun) {
+    // Among several stored keys, the one of the publisher the item id names.
+    const typedId = project
+      ? (await readJsonObject(path.join(project.root, marketplaceFolder, listingFile)))?.id
+      : here.id;
+    const slug = typeof typedId === 'string' ? typedId.split('/')[0] : undefined;
+    const key = await resolveKey(site, { env, slug });
+    if (!key)
+      throw new Error(
+        `No publisher key for ${site}. On your own computer run bitakit login. In a CI job or on a server set ${tokenVariable}: owners and admins create that key on the marketplace under Settings › Organization › API keys. Keep it out of the repository; --dry-run needs none.`,
+      );
+    client = createPublishClient({
+      url: site,
+      token: key.token,
+      source: key.source,
+      fetch: request,
+    });
+  }
 
   const source = project
     ? await packageVersion(project, { dryRun, client, prompt, env, request, run, wait, log })
