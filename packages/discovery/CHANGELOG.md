@@ -1,5 +1,39 @@
 # @bitakit/discovery
 
+## 0.3.5
+
+### Patch Changes
+
+- 8187dde: Actions take an optional `badge`: a count or short text after the title, such as unread messages
+  or available updates. Like `title` or `enabled` it is a value or a function of
+  `{ input, services, config, settings, app }` that re-runs when a store or setting it reads
+  changes; it is never translated, and a server Action with `badge` fails like the other
+  client-only fields (Core at startup, discovery at generation).
+
+  `useAction`, `useSlot` and `useNavigation` controls carry `badge`. `@bitakit/ui/components` adds
+  `ActionBadge` (and `hasActionBadge`), the secondary `Badge` that renders nothing for `undefined`,
+  `''` or `0`; `StandardActionMenu`, `ActionSidebarNavigation` and `ActionNavigationMenu` show it
+  after the title. `<Action>` with an empty child still renders only the icon and the title. Shell
+  shows the badge on navigation entries (at the row's end in the sidebar, beside the title in the
+  navigation bar and its phone drawer) and on toolbar Actions. The app skill's Action recipe
+  documents the field.
+
+- 6064a92: A catalog package's server half (`bitakit.server` of a package listed under `catalog`) is now part of the
+  build, apart from the server plugins: `src/bitakit.gen.server.ts` exports `createCatalogServerPlugins()`,
+  which returns those halves. They are never started and their operations are never exposed; the app reads
+  their contributions and gates them per request itself (a server cannot load a plugin later, so the half
+  must be in the build from the start). The export appears only when a catalog package has a server half.
+- d2e7b20: `bitakit build` ships a plugin's `permissions.ts` in both entries, as an app's own plugin does,
+  with `PermissionMap` types; built packages dropped it before. It also writes
+  `dist/plugin.permissions.json`: what the plugin declares, each server operation's literal
+  `access`, and the source files whose values are not literals, so tools such as the marketplace
+  read permissions instead of asking publishers to list them. A `permissions.ts` without a default
+  export now fails the build, naming the file. Discovery's `describeModule` reports `permissions`,
+  server operations carry their literal `access`, and `describePermissions(file)` reads a
+  `permissions.ts` without running it.
+- Updated dependencies [8187dde]
+  - @bitakit/core@0.3.7
+
 ## 0.3.4
 
 ### Patch Changes
