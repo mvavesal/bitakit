@@ -4,14 +4,24 @@
 import type { Catalog, CatalogItem, CatalogKind } from './catalog.js';
 import type { Trust } from './curation.js';
 import type { InstallState } from './installer.js';
+import { installWays, type InstallWay } from './install-ways.js';
+import type { ListingPermissions } from './listing-permissions.js';
 import type { Listing } from './listing.js';
+import type { ProductPlugin } from './product.js';
 
 /** Which items a list shows: those for the product, those for every BitaKit app, or both. */
 export type Scope = 'all' | 'product' | 'general';
 export type ItemFilters = {
   /** A product id; without it the list spans every product. */
   product?: string;
+  /**
+   * `false` leaves packages (`build` kinds) out of the list and all its counts: for an app whose
+   * people cannot build it, such as a shared cloud. Set by the app, never by a person's filter.
+   */
+  packages?: boolean;
   scope?: Scope;
+  /** The item types (`installWays`) a person picked. */
+  installWay?: readonly InstallWay[];
   kind?: readonly string[];
   category?: readonly string[];
   contains?: readonly string[];
@@ -37,13 +47,30 @@ export type ItemCard = {
    * first image when it names no cover. Both are optional: components draw a placeholder.
    */
   media: { icon?: string; cover?: string };
+  /** A package's npm name and version (npm artifacts only), so an app can tell it has it. */
+  package?: { name: string; version: string };
   /** Only in an app: whether this app can install the item (from its installers). */
   install?: InstallState;
 };
 export type ItemsView = {
   items: ItemCard[];
-  /** Counts within the product and search, before the kind, category and contents filters. */
-  facets: { scope: Facet[]; kinds: Facet[]; categories: Facet[]; contains: Facet[] };
+  /**
+   * Counts within the product and search, before the type, kind, category and contents filters.
+   * `installWays` counts the item types (labels from `installWays`); a marketplace older than the
+   * type filter leaves it out.
+   */
+  facets: {
+    scope: Facet[];
+    installWays?: Facet[];
+    kinds: Facet[];
+    categories: Facet[];
+    contains: Facet[];
+    /**
+     * Only in an app (`installedView`): all items (`all`), those it has installed (`installed`)
+     * and those with an update (`update`), counted before the install filter.
+     */
+    install?: Facet[];
+  };
 };
 export type ProductCard = {
   id: string;
@@ -54,13 +81,35 @@ export type ProductCard = {
   items: number;
   kinds: { id: string; label: string }[];
 };
+/**
+ * A plugin an item needs, named and linked by its product's profile when the product lists it
+ * (`name`, `summary`, `docs`); otherwise only its id and range.
+ */
+export type RequiredPlugin = {
+  id: string;
+  range?: string;
+  name?: string;
+  summary?: string;
+  docs?: string;
+};
 export type ItemDetail = ItemCard & {
   versions: string[];
   latest: string;
-  needs: Listing['needs'];
+  needs: { plugins: RequiredPlugin[]; setup: string[] };
   extends: string[];
+  /** The listing's documentation link. */
+  docs?: string;
+  /** A package's permissions (`adds`, `checks`); missing when the marketplace has no record. */
+  permissions?: ListingPermissions;
   artifact: Listing['artifact'];
-  files: { readme?: string; icon?: string; cover?: string; images: string[] };
+  files: {
+    readme?: string;
+    icon?: string;
+    cover?: string;
+    images: string[];
+    /** MP4 videos with their optional poster pictures, shown before the pictures. */
+    videos: { path: string; poster?: string }[];
+  };
 };
 
 const general = '*';
@@ -100,6 +149,9 @@ function card(catalog: Catalog, item: CatalogItem, listing: Listing): ItemCard {
       count: entry.count,
     })),
     featured: item.record.featured,
+    ...(listing.artifact.type === 'npm'
+      ? { package: { name: listing.artifact.name, version: listing.artifact.version } }
+      : {}),
     media: {
       ...(listing.icon ? { icon: listing.icon } : {}),
       ...((listing.cover ?? listing.images[0])
@@ -150,13 +202,15 @@ export function findItems(catalog: Catalog, filters: ItemFilters = {}): ItemsVie
     .map(({ item, listing }) => card(catalog, item, listing))
     .filter((card) =>
       filters.product ? productOf(card) === filters.product || productOf(card) === general : true,
-    );
+    )
+    .filter((card) => filters.packages !== false || card.kind.installWay !== 'build');
   const searched = base.filter((card) => {
     if (!words.length) return true;
     const text = lower(
       [
         card.title,
         card.summary,
+        installWays[card.kind.installWay].label,
         card.kind.label,
         ...card.categories.map((category) => category.label),
         ...card.contains.map((entry) => entry.label),
@@ -174,6 +228,7 @@ export function findItems(catalog: Catalog, filters: ItemFilters = {}): ItemsVie
   const any = (selected: readonly string[] | undefined, values: string[]) =>
     !selected?.length || selected.some((value) => values.includes(value));
   const items = inScope
+    .filter((card) => any(filters.installWay, [card.kind.installWay]))
     .filter((card) => any(filters.kind, [card.kind.id]))
     .filter((card) =>
       any(
@@ -208,6 +263,12 @@ export function findItems(catalog: Catalog, filters: ItemFilters = {}): ItemsVie
           count: searched.filter((card) => productOf(card) === general).length,
         },
       ],
+      installWays: count(
+        inScope.map((card) => ({
+          id: card.kind.installWay,
+          label: installWays[card.kind.installWay].label,
+        })),
+      ),
       kinds: count(inScope.map((card) => ({ id: card.kind.id, label: card.kind.label }))),
       categories: count(inScope.flatMap((card) => card.categories)),
       contains: count(inScope.flatMap((card) => card.contains)),
@@ -223,19 +284,41 @@ export function itemDetail(catalog: Catalog, id: string, version?: string): Item
     ? item.listings.find((entry) => entry.version === version)
     : item.listings[0];
   if (!listing) return undefined;
+  const product = catalog.products.find((entry) => entry.id === listing.product.id);
   return {
     ...card(catalog, item, listing),
     versions: item.listings.map((entry) => entry.version),
     latest: item.listings[0]!.version,
-    needs: listing.needs,
+    needs: {
+      plugins: listing.needs.plugins.map((plugin) => named(plugin, product?.plugins)),
+      setup: listing.needs.setup,
+    },
     extends: listing.extends,
+    ...(listing.docs ? { docs: listing.docs } : {}),
+    ...(listing.permissions ? { permissions: listing.permissions } : {}),
     artifact: listing.artifact,
     files: {
       ...(listing.readme ? { readme: listing.readme } : {}),
       ...(listing.icon ? { icon: listing.icon } : {}),
       ...(listing.cover ? { cover: listing.cover } : {}),
       images: listing.images,
+      videos: listing.videos,
     },
+  };
+}
+
+/** A required plugin with the name, summary and docs link its product gives it, if any. */
+function named(
+  plugin: Listing['needs']['plugins'][number],
+  known: readonly ProductPlugin[] | undefined,
+): RequiredPlugin {
+  const entry = known?.find((candidate) => candidate.id === plugin.id);
+  if (!entry) return plugin;
+  return {
+    ...plugin,
+    name: entry.name,
+    ...(entry.summary ? { summary: entry.summary } : {}),
+    ...(entry.docs ? { docs: entry.docs } : {}),
   };
 }
 
@@ -246,6 +329,7 @@ export function listingFiles(listing: Listing): string[] {
     listing.icon,
     listing.cover,
     ...listing.images,
+    ...listing.videos.flatMap((video) => [video.path, video.poster]),
     listing.artifact.type === 'file' ? listing.artifact.path : undefined,
   ].filter((file): file is string => typeof file === 'string');
 }

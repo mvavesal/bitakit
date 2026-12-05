@@ -26,6 +26,7 @@ import {
   type ActionControl,
 } from '@bitakit/ui';
 import {
+  ActionBadge,
   AppBar,
   Button,
   NavigationMenu,
@@ -151,7 +152,10 @@ function useShellNavigationSlot(slot: string | undefined): string {
   requireShell(runtime);
   return runtime.configuration.plugin('shell').get('navigationSlot', defaultSlot);
 }
-/** One navigation entry: a link for actions with an href, otherwise a button. */
+/**
+ * One navigation entry: a link for actions with an href, otherwise a button. The Action's `badge`
+ * follows the title, at the row's end in the sidebar.
+ */
 function NavigationItem({ item, active, layout }: NavigationItemProps) {
   const { Link } = useBitaKitNavigation();
   const Icon = item.icon;
@@ -159,6 +163,7 @@ function NavigationItem({ item, active, layout }: NavigationItemProps) {
     <>
       {Icon ? <Icon aria-hidden="true" className="shrink-0" /> : null}
       <span className="truncate">{item.title}</span>
+      <ActionBadge badge={item.badge} className={layout === 'sidebar' ? 'ms-auto' : undefined} />
     </>
   );
   let control;

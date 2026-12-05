@@ -1,6 +1,7 @@
 import { defineService } from '@bitakit/core/server';
 import semver from 'semver';
 import type {
+  InstalledItem,
   InstallerContext,
   InstallState,
   MarketplaceInstallerDefinition,
@@ -19,7 +20,7 @@ export default defineService(() => {
     state: 'unavailable',
     reason:
       card.kind.installWay === 'build'
-        ? 'This is code: add it to the app and build it.'
+        ? "A package: add it to the app's code and build the app."
         : `This app cannot install ${card.kind.label.toLowerCase()} items.`,
   });
   const installedOf = async (kind: string, context: InstallerContext) => {
@@ -37,15 +38,17 @@ export default defineService(() => {
       ),
     );
     return cards.map((card): ItemCard => {
-      if (!byKind.has(card.kind.id)) return { ...card, install: unavailable(card) };
+      const installer = byKind.get(card.kind.id);
+      if (!installer) return { ...card, install: unavailable(card) };
       const version = installed.get(card.kind.id)?.get(card.id);
       if (!version) return { ...card, install: { state: 'installable' } };
+      const removable = installer.uninstall ? ({ removable: true } as const) : {};
       return {
         ...card,
         install:
           semver.valid(version) && semver.gt(card.version, version)
-            ? { state: 'update', installed: version }
-            : { state: 'installed' },
+            ? { state: 'update', installed: version, ...removable }
+            : { state: 'installed', ...removable },
       };
     });
   }
@@ -61,6 +64,21 @@ export default defineService(() => {
       };
     },
     of: (kind: string) => byKind.get(kind),
+    /**
+     * The item with this id this organization has, with the installer that reports it; only
+     * installers that can uninstall are asked. Undefined when none has it.
+     */
+    async installedItem(
+      id: string,
+      context: InstallerContext,
+    ): Promise<{ installer: MarketplaceInstallerDefinition; item: InstalledItem } | undefined> {
+      for (const installer of byKind.values()) {
+        if (!installer.uninstall || !installer.installed) continue;
+        const item = (await installer.installed(context)).find((entry) => entry.id === id);
+        if (item) return { installer, item };
+      }
+      return undefined;
+    },
     states,
     /** One listing's state, with the installer's own check when it is not installed yet. */
     async state(

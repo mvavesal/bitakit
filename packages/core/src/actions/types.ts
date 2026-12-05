@@ -23,6 +23,11 @@ export interface ActionDefinition extends RegistrationOptions {
   title: string;
   description?: string;
   tooltip?: string;
+  /**
+   * A short status next to the title, such as a count. Renderers show nothing for `undefined`,
+   * `''` or `0`. Core never interprets or translates it.
+   */
+  badge?: string | number;
   shortcut?: ActionShortcut;
   variant?: 'default' | 'destructive';
   resolve?: (input: unknown) => ActionPresentation;
@@ -57,6 +62,7 @@ export type ActionPresentation = Partial<
     | 'title'
     | 'description'
     | 'tooltip'
+    | 'badge'
     | 'icon'
     | 'href'
     | 'enabled'

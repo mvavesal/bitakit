@@ -8,8 +8,9 @@ import type { Listing } from './listing.js';
 /** Whether this app can install an item, as its page and cards show it. */
 export type InstallState =
   | { readonly state: 'installable' }
-  | { readonly state: 'installed' }
-  | { readonly state: 'update'; readonly installed: string }
+  /** `removable`: this app can uninstall it (its installer has `uninstall`, or it is a package). */
+  | { readonly state: 'installed'; readonly removable?: true }
+  | { readonly state: 'update'; readonly installed: string; readonly removable?: true }
   /** Something must be there first, such as a plugin or a mail sender. */
   | { readonly state: 'needs'; readonly reasons: readonly string[] }
   /** Not here at all: no installer for its kind, or it needs a build. */
@@ -49,9 +50,19 @@ export type MarketplaceInstaller = {
     item: { readonly listing: Listing; readonly file?: Uint8Array },
     context: InstallerContext,
   ): InstallResult | Promise<InstallResult>;
+  /**
+   * Removes an item this organization has, as `installed` reports it (id and version), so it works
+   * also for an item the marketplace no longer lists. Check the person's permission here, as in
+   * `install`; throw an `OperationError` to refuse. Without it, items of this kind are not
+   * uninstalled from the marketplace page.
+   */
+  uninstall?(
+    item: InstalledItem,
+    context: InstallerContext,
+  ): InstallResult | Promise<InstallResult>;
 };
 
-/** Where to go after installing and what to tell the person. */
+/** Where to go after installing or uninstalling, and what to tell the person. */
 export type InstallResult = { readonly href?: string; readonly message?: string } | void;
 
 export type MarketplaceInstallerDefinition = MarketplaceInstaller & {

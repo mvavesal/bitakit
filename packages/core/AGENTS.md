@@ -115,6 +115,11 @@ connects a client half to `mounted.as(...)` or a stub. `mountServer` needs
 ## Rules
 
 - One `defineAction` shape; state belongs in a service `store()`, replaced with `state.set`.
+- Presentation fields (`title`, `description`, `tooltip`, `badge`, `icon`, `variant`, `href`,
+  `enabled`, `visible`, `checked`, `value`) take a value or a function of
+  `{ input, services, config, settings, app }` that re-runs when a store or setting it reads
+  changes. `badge` is a count or short text after the title (never translated; renderers show
+  nothing for `undefined`, `''` or `0`).
 - Reading a missing service throws; list other plugins' services in `requires`, or check
   `app.has(name)` for optional ones.
 - Only the declaring plugin emits its events; others listen.

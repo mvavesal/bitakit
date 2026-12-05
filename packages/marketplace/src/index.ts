@@ -27,8 +27,19 @@ export {
   version,
 } from './ids.js';
 export { bitakitKinds, kindSchema, kindStatus, type Kind, type KindStatus } from './kind.js';
-export { productSchema, type Product } from './product.js';
+export { installWayIds, installWays, type InstallWay } from './install-ways.js';
+export { productPluginSchema, productSchema, type Product, type ProductPlugin } from './product.js';
 export { artifactSchema, listingSchema, type Artifact, type Listing } from './listing.js';
+export {
+  listingPermissionsSchema,
+  packagePermissions,
+  permissionManifestSchema,
+  permissionRecordSchema,
+  samePermissions,
+  type ListingPermissions,
+  type PermissionManifest,
+  type PermissionRecord,
+} from './listing-permissions.js';
 export {
   categorySchema,
   itemRecordSchema,
@@ -61,6 +72,7 @@ export {
   type Facet,
   type ItemCard,
   type ItemDetail,
+  type RequiredPlugin,
   type ItemFilters,
   type ItemsView,
   type ProductCard,
@@ -78,6 +90,13 @@ export {
   type ItemsAnswer,
   type ProductsAnswer,
 } from './api.js';
+export {
+  installedView,
+  inventoryPackages,
+  withPackageState,
+  type InstalledPackage,
+} from './installed.js';
+export type { InstallFilter } from './filters.js';
 export {
   defineMarketplaceInstaller,
   discoverInstallers,

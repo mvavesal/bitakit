@@ -170,10 +170,13 @@ defineAction({ access, expose?, input?, output?, requires?, title?, description?
   registration during awaited startup is allowed until disposal; closed scopes reject `own`.
   Optional service reads use `app.has(name)` (or `name in services` in a factory); missing
   reads always throw, including `auth`/`i18n`. `requires` remains consumer-owned.
-- **Actions** have one shape. Presentation fields (`title`, `description`, `tooltip`, `icon`,
-  `variant`, `href`, `enabled`, `visible`, `checked`, `value`) take a value or a function of
+- **Actions** have one shape. Presentation fields (`title`, `description`, `tooltip`, `badge`,
+  `icon`, `variant`, `href`, `enabled`, `visible`, `checked`, `value`) take a value or a function of
   `{ input, services, config, settings, app }`, evaluated per binding input and on store or
-  setting changes. Presentation and `confirm` `input` is typed `Input | undefined`: unbound
+  setting changes. `badge` (a count or short text, never translated, client-only like `tooltip`)
+  renders through `ActionBadge` from `@bitakit/ui/components` in the standard menu and navigation
+  renderers and Shell's navigation and toolbar, never through the headless `<Action>` default
+  content; renderers show nothing for `undefined`, `''` or `0`. Presentation and `confirm` `input` is typed `Input | undefined`: unbound
   snapshots, group items and unmapped slot placements evaluate without input, and they see the
   raw value before validation; only `execute` gets the parsed input. Input-dependent presentation
   must also handle absent input during Action enumeration. Call-site input stays
@@ -253,7 +256,10 @@ defineAction({ access, expose?, input?, output?, requires?, title?, description?
   immutable declared inventory, not readiness or proof of a mounted renderer.
 - `bitakit add slot-definition` writes `slots/`; `bitakit add slot` still writes `ui/slots/`.
   `bitakit build` generates types and `dist/plugin.slots.json` static hints from source.
-  Never maintain the sidecar by hand. Doctor never executes contributions; computed/imported
+  It also ships `permissions.ts` (which must default-export `definePermissions`) and writes
+  `dist/plugin.permissions.json` (declared permissions, literal operation `access`,
+  `unresolved` files) for the marketplace, which fills and checks a listing's `permissions` from
+  it. Never maintain the sidecars by hand. Doctor never executes contributions; computed/imported
   collections are reported as unresolved, not guessed. Runtime duplicate checks are authoritative.
   `bitakit slots` lists the same set doctor counts, with static `ui/slots` and literal Action
   `slots` contributions; sidecars carry no payload, so package payloads stay `null`.
@@ -550,10 +556,12 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   `w-0 flex-1`, or its min-content counts toward the start. Scroll on the Radix
   `NavigationMenu` root, not its list: Radix wraps the list in a div that keeps its full width.
   Check 375 px with the widest real header (organization switcher, search, account menu).
-- Standard trigger wrappers using `asChild` can overwrite a Button's `data-slot` with their
-  own marker. The central control finish targets `data-slot="button"`; preserve that marker
-  on a SheetTrigger wrapping Button when the button must retain its standard border, gradient
-  and inset/drop shadows. Do not imitate those effects with local per-button CSS.
+- Standard trigger wrappers using `asChild` overwrite a Button's `data-slot` with their own
+  marker (`dropdown-menu-trigger`, `sheet-trigger`). The central control finish in
+  `theme.css` therefore matches `data-slot="button"` or the Button's `group/button` class, so
+  a trigger Button keeps its border, gradient and inset/drop shadows. Keep both selectors
+  when changing the finish; do not restore `data-slot` on a trigger or imitate the effects
+  with local per-button CSS.
 
 ## Package boundaries
 
@@ -576,10 +584,20 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   profiles, kinds, the super admin's curation, `checkCatalog`, headless and file-agnostic), the
   read-only `/v1` API (`apiPaths`, `createCatalogClient`), the shared UI (`./ui`) and the in-app
   plugin `marketplace` (pages under `/marketplace`, `marketplace.open` placed by the host,
-  `marketplace.browse`, the `catalog.url` config). The app's product is `application.bundle`.
-  Installs run through the operations once `server.publish` lists them (browse-only otherwise)
-  and through `marketplace.installers` contributions of the plugin that owns a kind
-  (`defineMarketplaceInstaller`). The marketplace app (its catalog, publishing and administration)
+  `marketplace.browse`, the `catalog.url` and `catalog.packages` config). The app's product is
+  `application.bundle`. A kind's `installWay` is the item type people see (`installWays`: `build`
+  a Package that needs installation, `in-app` an Instant item that installs at run time); it
+  stays a property of the kind, never a field of its own. Install is every item's one primary
+  action (a split button: `ButtonGroup` from `@bitakit/ui/components`), with downloads and npm
+  links in its menu; never add a second primary button to the item page.
+  Installs and uninstalls run through the operations once `server.publish` lists them
+  (browse-only otherwise) and through `marketplace.installers` contributions of the plugin that
+  owns a kind (`defineMarketplaceInstaller`; `uninstall` is optional). The app's packages are
+  recognized where the app runs, from the runtime inventory (`inventoryPackages`,
+  `withPackageState`); never ask the server for them or keep a second installed list. Services
+  cannot read the inventory, so the plugin's provider `marketplace.updates` hands the packages to
+  `marketplace.browse.checkUpdates`, whose store (`state.updates.count`) is the badge of
+  `marketplace.open`; `catalog.updates: false` turns it off. The marketplace app (its catalog, publishing and administration)
   lives in a separate private repository; none of its code belongs in this public repository. A
   product's own formats stay with the product; never parse them in the marketplace package, and
   never put categories or curation into a listing.

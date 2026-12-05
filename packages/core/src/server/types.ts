@@ -79,6 +79,7 @@ export type ClientOnlyActionField =
   | 'shortcut'
   | 'icon'
   | 'tooltip'
+  | 'badge'
   | 'variant'
   | 'checked'
   | 'value'

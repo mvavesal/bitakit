@@ -195,7 +195,9 @@ duplicates and unresolved expressions; it cannot prove that an outlet is mounted
 
 Use `bitakit add slot-definition shell/header/actions` for a declaration. `bitakit add slot`
 still creates a component contribution. Built packages include types and a generated
-`plugin.slots.json` beside the entry for static inspection; source remains the authority.
+`plugin.slots.json` beside the entry for static inspection; source remains the authority. They
+also carry `plugin.permissions.json`, what the plugin's `permissions.ts` declares and what its
+server operations check, which the marketplace reads from the published package.
 
 ## Development refresh
 

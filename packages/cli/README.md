@@ -307,6 +307,13 @@ that a UI outlet is mounted or that a plugin is ready.
 emits SettingsMap augmentations. Custom/extra page descriptors, named page boundaries and
 slot `when` exports pass through the same normalizers used for local app discovery.
 
+`permissions.ts` ships in both entries, as in an app's own plugin, with `PermissionMap`
+augmentations. The build also writes `dist/plugin.permissions.json` (version 1): `declares`
+(what `permissions.ts` declares), each server operation's `access`, and `unresolved`, the source
+files whose permissions or `access` are not literals. Tools such as the marketplace read it
+instead of the publisher writing permissions by hand. A `permissions.ts` without a default
+export fails the build: the name is reserved for `definePermissions`.
+
 ## Inspection and explicit placement migration
 
 `bitakit info` and `bitakit info --json` use the shared inventory schema:

@@ -1,12 +1,13 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import Play from 'reicon-react/icons/Play';
 import {
+  Badge,
   Carousel,
   CarouselContent,
   CarouselItem,
   CarouselNext,
   CarouselPrevious,
-  type CarouselApi,
 } from '@bitakit/ui/components';
 import { apiPaths } from '../../api.js';
 import type { ItemCard } from '../../catalog-views.js';
@@ -23,6 +24,8 @@ export const fileUrl = (base: string, item: Version, path: string) =>
 const iconSizes = {
   sm: 'size-10 rounded-xl text-base',
   lg: 'size-14 rounded-2xl text-2xl',
+  /** The item page's head. */
+  xl: 'size-20 rounded-3xl text-4xl sm:size-28 sm:text-5xl',
 };
 
 /** The item's icon, or its first letter on a tinted tile when the listing has none. Decorative. */
@@ -91,86 +94,153 @@ export function ItemCover({
   );
 }
 
-/**
- * The listing's pictures, cover first, as a carousel with thumbnails; nothing when it has none.
- * Arrow keys, the arrows on the picture and the thumbnails move it.
- */
-export function Gallery({
-  item,
-  base,
-}: {
-  item: Version & {
-    readonly title: string;
-    readonly files: { readonly cover?: string; readonly images: readonly string[] };
+type Pictured = Version & {
+  readonly title: string;
+  readonly files: {
+    readonly cover?: string;
+    readonly images: readonly string[];
+    /** Missing in answers of a marketplace older than videos. */
+    readonly videos?: readonly { readonly path: string; readonly poster?: string }[];
   };
-  base: string;
-}) {
-  const pictures = [
-    ...new Set([...(item.files.cover ? [item.files.cover] : []), ...item.files.images]),
-  ];
-  const [api, setApi] = useState<CarouselApi>();
-  const [current, setCurrent] = useState(0);
-  useEffect(() => {
-    if (!api) return;
-    const select = () => setCurrent(api.selectedScrollSnap());
-    select();
-    api.on('select', select);
-    return () => {
-      api.off('select', select);
-    };
-  }, [api]);
-  if (!pictures.length) return null;
-  const several = pictures.length > 1;
+};
+
+/** A listing's pictures in order, cover first, each once. */
+export const itemPictures = (item: Pictured) => [
+  ...new Set([...(item.files.cover ? [item.files.cover] : []), ...item.files.images]),
+];
+
+/** A listing's videos in order; none from a marketplace older than videos. */
+export const itemVideos = (item: Pictured) => item.files.videos ?? [];
+
+/**
+ * The listing's videos, then its pictures (cover first), as a row that scrolls sideways like an
+ * app store's previews: about two per row on wider screens, the next one peeking in at the edge.
+ * A video shows its poster (or first frame) with a play button and plays in place. Arrow keys and
+ * the arrows move the row; dragging on a playing video seeks instead. Nothing renders when the
+ * listing has neither.
+ */
+export function Gallery({ item, base }: { item: Pictured; base: string }) {
+  const pictures = itemPictures(item);
+  const videos = itemVideos(item);
+  const several = videos.length + pictures.length > 1;
+  if (!videos.length && !pictures.length) return null;
+  const slide = 'basis-[85%] md:basis-[48%]';
   return (
-    <section aria-label="Pictures" className="flex flex-col gap-3">
-      <Carousel setApi={setApi}>
-        <CarouselContent>
-          {pictures.map((path, index) => (
-            <CarouselItem key={path}>
-              <div className="aspect-[16/9] overflow-hidden rounded-2xl bg-muted">
-                <img
-                  src={fileUrl(base, item, path)}
-                  alt={
-                    several
-                      ? `${item.title}, picture ${index + 1} of ${pictures.length}`
-                      : item.title
-                  }
-                  className="size-full object-cover"
-                />
-              </div>
-            </CarouselItem>
-          ))}
-        </CarouselContent>
-        {several && (
-          <>
-            <CarouselPrevious className="left-3" />
-            <CarouselNext className="right-3" />
-          </>
-        )}
-      </Carousel>
-      {several && (
-        <div className="grid grid-cols-4 gap-3 sm:grid-cols-6">
-          {pictures.map((path, index) => (
-            <button
-              key={path}
-              type="button"
-              aria-label={`Show picture ${index + 1}`}
-              aria-pressed={index === current}
-              onClick={() => api?.scrollTo(index)}
-              className={`aspect-[16/9] overflow-hidden rounded-lg bg-muted outline-none transition-opacity focus-visible:ring-(length:--focus-ring-width) focus-visible:ring-ring/50 ${
-                index === current ? 'ring-2 ring-primary' : 'opacity-60 hover:opacity-100'
-              }`}
-            >
+    <Carousel
+      opts={{
+        align: 'start',
+        watchDrag: (_, event) =>
+          !(event.target instanceof Element && event.target.closest('video[controls]')),
+      }}
+      aria-label="Videos and pictures"
+    >
+      <CarouselContent>
+        {videos.map((video, index) => (
+          <CarouselItem key={video.path} className={slide}>
+            <VideoTile
+              src={fileUrl(base, item, video.path)}
+              poster={video.poster ? fileUrl(base, item, video.poster) : undefined}
+              label={
+                videos.length > 1
+                  ? `${item.title}, video ${index + 1} of ${videos.length}`
+                  : `${item.title}, video`
+              }
+            />
+          </CarouselItem>
+        ))}
+        {pictures.map((path, index) => (
+          <CarouselItem key={path} className={slide}>
+            <div className="aspect-[16/10] overflow-hidden rounded-2xl bg-muted">
               <img
                 src={fileUrl(base, item, path)}
-                alt=""
-                loading="lazy"
+                alt={
+                  pictures.length > 1
+                    ? `${item.title}, picture ${index + 1} of ${pictures.length}`
+                    : item.title
+                }
+                loading={index > 1 ? 'lazy' : undefined}
                 className="size-full object-cover"
               />
-            </button>
-          ))}
+            </div>
+          </CarouselItem>
+        ))}
+      </CarouselContent>
+      {several && (
+        <>
+          <CarouselPrevious className="left-3" />
+          <CarouselNext className="right-3" />
+        </>
+      )}
+    </Carousel>
+  );
+}
+
+/** A length in seconds as `m:ss`. */
+const clock = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+
+/**
+ * One video of the row: its poster under a frosted play button and a "Video · m:ss" badge; once
+ * started, the browser's own controls. It loads only its metadata until played and pauses when
+ * scrolled mostly out of view. Over a picture the button and badge use a fixed dark glass, so they
+ * read on any poster in either theme.
+ */
+function VideoTile({ src, poster, label }: { src: string; poster?: string; label: string }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [started, setStarted] = useState(false);
+  const [length, setLength] = useState<number>();
+  // The metadata of a server-rendered video may be there before React listens for it.
+  useEffect(() => {
+    const duration = video.current?.duration;
+    if (duration !== undefined && Number.isFinite(duration)) setLength(duration);
+  }, []);
+  useEffect(() => {
+    const element = video.current;
+    if (!element || !started) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry && entry.intersectionRatio < 0.5) element.pause();
+      },
+      { threshold: 0.5 },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [started]);
+  return (
+    <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-muted">
+      <video
+        ref={video}
+        src={src}
+        poster={poster}
+        preload="metadata"
+        playsInline
+        controls={started}
+        aria-label={label}
+        onLoadedMetadata={(event) => {
+          const { duration } = event.currentTarget;
+          if (Number.isFinite(duration)) setLength(duration);
+        }}
+        onPlay={() => setStarted(true)}
+        className={started ? 'size-full bg-black object-contain' : 'size-full object-cover'}
+      />
+      {!started && (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/10">
+          <button
+            type="button"
+            aria-label={`Play ${label}`}
+            onClick={() => {
+              setStarted(true);
+              void video.current?.play().catch(() => undefined);
+            }}
+            className="flex size-16 items-center justify-center rounded-full border border-white/30 bg-black/30 text-white shadow-lg backdrop-blur-xl backdrop-saturate-150 transition-colors outline-none hover:bg-black/40 focus-visible:ring-(length:--focus-ring-width) focus-visible:ring-ring/50"
+          >
+            <Play aria-hidden="true" className="size-7 translate-x-0.5" />
+          </button>
+          <Badge className="absolute bottom-3 left-3 border-white/30 bg-black/30 text-white backdrop-blur-md">
+            Video{length ? ` · ${clock(length)}` : ''}
+          </Badge>
         </div>
       )}
-    </section>
+    </div>
   );
 }

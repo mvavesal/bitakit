@@ -194,8 +194,13 @@ export default function MinimalLayout({ children }: { children: ReactNode }) {
 | `screen.*`         | Single slots: the page states (see Replaceable screens)                  |
 
 For a toolbar Action, set `slots: ['shell.toolbar']` on its `defineAction` declaration. Shell
-uses the existing Action binding for its title, icon, visibility, disabled and pending state;
-`href` Actions render as native links. No widget file is needed.
+uses the existing Action binding for its title, icon, badge, visibility, disabled and pending
+state; `href` Actions render as native links. No widget file is needed.
+
+Navigation entries and toolbar Actions show the Action's `badge` (a count or short text) after
+the title with `ActionBadge` from `@bitakit/ui/components`: at the row's end in the sidebar,
+beside the title in the navigation bar and its phone drawer. `0`, `''` and `undefined` show
+nothing. A replacement `NavigationItem` reads `item.badge` and renders `ActionBadge` itself.
 
 For custom content, a plugin contributes with `ui/slots/<slot>.tsx` (order with `export const order`). The sidebar
 slots are not rendered in the navbar layout; contributions that must always be visible belong

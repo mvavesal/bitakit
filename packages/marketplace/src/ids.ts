@@ -62,3 +62,9 @@ export const relativePath = z
       !value.split('/').some((part) => part === '..' || part === ''),
     'Use a relative path inside the record folder.',
   );
+
+/**
+ * A link people open from the marketplace, such as documentation: https only, so a record can never
+ * carry a `javascript:` or `data:` address into a page.
+ */
+export const httpsUrl = z.url({ protocol: /^https$/, error: 'Use an https:// address.' });

@@ -188,6 +188,11 @@ function listingProblems(
       ['artifact'],
       `A "${kind.id}" installs in the app; it cannot be an npm package.`,
     ]);
+  if (listing.permissions && listing.artifact.type !== 'npm')
+    problems.push([
+      ['permissions'],
+      "Permissions describe a package's code; a file artifact has none.",
+    ]);
   if (listing.artifact.type === 'file' && !kind.formats.includes(listing.artifact.format))
     problems.push([
       ['artifact', 'format'],

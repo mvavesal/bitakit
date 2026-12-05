@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { containsId, formatId, kindId } from './ids.js';
+import { installWayIds } from './install-ways.js';
 
 /**
  * What a kind of item is and how it installs. A product declares its own kinds in its profile; the
@@ -9,8 +10,11 @@ import { containsId, formatId, kindId } from './ids.js';
 export const kindSchema = z.strictObject({
   id: kindId,
   label: z.string().min(1),
-  /** `in-app`: data the product installs itself, also on a shared cloud. `build`: code, needs a build. */
-  installWay: z.enum(['in-app', 'build']),
+  /**
+   * The item type (`installWays`): `in-app` (Instant) is data the product installs itself, also on
+   * a shared cloud; `build` (Package) is code that needs a build.
+   */
+  installWay: z.enum(installWayIds),
   /** File formats of this kind; one format belongs to exactly one kind. */
   formats: z.array(formatId).default([]),
   /** What an item of this kind can contain; listings count these, filters and the detail page show them. */

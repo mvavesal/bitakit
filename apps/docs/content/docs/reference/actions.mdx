@@ -14,6 +14,7 @@ The examples use the [`todos.list` service at the end](#example-service); you do
 | [`description`](#description)                                                 | `string` or function                           | none               | Longer explanation of what the action does               |
 | [`tooltip`](#tooltip)                                                         | `string` or function                           | none               | Short hover hint                                         |
 | [`icon`](#icon)                                                               | icon component or function                     | none               | Shown before the title                                   |
+| [`badge`](#badge)                                                             | `number`, `string` or function                 | none               | A count or short status after the title                  |
 | [`variant`](#variant)                                                         | `'default' \| 'destructive'` or function       | `'default'`        | Marks a dangerous operation                              |
 | [`enabled`](#enabled)                                                         | `boolean` or function                          | `true`             | `false`: shown but cannot run                            |
 | [`visible`](#visible)                                                         | `boolean` or function                          | `true`             | `false`: not rendered and cannot run                     |
@@ -53,7 +54,7 @@ Without `title`, the key `<id>.title` is tried and then a title made from the la
 
 A function title is computed per binding: ``title: ({ input }) => (input ? `Add "${input}"` : 'Add todo')``.
 
-Presentation functions (`title`, `description`, `tooltip`, `variant`, `href`, `enabled`, `visible`, `checked`, `value`) and `confirm` also run without input, for menus, search, group items and slot placements without an input mapping, so their `input` is typed as possibly `undefined`. They see the raw value before schema validation; only `execute` receives the parsed input.
+Presentation functions (`title`, `description`, `tooltip`, `badge`, `variant`, `href`, `enabled`, `visible`, `checked`, `value`) and `confirm` also run without input, for menus, search, group items and slot placements without an input mapping, so their `input` is typed as possibly `undefined`. They see the raw value before schema validation; only `execute` receives the parsed input.
 
 ### `description`
 
@@ -82,6 +83,26 @@ export default defineAction<string>({
 ```
 
 `<Action>` renders it before the title in an empty child and hides it from screen readers; menu items do the same. Core only stores it.
+
+### `badge`
+
+A count or a short status after the title, such as unread messages or available updates. It is never translated. The standard renderers show it as a secondary `Badge`: Shell's navigation (sidebar, navigation bar and the phone drawer) and toolbar, `ActionSidebarNavigation`, `ActionNavigationMenu` and the standard menu. They show nothing for `undefined`, `''` or `0`. `<Action>` with an empty child does not render it, because the `@bitakit/ui` root entry has no visual components; custom renderers read `badge` from the control and render `ActionBadge` from `@bitakit/ui/components`.
+
+```ts
+// src/plugins/inbox/actions/open.ts
+import { defineAction } from '@bitakit/core';
+
+export default defineAction({
+  title: 'Inbox',
+  href: '/inbox',
+  slots: ['shell.navigation'],
+  // Re-evaluated whenever the inbox store changes; 0 shows no badge.
+  badge: ({ services }) => services.inbox.messages.state.get().unread,
+  tooltip: ({ services }) => `${services.inbox.messages.state.get().unread} unread`,
+});
+```
+
+The badge text becomes part of the control's accessible name ("Inbox 3"), so give an Action with a count a `tooltip` that says what the number means.
 
 ### `variant`
 
@@ -582,7 +603,7 @@ export function AddWithStatus({ draft }: { draft: string }) {
 }
 ```
 
-`useAction(action, input?)` returns `undefined` for an unknown ID. The result has the resolved state for `input` (`title`, `description`, `tooltip`, `icon`, `href`, `variant`, `checked`, `value`, `shortcut`, `enabled`, `visible`, `pending`, `disabled`, `status`, `error`, `metadata`), `execute(input?)`, which returns the [outcome](#execution-status-and-outcomes) and rejects when the run fails, and prop getters to spread on any component:
+`useAction(action, input?)` returns `undefined` for an unknown ID. The result has the resolved state for `input` (`title`, `description`, `tooltip`, `badge`, `icon`, `href`, `variant`, `checked`, `value`, `shortcut`, `enabled`, `visible`, `pending`, `disabled`, `status`, `error`, `metadata`), `execute(input?)`, which returns the [outcome](#execution-status-and-outcomes) and rejects when the run fails, and prop getters to spread on any component:
 
 | Getter            | Props                                                               | Fits                     |
 | ----------------- | ------------------------------------------------------------------- | ------------------------ |

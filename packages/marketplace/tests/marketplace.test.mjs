@@ -3,11 +3,15 @@ import test from 'node:test';
 import {
   checkCatalog,
   findItems,
+  installWays,
   itemDetail,
   jsonSchemas,
   kindSchema,
+  listingFiles,
   listingSchema,
+  packagePermissions,
   productSchema,
+  samePermissions,
   suggestCategories,
 } from '../dist/index.js';
 
@@ -214,10 +218,257 @@ test('publishers are community unless the marketplace marks them official', () =
     assert.equal(messages(catalog({ publisherTrust: entry('publisher trust', value) })).length, 1);
 });
 
+test('every item has a type: Package (build) or Instant (in-app), with a facet and a filter', () => {
+  const resolved = checkCatalog(catalog()).catalog;
+  const types = (filters) =>
+    findItems(resolved, filters).items.map((card) => [card.id, card.kind.installWay]);
+  assert.deepEqual(installWays.build.label, 'Package');
+  assert.deepEqual(installWays['in-app'].label, 'Instant');
+  const view = findItems(resolved, { product: 'knightcms' });
+  assert.deepEqual(view.facets.installWays, [
+    { id: 'in-app', label: 'Instant', count: 1 },
+    { id: 'build', label: 'Package', count: 1 },
+  ]);
+  assert.deepEqual(types({ product: 'knightcms', installWay: ['build'] }), [
+    ['bitakit/quick-search', 'build'],
+  ]);
+  assert.deepEqual(types({ product: 'knightcms', installWay: ['in-app', 'build'] }).length, 2);
+  // The type facet counts like the kind facet: before its own filter.
+  assert.equal(
+    findItems(resolved, { product: 'knightcms', installWay: ['in-app'] }).facets.installWays.length,
+    2,
+  );
+  // The type's name is a search word.
+  assert.deepEqual(types({ q: 'package' }), [['bitakit/quick-search', 'build']]);
+  assert.ok(types({ q: 'instant' }).every(([, way]) => way === 'in-app'));
+  assert.ok(types({ q: 'instant' }).length > 0);
+});
+
+test('an app that cannot build leaves packages out of the list and every count', () => {
+  const resolved = checkCatalog(catalog()).catalog;
+  const view = findItems(resolved, { product: 'knightcms', packages: false });
+  assert.deepEqual(
+    view.items.map((card) => card.id),
+    ['knightcms/shop-returns'],
+  );
+  assert.deepEqual(view.facets.installWays, [{ id: 'in-app', label: 'Instant', count: 1 }]);
+  assert.deepEqual(
+    view.facets.scope.map((facet) => [facet.id, facet.count]),
+    [
+      ['product', 1],
+      ['general', 0],
+    ],
+  );
+  assert.deepEqual(
+    view.facets.kinds.map((facet) => facet.id),
+    ['knightcms.template'],
+  );
+  // A person's filter cannot bring them back.
+  assert.deepEqual(findItems(resolved, { packages: false, installWay: ['build'] }).items, []);
+});
+
 test('JSON Schemas are exported for tools outside TypeScript', () => {
   const schemas = jsonSchemas();
   assert.equal(schemas.listing.properties.format.const, 'bitakit.listing@1');
   assert.ok(schemas.listing.required.includes('artifact'));
   assert.equal(schemas.product.additionalProperties, false);
   assert.deepEqual(schemas.publisherTrust.additionalProperties.enum, ['official', 'community']);
+});
+
+test('rangeText reads common product ranges as versions and keeps the rest as written', async () => {
+  const { rangeText } = await import('../dist/range-text.js');
+  assert.equal(rangeText('>=0.1.0 <1.0.0'), '0.1.0 – 0.x');
+  assert.equal(rangeText('^1.2.0'), '1.2.0 – 1.x');
+  assert.equal(rangeText('^0.3.0'), '0.3.0 – 0.3.x');
+  assert.equal(rangeText('~1.2.3'), '1.2.3 – 1.2.x');
+  assert.equal(rangeText('>=1.0.0'), '1.0.0 and later');
+  assert.equal(rangeText('*'), 'any version');
+  assert.equal(rangeText('1.0.0'), '1.0.0');
+  assert.equal(rangeText('>=1.0.0 <1.5.3'), '>=1.0.0 <1.5.3');
+  assert.equal(rangeText('1.x || 2.x'), '1.x || 2.x');
+  assert.equal(rangeText('not a range'), 'not a range');
+});
+
+test('a product names its plugins, so item pages show their names and docs links', () => {
+  const named = {
+    ...knightcms,
+    plugins: [
+      {
+        id: 'email-templates',
+        name: 'Email templates',
+        summary: 'Emails in every language.',
+        docs: 'https://docs.example.com/email-templates',
+      },
+      { id: 'visual-workflows', name: 'Visual workflows' },
+    ],
+  };
+  const needing = {
+    ...template,
+    docs: 'https://docs.example.com/shop-returns',
+    needs: {
+      plugins: [
+        { id: 'email-templates', range: '^0.3.0' },
+        { id: 'visual-workflows' },
+        { id: 'media' },
+      ],
+      setup: ['A mail sender'],
+    },
+  };
+  const { catalog: resolved, issues } = checkCatalog({
+    ...catalog(),
+    products: [entry('products/knightcms/product.json', named)],
+    items: [
+      {
+        id: 'knightcms/shop-returns',
+        record: entry('items/knightcms/shop-returns/item.json', { categories: ['email'] }),
+        listings: [entry('1.0.0', needing)],
+      },
+    ],
+  });
+  assert.deepEqual(issues, []);
+  const detail = itemDetail(resolved, 'knightcms/shop-returns');
+  assert.equal(detail.docs, 'https://docs.example.com/shop-returns');
+  assert.deepEqual(detail.needs, {
+    plugins: [
+      {
+        id: 'email-templates',
+        range: '^0.3.0',
+        name: 'Email templates',
+        summary: 'Emails in every language.',
+        docs: 'https://docs.example.com/email-templates',
+      },
+      { id: 'visual-workflows', name: 'Visual workflows' },
+      { id: 'media' },
+    ],
+    setup: ['A mail sender'],
+  });
+  // A product without plugins keeps working; its requirements show by id.
+  assert.deepEqual(itemDetail(checkCatalog(catalog()).catalog, 'knightcms/shop-returns').needs, {
+    plugins: [],
+    setup: [],
+  });
+});
+
+test('docs links are https only, and a product declares each plugin once', () => {
+  const plugin = (docs) => ({
+    ...knightcms,
+    plugins: [{ id: 'blueprints', name: 'Blueprints', docs }],
+  });
+  assert.equal(
+    productSchema.safeParse(plugin('https://docs.example.com/blueprints')).success,
+    true,
+  );
+  for (const docs of ['http://docs.example.com', 'javascript:alert(1)', 'data:text/html,x'])
+    assert.equal(productSchema.safeParse(plugin(docs)).success, false, docs);
+  assert.equal(
+    listingSchema.safeParse({ ...template, docs: 'javascript:alert(1)' }).success,
+    false,
+  );
+  const twice = productSchema.safeParse({
+    ...knightcms,
+    plugins: [
+      { id: 'blueprints', name: 'Blueprints' },
+      { id: 'blueprints', name: 'Blueprints again' },
+    ],
+  });
+  assert.equal(twice.success, false);
+  assert.match(twice.error.issues[0].message, /declared twice/);
+});
+
+test('a listing shows up to 3 MP4 videos, each with an optional poster, and may serve them', () => {
+  const video = (path, poster) => ({ path, ...(poster ? { poster } : {}) });
+  const parsed = listingSchema.parse({
+    ...template,
+    videos: [video('videos/tour.mp4', 'videos/tour.png'), video('videos/Setup.MP4')],
+  });
+  assert.deepEqual(parsed.videos, [
+    video('videos/tour.mp4', 'videos/tour.png'),
+    video('videos/Setup.MP4'),
+  ]);
+  assert.deepEqual(listingSchema.parse(template).videos, []);
+  assert.deepEqual(
+    listingFiles(parsed).filter((file) => file.startsWith('videos/')),
+    ['videos/tour.mp4', 'videos/tour.png', 'videos/Setup.MP4'],
+  );
+  const four = ['a', 'b', 'c', 'd'].map((name) => video(`videos/${name}.mp4`));
+  for (const videos of [
+    four,
+    [video('videos/tour.webm')],
+    [video('../tour.mp4')],
+    [{ ...video('videos/tour.mp4'), autoplay: true }],
+  ])
+    assert.equal(listingSchema.safeParse({ ...template, videos }).success, false);
+  assert.equal(listingSchema.safeParse({ ...template, videos: four.slice(0, 3) }).success, true);
+});
+
+test('an item page lists its videos', () => {
+  const withVideo = { ...template, version: '1.2.0', videos: [{ path: 'videos/tour.mp4' }] };
+  const input = catalog();
+  input.items[0] = { ...input.items[0], listings: [entry('1.2.0', withVideo)] };
+  const detail = itemDetail(checkCatalog(input).catalog, 'knightcms/shop-returns');
+  assert.deepEqual(detail.files.videos, [{ path: 'videos/tour.mp4' }]);
+});
+
+const manifest = (overrides = {}) => ({
+  version: 1,
+  pluginId: 'notes',
+  declares: { notes: ['write', 'read'] },
+  operations: [
+    { id: 'notes.add', access: { permission: { notes: ['write'] } } },
+    { id: 'notes.share', access: { permission: { notes: ['write'], members: ['read'] } } },
+    { id: 'notes.feed', access: 'public' },
+  ],
+  unresolved: [],
+  ...overrides,
+});
+
+test("a package's permissions come from its build: what it adds and what it checks", () => {
+  assert.deepEqual(packagePermissions(manifest()), {
+    permissions: {
+      adds: { notes: ['read', 'write'] },
+      checks: { members: ['read'], notes: ['write'] },
+    },
+  });
+  assert.deepEqual(packagePermissions(manifest({ declares: {}, operations: [] })), {
+    permissions: { adds: {}, checks: {} },
+  });
+  assert.match(
+    packagePermissions(manifest({ unresolved: ['server/actions/archive.ts'] })).error,
+    /could not read the permissions of server\/actions\/archive\.ts/,
+  );
+  for (const bad of [{}, manifest({ version: 2 }), manifest({ declares: { Notes: ['read'] } })])
+    assert.match(packagePermissions(bad).error, /not a permission record/);
+  assert.equal(
+    samePermissions(
+      { adds: { notes: ['write', 'read'] }, checks: {} },
+      { adds: { notes: ['read', 'write'] }, checks: {} },
+    ),
+    true,
+  );
+  assert.equal(
+    samePermissions({ adds: { notes: ['read'] }, checks: {} }, { adds: {}, checks: {} }),
+    false,
+  );
+});
+
+test('only a package lists permissions, and its item page shows them', () => {
+  const permissions = { adds: { search: ['use'] }, checks: { search: ['use'] } };
+  assert.deepEqual(listingSchema.parse({ ...plugin, permissions: { adds: {} } }).permissions, {
+    adds: {},
+    checks: {},
+  });
+  for (const value of [{ adds: { search: [] } }, { adds: {}, grants: {} }])
+    assert.equal(listingSchema.safeParse({ ...plugin, permissions: value }).success, false);
+  const input = catalog();
+  input.items[1] = { ...input.items[1], listings: [entry('0.3.1', { ...plugin, permissions })] };
+  const { catalog: resolved, issues } = checkCatalog(input);
+  assert.deepEqual(issues, []);
+  assert.deepEqual(itemDetail(resolved, 'bitakit/quick-search').permissions, permissions);
+  assert.equal(itemDetail(resolved, 'knightcms/shop-returns').permissions, undefined);
+  const onFile = catalog();
+  onFile.items[0] = {
+    ...onFile.items[0],
+    listings: [entry('1.0.0', { ...template, permissions })],
+  };
+  assert.match(messages(onFile).join('\n'), /a file artifact has none/);
 });

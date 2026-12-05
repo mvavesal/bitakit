@@ -239,6 +239,111 @@ export default defineAction({ access: 'public', execute: () => 'private' });
   }
 });
 
+test('build ships permissions.ts and records what the plugin declares and checks', async (t) => {
+  const root = await project(
+    {
+      'package.json': {
+        name: '@acme/bitakit-notes',
+        version: '0.1.0',
+        type: 'module',
+        exports: {
+          './package.json': './package.json',
+          './plugin': { types: './dist/plugin.d.ts', default: './dist/plugin.js' },
+          './server': { types: './dist/server.d.ts', default: './dist/server.js' },
+        },
+        bitakit: { plugin: './plugin', server: './server', id: 'notes' },
+        peerDependencies: { '@bitakit/core': '^0.3.0' },
+      },
+      'tsconfig.json': tsconfig,
+      ...under('src', pluginFiles('notes', { minimal: true })),
+      'src/permissions.ts': `import { definePermissions } from '@bitakit/core';
+const notes = ['write', 'read'] as const;
+export default definePermissions({ notes });
+`,
+      'src/server/services/request-context.ts': `import { defineService, requestContext } from '@bitakit/core/server';
+export default defineService(() => ({ resolve: () => ({ user: null }) }), { provides: requestContext });
+`,
+      'src/server/actions/add.ts': `import { defineAction } from '@bitakit/core/server';
+export default defineAction({ access: { permission: { notes: ['write'] } }, execute: () => 'added' });
+`,
+      'src/server/actions/feed.ts': `import { defineAction } from '@bitakit/core/server';
+export default defineAction({ access: 'public', execute: () => [] });
+`,
+      'src/server/actions/archive.ts': `import { defineAction } from '@bitakit/core/server';
+const level = (): 'user' => 'user';
+export default defineAction({ access: level(), execute: () => 'archived' });
+`,
+    },
+    t,
+  );
+  await toolchain(root);
+  await buildPlugin({ cwd: root });
+  // Literal declarations and access are recorded; a computed access makes its file unresolved.
+  assert.deepEqual(
+    JSON.parse(await readFile(path.join(root, 'dist/plugin.permissions.json'), 'utf8')),
+    {
+      version: 1,
+      pluginId: 'notes',
+      declares: { notes: ['read', 'write'] },
+      operations: [
+        { id: 'notes.add', access: { permission: { notes: ['write'] } } },
+        { id: 'notes.feed', access: 'public' },
+      ],
+      unresolved: ['server/actions/archive.ts'],
+    },
+  );
+  // Both halves declare the permissions, as an app's own plugin would.
+  for (const file of ['dist/plugin.js', 'dist/server.js'])
+    assert.match(
+      await readFile(path.join(root, file), 'utf8'),
+      /permissions: discoverPermissions\(\[discoveredFile\(entry\d+, "", "permissions\.ts"\)\]\),/,
+      file,
+    );
+  assert.match(
+    await readFile(path.join(root, 'dist/plugin.d.ts'), 'utf8'),
+    /import type Permissions0Entry from "\.\/permissions\.js";[\s\S]*interface PermissionMap extends PermissionsOf<typeof Permissions0Entry> \{\}/,
+  );
+  // The app's server composes them: an operation checking notes.write passes the startup check.
+  const { default: serverPlugin } = await import(path.join(root, 'dist/server.js'));
+  const { createServer } = await import(
+    path.join(root, 'node_modules/@bitakit/core/dist/server/index.js')
+  );
+  const server = createServer({ plugins: [serverPlugin()] });
+  try {
+    assert.deepEqual((await server.operations()).map(({ id }) => id).sort(), [
+      'notes.add',
+      'notes.archive',
+      'notes.feed',
+    ]);
+  } finally {
+    await server.stop();
+  }
+});
+
+test('build refuses a permissions.ts that is not a permission declaration', async (t) => {
+  const root = await project(
+    {
+      'package.json': {
+        name: '@acme/bitakit-notes',
+        version: '0.1.0',
+        type: 'module',
+        bitakit: { plugin: './plugin', id: 'notes' },
+        peerDependencies: { '@bitakit/core': '^0.3.0' },
+      },
+      'tsconfig.json': tsconfig,
+      ...under('src', pluginFiles('notes', { minimal: true })),
+      'src/permissions.ts': 'export const permissionName = /^[a-z]+$/;\n',
+    },
+    t,
+  );
+  await toolchain(root);
+  await assert.rejects(
+    buildPlugin({ cwd: root }),
+    /permissions\.ts has no default export[\s\S]*give other code another file name/,
+  );
+  await assert.rejects(access(path.join(root, 'dist')));
+});
+
 test('build needs a plugin package and reports type errors with the file', async (t) => {
   const app = await project(
     { 'package.json': { name: 'demo', dependencies: { next: '16.0.0' } } },

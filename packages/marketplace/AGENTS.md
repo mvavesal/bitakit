@@ -20,13 +20,31 @@ that shows the catalog in an app and installs items through installers of other 
 - **Listing** (`bitakit.listing@1`, `listingSchema`): one item version. `id` is
   `<publisher>/<slug>`, `version` semver, `product.id` the product's `bitakit.bundle` or `*` for
   every BitaKit app, `product.range` a semver range. `artifact` is a file (`path`, `format`,
-  `sha256`) or an npm package (`name`, `version`, `integrity`). Listings never carry categories,
-  featured or hidden; those are the marketplace's item record (`itemRecordSchema`).
+  `sha256`) or an npm package (`name`, `version`, `integrity`). `needs` lists required plugins
+  (`id`, optional `range`) and setup steps in words; `docs` is an optional https documentation
+  link. Pictures are `icon`, `cover` and `images`; `videos` names up to three MP4 files (`path`,
+  optional `poster`; the marketplace accepts each up to 100 MB). Every file path is relative to
+  the listing, and only files the listing names are served (`listingFiles`). Listings never carry
+  categories, featured or hidden; those are the marketplace's item record (`itemRecordSchema`).
+- **Permissions** (`listingPermissionsSchema`): a package's `permissions`, `adds` (what its
+  `permissions.ts` declares; apps grant it to roles) and `checks` (what its server operations ask
+  of the caller), each `{ resource: [operations] }`; only for npm artifacts. `bitakit build`
+  records them in `dist/plugin.permissions.json` (`permissionManifestSchema`);
+  `packagePermissions(manifest)` turns that into the field and refuses a record with `unresolved`
+  files; `samePermissions(a, b)` compares two. The marketplace fills the field from the package
+  and refuses a listing that differs; never write it by hand.
 - **Product profile** (`bitakit.product@1`, `productSchema`): `id` (= `bitakit.bundle`), name,
-  summary, optional homepage and logo, and the kinds the product owns, each `<product>.<name>`.
+  summary, optional homepage and logo, the kinds the product owns, each `<product>.<name>`, and
+  optionally its own `plugins` (`productPluginSchema`: `id` as listings name it in `needs.plugins`,
+  `name`, optional `summary` and https `docs`; each id once). Item pages show a required plugin by
+  that name with its summary and docs link (`RequiredPlugin` in `itemDetail`), else by its id.
 - **Kind** (`kindSchema`): `installWay` `in-app` (data the product installs itself, also on a
   shared cloud) or `build` (code), the file `formats` it owns and the `contains` ids a listing may
   count. BitaKit's own kinds are `bitakitKinds` (`bitakit.plugin`, build, npm packages).
+- **Item type**: what people see for a kind's install way (`installWays`, ids `installWayIds`):
+  `build` is a **Package** (needs installation: code added to the app and built), `in-app` an
+  **Instant** (installs while the app runs). It is not a field of its own; never store or set it
+  apart from the kind.
 - **Curation**: `kindDecisionsSchema` (`approved` / `rejected`; no entry = proposed),
   `categorySchema` (`archived` keeps old references resolvable), `suggestionsSchema`
   (`contains id → category id`), `suggestCategories(contains, map)`, `publisherTrustSchema`
@@ -43,7 +61,8 @@ and returns `{ catalog, issues }`. It never throws for bad data. It rejects, per
   by two kinds;
 - a listing whose kind is unknown or not approved, whose artifact does not match its kind (npm
   only for `build` kinds; a file's format must be one of the kind's formats), whose contents the
-  kind does not list, or whose product is unknown; a product's kind works only with that product;
+  kind does not list, or whose product is unknown, or that names `permissions` for a file
+  artifact; a product's kind works only with that product;
 - item records naming unknown or archived categories; suggestions with unknown contents or
   inactive categories; duplicate item versions.
 
@@ -53,8 +72,10 @@ Listings with problems are left out of the resolved catalog; versions are sorted
 ## The `/v1` API
 
 The marketplace (`defaultMarketplaceUrl`, `https://marketplace.bitakit.app`) serves GET-only JSON
-open to every origin: `/v1/products`, `/v1/items` (filters `product`, `scope`, `kind`,
-`category`, `contains`, `q`; lists comma-separated) and `/v1/items/<publisher>/<slug>`
+open to every origin: `/v1/products`, `/v1/items` (filters `scope`, `installWay`, `kind`,
+`category`, `contains`, `q`, lists comma-separated; from the calling app `product` and
+`packages=false`, which leaves packages out of the list and every count) and
+`/v1/items/<publisher>/<slug>`
 (`?version=`). `apiPaths` builds these paths and `/files/<id>/<version>/<file>` for the files a
 listing names. `createCatalogClient({ url, fetch? })` reads them without cookies; a failed answer
 is a `CatalogRequestError` with `status` and `code` (`NOT_FOUND`, `BAD_REQUEST`, `UNAVAILABLE`,
@@ -63,13 +84,44 @@ is a `CatalogRequestError` with `status` and `code` (`NOT_FOUND`, `BAD_REQUEST`,
 ## Shared UI
 
 `@bitakit/marketplace/ui` exports `ItemBrowser` (a filterable list: facets beside the cards,
-search, count and clear above them), `SearchField`, `useActiveFilters`, `ItemGrid`, `ItemCard`, `ItemDetail`, `ProductCard`, `Filters`,
-`InstallBadge`, `Gallery`, `ItemIcon`, `ItemCover`, `Monogram`, `MarkdownText` and `fileUrl`. They
-use `@bitakit/ui/components` and the app's theme; never restyle them locally. Props are plain data
-except `ItemDetail`'s `install` control: `basePath` prefixes item links, `filesBase` is where files
-load from (`''` on the marketplace itself, its address in an app). `@bitakit/marketplace/filters`
-holds the nuqs parsers of the filter URLs. A README shows only pictures its listing names
-(`cover`, `images`); other images render as their alt text.
+search, count and clear above them; while nothing narrows it, the featured items lead as banners),
+`FeaturedItems`, `SearchField`, `useActiveFilters`, `ItemGrid`, `ItemCard`, `ItemDetail`,
+`ItemTypeBadge`, `TrustBadge`, `ProductCard`, `Filters`, `InstallBadge`, `Gallery`, `ItemIcon`,
+`ItemCover`, `Monogram`, `MarkdownText` and `fileUrl`. They use `@bitakit/ui/components` and the
+app's theme; never restyle them locally. Props are plain data except `ItemDetail`'s `install`
+control: `basePath` prefixes item links, `filesBase` is where files load from (`''` on the
+marketplace itself, its address in an app). `@bitakit/marketplace/filters` holds the nuqs parsers
+of the filter URLs. Cards show the item's type as a badge (`ItemTypeBadge`) and `Filters` has a
+Type facet (`facets.installWays`; a marketplace without it sends none). In an app, `Filters`
+leads with a Status facet (`facets.install`: all items, installed, update available) under the
+URL key `status` (`statusParser`); the marketplace itself sends no such facet. Facet counts
+are secondary `Badge`s.
+
+An empty list is an `Empty` state (the standard one from `@bitakit/ui/components`) with an icon
+and a way back: `ItemBrowser` says why (no results for the search, no match for the filters,
+nothing installed, everything up to date) and offers Clear filters or Browse all items; while
+nothing narrows the list, `empty` is its title. `ItemGrid`'s `empty` is a title (shown with the
+marketplace icon) or a whole empty state of the caller's. Never show a bare line of text instead.
+
+`ItemDetail` is laid out like an app store's item page: the icon, the title with the publisher's
+trust (`TrustBadge`: Official or Community; cards show only Official) and one Install control at
+the head's right edge, a row of key facts, the videos and pictures as a sideways row (`Gallery`:
+videos first, each with a play button, playing in place), the README, contents, requirements, a
+package's Permissions (one line per resource with what it adds and checks; nothing without a
+record) and an Information section (categories, the listing's `docs`, versions, file and checksum or npm
+package). `listHref` makes its categories links into that list,
+filtered. Install is the main action of every item, a split button (`ButtonGroup`, @bitakit/ui
+0.3.4) with the other ways in its menu: a package's Install opens its steps (npm command,
+granting the permissions it adds to roles in the app's `roles.ts`, then a build) and its menu
+copies the command or opens npm; an Instant item's Install is `install`, the app's own control,
+when given, else a dialog with the steps in the product's app, and its menu offers `download`.
+Once the app has an item, the button reads Installed, or Update to the newer version (a package's
+opens the update steps), and a `removable` item's menu ends with Uninstall: a package's shows the
+steps to remove it (`npm uninstall`, taking its permissions out of `roles.ts`, then a build), an
+Instant item's is `uninstall`, the app's own menu entry. Never put a second primary button beside
+it. Docs links open in a new tab. A
+README shows only pictures its listing names (`cover`, `images`); other images render as their alt
+text.
 
 ## In-app plugin
 
@@ -77,19 +129,38 @@ Installing the package adds the plugin `marketplace` to an app:
 
 - pages `/marketplace` and `/marketplace/<publisher>/<slug>`;
 - the Action `marketplace.open` (Shop5 icon, `href: '/marketplace'`) with no placement of its own:
-  the host places it, for example in a navigation slot or with `useAction('marketplace.open')`;
-- the Action `marketplace.install`, visible only when the operations are served;
+  the host places it, for example in a navigation slot or with `useAction('marketplace.open')`.
+  Its `badge` is the number of items with an update (`state.updates.count`; none at 0) and its
+  `tooltip` says so ("2 updates available");
+- the Actions `marketplace.install` and `marketplace.uninstall` (asks first), visible only when
+  the operations are served;
 - the client service `marketplace.browse` (`state`, `served`, `url`, `list`, `item`, `install`,
-  `download`);
-- the config `catalog.url`: the marketplace's address;
+  `uninstall`, `download`, `checkUpdates`);
+- the provider `marketplace.updates` (`ui/providers/updates.tsx`): once the app runs, it hands the
+  app's packages (`inventoryPackages` of the runtime inventory) to `checkUpdates`, which loads the
+  list once and counts the items with an update into `state.updates` (`{ count, status }`):
+  packages by version, Instant items from the served install state (browse-only: packages only,
+  read with `installWay=build`). It counts again when the packages, the signed-in person or the
+  active organization (`auth` snapshot) change, and after `install` and `uninstall`. Services
+  cannot read the inventory, so this provider is the one bridge; never count or keep installed
+  items elsewhere;
+- the config `catalog.url`: the marketplace's address, `catalog.packages` (default `true`):
+  `false` leaves packages out of the lists, for an app whose people cannot build it, such as a
+  shared cloud (their pages still open by address), and `catalog.updates` (default `true`):
+  `false` turns the update count, its one list request and the badge off;
 - server services `marketplace.catalog` and `marketplace.installers`, and the operations
-  `marketplace.items`, `marketplace.item` and `marketplace.install` (`access: 'organization'`).
+  `marketplace.items`, `marketplace.item`, `marketplace.install` and `marketplace.uninstall`
+  (`access: 'organization'`). `marketplace.items` answers `facets.install` and takes `status`
+  (`installed` or `update`) to list only those items.
 
-The app's product is `application.bundle` (`bitakit.bundle` in `package.json`), never the
-caller's input; lists show that product's items and items for every BitaKit app. It needs
-`@bitakit/core` 0.3.6 (`application` in services and operations) and `@bitakit/discovery` 0.3.4,
-which writes the bundle into the generated server file; with an older discovery the bundle is
-missing and lists span every product.
+The app's product is `application.bundle` (`bitakit.bundle` in `package.json`) and whether
+packages show is `catalog.packages`, never the caller's input; lists show that product's items and
+items for every BitaKit app. It needs
+`@bitakit/core` 0.3.6 (`application` in services and operations), `@bitakit/ui` 0.3.4
+(`ButtonGroup`, `InputGroup`, `Empty`, `PageHeader`'s `icon`) and `@bitakit/discovery` 0.3.4, which writes the bundle into the generated server
+file; with an older discovery the bundle is missing and lists span every product. The update
+badge needs `@bitakit/core` 0.3.7 (the Action `badge` field) and a renderer that shows it
+(Shell 0.3.3, or `ActionBadge` from `@bitakit/ui` 0.3.4); older versions simply show no badge.
 
 ```ts
 // bitakit.config.ts
@@ -100,9 +171,16 @@ export default defineBitaKit({
 ```
 
 - **Served** (`server.publish` lists the operations): pages read through the app's server, show
-  this organization's install state and install.
-- **Browse-only** (nothing published): pages read the public API from the browser and offer the
-  file as a download; `install` rejects and there is no install state.
+  this organization's install state and install (Install, Installed or Update to a newer version)
+  and uninstall through the installers.
+- **Browse-only** (nothing published): pages read the public API from the browser; Install
+  explains the steps and its menu offers the file. `install` and `uninstall` reject and Instant
+  items have no install state.
+- **Packages** are recognized in both modes where the app runs: the pages match the runtime
+  inventory's package names and versions (`useRuntimeInventory`, `inventoryPackages`) against the
+  items' npm artifacts (`withPackageState`; cards carry `package`), and `installedView` adds the
+  Status facet and filter. The server cannot know the app's packages, so `marketplace.items` counts
+  only what installers report.
 - To leave the plugin out of an app, set `packages: { '@bitakit/marketplace': false }`.
 
 ## Installers
@@ -122,6 +200,10 @@ export default defineMarketplaceInstaller({
     const template = await services.templates.import(file!, ctx);
     return { href: `/templates/${template.id}`, message: `${listing.title} is installed.` };
   },
+  uninstall: async ({ id }, { ctx, services }) => {
+    await services.templates.removeFromMarketplace(id, ctx);
+    return { message: 'The template is removed.' };
+  },
 });
 ```
 
@@ -135,7 +217,12 @@ export default defineMarketplaceInstaller({
 - `install({ listing, file }, context)` gets the listing and the checked artifact bytes from the
   marketplace, never from the caller. Check the person's permission here (`ctx.can(...)`); throw
   an `OperationError` to refuse. Return `{ href?, message? }`.
-- Items of a kind without an installer, and `build` kinds (code), are `unavailable`.
+- `uninstall(item, context)` is optional and needs `installed`: it removes an item `installed`
+  reports (`{ id, version }`), also one the catalog no longer lists, and makes its items
+  `removable`. Check the person's permission here and throw an `OperationError` to refuse. Return
+  `{ href?, message? }`. Without it the page offers no Uninstall for that kind.
+- Items of a kind without an installer, and `build` kinds (packages), are `unavailable`; the
+  shared UI shows a package's type and npm command instead of that state.
 
 ## Rules
 

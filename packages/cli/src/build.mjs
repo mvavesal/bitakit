@@ -5,6 +5,7 @@ import path from 'node:path';
 import {
   describeModule,
   describeDefinitions,
+  describePermissions,
   serverActionsOf,
   validatePackageStyles,
 } from '@bitakit/discovery';
@@ -47,6 +48,9 @@ export async function buildPlugin({ cwd, check = false } = {}) {
       singleServices.add(entry.file);
   }
   const server = { half, operations, singleServices };
+  const source = (file) => path.relative(module.directory, file).split(path.sep).join('/');
+  // Read before anything is written, so a misplaced permissions.ts fails the build early.
+  const permissions = await permissionManifest(id, module, operations, source);
   await mkdir(path.join(root, '.bitakit'), { recursive: true });
   await writeFile(
     path.join(root, '.bitakit/plugin.d.ts'),
@@ -104,7 +108,6 @@ export async function buildPlugin({ cwd, check = false } = {}) {
     moduleId: id,
     properties: ['accepts', 'policy'],
   });
-  const source = (file) => path.relative(module.directory, file).split(path.sep).join('/');
   await writeFile(
     path.join(dist, 'plugin.slots.json'),
     JSON.stringify(
@@ -122,6 +125,10 @@ export async function buildPlugin({ cwd, check = false } = {}) {
       null,
       2,
     ) + '\n',
+  );
+  await writeFile(
+    path.join(dist, 'plugin.permissions.json'),
+    JSON.stringify(permissions, null, 2) + '\n',
   );
   await writeFile(
     path.join(dist, 'plugin.d.ts'),
@@ -200,8 +207,14 @@ function declarations(id, module, specifier) {
   const actions = files(module.actions, 'Action');
   const configs = files(module.configs, 'Config');
   const events = files(module.events, 'Events');
+  // Permissions extend the app's PermissionMap only when the plugin declares some, so roles.ts
+  // grants them with types; an empty extension would change nothing.
+  const permissions = (module.permissions ?? []).map((entry, index) => {
+    lines.push(`import type Permissions${index}Entry from ${quote(specifier(entry.file))};`);
+    return `PermissionsOf<typeof Permissions${index}Entry>`;
+  });
   const intersect = (items, map) => items.map(map).join(' & ') || '{}';
-  return `${header}import type { DiscoveredFile, DiscoveredSlotEntry, DiscoveredServiceEntry, DiscoveredActionEntry, DiscoveredConfigEntry, DiscoveredEventsEntry, DiscoveredCancelableEntry, DiscoveredSettingsEntry } from '@bitakit/core';
+  return `${header}import type { DiscoveredFile, DiscoveredSlotEntry, DiscoveredServiceEntry, DiscoveredActionEntry, DiscoveredConfigEntry, DiscoveredEventsEntry, DiscoveredCancelableEntry, DiscoveredSettingsEntry${permissions.length ? ', PermissionsOf' : ''} } from '@bitakit/core';
 ${lines.join('\n')}
 type PluginSettings = ${intersect(settings, (name) => `DiscoveredSettingsEntry<${name}, ${quote(id)}>`)};
 type PluginSlots = ${intersect(slots, (name) => `DiscoveredSlotEntry<${name}, ${quote(id)}>`)};
@@ -216,9 +229,38 @@ declare module '@bitakit/core' {
   interface CancelableEventMap extends PluginCancelable {}
   interface SlotMap extends PluginSlots {}
   interface SettingsMap extends PluginSettings {}
-  interface ConfigMap { ${quote(id)}: ${intersect(configs, (name) => `DiscoveredConfigEntry<${name}>`)} }
+  interface ConfigMap { ${quote(id)}: ${intersect(configs, (name) => `DiscoveredConfigEntry<${name}>`)} }${permissions.length ? `\n  interface PermissionMap extends ${permissions.join(', ')} {}` : ''}
 }
 `;
+}
+
+/**
+ * What the plugin declares and checks about permissions, read statically for tools such as the
+ * marketplace (`dist/plugin.permissions.json`): `declares`, its `permissions.ts`; `operations`,
+ * each server operation's `access`; `unresolved`, the source files whose permissions or access is
+ * not a literal (then the record is incomplete, and tools must not present it as the whole).
+ */
+async function permissionManifest(id, module, operations, source) {
+  const unresolved = [];
+  const [file] = module.permissions ?? [];
+  let declares = {};
+  if (file) {
+    const read = await describePermissions(file.file);
+    if (read) declares = read;
+    else unresolved.push(source(file.file));
+  }
+  for (const operation of operations)
+    if (operation.access === null && !unresolved.includes(source(operation.file)))
+      unresolved.push(source(operation.file));
+  return {
+    version: 1,
+    pluginId: id,
+    declares,
+    operations: operations
+      .filter((operation) => operation.access !== null)
+      .map((operation) => ({ id: operation.id, access: operation.access })),
+    unresolved,
+  };
 }
 
 /** The published plugin factory: the same normalizers apps use, with static imports only. */
@@ -264,6 +306,7 @@ function entry(id, module, manifest, metadata, local) {
   const interceptors = discovered(module.interceptors);
   const installers = discovered(module.installers ?? []);
   const events = discovered(module.events);
+  const permissions = discovered(module.permissions ?? []);
   const pages = module.pages.map(
     (item) =>
       `pluginPage(${load(item.file, true)}, ${quote(`/${id}${item.path ? `/${item.path.split('.').join('/')}` : ''}`)})`,
@@ -277,7 +320,7 @@ function entry(id, module, manifest, metadata, local) {
   );
   const setup = module.setup ? load(module.setup) : 'undefined';
   return `'use client';
-${header}import { definePlugin, discoveredFile, discoverActions, discoverServices, discoverSlots, discoverConfig, discoverInterceptors, discoverInstallers, discoverEvents, discoverSettings, pluginSettingsPage, pluginPage, pluginSlot, pluginProvider } from '@bitakit/core';
+${header}import { definePlugin, discoveredFile, discoverActions, discoverServices, discoverSlots, discoverConfig, discoverInterceptors, discoverInstallers, discoverEvents, discoverSettings, ${permissions.length ? 'discoverPermissions, ' : ''}pluginSettingsPage, pluginPage, pluginSlot, pluginProvider } from '@bitakit/core';
 ${imports.join('\n')}
 
 /** Creates the ${quote(id)} plugin; apps call this once per runtime. */
@@ -287,7 +330,7 @@ export default function plugin() {
     metadata: ${quote(info)},
     dependencies: ${quote(metadata?.dependencies ?? [])},
     events: discoverEvents([${events.join(', ')}]),
-    settings: discoverSettings([${settings.join(', ')}]),
+    settings: discoverSettings([${settings.join(', ')}]),${permissions.length ? `\n    permissions: discoverPermissions([${permissions.join(', ')}]),` : ''}
     slots: discoverSlots([${slotDefinitions.join(', ')}], ${quote(id)}),
     services: discoverServices([${services.join(', ')}], ${quote(id)}),
     actions: discoverActions([${actions.join(', ')}], ${quote(id)}),
@@ -315,13 +358,14 @@ function serverEntry(id, module, metadata, local) {
   const half = module.server ?? {};
   const events = discovered(module.events);
   const settings = discovered(module.settings);
+  const permissions = discovered(module.permissions ?? []);
   const configs = discovered(module.configs);
   const services = discovered(half.services);
   const actions = discovered(half.actions);
   const interceptors = discovered(half.interceptors);
   const installers = discovered(half.installers);
   return `${header}// Server only: never import this file from browser code.
-import { discoveredFile, discoverActions, discoverServices, discoverInterceptors, discoverInstallers, discoverEvents, discoverSettings, discoverConfig } from '@bitakit/core/server';
+import { discoveredFile, discoverActions, discoverServices, discoverInterceptors, discoverInstallers, discoverEvents, discoverSettings, ${permissions.length ? 'discoverPermissions, ' : ''}discoverConfig } from '@bitakit/core/server';
 ${imports.join('\n')}
 
 /** Creates the ${quote(id)} plugin's server half; the app's generated server file calls it once. */
@@ -330,7 +374,7 @@ export default function serverPlugin() {
     id: ${quote(id)},
     dependencies: ${quote(metadata?.dependencies ?? [])},
     events: discoverEvents([${events.join(', ')}]),
-    settings: discoverSettings([${settings.join(', ')}]),
+    settings: discoverSettings([${settings.join(', ')}]),${permissions.length ? `\n    permissions: discoverPermissions([${permissions.join(', ')}]),` : ''}
     config: discoverConfig([${configs.join(', ')}]),
     services: discoverServices([${services.join(', ')}], ${quote(id)}),
     actions: discoverActions([${actions.join(', ')}], ${quote(id)}),

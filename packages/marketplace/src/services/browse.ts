@@ -1,15 +1,20 @@
 import { defineService } from '@bitakit/core';
 import { apiPaths, createCatalogClient, defaultMarketplaceUrl } from '../api.js';
 import type { ItemsView } from '../catalog-views.js';
+import type { InstallWay } from '../install-ways.js';
+import { withPackageState, type InstalledPackage } from '../installed.js';
 import type { ItemPageData } from '../ui/components/item-detail.js';
 
 type Status = 'idle' | 'loading' | 'ready' | 'error';
 type State = {
   list: { view: ItemsView | null; status: Status; error: string };
   item: { data: ItemPageData | null; key: string; status: Status; error: string };
+  /** How many items have an update; the badge of `marketplace.open`. */
+  updates: { count: number; status: Status };
 };
 export type ListQuery = {
   scope?: 'all' | 'product' | 'general';
+  installWay?: InstallWay[];
   kind?: string[];
   category?: string[];
   contains?: string[];
@@ -26,25 +31,36 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
  * (`server.publish: ['marketplace.*']`); they add this organization's install state and the
  * installs. Without them the page is browse-only: it reads the marketplace's public API straight
  * from the browser, for this app's product (`application.bundle`), and offers downloads instead of
- * installs.
+ * installs. Both leave packages out when the config `catalog.packages` is false.
+ *
+ * `updates` counts the items with an update for the badge of `marketplace.open`; the plugin's
+ * provider (`ui/providers/updates.tsx`) starts it with the app's packages.
  */
 export default defineService(({ store, remote, config, application }) => {
   const state = store<State>({
     list: { view: null, status: 'idle', error: '' },
     item: { data: null, key: '', status: 'idle', error: '' },
+    updates: { count: 0, status: 'idle' },
   });
   // `remote` holds only the operations the app publishes; an app without any gets a stand-in
   // that has no own keys, so this is false there too.
   const served = Object.hasOwn(remote, 'marketplace');
   /** The marketplace's address; its files (pictures, downloads) load from there. */
   const url = config.plugin.get('catalog.url', defaultMarketplaceUrl);
+  /** `false` on an app whose people cannot build it: its lists leave packages out. */
+  const packages = config.plugin.get<boolean>('catalog.packages', true) !== false;
+  /** `false` turns the update count, and with it the badge of `marketplace.open`, off. */
+  const updatesOn = config.plugin.get<boolean>('catalog.updates', true) !== false;
   const catalog = served ? undefined : createCatalogClient({ url });
   let listRun = 0;
   let itemRun = 0;
+  let updatesRun = 0;
+  /** The packages of the last check, so an install or uninstall can count again. */
+  let checked: readonly InstalledPackage[] | undefined;
 
   const readList = (query: ListQuery) =>
     catalog
-      ? catalog.items({ ...query, product: application.bundle })
+      ? catalog.items({ ...query, product: application.bundle, packages })
       : remote.marketplace.items(query);
   const readItem = async (id: string, version?: string): Promise<ItemPageData> => {
     if (!catalog) return remote.marketplace.item({ id, version });
@@ -97,13 +113,64 @@ export default defineService(({ store, remote, config, application }) => {
     }
   }
 
+  /** Reads the open item again when it is this one, so its page shows its new state. */
+  const reread = (id: string) => {
+    const open = state.get().item;
+    if (open.data?.id === id) void item(id, open.key.split('@')[1] || undefined);
+  };
+
+  /**
+   * Counts the items with an update into `state.updates`: Instant items from this organization's
+   * install state (served operations only), packages by matching `installed`, the app's packages
+   * from its runtime inventory (`inventoryPackages`). Loads the whole list once; a newer check
+   * wins. Failures leave the count as it was. Off with the config `catalog.updates: false`.
+   */
+  async function checkUpdates(installed: readonly InstalledPackage[]) {
+    if (!updatesOn) return;
+    checked = installed;
+    const run = ++updatesRun;
+    state.set((current) => ({ ...current, updates: { ...current.updates, status: 'loading' } }));
+    try {
+      // Browse-only, only packages can have an update: Instant items have no install state.
+      const view = served
+        ? await remote.marketplace.items({})
+        : packages && installed.length && catalog
+          ? await catalog.items({ product: application.bundle, packages, installWay: ['build'] })
+          : undefined;
+      const count = (view?.items ?? []).filter(
+        (item) => withPackageState(item, installed).install?.state === 'update',
+      ).length;
+      if (run === updatesRun)
+        state.set((current) => ({ ...current, updates: { count, status: 'ready' } }));
+    } catch {
+      if (run === updatesRun)
+        state.set((current) => ({ ...current, updates: { ...current.updates, status: 'error' } }));
+    }
+  }
+  /** Counts again after an install or uninstall, once a check has run. */
+  const recount = () => {
+    if (checked) void checkUpdates(checked);
+  };
+
   /** Installs, then reads the item again so its page shows the new state. Needs `served`. */
   async function install(input: { id: string; version: string }) {
     if (!served)
       throw new Error('This app installs nothing from the marketplace; download the item instead.');
     const result = await remote.marketplace.install(input);
-    const open = state.get().item;
-    if (open.data?.id === input.id) void item(input.id, open.key.split('@')[1] || undefined);
+    reread(input.id);
+    recount();
+    return result;
+  }
+
+  /**
+   * Uninstalls an item this organization has, then reads it again. Needs `served`; a package is
+   * removed from the app's code instead (its page shows the steps).
+   */
+  async function uninstall(input: { id: string }) {
+    if (!served) throw new Error('This app uninstalls nothing from the marketplace.');
+    const result = await remote.marketplace.uninstall(input);
+    reread(input.id);
+    recount();
     return result;
   }
 
@@ -113,5 +180,5 @@ export default defineService(({ store, remote, config, application }) => {
       ? new URL(apiPaths.file(data.id, data.version, data.artifact.path), url).href
       : undefined;
 
-  return { state, served, url, list, item, install, download };
+  return { state, served, url, list, item, install, uninstall, download, checkUpdates };
 });

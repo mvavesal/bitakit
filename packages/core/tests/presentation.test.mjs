@@ -80,6 +80,7 @@ test('every presentation field except icon accepts a function of { input, servic
               `${config.plugin.get('label')}: ${services.demo.counter.state.get().count}`,
             description: ({ input }) => (input ? `Input ${input}` : undefined),
             tooltip: ({ app }) => `tip:${app.config.demo.label}`,
+            badge: ({ services }) => services.demo.counter.state.get().count || undefined,
             // icon stays static: a component value cannot be told apart from a presentation function.
             icon: Icon,
             variant: ({ services }) =>
@@ -100,6 +101,7 @@ test('every presentation field except icon accepts a function of { input, servic
     assert.equal(initial.title, 'Counter: 0');
     assert.equal(initial.description, undefined);
     assert.equal(initial.tooltip, 'tip:Counter');
+    assert.equal(initial.badge, undefined);
     assert.equal(initial.icon, Icon);
     assert.equal(initial.variant, 'default');
     assert.equal(initial.href, '/demo/all');
@@ -111,6 +113,8 @@ test('every presentation field except icon accepts a function of { input, servic
     runtime.services.demo.counter.increment();
     const after = actions.get('demo.show');
     assert.equal(after.title, 'Counter: 1');
+    assert.equal(after.badge, 1, 'a store change re-evaluates the badge');
+    assert.equal(actions.resolve('demo.show', 7).badge, 1);
     assert.equal(after.icon, Icon);
     assert.equal(after.checked, true);
     assert.equal(after.value, 1);
@@ -232,6 +236,29 @@ test('a throwing presentation function fails closed for the unbound snapshot and
     assert.equal(runtime.actions.resolve('demo.trim', 'x').enabled, true);
     assert.equal(runtime.actions.resolve('demo.trim', '  ').enabled, false);
     assert.throws(() => runtime.actions.resolve('demo.trim', 1), TypeError);
+  } finally {
+    await stop();
+  }
+});
+
+test('a static badge registers as-is and is never translated', async () => {
+  const runtime = createRuntime({
+    plugins: [
+      definePlugin({
+        id: 'inbox',
+        actions: {
+          open: defineAction({ title: 'Inbox', badge: 'New', href: '/inbox' }),
+          count: defineAction({ title: 'Count', badge: 0, href: '/count' }),
+        },
+      }),
+    ],
+  });
+  const stop = runtime.mount();
+  try {
+    assert.equal(runtime.actions.get('inbox.open').badge, 'New');
+    assert.equal(runtime.actions.resolve('inbox.open').badge, 'New');
+    // Core keeps 0 as given; renderers decide that 0 shows nothing.
+    assert.equal(runtime.actions.get('inbox.count').badge, 0);
   } finally {
     await stop();
   }

@@ -58,8 +58,12 @@ in the file; dependencies on package plugins are dropped. The client file gets
 - A missing `./server` export of the installed `@bitakit/core` is an error naming
   `serverCoreVersion` (0.3.2).
 - `describeBitaKit` and `describeModule(directory, { kinds })` report
-  `server: { actions, services, interceptors, contributions }` per module;
-  `describeDefinitions(entries, { keys: true })` adds each definition's record key.
+  `server: { actions, services, interceptors, contributions }` per module, and the module's
+  `permissions.ts` as `permissions`; `describeDefinitions(entries, { keys: true })` adds each
+  definition's record key. Server operations carry their `access` when it is a literal (else
+  `null`), and `describePermissions(file)` reads what a `permissions.ts` declares without running
+  it (null when not literal; it throws for a file with no default export). `bitakit build` uses
+  both for `dist/plugin.permissions.json`.
 - `defineBitaKit({ server: { endpoint } })` moves the RPC endpoint (default `/api/rpc`).
 
 ## Trusted lazy package catalog

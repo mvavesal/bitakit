@@ -27,6 +27,12 @@ routes on the client and cancels the click, so the menu does not see a selection
 its `open` state and close it with `linkProps({ onExecuted: () => setOpen(false) })`.
 `StandardActionMenu` does this already.
 
+An Action's `badge` (a count or short text) is on every control as `control.badge`. The standard
+renderers (`StandardActionMenu`, `ActionSidebarNavigation`, `ActionNavigationMenu`, Shell's
+navigation and toolbar) show it after the title; a custom renderer adds
+`<ActionBadge badge={control.badge} />` from `@bitakit/ui/components`, which renders nothing for
+`undefined`, `''` or `0`. `<Action>` with an empty child shows only the icon and title.
+
 `PluginSlot`: `fallback` renders when nothing is placed and replaces a failing occupant of a
 `single` slot; `children` are passed to the occupant (a layout wraps the page).
 `useSlot(name).diagnostics` explains an empty outlet (`reason`, `excluded`, `candidates`).
@@ -34,9 +40,15 @@ its `open` state and close it with `linkProps({ onExecuted: () => setOpen(false)
 ## Components and theme
 
 Import standard components from `@bitakit/ui/components` (`Button`, `Input`, `Card`, `Item`,
-`Field`, `Badge`, `Skeleton`, `PageHeader`, `Dialog`, `DropdownMenu`, `Sheet`, `Carousel`, ...). Style with
-the theme tokens (`text-muted-foreground`, `bg-card`) and layout utilities; no local colors,
-radii or a second component library.
+`Field`, `Badge`, `Skeleton`, `PageHeader`, `Dialog`, `DropdownMenu`, `Sheet`, `Carousel`,
+`ButtonGroup`, `InputGroup`, `Empty`, ...). Style with the theme tokens (`text-muted-foreground`,
+`bg-card`) and layout utilities; no local colors, radii or a second component library. A split
+button is a `ButtonGroup` of the action, a `ButtonGroupSeparator` and a `DropdownMenu` trigger;
+an input with an icon or button inside its border is an `InputGroup` (`InputGroupInput` and an
+`InputGroupAddon`), never an icon positioned over an `Input`. A place with nothing to show (no
+results, nothing yet, an error) is an `Empty` (`EmptyHeader`, `EmptyMedia variant="icon"`,
+`EmptyTitle`, `EmptyDescription`, `EmptyContent` for its action), never a bare line of muted
+text; the theme frames it. `PageHeader` takes an optional decorative `icon` beside its title.
 `AppBar` (`left`, `center`, `right`, `bottom`) never lets one side cover the other: below `lg`
 `right` moves to a line of its own when it does not fit beside the controls in `left`.
 A selected choice (choice card, pressed toggle) uses the theme's one selected state,

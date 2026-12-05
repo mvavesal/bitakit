@@ -16,6 +16,7 @@ export {
 } from './styles.mjs';
 export { describeDefinitions } from './definition-info.mjs';
 export { serverActionsOf } from './server-rules.mjs';
+export { describePermissions } from './permission-info.mjs';
 
 export { navigationPlacement } from './navigation-placement.mjs';
 export { packagePluginId, staticPluginId, pluginIdentityConflicts } from './package-identity.mjs';

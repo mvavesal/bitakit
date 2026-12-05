@@ -8,7 +8,7 @@ marketplace's parts share:
 - the **format**: the records of a catalog and one check of a whole catalog (headless, zod and
   semver only);
 - the read-only **`/v1` API**: its paths, answers and a client;
-- the **shared UI**: item cards, the item page with its picture gallery, filters;
+- the **shared UI**: item cards, featured banners, filters and an app store style item page;
 - the **in-app plugin**: an app's `/marketplace` page and the installs into the app.
 
 ## Format
@@ -39,7 +39,44 @@ const { catalog, issues } = checkCatalog({
 | Item record              | Marketplace (curation)        | `itemRecordSchema`     |
 
 A listing names its pictures: `icon`, `cover` and `images` (paths next to it). Cards show the cover
-(else the first image, else a placeholder); the item page shows them as a gallery.
+(else the first image, else a placeholder); the item page shows them as a sideways row of
+pictures. It may also name up to three MP4 `videos` (`path`, optional `poster` picture; without
+one the first frame shows), which lead that row and play in place; the marketplace accepts each
+video up to 100 MB. A listing's optional `docs` (https only) becomes a Documentation link on its
+page.
+
+A package's `permissions` say what it adds (`adds`, for the app's roles) and what its server
+operations check (`checks`), each `{ resource: [operations] }`. Publishers do not write them:
+`bitakit build` records them in `dist/plugin.permissions.json`, and the marketplace reads that
+file from the npm tarball (`packagePermissions`), fills the field in and refuses a listing whose
+`permissions` differ (`samePermissions`). A file artifact has none.
+
+A product profile may name its own plugins, so the requirements on item pages read as names and
+link to their documentation instead of showing bare ids:
+
+```json
+"plugins": [
+  {
+    "id": "email-templates",
+    "name": "Email templates",
+    "summary": "Multilingual emails with revisions and publishing.",
+    "docs": "https://example.com/docs/email-templates"
+  }
+]
+```
+
+### Item types
+
+Every kind has an install way, and people see it as the item's type (`installWays`):
+
+| Type    | `installWay` | What it is                                       | How it gets into an app              |
+| ------- | ------------ | ------------------------------------------------ | ------------------------------------ |
+| Package | `build`      | Code, an npm package (`bitakit.plugin`)          | Added to the app's code, built       |
+| Instant | `in-app`     | A file in a format the product owns (a template) | Its installer imports it at run time |
+
+Cards show the type as a badge, item pages name it in their facts, lists filter by it
+(`installWay`), and search finds its name. The type is not a field of its own: it is the kind's `installWay`, so the format stays
+the same.
 
 ## The `/v1` API
 
@@ -51,6 +88,10 @@ The marketplace serves GET-only JSON, open to every origin and cacheable:
 | `/v1/items?product=&scope=&kind=&...` | `ItemsAnswer` (filters as in `filters`) |
 | `/v1/items/<publisher>/<slug>`        | `ItemAnswer` (`?version=` for an older) |
 | `/files/<id>/<version>/<file>`        | A file the listing names, nothing else  |
+
+The item filters are `scope`, `installWay`, `kind`, `category`, `contains` and `q`. Two keys come
+from the calling app, not from a person: `product` (its bundle id) and `packages=false` (it lists no
+packages; see the in-app plugin).
 
 Errors are `{ "error": { "code": "NOT_FOUND" | "BAD_REQUEST", "message" } }` with 404 or 400.
 
@@ -68,24 +109,47 @@ The client never sends cookies; a failed answer is a `CatalogRequestError` (`sta
 ## Shared UI
 
 `@bitakit/marketplace/ui` renders the marketplace with the app's theme (`@bitakit/ui/components`):
-`ItemBrowser` (filters beside the cards, search and count above them), `SearchField`, `ItemGrid`, `ItemCard`, `ItemDetail`, `ProductCard`, `Filters`, `Gallery`, `ItemIcon`,
-`ItemCover`, `MarkdownText` and `fileUrl`. Every prop is plain data, so a server page can render
-them; `basePath` prefixes item links and `filesBase` is where files load from (`''` on the
-marketplace itself, its address in an app). `@bitakit/marketplace/filters` holds the nuqs parsers of
-the filter URLs. Apps discover `styles.css` (the typography of READMEs) automatically; a host that
-renders the components without the plugin imports `@bitakit/marketplace/styles.css`.
+`ItemBrowser`, `FeaturedItems`, `SearchField`, `ItemGrid`, `ItemCard`, `ItemDetail`,
+`ItemTypeBadge`, `TrustBadge`, `ProductCard`, `Filters`, `Gallery`, `ItemIcon`, `ItemCover`,
+`MarkdownText` and `fileUrl`. Every prop is plain data (but `ItemDetail`'s `install`), so a server
+page can render them; `basePath` prefixes item links and `filesBase` is where files load from
+(`''` on the marketplace itself, its address in an app). `@bitakit/marketplace/filters` holds the
+nuqs parsers of the filter URLs.
+
+- `ItemBrowser`: the filters beside the cards, search and count above them. While nothing narrows
+  the list, the featured items lead it as large banners (`FeaturedItems`).
+- `ItemDetail`: laid out like an app store's item page. The head holds the icon, the title with
+  the publisher's trust and one **Install** control at its right edge; a row of key facts follows
+  (type, kind, version, product and range, contents, publisher), then the videos and pictures as
+  a sideways row (`Gallery`), the README, contents, requirements, a package's permissions (each
+  resource with what it adds and checks) and an Information section (categories, documentation,
+  versions, file and checksum or npm package). Product ranges read as versions
+  (`>=0.1.0 <1.0.0` is `0.1.0 – 0.x`); with `listHref` its categories link to that list, filtered.
+
+Install is the main action of every item, a split button whose menu holds the other ways to get
+it:
+
+| Item                     | Install                                                  | Its menu                          |
+| ------------------------ | -------------------------------------------------------- | --------------------------------- |
+| Package                  | A dialog: npm command, grant its permissions, build      | Copy install command, View on npm |
+| Instant, `install` given | The app's own control (an app serving the operations)    | Download file (`download`)        |
+| Instant, no `install`    | A dialog: install it from the product's Marketplace page | Download file (`download`)        |
+
+The split button is `ButtonGroup` from `@bitakit/ui/components` (0.3.4). Apps discover
+`styles.css` (the typography of READMEs) automatically; a host that renders the components without
+the plugin imports `@bitakit/marketplace/styles.css`.
 
 ## In-app plugin
 
 Installing the package adds the plugin `marketplace` to an app:
 
 - pages `/marketplace` and `/marketplace/<publisher>/<slug>`;
-- `marketplace.open` (Shop5 icon, no placement of its own: the host places it) and
-  `marketplace.install`;
+- `marketplace.open` (Shop5 icon, no placement of its own: the host places it; its badge counts
+  the items with an update), `marketplace.install` and `marketplace.uninstall`;
 - the client service `marketplace.browse`, and on the server `marketplace.catalog` and
   `marketplace.installers`;
-- server operations `marketplace.items`, `marketplace.item` and `marketplace.install`, for members
-  of the active organization.
+- server operations `marketplace.items`, `marketplace.item`, `marketplace.install` and
+  `marketplace.uninstall`, for members of the active organization.
 
 The app's product is its `bitakit.bundle`; the list shows that product's items and those for every
 BitaKit app. Configure the marketplace's address and publish the operations in `bitakit.config.ts`:
@@ -97,8 +161,28 @@ export default defineBitaKit({
 });
 ```
 
-With the operations published, the page shows this organization's install state and installs.
-Without them it is **browse-only**: it reads the public API from the browser and offers downloads.
+With the operations published, the page shows this organization's install state and Install
+installs (or reads Installed, or Update to the newer version); Uninstall in its menu removes the
+item again. Without them it is **browse-only**: it reads the public API from the browser, and
+Install explains the steps; the file is in its menu.
+
+The app's packages are recognized in both modes: the page matches its runtime inventory against
+the items' npm packages, so a package reads Installed or Update to the newer version, and its
+Uninstall shows the steps to remove it. A Status filter beside the list narrows it to installed
+items or those with an update.
+
+Packages need a build, so an app whose people cannot build it, such as a shared cloud, leaves them
+out of its lists with `configOverrides: { marketplace: { catalog: { packages: false } } }`. Their
+pages still open by address and say how to install them. By default (`true`) lists show packages
+with their npm command.
+
+Wherever the host places `marketplace.open` (a navigation slot, a toolbar, a menu), it shows how
+many items have an update as a badge, for example "Marketplace 2", with "2 updates available" as
+its hint. Once the app starts, the plugin loads the list one time and counts packages with a newer
+version and, with the operations published, Instant items with an update. It counts again after an
+install or uninstall and when the signed-in person or the active organization changes. `catalog: { updates: false }` turns the count and the badge off. The badge
+needs `@bitakit/core` 0.3.7 and a renderer that shows Action badges: Shell 0.3.3 or
+`@bitakit/ui` 0.3.4 components.
 
 ### Installers
 
@@ -120,33 +204,45 @@ export default defineMarketplaceInstaller({
     const template = await services.templates.import(file!, ctx);
     return { href: `/templates/${template.id}`, message: `${listing.title} is installed.` };
   },
+  // optional: removes an item `installed` lists, also one the catalog no longer lists
+  uninstall: async ({ id }, { ctx, services }) => {
+    await services.templates.removeFromMarketplace(id, ctx);
+    return { message: 'The template is removed.' };
+  },
 });
 ```
 
-An item whose kind has no installer, or a `build` kind, shows as unavailable. The operations only
-require a member of the active organization: `install` checks the person's own permission.
+An item whose kind has no installer shows as unavailable. A package (`build` kind) is unavailable
+to installers too; cards and pages show its type and npm command instead of that state. The
+operations only require a member of the active organization: `install` and `uninstall` check the
+person's own permission.
 
 ## Source responsibilities
 
-| File                     | Owns                                                             |
-| ------------------------ | ---------------------------------------------------------------- |
-| `src/ids.ts`             | Id, version, range and path shapes                               |
-| `src/kind.ts`            | Kinds, their status and BitaKit's own kinds                      |
-| `src/product.ts`         | Product profiles                                                 |
-| `src/listing.ts`         | Listings and artifacts                                           |
-| `src/curation.ts`        | Categories, item records, suggestions, kind decisions            |
-| `src/catalog.ts`         | `checkCatalog`: references between records, the resolved catalog |
-| `src/catalog-views.ts`   | Lists, facets and item pages from a resolved catalog             |
-| `src/api.ts`             | The `/v1` paths, answers and client                              |
-| `src/filters.ts`         | The filter URL parsers (nuqs)                                    |
-| `src/installer.ts`       | The installer contract and its contribution kind                 |
-| `src/index.ts`           | Public exports and `jsonSchemas()`                               |
-| `src/configs/catalog.ts` | The marketplace's address (`catalog.url`)                        |
-| `src/services/browse.ts` | The page's data, through the operations or the public API        |
-| `src/actions/`           | `marketplace.open`, `marketplace.install`                        |
-| `src/server/`            | Catalog client, installers registry, the three operations        |
-| `src/ui/components/`     | The shared UI (`@bitakit/marketplace/ui`)                        |
-| `src/ui/pages/`          | The in-app pages                                                 |
-| `discovery.mjs`          | The `marketplace.installers` contribution kind                   |
+| File                         | Owns                                                             |
+| ---------------------------- | ---------------------------------------------------------------- |
+| `src/ids.ts`                 | Id, version, range and path shapes                               |
+| `src/kind.ts`                | Kinds, their status and BitaKit's own kinds                      |
+| `src/install-ways.ts`        | Install ways and the item types people see (Package, Instant)    |
+| `src/product.ts`             | Product profiles                                                 |
+| `src/listing.ts`             | Listings and artifacts                                           |
+| `src/listing-permissions.ts` | A package's permissions, read from its build                     |
+| `src/curation.ts`            | Categories, item records, suggestions, kind decisions            |
+| `src/catalog.ts`             | `checkCatalog`: references between records, the resolved catalog |
+| `src/catalog-views.ts`       | Lists, facets and item pages from a resolved catalog             |
+| `src/api.ts`                 | The `/v1` paths, answers and client                              |
+| `src/filters.ts`             | The filter URL parsers (nuqs)                                    |
+| `src/installed.ts`           | The app's packages and the Installed / Update list               |
+| `src/range-text.ts`          | Version ranges in words for the item page                        |
+| `src/installer.ts`           | The installer contract and its contribution kind                 |
+| `src/index.ts`               | Public exports and `jsonSchemas()`                               |
+| `src/configs/catalog.ts`     | The address, whether lists show packages, the update count       |
+| `src/services/browse.ts`     | The page's data and the update count, from either source         |
+| `src/ui/providers/`          | Starts the update count with the app's packages                  |
+| `src/actions/`               | `marketplace.open`, `.install` and `.uninstall`                  |
+| `src/server/`                | Catalog client, installers registry, the four operations         |
+| `src/ui/components/`         | The shared UI (`@bitakit/marketplace/ui`)                        |
+| `src/ui/pages/`              | The in-app pages                                                 |
+| `discovery.mjs`              | The `marketplace.installers` contribution kind                   |
 
 See `AGENTS.md` for the rules.
