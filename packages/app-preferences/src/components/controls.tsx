@@ -19,7 +19,7 @@ import {
   RadioGroupItem,
 } from '@bitakit/ui/components';
 import PlusIcon from 'reicon-react/icons/Plus';
-import TrashIcon from 'reicon-react/icons/Trash';
+import TrashIcon from 'reicon-react/icons/Trash2';
 import { sameValue } from '../same.js';
 import { iconOf } from './icon.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select.js';
