@@ -5,18 +5,33 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   completeListing,
+  completeStarter,
+  createCatalogReader,
   defaultMarketplaceUrl as cliMarketplaceUrl,
   namedFiles,
   pageOf,
   readMarketplaceFolder,
+  setupFile,
+  starterFormat as cliStarterFormat,
+  starterKind,
+  starterLimits as cliStarterLimits,
+  starterRefusal as cliStarterRefusal,
 } from '@bitakit/cli';
 import {
+  apiPaths,
+  bitakitKinds,
+  checkCatalog,
   defaultMarketplaceUrl,
   listingFiles,
   listingPage,
   listingSchema,
   pageFiles,
   pageSchema,
+  starterCheck,
+  starterFormat,
+  starterLimits,
+  starterRefusal,
+  starterSetupFile,
 } from '../dist/index.js';
 
 // `bitakit publish` cannot depend on this package (it needs React and @bitakit/ui), so the CLI
@@ -152,4 +167,104 @@ test('fields typed in marketplace/listing.json reach the schema as they are', as
     integrity,
   });
   assert.equal(listingSchema.safeParse(unknown.listing).success, false);
+});
+
+test('the starter bitakit publish writes from an app is a valid listing of the starter kind', async (t) => {
+  const root = await packageOnDisk(t, {
+    id: 'acme/storefront',
+    kind: 'bitakit.starter',
+    needs: { setup: ['Create a read key in KnightCMS.'] },
+  });
+  const folder = await readMarketplaceFolder(root);
+  const app = { name: 'storefront', version: '1.2.0', private: true, description: 'A shop.' };
+  const { listing, issues } = completeStarter({
+    typed: folder.typed,
+    manifest: app,
+    name: app.name,
+    media: folder.media,
+    archive: { sha256: 'c'.repeat(64) },
+  });
+  assert.deepEqual(issues, []);
+  const parsed = listingSchema.parse(listing);
+  assert.deepEqual(parsed.product, { id: '*', range: '*' });
+  assert.deepEqual(parsed.needs, { plugins: [], setup: ['Create a read key in KnightCMS.'] });
+  // The CLI's names for the kind and its format are the format's own.
+  const kind = bitakitKinds.find((entry) => entry.id === starterKind);
+  assert.equal(kind.installWay, 'create');
+  assert.equal(cliStarterFormat, starterFormat);
+  assert.deepEqual(kind.formats, [parsed.artifact.format]);
+  // The archive is one of the files of the version, beside the page's.
+  assert.deepEqual(namedFiles(listing), [...new Set(listingFiles(parsed))]);
+  assert.ok(namedFiles(listing).includes('storefront-1.2.0.tgz'));
+  // A catalog takes it as it is.
+  const { issues: problems } = checkCatalog({
+    products: [],
+    items: [{ id: 'acme/storefront', listings: [{ source: '1.2.0', value: listing }] }],
+  });
+  assert.deepEqual(problems, []);
+});
+
+test('the reader create-app uses asks the public API for the same addresses', async () => {
+  const asked = [];
+  const reader = createCatalogReader({
+    url: 'https://m.example',
+    env: {},
+    fetch: async (address) => {
+      asked.push(String(address));
+      return new Response(JSON.stringify({ id: 'acme/storefront' }), { status: 200 });
+    },
+  });
+  await reader.item('acme/storefront');
+  await reader.item('acme/storefront', '1.2.0-beta.1');
+  await reader.file('acme/storefront', '1.2.0', 'pictures/a b.tgz');
+  assert.deepEqual(asked, [
+    `https://m.example${apiPaths.item('acme/storefront')}`,
+    `https://m.example${apiPaths.item('acme/storefront', '1.2.0-beta.1')}`,
+    `https://m.example${apiPaths.file('acme/storefront', '1.2.0', 'pictures/a b.tgz')}`,
+  ]);
+});
+
+test('the CLI and the package agree on what a starter archive never holds', () => {
+  assert.deepEqual({ ...starterLimits }, cliStarterLimits);
+  assert.equal(starterSetupFile, setupFile);
+  for (const file of [
+    'package.json',
+    '.env',
+    '.env.local',
+    '.env.example',
+    'apps/web/.env.production',
+    'node_modules/zod/index.js',
+    'packages/a/node_modules/b/package.json',
+    '.git/config',
+    '.github/workflows/ci.yml',
+    '.gitignore',
+    'src/env.ts',
+  ])
+    assert.equal(starterRefusal(file), cliStarterRefusal(file), file);
+
+  // What a marketplace checks on every archive handed in, entry by entry.
+  const problem = (...entries) => {
+    const check = starterCheck();
+    for (const entry of entries) {
+      const found = check.add(entry);
+      if (found) return found;
+    }
+    return check.end();
+  };
+  const manifest = { path: 'package.json', type: 'File', size: 120 };
+  assert.equal(problem(manifest, { path: 'src/', type: 'Directory' }), undefined);
+  assert.equal(problem({ path: './package.json', type: 'File', size: 1 }), undefined);
+  assert.match(problem({ path: 'README.md', type: 'File', size: 1 }), /no package\.json/);
+  assert.match(problem(manifest, { path: 'app', type: 'SymbolicLink' }), /only files and folders/);
+  assert.match(problem(manifest, { path: '../x', type: 'File' }), /not a path inside/);
+  assert.match(problem(manifest, { path: '/etc/passwd', type: 'File' }), /not a path inside/);
+  assert.match(problem(manifest, { path: '.env.local', type: 'File' }), /an environment file/);
+  assert.match(
+    problem(manifest, { path: 'node_modules/a/index.js', type: 'File' }),
+    /installed dependencies/,
+  );
+  assert.match(
+    problem(manifest, { path: 'big.bin', type: 'File', size: starterLimits.bytes }),
+    /unpacks to more than 200 MB/,
+  );
 });

@@ -27,8 +27,23 @@ export {
   relativePath,
   version,
 } from './ids.js';
-export { bitakitKinds, kindSchema, kindStatus, type Kind, type KindStatus } from './kind.js';
-export { installWayIds, installWays, type InstallWay } from './install-ways.js';
+export {
+  bitakitKinds,
+  kindSchema,
+  kindStatus,
+  starterFormat,
+  type Kind,
+  type KindStatus,
+} from './kind.js';
+export { installWayIds, installWays, starterCommand, type InstallWay } from './install-ways.js';
+export {
+  starterCheck,
+  starterLimits,
+  starterRefusal,
+  starterSetupFile,
+  type StarterEntry,
+  type StarterFile,
+} from './starter.js';
 export { productPluginSchema, productSchema, type Product, type ProductPlugin } from './product.js';
 export { artifactSchema, listingSchema, type Artifact, type Listing } from './listing.js';
 export {

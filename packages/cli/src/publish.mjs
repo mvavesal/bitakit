@@ -24,9 +24,12 @@ import {
   slugOf,
 } from './publish-listing.mjs';
 import { pageChoices, pageDigest, pageOf, pagePlan } from './publish-page.mjs';
+import { starterVersion } from './publish-starter.mjs';
+import { starterKind } from './starter-archive.mjs';
 
 const usage =
-  'Run "bitakit publish" inside a plugin package (a package.json with a bitakit.plugin entry), or name a folder that holds one version with its complete listing.json.';
+  'Run "bitakit publish" inside a plugin package (a package.json with a bitakit.plugin entry) or inside an app with --starter, or name a folder that holds one version with its complete listing.json.';
+const starterUsage = `This folder is an app, not a plugin package. To hand it in as a Starter (a complete app people create with one command), run bitakit publish --starter; ${marketplaceFolder}/${listingFile} then remembers it.`;
 
 /**
  * npm's integrity of one published version, or undefined when npm does not have it. Reads the
@@ -219,18 +222,24 @@ async function packageVersion(project, context) {
   );
   return result(listing, located.issues, {
     entries: located.entries,
-    newId,
-    typedFile: path.join(folder.directory, listingFile),
-    typed: folder.typed,
+    // The id the marketplace is asked to take; kept in the folder once it did.
+    write: newId
+      ? { file: path.join(folder.directory, listingFile), value: { id: newId, ...folder.typed } }
+      : undefined,
   });
 }
 
 /**
  * Hands one version in to a marketplace as a draft: a plugin package's (`marketplace/` folder,
- * `package.json`, npm) or a complete version folder's. Answers a result object and never prints;
- * `log` receives progress lines. `prompt` (`{ text(question, fallback), confirm(question) }`) is
- * given only in a terminal: without it nothing is asked, the proposed item id is taken and a
- * draft is submitted only with `submit`. `dryRun` reads and sends nothing to the marketplace.
+ * `package.json`, npm), an app's as a starter (the files Git tracks, packed into one archive) or
+ * a complete version folder's. Answers a result object and never prints; `log` receives progress
+ * lines. `prompt` (`{ text(question, fallback), confirm(question) }`) is given only in a
+ * terminal: without it nothing is asked, the proposed item id is taken and a draft is submitted
+ * only with `submit`. `dryRun` reads and sends nothing to the marketplace.
+ *
+ * An app is handed in as a starter when its `marketplace/listing.json` says
+ * `"kind": "bitakit.starter"`, with `starter`, or after a yes in a terminal; the first hand-in
+ * the marketplace takes writes the kind and the item id into that file.
  *
  * An item has one page beside its versions. A version that is published already is not handed in
  * again: only the folder's page is, when it changed (`change: 'page'`), or nothing
@@ -247,6 +256,7 @@ export async function publish({
   folder,
   submit = false,
   dryRun = false,
+  starter: asStarter = false,
   page: pageChoice,
   marketplace,
   env = process.env,
@@ -267,13 +277,30 @@ export async function publish({
   if (!isDirectory) throw new Error(`${folder ?? target} is not a folder. ${usage}`);
   const here = await readJsonObject(path.join(target, listingFile));
   let project;
-  if (!isComplete(here)) {
+  let starter = false;
+  if (isComplete(here)) {
+    if (asStarter)
+      throw new Error('--starter packs an app; this folder already holds a complete version.');
+  } else {
     // Only "no package at all" becomes the usage hint; a broken package.json says so itself.
     project = await findProject(target).catch((error) => {
       if (/^No package\.json found/.test(error.message)) return undefined;
       throw error;
     });
-    if (project?.kind !== 'plugin') throw new Error(usage);
+    if (!project) throw new Error(usage);
+    starter = project.kind !== 'plugin';
+    if (!starter && asStarter)
+      throw new Error('--starter hands in an app; this folder is a plugin package.');
+    if (starter && !asStarter) {
+      const typed = await readJsonObject(path.join(project.root, marketplaceFolder, listingFile));
+      const agreed =
+        typed?.kind === starterKind ||
+        (prompt &&
+          (await prompt.confirm(
+            `${path.basename(project.root)} is an app, not a plugin package. Hand it in as a Starter: a complete app people create with one command?`,
+          )));
+      if (!agreed) throw new Error(starterUsage);
+    }
   }
 
   let client;
@@ -296,10 +323,30 @@ export async function publish({
     });
   }
 
-  const source = project
-    ? await packageVersion(project, { dryRun, client, prompt, env, request, run, wait, log })
-    : await folderVersion(target, here);
-  const { listing, entries, hints } = source;
+  const context = { dryRun, client, prompt, env, request, run, wait, log };
+  const source = !project
+    ? await folderVersion(target, here)
+    : starter
+      ? await starterVersion(project, context)
+      : await packageVersion(project, context);
+  try {
+    return await handIn(source, { site, cwd, dryRun, client, prompt, log, pageChoice, submit });
+  } finally {
+    // A starter's packed archive lives only as long as the hand-in.
+    await source.cleanup?.();
+  }
+}
+
+/** Hands in what a folder gave (`source`): the checks, the uploads and the draft. */
+async function handIn(source, { site, cwd, dryRun, client, prompt, log, pageChoice, submit }) {
+  const { listing, hints } = source;
+  // A starter names its files only once its archive is packed.
+  if (source.locate) {
+    const located = await entriesOf(listing, source.text, source.locate, source.source);
+    source.entries = located.entries;
+    source.issues.push(...located.issues);
+  }
+  const { entries } = source;
   const base = {
     version: 1,
     type: source.type,
@@ -311,6 +358,7 @@ export async function publish({
     files: entries.map(({ path: file, size }) => ({ path: file, size })),
     hints,
     ignored: source.ignored ?? [],
+    ...(source.archive ? { archive: source.archive } : {}),
     wrote: [],
   };
   const failed = (issues, extra = {}) => ({ ...base, ...extra, ok: false, issues });
@@ -329,9 +377,9 @@ export async function publish({
     plan = pagePlan({ state, digest, choice: pageChoice });
     if (plan.action === 'ask') {
       const pull =
-        source.type === 'package'
-          ? ` bitakit marketplace pull writes the website's page into ${marketplaceFolder}/ first.`
-          : '';
+        source.type === 'folder'
+          ? ''
+          : ` bitakit marketplace pull writes the website's page into ${marketplaceFolder}/ first.`;
       if (!prompt)
         return failed([
           {
@@ -348,9 +396,9 @@ export async function publish({
     if (plan.edited && (plan.action === 'none' || plan.page?.mode === 'keep'))
       hints.push(
         `The page of ${listing.id} was edited on the website and stays as it is there.${
-          source.type === 'package'
-            ? ` bitakit marketplace pull writes it into ${marketplaceFolder}/.`
-            : ''
+          source.type === 'folder'
+            ? ''
+            : ` bitakit marketplace pull writes it into ${marketplaceFolder}/.`
         }`,
       );
     if (plan.action === 'none') return { ...base, ok: true, change: 'none', files: [] };
@@ -392,13 +440,10 @@ export async function publish({
 
   // The marketplace took the id, so it is kept: the team and the CI job publish the same item.
   const wrote = [];
-  if (source.newId) {
-    await mkdir(path.dirname(source.typedFile), { recursive: true });
-    await writeFile(
-      source.typedFile,
-      `${JSON.stringify({ id: source.newId, ...source.typed }, null, 2)}\n`,
-    );
-    wrote.push(path.relative(cwd, source.typedFile).split(path.sep).join('/'));
+  if (source.write) {
+    await mkdir(path.dirname(source.write.file), { recursive: true });
+    await writeFile(source.write.file, `${JSON.stringify(source.write.value, null, 2)}\n`);
+    wrote.push(path.relative(cwd, source.write.file).split(path.sep).join('/'));
   }
 
   for (const upload of started.files ?? []) {
@@ -460,7 +505,9 @@ export function formatSize(bytes) {
 /** The result of `publish` as lines for a terminal. */
 export function formatPublish(result) {
   const lines = [];
-  const what = result.type === 'package' ? 'npm package' : 'version folder';
+  const what = { package: 'npm package', starter: 'starter', folder: 'version folder' }[
+    result.type
+  ];
   lines.push(`${result.item} ${result.itemVersion} (${what}) → ${result.marketplace}`);
   if (result.files.length) {
     lines.push(
@@ -470,6 +517,18 @@ export function formatPublish(result) {
     const width = Math.max(0, ...result.files.map((file) => file.path.length));
     for (const file of result.files)
       lines.push(`  ${file.path.padEnd(width)}  ${formatSize(file.size)}`);
+  }
+  if (result.archive?.files) {
+    const { files, leftOut = [] } = result.archive;
+    const total = files.reduce((sum, file) => sum + file.size, 0);
+    const count = `${files.length} ${files.length === 1 ? 'file' : 'files'}, ${formatSize(total)}`;
+    if (result.dryRun) {
+      lines.push('', `In the archive (${count}):`);
+      const width = Math.max(0, ...files.map((file) => file.path.length));
+      for (const file of files)
+        lines.push(`  ${file.path.padEnd(width)}  ${formatSize(file.size)}`);
+    } else lines.push('', `The archive holds ${count}; --dry-run lists them.`);
+    if (leftOut.length) lines.push('', 'Never part of a starter:', ...indent(leftOut));
   }
   if (result.dryRun) lines.push('', 'listing.json:', JSON.stringify(result.listing, null, 2));
   if (result.ignored.length)

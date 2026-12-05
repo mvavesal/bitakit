@@ -15,6 +15,8 @@ import {
   pageSchema,
   productSchema,
   samePermissions,
+  starterCommand,
+  starterFormat,
   suggestCategories,
 } from '../dist/index.js';
 
@@ -95,6 +97,7 @@ test('a consistent catalog resolves without issues', () => {
     result.kinds.map((kind) => [kind.id, kind.owner, kind.status]),
     [
       ['bitakit.plugin', 'bitakit', 'approved'],
+      ['bitakit.starter', 'bitakit', 'approved'],
       ['knightcms.template', 'knightcms', 'approved'],
     ],
   );
@@ -121,6 +124,12 @@ test('schemas reject unknown fields, bad ids and paths leaving the folder', () =
     }).success,
     false,
   );
+  // Starters are BitaKit's own kind; a product cannot declare one.
+  const ownStarter = productSchema.safeParse({
+    ...knightcms,
+    kinds: [{ id: 'knightcms.site', label: 'Site', installWay: 'create' }],
+  });
+  assert.match(ownStarter.error.issues[0].message, /always a "bitakit.starter"/);
 });
 
 test('a kind needs the super admin before its items are listed', () => {
@@ -268,6 +277,98 @@ test('an app that cannot build leaves packages out of the list and every count',
   );
   // A person's filter cannot bring them back.
   assert.deepEqual(findItems(resolved, { packages: false, installWay: ['build'] }).items, []);
+});
+
+test('a starter is a third type: a whole app as an archive, listed only when asked for', () => {
+  const starter = {
+    format: 'bitakit.listing@1',
+    id: 'acme/storefront',
+    version: '1.2.0',
+    kind: 'bitakit.starter',
+    product: { id: 'knightcms', range: '>=0.3 <1' },
+    title: 'Storefront',
+    summary: 'A shop front for KnightCMS in Next.js.',
+    needs: { setup: ['Create a read key in KnightCMS.'] },
+    artifact: {
+      type: 'file',
+      path: 'storefront-1.2.0.tgz',
+      format: starterFormat,
+      sha256: 'b'.repeat(64),
+    },
+  };
+  const withStarter = (listing = starter, overrides = {}) =>
+    catalog({
+      items: [...catalog().items, { id: 'acme/storefront', listings: [entry('1.2.0', listing)] }],
+      ...overrides,
+    });
+  const { catalog: resolved, issues } = checkCatalog(withStarter());
+  assert.deepEqual(issues, []);
+  assert.equal(installWays.create.label, 'Starter');
+  const ids = (filters) => findItems(resolved, filters).items.map((card) => card.id);
+
+  // An app's list and its counts stay as they were: an app has no use for another app, and a
+  // client released before starters cannot show one. A person's filter cannot bring them in.
+  const plain = findItems(resolved, { product: 'knightcms' });
+  assert.ok(!plain.items.some((card) => card.id === 'acme/storefront'));
+  assert.deepEqual(
+    plain.facets.installWays.map((facet) => facet.id),
+    ['in-app', 'build'],
+  );
+  assert.deepEqual(ids({ installWay: ['create'] }), []);
+  assert.deepEqual(ids({ q: 'storefront' }), []);
+
+  // The marketplace's own pages ask for them.
+  assert.deepEqual(
+    findItems(resolved, { starters: true }).facets.installWays.find(
+      (facet) => facet.id === 'create',
+    ),
+    { id: 'create', label: 'Starter', count: 1 },
+  );
+  assert.deepEqual(
+    findItems(resolved, { starters: true, installWay: ['create'] }).items.map((card) => [
+      card.id,
+      card.kind.id,
+      card.kind.installWay,
+    ]),
+    [['acme/storefront', 'bitakit.starter', 'create']],
+  );
+  assert.deepEqual(ids({ starters: true, q: 'starter' }), ['acme/storefront']);
+
+  // The item itself is reachable by its id, and its page shows the command that creates it.
+  const detail = itemDetail(resolved, 'acme/storefront');
+  assert.equal(detail.artifact.format, 'bitakit.starter@1');
+  assert.deepEqual(detail.needs.setup, ['Create a read key in KnightCMS.']);
+  assert.equal(
+    starterCommand(detail),
+    'npm create @bitakit/app@latest storefront -- --starter acme/storefront',
+  );
+  assert.equal(
+    starterCommand({ ...detail, version: '1.0.0' }),
+    'npm create @bitakit/app@latest storefront -- --starter acme/storefront@1.0.0',
+  );
+
+  // Its artifact is the archive: never an npm package, never a file of another format.
+  assert.deepEqual(messages(withStarter({ ...starter, artifact: plugin.artifact })), [
+    'A "bitakit.starter" is a whole app in an archive; it cannot be an npm package.',
+  ]);
+  assert.deepEqual(
+    messages(
+      withStarter({
+        ...starter,
+        artifact: { ...starter.artifact, format: 'knightcms.template@1' },
+      }),
+    ),
+    ['Format "knightcms.template@1" is not a "bitakit.starter" format.'],
+  );
+  // No product can claim the starter format for a kind of its own.
+  const claims = {
+    ...knightcms,
+    kinds: [{ ...knightcms.kinds[0], formats: ['knightcms.template@1', starterFormat] }],
+  };
+  assert.deepEqual(
+    messages(catalog({ products: [entry('products/knightcms/product.json', claims)] })),
+    ['Format "bitakit.starter@1" already belongs to kind "bitakit.starter".'],
+  );
 });
 
 test('JSON Schemas are exported for tools outside TypeScript', () => {

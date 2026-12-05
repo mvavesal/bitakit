@@ -158,7 +158,8 @@ export const insideFolder = (file) =>
 /** The part of a package name after its scope: the proposed item slug. */
 export const slugOf = (name) => String(name).replace(/^@[^/]+\//, '');
 
-const httpsAddress = (value) => {
+/** The value when it is an https address, else undefined: the only links a listing carries. */
+export const httpsAddress = (value) => {
   try {
     return new URL(value).protocol === 'https:' ? value : undefined;
   } catch {

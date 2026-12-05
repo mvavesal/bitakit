@@ -1,16 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { promisify } from 'node:util';
+import { create } from 'tar';
 import {
   completeListing,
+  completeStarter,
+  packStarter,
   pagePlan,
   publish,
   pullPage,
   readMarketplaceFolder,
+  readStarter,
+  starterArchiveFiles,
+  unpackStarter,
 } from '../src/index.mjs';
+import { formatPublish } from '../src/publish.mjs';
 import { bitakitWith, project } from './helpers.mjs';
+
+const git = (cwd, ...args) => promisify(execFile)('git', args, { cwd });
 
 const key = 'bmk_test_key';
 const integrity = 'sha512-' + 'a'.repeat(86) + '==';
@@ -523,9 +535,10 @@ test('publish explains a missing key, a refused key and an unsafe address', asyn
   assert.match(unsafe.stderr, /Use an https:\/\/ marketplace address/);
 
   const app = await project({ 'package.json': { name: 'app', dependencies: { next: '16' } } }, t);
+  // An app is never handed in by accident: it says how it would become a starter.
   const outside = await bitakitWith(market.env, app, 'publish');
   assert.equal(outside.code, 1);
-  assert.match(outside.stderr, /inside a plugin package/);
+  assert.match(outside.stderr, /is an app, not a plugin package.*bitakit publish --starter/);
 });
 
 test('completeListing and the folder conventions, without a package on disk', async (t) => {
@@ -941,4 +954,346 @@ test('marketplace pull says what it cannot do', async (t) => {
   const old = await bitakitWith(market.env, root, 'marketplace', 'pull', '--json');
   assert.equal(old.code, 1);
   assert.match(JSON.parse(old.stdout).error.message, /has no item pages yet/);
+});
+
+/** A map of files without the entries set to `undefined`, which take a default file out. */
+const withoutUndefined = (files) =>
+  Object.fromEntries(Object.entries(files).filter(([, content]) => content !== undefined));
+
+/** An app as a developer has it: Git-ignored secrets and installs, a page folder, one link. */
+async function starterApp(t, extra = {}) {
+  const root = await project(
+    withoutUndefined({
+      'package.json': {
+        name: 'storefront',
+        version: '1.2.0',
+        private: true,
+        description: 'A shop front for KnightCMS.',
+        homepage: 'https://example.com/storefront',
+        dependencies: { next: '16.0.0' },
+      },
+      '.gitignore': 'node_modules/\n.next/\n.env*\n',
+      '.env.example': '# The address of your KnightCMS site\nKNIGHTCMS_URL=\n',
+      '.env.local': 'KNIGHTCMS_URL=https://secret.example\n',
+      'README.md': '# Storefront\n',
+      'src/app/page.tsx': 'export default function Page() {}\n',
+      'src/@types/shop.d.ts': 'export type Shop = { name: string };\n',
+      'node_modules/next/index.js': 'module.exports = {};\n',
+      '.next/cache/data': 'built',
+      'marketplace/icon.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
+      'marketplace/screenshots/01-home.png': 'home',
+      ...extra,
+    }),
+    t,
+  );
+  await symlink('README.md', path.join(root, 'ABOUT.md'));
+  await git(root, 'init', '-q');
+  return root;
+}
+const archivePaths = [
+  '.env.example',
+  '.gitignore',
+  'README.md',
+  'package.json',
+  'src/@types/shop.d.ts',
+  'src/app/page.tsx',
+];
+
+test('an app is handed in as a starter: the files Git tracks, packed into one archive', async (t) => {
+  const market = await stub(t);
+  const root = await starterApp(t);
+
+  // An app is not handed in by accident: outside a terminal it takes --starter the first time.
+  await assert.rejects(
+    publish({ cwd: root, dryRun: true, env: market.env }),
+    /is an app, not a plugin package.*bitakit publish --starter/,
+  );
+  const asked = [];
+  await assert.rejects(
+    publish({
+      cwd: root,
+      dryRun: true,
+      env: market.env,
+      prompt: { confirm: async (question) => (asked.push(question), false) },
+    }),
+    /bitakit publish --starter/,
+  );
+  assert.match(asked[0], /Hand it in as a Starter/);
+
+  // A dry run packs and lists every file, and sends nothing.
+  const dry = await publish({ cwd: root, dryRun: true, starter: true, env: market.env });
+  assert.equal(dry.ok, true, JSON.stringify(dry.issues));
+  assert.equal(dry.type, 'starter');
+  assert.deepEqual(
+    dry.archive.files.map((file) => file.path),
+    archivePaths,
+  );
+  assert.deepEqual(dry.archive.leftOut, [
+    'ABOUT.md (a symbolic link)',
+    "marketplace/ (the item's page)",
+  ]);
+  assert.match(dry.hints.join('\n'), /Left out a symbolic link \(ABOUT\.md\)/);
+  assert.deepEqual(
+    { ...dry.listing, artifact: { ...dry.listing.artifact, sha256: '' } },
+    {
+      format: 'bitakit.listing@1',
+      id: '<publisher>/storefront',
+      version: '1.2.0',
+      kind: 'bitakit.starter',
+      product: { id: '*' },
+      title: 'Storefront',
+      summary: 'A shop front for KnightCMS.',
+      icon: 'icon.svg',
+      images: ['screenshots/01-home.png'],
+      readme: 'README.md',
+      docs: 'https://example.com/storefront',
+      artifact: {
+        type: 'file',
+        path: 'storefront-1.2.0.tgz',
+        format: 'bitakit.starter@1',
+        sha256: '',
+      },
+    },
+  );
+  assert.match(dry.listing.artifact.sha256, /^[a-f0-9]{64}$/);
+  assert.equal(market.calls.length, 0);
+  await assert.rejects(readFile(path.join(root, 'marketplace/listing.json')), { code: 'ENOENT' });
+
+  // The hand-in: the listing, the page's files and the archive, whose bytes match its hash.
+  const result = await publish({ cwd: root, starter: true, env: market.env });
+  assert.equal(result.ok, true, JSON.stringify(result.issues));
+  assert.equal(result.item, 'acme/storefront');
+  assert.equal(result.listing.artifact.sha256, dry.listing.artifact.sha256);
+  const start = market.calls.find((call) => call.operation === 'publish.uploads.start').input;
+  assert.deepEqual(
+    start.files.map((file) => file.path),
+    ['listing.json', 'README.md', 'icon.svg', 'screenshots/01-home.png', 'storefront-1.2.0.tgz'],
+  );
+  const sent = market.puts.find((put) => put.path.endsWith('storefront-1.2.0.tgz'));
+  assert.equal(
+    createHash('sha256').update(sent.bytes).digest('hex'),
+    result.listing.artifact.sha256,
+  );
+  assert.equal(sent.authorization, undefined);
+
+  // The archive unpacks to the app without its secrets, installs, build output and page.
+  const archive = path.join(await project({}, t), 'starter.tgz');
+  await writeFile(archive, sent.bytes);
+  const target = await project({}, t);
+  assert.deepEqual(
+    (await unpackStarter(archive, target)).map((file) => file.path).sort(),
+    archivePaths,
+  );
+  assert.deepEqual((await readdir(target)).sort(), [
+    '.env.example',
+    '.gitignore',
+    'README.md',
+    'package.json',
+    'src',
+  ]);
+  assert.equal(
+    await read(target, 'src/@types/shop.d.ts'),
+    'export type Shop = { name: string };\n',
+  );
+
+  // The folder remembers what it is, so the team and the CI job publish the same item.
+  assert.deepEqual(result.wrote, ['marketplace/listing.json']);
+  assert.deepEqual(JSON.parse(await read(root, 'marketplace/listing.json')), {
+    id: 'acme/storefront',
+    kind: 'bitakit.starter',
+  });
+  const again = await publish({ cwd: root, env: market.env });
+  assert.equal(again.ok, true, JSON.stringify(again.issues));
+  assert.deepEqual(again.wrote, []);
+  // The packed archive is gone once the command ends.
+  const text = formatPublish(again).join('\n');
+  assert.match(text, /acme\/storefront 1\.2\.0 \(starter\)/);
+  assert.match(text, /The archive holds 6 files/);
+});
+
+test('a starter needs Git, a version and a description; --starter fits only an app', async (t) => {
+  const market = await stub(t, { onNpm: [published] });
+  // Without a repository there is no list of what belongs to the app.
+  const loose = await project(
+    { 'package.json': { name: 'loose', version: '1.0.0', description: 'An app.' } },
+    t,
+  );
+  await assert.rejects(
+    publish({ cwd: loose, dryRun: true, starter: true, env: market.env }),
+    /A starter holds the files Git tracks.*git init/,
+  );
+
+  const bare = await starterApp(t, {
+    'package.json': { name: 'bare', private: true },
+    'marketplace/listing.json': { kind: 'bitakit.starter', artifact: { type: 'file' } },
+  });
+  const result = await publish({ cwd: bare, dryRun: true, env: market.env });
+  assert.equal(result.ok, false);
+  assert.deepEqual(
+    result.issues.map((issue) => [issue.source, issue.message.split(':')[0]]),
+    [
+      ['package.json', 'Add a "version", such as "1.0.0"'],
+      ['marketplace/listing.json', 'Remove "artifact"'],
+      ['package.json', 'Add a "description"'],
+    ],
+  );
+
+  const plugin = await project(pluginPackage(), t);
+  await assert.rejects(
+    publish({ cwd: plugin, dryRun: true, starter: true, env: market.env }),
+    /--starter hands in an app; this folder is a plugin package/,
+  );
+});
+
+test('completeStarter: the app gives the facts, the folder the description', () => {
+  const media = { images: [], videos: [] };
+  const app = { name: '@acme/storefront', version: '2.0.0-beta.1', description: 'A shop.' };
+  const { listing, issues } = completeStarter({
+    typed: {
+      id: 'acme/shop',
+      kind: 'bitakit.starter',
+      product: { id: 'knightcms', range: '>=0.3 <1' },
+      title: 'Shop front',
+      needs: { setup: ['Create a read key in KnightCMS.'] },
+    },
+    manifest: app,
+    name: app.name,
+    media,
+    archive: { sha256: 'c'.repeat(64) },
+  });
+  assert.deepEqual(issues, []);
+  assert.deepEqual(listing, {
+    format: 'bitakit.listing@1',
+    id: 'acme/shop',
+    version: '2.0.0-beta.1',
+    kind: 'bitakit.starter',
+    product: { id: 'knightcms', range: '>=0.3 <1' },
+    title: 'Shop front',
+    summary: 'A shop.',
+    needs: { setup: ['Create a read key in KnightCMS.'] },
+    artifact: {
+      type: 'file',
+      path: 'shop-2.0.0-beta.1.tgz',
+      format: 'bitakit.starter@1',
+      sha256: 'c'.repeat(64),
+    },
+  });
+  // Another kind, a typed version that differs and a hand-written artifact are issues.
+  const wrong = completeStarter({
+    typed: { kind: 'bitakit.plugin', version: '1.0.0' },
+    manifest: app,
+    name: app.name,
+    media,
+    id: 'acme/storefront',
+  });
+  assert.deepEqual(
+    wrong.issues.map((issue) => issue.message.split(',')[0]),
+    ['version is "1.0.0"', 'kind is "bitakit.plugin"'],
+  );
+});
+
+test('a starter archive holds only what belongs, and one that does not is refused', async (t) => {
+  const root = await starterApp(t);
+  const { files, leftOut } = await starterArchiveFiles(root, { pageFolder: 'marketplace' });
+  assert.deepEqual(
+    files.map((file) => file.path),
+    archivePaths,
+  );
+  // `.env.example` ships although `.gitignore` covers `.env*`; `.env.local` never does.
+  assert.ok(!leftOut.some((entry) => entry.path === '.env.local'));
+  // A tracked environment file is still left out, and said.
+  await writeFile(path.join(root, '.env.production'), 'KEY=1\n');
+  await git(root, 'add', '-f', '.env.production');
+  const tracked = await starterArchiveFiles(root, { pageFolder: 'marketplace' });
+  assert.deepEqual(
+    tracked.leftOut.filter((entry) => entry.reason === 'an environment file'),
+    [{ path: '.env.production', reason: 'an environment file' }],
+  );
+
+  const folder = await project({}, t);
+  const archive = path.join(folder, 'a.tgz');
+  const packed = await packStarter(root, files, archive);
+  assert.match(packed.sha256, /^[a-f0-9]{64}$/);
+  // The same files give the same archive.
+  const second = await packStarter(root, files, path.join(folder, 'b.tgz'));
+  assert.equal(second.sha256, packed.sha256);
+  assert.deepEqual(
+    (await readStarter(archive)).map((file) => file.path),
+    archivePaths,
+  );
+
+  // Archives a starter never is: a link, a secret, installs, a path that leaves, no package.json.
+  const refused = async (name, entries, pattern) => {
+    const source = await project(entries, t);
+    if (name === 'link') await symlink('/etc/hosts', path.join(source, 'hosts'));
+    const file = path.join(folder, `${name}.tgz`);
+    await create(
+      { file, cwd: source, gzip: true },
+      name === 'link' ? ['package.json', 'hosts'] : Object.keys(entries),
+    );
+    const target = path.join(folder, `out-${name}`);
+    await mkdir(target);
+    await assert.rejects(unpackStarter(file, target), pattern);
+    // Nothing is written when the archive is refused.
+    assert.deepEqual(await readdir(target), []);
+  };
+  await refused('link', { 'package.json': {} }, /hosts is a SymbolicLink/);
+  await refused('secret', { 'package.json': {}, '.env': 'A=1' }, /holds \.env \(an environment/);
+  await refused(
+    'installs',
+    { 'package.json': {}, 'node_modules/x/index.js': '' },
+    /node_modules\/x\/index\.js \(installed dependencies\)/,
+  );
+  await refused('empty', { 'README.md': '# No app\n' }, /no package\.json at its root/);
+  await writeFile(path.join(folder, 'text.tgz'), 'not an archive');
+  await assert.rejects(readStarter(path.join(folder, 'text.tgz')), /not a starter archive/);
+});
+
+test("marketplace pull writes a starter's page into its app, and only there", async (t) => {
+  const market = await stub(t, {
+    desk: {
+      id: 'acme/storefront',
+      latest: '1.2.0',
+      revision: 'page-3',
+      readme: '# Storefront\n\nEdited on the website.\n',
+      page: {
+        format: 'bitakit.page@1',
+        id: 'acme/storefront',
+        title: 'Storefront for shops',
+        summary: 'A shop front for KnightCMS.',
+        readme: 'README.md',
+        docs: 'https://example.com/storefront',
+        images: [],
+        videos: [],
+      },
+    },
+  });
+  // An app that was never handed in as a starter has no page to pull.
+  const plain = await starterApp(t);
+  await assert.rejects(
+    pullPage({ cwd: plain, env: market.env }),
+    /inside a plugin package .* or an app handed in as a starter/,
+  );
+
+  const root = await starterApp(t, {
+    'marketplace/listing.json': { id: 'acme/storefront', kind: 'bitakit.starter' },
+    'marketplace/icon.svg': undefined,
+    'marketplace/screenshots/01-home.png': undefined,
+  });
+  const result = await pullPage({ cwd: root, yes: true, env: market.env });
+  assert.equal(result.ok, true, JSON.stringify(result.issues));
+  assert.deepEqual(result.write, ['marketplace/README.md', 'marketplace/listing.json']);
+  assert.equal(result.synced, true, JSON.stringify(result));
+  // The title the page has and the app does not; the kind and the id stay.
+  assert.deepEqual(JSON.parse(await read(root, 'marketplace/listing.json')), {
+    id: 'acme/storefront',
+    kind: 'bitakit.starter',
+    title: 'Storefront for shops',
+  });
+  assert.equal(
+    await read(root, 'marketplace/README.md'),
+    '# Storefront\n\nEdited on the website.\n',
+  );
+  // The app's own README is not the page's any more, and it is untouched.
+  assert.equal(await read(root, 'README.md'), '# Storefront\n');
 });

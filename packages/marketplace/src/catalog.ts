@@ -232,7 +232,9 @@ function listingProblems(
   if (listing.artifact.type === 'npm' && kind.installWay !== 'build')
     problems.push([
       ['artifact'],
-      `A "${kind.id}" installs in the app; it cannot be an npm package.`,
+      kind.installWay === 'create'
+        ? `A "${kind.id}" is a whole app in an archive; it cannot be an npm package.`
+        : `A "${kind.id}" installs in the app; it cannot be an npm package.`,
     ]);
   if (listing.permissions && listing.artifact.type !== 'npm')
     problems.push([

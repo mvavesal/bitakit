@@ -21,7 +21,9 @@ export default defineService(() => {
     reason:
       card.kind.installWay === 'build'
         ? "A package: add it to the app's code and build the app."
-        : `This app cannot install ${card.kind.label.toLowerCase()} items.`,
+        : card.kind.installWay === 'create'
+          ? 'A starter: a new app, created on your computer with one command.'
+          : `This app cannot install ${card.kind.label.toLowerCase()} items.`,
   });
   const installedOf = async (kind: string, context: InstallerContext) => {
     const installer = byKind.get(kind);

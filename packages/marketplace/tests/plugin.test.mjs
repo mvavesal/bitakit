@@ -80,6 +80,12 @@ test('the /v1 paths carry only the filters that are set, lists comma-separated',
     apiPaths.items({ product: 'knightcms', packages: false, installWay: ['in-app', 'build'] }),
     '/v1/items?product=knightcms&packages=false&installWay=in-app%2Cbuild',
   );
+  // Starters are asked for explicitly; an app's own list never does.
+  assert.equal(
+    apiPaths.items({ starters: true, installWay: ['create'] }),
+    '/v1/items?starters=true&installWay=create',
+  );
+  assert.equal(apiPaths.items({ starters: false }), '/v1/items');
   assert.equal(
     apiPaths.item('knightcms/shop-returns', '1.0.0'),
     '/v1/items/knightcms/shop-returns?version=1.0.0',

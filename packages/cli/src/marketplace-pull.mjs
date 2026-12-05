@@ -23,9 +23,11 @@ import {
   readMarketplaceFolder,
 } from './publish-listing.mjs';
 import { differingParts, digestOf, fileHash, pageContent, pageOf } from './publish-page.mjs';
+import { appName, completeStarter } from './publish-starter.mjs';
+import { starterKind } from './starter-archive.mjs';
 
 const usage =
-  'Run "bitakit marketplace pull" inside a plugin package (a package.json with a bitakit.plugin entry) whose item is published.';
+  'Run "bitakit marketplace pull" inside a plugin package (a package.json with a bitakit.plugin entry) or an app handed in as a starter, whose item is published.';
 const pictureTypes = ['.svg', '.png', '.webp', '.jpg', '.jpeg'];
 const typeOf = (name) => path.posix.extname(name).toLowerCase();
 const baseOf = (name) => name.slice(0, name.length - path.posix.extname(name).length);
@@ -48,8 +50,8 @@ const filesIn = async (directory) =>
     .map((entry) => entry.name);
 
 /**
- * Writes an item's page as the marketplace shows it into a plugin package's `marketplace/`
- * folder, by the folder's conventions: `README.md`, `icon.*`, `cover.*`, `screenshots/` (named
+ * Writes an item's page as the marketplace shows it into the `marketplace/` folder of a plugin
+ * package or of an app handed in as a starter, by the folder's conventions: `README.md`, `icon.*`, `cover.*`, `screenshots/` (named
  * so that file-name order is the page's order), `videos/` with posters, and `title`, `summary`
  * and `docs` in `listing.json` where they differ from what the package says. Files of those
  * roles that are no longer on the page are removed: only after a yes in a terminal (`prompt`)
@@ -74,14 +76,30 @@ export async function pullPage({
     if (/^No package\.json found/.test(error.message)) return undefined;
     throw error;
   });
-  if (project?.kind !== 'plugin') throw new Error(usage);
+  if (!project) throw new Error(usage);
   const typedFile = `${marketplaceFolder}/${listingFile}`;
   const folder = await readMarketplaceFolder(project.root);
+  // An app's folder is a page only once it was handed in as a starter.
+  const starter = project.kind !== 'plugin';
+  if (starter && folder.typed.kind !== starterKind) throw new Error(usage);
   const id = folder.typed.id;
   if (typeof id !== 'string')
     throw new Error(
       `${typedFile} has no "id" yet: an item's page can be pulled once the item is published (bitakit publish).`,
     );
+  /** The listing `bitakit publish` would write from the folder: what it says by itself. */
+  const complete = (typed, media) =>
+    (starter
+      ? completeStarter({ typed, manifest: project.manifest, name: appName(project), media, id })
+      : completeListing({
+          typed,
+          manifest: project.manifest,
+          metadata: project.metadata,
+          pluginId: project.pluginId,
+          media,
+          id,
+        })
+    ).listing;
   const typedMedia = conventionFields.filter((field) => folder.typed[field] !== undefined);
   if (typedMedia.length)
     throw new Error(
@@ -156,14 +174,7 @@ export async function pullPage({
 
   // What the package itself says, to type only what the page says differently.
   const typed = { ...folder.typed };
-  const derived = completeListing({
-    typed,
-    manifest: project.manifest,
-    metadata: project.metadata,
-    pluginId: project.pluginId,
-    media: { images: [], videos: [] },
-    id,
-  }).listing;
+  const derived = complete(typed, { images: [], videos: [] });
   if (derived.title !== sitePage.title) typed.title = sitePage.title;
   if (derived.summary !== sitePage.summary) typed.summary = sitePage.summary;
   if (sitePage.docs ? derived.docs !== sitePage.docs : typed.docs !== undefined) {
@@ -245,14 +256,7 @@ export async function pullPage({
 
     // The folder as `bitakit publish` reads it now, against the page that was pulled.
     const now = await readMarketplaceFolder(project.root);
-    const listing = completeListing({
-      typed: now.typed,
-      manifest: project.manifest,
-      metadata: project.metadata,
-      pluginId: project.pluginId,
-      media: now.media,
-      id,
-    }).listing;
+    const listing = complete(now.typed, now.media);
     const content = await pageContent(pageOf(listing), (name) => now.files.get(name));
     const differs = differingParts(content, wanted);
     const done = { ...base, ok: true, applied: true, differs };

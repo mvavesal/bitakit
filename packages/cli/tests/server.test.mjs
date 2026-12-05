@@ -796,6 +796,7 @@ export const describeBitaKit = async (...args) => {
     'npm-check-updates',
     'package-manager-detector',
     'env-paths',
+    'tar',
   ])
     await symlink(
       path.join(repo, 'node_modules', name),

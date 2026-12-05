@@ -142,27 +142,77 @@ export function createPublishClient({ url, token, source, fetch: request = fetch
      * A public file of an item's page at a version, as a stream. Sent without the key: the
      * address may answer with a redirect into storage.
      */
-    async file(id, version, name) {
-      const encode = (value) => value.split('/').map(encodeURIComponent).join('/');
-      const address = `${site}/files/${encode(id)}/${encodeURIComponent(version)}/${encode(name)}`;
-      let response;
-      try {
-        response = await request(address);
-      } catch (error) {
-        throw new MarketplaceError(`${name} could not be read from ${site}.`, { cause: error });
-      }
-      if (!response.ok || !response.body)
-        throw new MarketplaceError(`${name} could not be read (${response.status}).`, {
-          status: response.status,
-        });
-      return response.body;
-    },
+    file: (id, version, name) => publicFile(site, request, id, version, name),
     /** Deletes the key that makes the call on the marketplace (`bitakit logout`). */
     revoke: () => call('api-keys.current.revoke'),
     /** The draft as its item page; only the publisher's members can open it. */
     previewUrl: (id) => `${site}/publish/submissions/${encodeURIComponent(id)}`,
     /** A page change as the item page it would give; only the publisher's members can open it. */
     pagePreviewUrl: (id) => `${site}/publish/pages/${encodeURIComponent(id)}`,
+  };
+}
+
+const encodePath = (value) => value.split('/').map(encodeURIComponent).join('/');
+
+/** A file a listing names, from the marketplace's public file route, as a stream. */
+async function publicFile(site, request, id, version, name) {
+  const address = `${site}/files/${encodePath(id)}/${encodeURIComponent(version)}/${encodePath(name)}`;
+  let response;
+  try {
+    response = await request(address);
+  } catch (error) {
+    throw new MarketplaceError(`${name} could not be read from ${site}.`, { cause: error });
+  }
+  if (!response.ok || !response.body)
+    throw new MarketplaceError(`${name} could not be read (${response.status}).`, {
+      status: response.status,
+    });
+  return response.body;
+}
+
+/**
+ * What everyone may read from a marketplace, without a key: one item at a version
+ * (`/v1/items/<id>`: what its page shows and its listing) and the files a listing names. For
+ * commands that only take from a marketplace, such as `create-app --starter`. `url` is the
+ * marketplace; without it `BITAKIT_MARKETPLACE_URL` of `env`, else the BitaKit marketplace.
+ * Rejects with `MarketplaceError`.
+ */
+export function createCatalogReader({ url, env = process.env, fetch: request = fetch } = {}) {
+  const site = marketplaceAddress(url || env[urlVariable] || defaultMarketplaceUrl);
+  return {
+    site,
+    /** The item at `version` (the newest without one); `NOT_FOUND` when the marketplace has none. */
+    async item(id, version) {
+      const address = `${site}/v1/items/${encodePath(id)}${
+        version ? `?version=${encodeURIComponent(version)}` : ''
+      }`;
+      let response;
+      let text;
+      try {
+        response = await request(address, { headers: { accept: 'application/json' } });
+        text = await response.text();
+      } catch (error) {
+        throw new MarketplaceError(`${site} could not be reached.`, { cause: error });
+      }
+      if (response.status === 404)
+        throw new MarketplaceError(
+          `${site} has no item "${id}"${version ? ` at version ${version}` : ''}.`,
+          { code: 'NOT_FOUND', status: 404 },
+        );
+      let body;
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = undefined;
+      }
+      if (!response.ok || !body || typeof body !== 'object' || typeof body.id !== 'string')
+        throw new MarketplaceError(
+          `${site} sent an unexpected answer (${response.status}). Is it a BitaKit marketplace?`,
+          { status: response.status },
+        );
+      return body;
+    },
+    file: (id, version, name) => publicFile(site, request, id, version, name),
   };
 }
 

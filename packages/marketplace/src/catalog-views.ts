@@ -20,6 +20,12 @@ export type ItemFilters = {
    * people cannot build it, such as a shared cloud. Set by the app, never by a person's filter.
    */
   packages?: boolean;
+  /**
+   * `true` adds starters (`create` kinds: whole apps to start from) to the list and its counts.
+   * Only a marketplace's own pages ask for them: an app has no use for another app, and a client
+   * released before starters cannot show one. Never a person's filter.
+   */
+  starters?: boolean;
   scope?: Scope;
   /** The item types (`installWays`) a person picked. */
   installWay?: readonly InstallWay[];
@@ -206,7 +212,8 @@ export function findItems(catalog: Catalog, filters: ItemFilters = {}): ItemsVie
     .filter((card) =>
       filters.product ? productOf(card) === filters.product || productOf(card) === general : true,
     )
-    .filter((card) => filters.packages !== false || card.kind.installWay !== 'build');
+    .filter((card) => filters.packages !== false || card.kind.installWay !== 'build')
+    .filter((card) => filters.starters === true || card.kind.installWay !== 'create');
   const searched = base.filter((card) => {
     if (!words.length) return true;
     const text = lower(

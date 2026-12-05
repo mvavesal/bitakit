@@ -275,9 +275,13 @@ program
   .command('publish')
   .argument(
     '[folder]',
-    'a plugin package, or a folder that holds one version with its complete listing.json',
+    'a plugin package, an app (a starter), or a folder that holds one version with its complete listing.json',
   )
   .option('--submit', 'hand the draft in for review at once')
+  .option(
+    '--starter',
+    'hand an app in as a Starter: its Git-tracked files, packed (marketplace/listing.json then remembers it)',
+  )
   .option('--dry-run', 'print the listing and the files; send nothing to the marketplace')
   .option('--json', 'machine-readable output; asks nothing')
   .option('-y, --yes', 'ask nothing: take the proposed item id, submit only with --submit')
@@ -290,7 +294,7 @@ program
     'another marketplace (default: BITAKIT_MARKETPLACE_URL, else marketplace.bitakit.app)',
   )
   .description(
-    "Hand a plugin package in to the BitaKit marketplace as a draft: its marketplace/ folder, package.json and npm say what it is. A version that is published already hands in only the item's changed page. Uses the key from bitakit login, or BITAKIT_MARKETPLACE_TOKEN.",
+    "Hand a plugin package in to the BitaKit marketplace as a draft: its marketplace/ folder, package.json and npm say what it is. An app is handed in as a Starter, a complete app people create with create-app --starter. A version that is published already hands in only the item's changed page. Uses the key from bitakit login, or BITAKIT_MARKETPLACE_TOKEN.",
   )
   .action(async (folder, options) => {
     const { formatPublish, publish } = await import('./publish.mjs');
@@ -302,6 +306,7 @@ program
         folder,
         submit: options.submit,
         dryRun: options.dryRun,
+        starter: options.starter,
         page: options.page,
         marketplace: options.marketplace,
         prompt: interactive ? await terminalPrompt() : undefined,

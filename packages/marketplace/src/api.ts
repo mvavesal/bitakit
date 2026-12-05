@@ -23,6 +23,7 @@ export const apiPaths = {
     const search = new URLSearchParams();
     if (query.product) search.set('product', query.product);
     if (query.packages === false) search.set('packages', 'false');
+    if (query.starters === true) search.set('starters', 'true');
     if (query.scope && query.scope !== 'all') search.set('scope', query.scope);
     // Lists are comma-separated, as nuqs writes them; ids never contain commas.
     for (const key of ['installWay', 'kind', 'category', 'contains'] as const)
