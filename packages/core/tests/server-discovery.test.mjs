@@ -490,7 +490,7 @@ export default function serverPlugin() {
     );
   }));
 
-test('a catalog package\'s server half is in the build but apart: never started, never exposed', () =>
+test("a catalog package's server half is in the build but apart: never started, never exposed", () =>
   fixture(async (root, put) => {
     await installCore(put);
     await put('package.json', JSON.stringify({ dependencies: { '@acme/billing': '1.0.0' } }));
@@ -532,7 +532,11 @@ export default function serverPlugin() {
     );
     await put(
       'node_modules/@acme/billing/server.json',
-      JSON.stringify({ version: 1, pluginId: 'billing', operations: [{ id: 'billing.charge', exposed: true }] }),
+      JSON.stringify({
+        version: 1,
+        pluginId: 'billing',
+        operations: [{ id: 'billing.charge', exposed: true }],
+      }),
     );
     // Listed under catalog and published: still not started and not served.
     await put(
@@ -548,7 +552,10 @@ export default function serverPlugin() {
     assert.deepEqual(typeErrors([result.server, result.generated], root), []);
     const loaded = await loadGenerated(result.server);
     try {
-      assert.deepEqual(loaded.createBitaKitServerConfig().plugins.map((plugin) => plugin.id), []);
+      assert.deepEqual(
+        loaded.createBitaKitServerConfig().plugins.map((plugin) => plugin.id),
+        [],
+      );
       assert.deepEqual(
         (await loaded.server.operations()).map(({ id }) => id),
         [],
