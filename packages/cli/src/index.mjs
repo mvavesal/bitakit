@@ -40,7 +40,7 @@ export {
   defaultMarketplaceUrl,
   MarketplaceError,
 } from './marketplace-client.mjs';
-export { login, logout, marketplaceStatus, whoami } from './login.mjs';
+export { login, logout, marketplaceStatus, openDesk, whoami } from './login.mjs';
 export { publish } from './publish.mjs';
 export { pullPage } from './marketplace-pull.mjs';
 export { pageDigest, pageOf, pagePlan } from './publish-page.mjs';

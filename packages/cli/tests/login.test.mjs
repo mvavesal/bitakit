@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { login, logout, marketplaceStatus, publish, whoami } from '../src/index.mjs';
+import { login, logout, marketplaceStatus, openDesk, publish, whoami } from '../src/index.mjs';
 import { bitakitWith, project } from './helpers.mjs';
 
 const integrity = 'sha512-' + 'a'.repeat(86) + '==';
@@ -411,4 +411,54 @@ test('a stored key that ended or was revoked says to sign in again', async (t) =
   );
   const who = await bitakitWith(empty.env, root, 'whoami');
   assert.match(who.stdout, /Not signed in\. Run bitakit login\./);
+});
+
+test("marketplace open goes to the folder's item on the desk, or to the desk itself", async (t) => {
+  const env = { BITAKIT_MARKETPLACE_URL: 'http://localhost:4010' };
+  const published = await project(
+    {
+      'package.json': { name: 'acme-notes', version: '1.0.0', bitakit: { plugin: './plugin' } },
+      'marketplace/listing.json': { id: 'acme/notes' },
+    },
+    t,
+  );
+  const opened = [];
+  // Nothing is asked of the marketplace and no key is read: the browser has the sign-in.
+  const result = await openDesk({ cwd: published, env, open: async (at) => opened.push(at) });
+  assert.deepEqual(result, {
+    version: 1,
+    ok: true,
+    marketplace: 'http://localhost:4010',
+    item: 'acme/notes',
+    address: 'http://localhost:4010/publish/items/acme/notes',
+    opened: true,
+  });
+  assert.deepEqual(opened, ['http://localhost:4010/publish/items/acme/notes']);
+
+  // A folder without an item id, a typed id that is none, and no project at all: the desk.
+  const unpublished = await project({ 'package.json': { name: 'acme-notes' } }, t);
+  for (const cwd of [
+    unpublished,
+    await project(
+      { 'package.json': { name: 'x' }, 'marketplace/listing.json': { id: '../admin' } },
+      t,
+    ),
+    await project({}, t),
+  ]) {
+    const desk = await openDesk({ cwd, env });
+    assert.equal(desk.item, undefined);
+    assert.equal(desk.address, 'http://localhost:4010/publish');
+    assert.equal(desk.opened, false);
+  }
+
+  // A browser that does not start leaves the address to copy.
+  const failed = await openDesk({
+    cwd: published,
+    env,
+    open: async () => {
+      throw new Error('no browser');
+    },
+  });
+  assert.equal(failed.opened, false);
+  assert.equal(failed.address, 'http://localhost:4010/publish/items/acme/notes');
 });

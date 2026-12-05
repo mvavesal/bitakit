@@ -37,6 +37,7 @@ The generator asks which framework and extras you want, creates `my-app` and ins
 | `--package-manager`  | `npm`, `pnpm`, `yarn` or `bun`: install with this one instead of the one that started the generator                         |
 | `--dry-run`          | Print what would be created, and whether in an existing folder, and change nothing                                          |
 | `--plugin`           | Create a standalone plugin package with a playground app instead of an app                                                  |
+| `--starter <id>`     | Start from a complete app of the BitaKit marketplace, such as `acme/storefront` (see below)                                 |
 
 A minimal Next.js app, created without any questions:
 
@@ -55,6 +56,21 @@ A reusable plugin package with a playground app. Its package and playground form
 ```npm
 npm create @bitakit/app@latest my-plugin -- --plugin
 ```
+
+### Start from a starter
+
+A starter is a complete app from the [BitaKit marketplace](https://marketplace.bitakit.app): a storefront for a product, a blog, an app with sign-in. Its page shows the command:
+
+```npm
+npm create @bitakit/app@latest my-shop -- --starter acme/storefront
+```
+
+The generator shows what it is about to create (title, version, publisher and whether it is official, what it works with, its page) before anything is written. It then downloads the archive, checks it against the SHA-256 of its listing and against what a starter may hold (only files and folders inside the project, no environment file but `.env.example`, no `node_modules`), and only then unpacks it. The questions it asks are the app's own: each variable of its `.env.example` with the comment above it, and the answers are written to `.env.local` on your computer. The package is named after the folder, the lockfiles of other package managers are removed, the app is installed with the package manager you started with, and the starter's setup steps are printed with the command that starts it.
+
+- `acme/storefront@1.2.0` takes one version instead of the newest.
+- Installing an app runs its packages' scripts. For a starter of a community publisher the generator asks first in a terminal and stops elsewhere until you pass `--yes`; look at the item's page before you do. An official publisher's starter is created without that question.
+- `--marketplace <url>` or `BITAKIT_MARKETPLACE_URL` names another marketplace. `--dry-run` shows the plan and downloads nothing.
+- A starter is a complete app, so `--starter` cannot be combined with `--framework`, `--features`, `--sample`, `--template` or `--plugin`. A starter that is a BitaKit app gets this release's `AGENTS.md` rules and agent skill; any other stack is left as it is.
 
 ### Create in the current folder
 
@@ -378,6 +394,38 @@ The `marketplace/` folder is the item's page. Nothing in it is required; the com
 
 The marketplace checks the listing before a file is sent and again when all have arrived; its issues are printed with the file they concern, and the exit code is then 1. In CI, publish to npm in one step and run `npx bitakit publish --submit --yes` in the next, with the key from the job's secrets.
 
+### Publish an app as a starter
+
+Your working app is the starter; nothing is converted. In the app's folder:
+
+```sh
+npx bitakit publish --starter --dry-run
+npx bitakit publish --starter
+```
+
+`--dry-run` prints the listing and every file of the archive with its size, and what was left out with the reason. The first hand-in the marketplace takes writes `"kind": "bitakit.starter"` and the item id into `marketplace/listing.json`; from then on plain `npx bitakit publish` is enough. The app does not have to be on npm.
+
+| In the listing             | Read from                                                                                       |
+| -------------------------- | ----------------------------------------------------------------------------------------------- |
+| `id`                       | `marketplace/listing.json`; the first publish proposes `<publisher>/<package name>`             |
+| `version`                  | `package.json` (required)                                                                       |
+| `kind`, `artifact`         | Always `bitakit.starter` and the archive the command packs, with its SHA-256                    |
+| `title`, `summary`, `docs` | `bitakit.title` or the name, `description`, an https `homepage`; a field typed in the file wins |
+| `product`                  | `listing.json`, when the app connects to a product (`id`, `range`); else an app of its own      |
+| `needs.setup`              | `listing.json`: in words, what must exist before the app works                                  |
+| Icon, pictures, text       | The `marketplace/` folder, as for a plugin package                                              |
+
+The archive holds the files Git tracks or would track, so the folder must be in a Git repository (`git init` is enough). It never holds environment files (`.env`, `.env.local`), `node_modules`, `.git`, build output, symbolic links or the `marketplace/` folder, and at most 20,000 files and 200 MB unpacked. `.env.example` is always packed when the app has one, and it is the setup form of the new app: the comment above a variable is the question its creator is asked, the value the example an Enter keeps.
+
+```dotenv
+# The address of your KnightCMS site
+KNIGHTCMS_URL=
+# A read key from KnightCMS › Settings › API keys
+KNIGHTCMS_API_KEY=
+```
+
+The marketplace reads every archive again when it arrives and shows your reviewer its files; a community publisher's starter is reviewed before it is public. The item's page, `--submit`, `--json` and the key work as for a plugin package.
+
 ### Change an item's page
 
 An item has one page that everyone sees (title, summary, text, pictures, videos, documentation link) beside its versions, which never change. The `marketplace/` folder is that page, so changing it needs no new version: edit the folder and run `npx bitakit publish` again. For a version that is published already the command hands in only the page, as a draft with its own preview link (`change: "page"` in the JSON); when the page is the folder's already it hands in nothing and exits with 0 (`change: "none"`).
@@ -406,6 +454,7 @@ npx bitakit marketplace pull
 npx bitakit login
 npx bitakit whoami
 npx bitakit marketplace status
+npx bitakit marketplace open
 npx bitakit logout
 ```
 
@@ -416,6 +465,7 @@ npx bitakit logout
 | `bitakit login`              | Stores a key for one publisher in your user config folder (`bitakit/marketplace.json`, readable only by you). `--no-browser` only prints the address |
 | `bitakit whoami`             | The publishers this computer publishes for, each key's name and end date and whether the marketplace still accepts it. Never prints a key            |
 | `bitakit marketplace status` | Your publisher's versions handed in, newest first: draft, submitted, approved or rejected with the reviewer's note, each with its address            |
+| `bitakit marketplace open`   | Opens this folder's item on your desk on the marketplace (its page editor and versions), or the desk itself; `--no-browser` only prints the address  |
 | `bitakit logout`             | Revokes the keys on the marketplace and deletes them here; `--publisher <slug>` for one                                                              |
 
 The key is not your sign-in: it hands in, submits and withdraws versions, page changes and product profiles for that one publisher and reads their status, and it can do nothing else. It lasts 90 days and is listed on the marketplace under Settings › Organization › API keys, where it can be revoked. Signing in again with another active publisher adds that publisher; a command uses the key whose publisher starts the item id, else the one signed in last. `whoami`, `logout` and `marketplace status` take `--json` and `--marketplace <url>`.

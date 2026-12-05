@@ -24,6 +24,7 @@ checks a project. It also ships the `bitakit-app-development` skill, which `crea
 | `npx bitakit doctor [--json]`                                   | Wiring, versions, routes, links, slots, replaceable parts, server boundary, agent files               |
 | `npx bitakit check-page /<path> --json`                         | Opens the page headlessly and reports headings and errors (Playwright)                                |
 | `npx bitakit publish --dry-run [--json]`                        | In a plugin package: the marketplace listing and files it would hand in; sends nothing                |
+| `npx bitakit publish --starter --dry-run [--json]`              | In an app: the listing and every file of the Starter archive it would hand in; sends nothing          |
 | `npx bitakit whoami --json`, `marketplace status --json`        | Which publishers this computer publishes for; what was handed in and the reviewer's notes             |
 | `npx bitakit marketplace pull --dry-run --json`                 | What pulling the item's page from the marketplace would write and remove in `marketplace/`            |
 | `npx bitakit init --update-agent-files`                         | Refreshes AGENTS.md's BitaKit block and unedited skill copies                                         |
@@ -72,6 +73,9 @@ and never write a key into a file, an argument or a log.
 - `npx bitakit whoami --json` and `npx bitakit marketplace status --json` are read-only:
   publishers, key end dates and states; versions handed in with `status`, the reviewer's `note`
   and an `address`. Use the note to fix a rejected version. `npx bitakit logout` only on request.
+- `npx bitakit marketplace open --json` answers the address of the folder's item on the
+  publisher's desk (its page editor and versions; the desk itself without an item id). It needs
+  no key and opens nothing with `--json`: give the user the address, they are signed in there.
 
 - The listing is written for you: `id` from `marketplace/listing.json`, `version` and the npm
   `artifact` from `package.json` and npm, `title` from `bitakit.title`, `summary` from
@@ -101,6 +105,38 @@ and never write a key into a file, an argument or a log.
   `marketplace/` (text, pictures, videos; `title`, `summary`, `docs` in `listing.json`) and
   removes files that are no longer on the page. Show the user `--dry-run --json` (`write`,
   `remove`) first and run it with `--yes` only when they agree to the removals.
+
+## Publishing an app as a Starter
+
+A Starter is a complete app people create with
+`npm create @bitakit/app@latest <folder> -- --starter <publisher>/<slug>` and continue in their
+own code. `npx bitakit publish` in an app's folder hands it in: the app as it is, nothing is
+converted. The rules above about keys, `--dry-run`, `--submit`, the item's page, `pull` and
+asking the user first apply unchanged; the app does not have to be on npm.
+
+- The command treats an app as a starter with `--starter`, or once `marketplace/listing.json`
+  says `"kind": "bitakit.starter"` (the first hand-in the marketplace takes writes the kind and
+  the item id there). Without either, outside a terminal, it stops and says so. Never add the
+  kind to a plugin package or pass `--starter` there.
+- The archive holds the files Git tracks or would track (not ignored); the folder must be in a
+  Git repository (`git init` is enough, no commit needed). Never part of it: environment files
+  (`.env`, `.env.local`, ...), `node_modules`, `.git`, build output (`.next`, `.output`,
+  `.vercel`, `.turbo`), symbolic links and the `marketplace/` folder, which is the item's page.
+  `--dry-run` lists every file with its size and what was left out and why: read that list with
+  the user before a real hand-in, and remove anything private from Git first. At most 20,000
+  files and 200 MB unpacked.
+- `.env.example` is always packed when the app has one, and it is the setup form: the comment
+  lines above a variable are the question a new app's creator is asked, the value its example.
+  Write a comment for every variable and never put a real secret there. A variable whose name
+  holds `SECRET`, `TOKEN`, `PASSWORD`, `PRIVATE` or `KEY` (and no public prefix) is typed hidden.
+- `package.json` gives `version` (semver, required) and `description` (the summary, required
+  unless `listing.json` sets `summary`); `title` is `bitakit.title` or the package name. Set
+  `product` in `listing.json` only when the app connects to a product
+  (`{ "id": "knightcms", "range": ">=0.3.0" }`); without it the starter is an app of its own.
+  `needs.setup` lists in words what must exist before the app works. `kind` and `artifact` are
+  never typed otherwise: the archive's name and hash are written for you.
+- The JSON result has `type: "starter"` and `archive` (`path`, `size`, `sha256`, `files`,
+  `leftOut`).
 
 ## Explicit updates
 

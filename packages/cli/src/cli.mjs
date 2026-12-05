@@ -419,6 +419,30 @@ marketplace
   });
 
 marketplace
+  .command('open')
+  .option(...marketplaceOption)
+  .option('--no-browser', 'only print the address; do not open the browser')
+  .option('--json', 'machine-readable output; opens nothing')
+  .description(
+    "Open this folder's item on your desk on the marketplace's website: its page editor and its versions. Without an item id in marketplace/listing.json it opens the desk itself.",
+  )
+  .action(async (options) => {
+    const { formatOpen, openDesk } = await import('./login.mjs');
+    const opens = options.browser && !options.json && process.stdout.isTTY;
+    await answered(
+      options,
+      () =>
+        openDesk({
+          marketplace: options.marketplace,
+          open: opens
+            ? async (address) => void (await (await import('open')).default(address))
+            : undefined,
+        }),
+      formatOpen,
+    );
+  });
+
+marketplace
   .command('pull')
   .option(...marketplaceOption)
   .option('--dry-run', 'print what would be written and removed; change nothing')

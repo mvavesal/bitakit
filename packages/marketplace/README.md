@@ -76,14 +76,50 @@ link to their documentation instead of showing bare ids:
 
 Every kind has an install way, and people see it as the item's type (`installWays`):
 
-| Type    | `installWay` | What it is                                       | How it gets into an app              |
-| ------- | ------------ | ------------------------------------------------ | ------------------------------------ |
-| Package | `build`      | Code, an npm package (`bitakit.plugin`)          | Added to the app's code, built       |
-| Instant | `in-app`     | A file in a format the product owns (a template) | Its installer imports it at run time |
+| Type    | `installWay` | What it is                                        | How it gets into an app              |
+| ------- | ------------ | ------------------------------------------------- | ------------------------------------ |
+| Package | `build`      | Code, an npm package (`bitakit.plugin`)           | Added to the app's code, built       |
+| Instant | `in-app`     | A file in a format the product owns (a template)  | Its installer imports it at run time |
+| Starter | `create`     | A complete app as one archive (`bitakit.starter`) | It does not: it becomes a new app    |
 
 Cards show the type as a badge, item pages name it in their facts, lists filter by it
 (`installWay`), and search finds its name. The type is not a field of its own: it is the kind's `installWay`, so the format stays
 the same.
+
+### Starters
+
+A starter is a complete app people create with one command and continue in their own code: a
+storefront for a product, a blog, a BitaKit app with sign-in. Its kind is BitaKit's own
+`bitakit.starter`, its artifact one gzipped tar archive (`starterFormat`, `bitakit.starter@1`),
+and its `product` what the app connects to (`*` for an app of its own). A product declares no
+`create` kinds of its own.
+
+```sh
+npm create @bitakit/app@latest storefront -- --starter acme/storefront
+```
+
+`starterCommand(item)` writes that command. `npx bitakit publish` packs the archive from an
+app's folder, and `create-app` checks it before unpacking. What an archive may hold is one set
+of rules for all of them, `starterCheck()`: only files and folders, every path inside the
+project, no environment file but `.env.example` (`starterSetupFile`, whose variables are the
+questions a new app's creator is asked), no `node_modules` or `.git`, at most `starterLimits`
+(20,000 files, 200 MB unpacked) and a `package.json` at the root.
+
+```ts
+import { starterCheck } from '@bitakit/marketplace';
+
+const check = starterCheck();
+for (const entry of entries) {
+  // { path, type: 'File' | 'Directory' | ..., size } as a tar reader names them
+  const problem = check.add(entry);
+  if (problem) return problem;
+}
+return check.end(); // undefined: a starter; check.files lists its files
+```
+
+A marketplace applies it to every archive handed in and never unpacks or runs one. Lists hold
+starters only for `starters: true` (`/v1/items?starters=true`): a marketplace's own pages ask
+for them, an app's in-app marketplace does not.
 
 ### Listings of plugin packages
 
@@ -107,9 +143,10 @@ The marketplace serves GET-only JSON, open to every origin and cacheable:
 | `/v1/items/<publisher>/<slug>`        | `ItemAnswer` (`?version=` for an older) |
 | `/files/<id>/<version>/<file>`        | A file the listing or the page names    |
 
-The item filters are `scope`, `installWay`, `kind`, `category`, `contains` and `q`. Two keys come
-from the calling app, not from a person: `product` (its bundle id) and `packages=false` (it lists no
-packages; see the in-app plugin).
+The item filters are `scope`, `installWay`, `kind`, `category`, `contains` and `q`. Three keys
+come from the caller, not from a person: `product` (the app's bundle id), `packages=false` (it
+lists no packages; see the in-app plugin) and `starters=true` (a marketplace's own pages: the
+list then includes starters).
 
 Errors are `{ "error": { "code": "NOT_FOUND" | "BAD_REQUEST", "message" } }` with 404 or 400.
 
@@ -152,6 +189,7 @@ it:
 | Package                  | A dialog: npm command, grant its permissions, build      | Copy install command, View on npm |
 | Instant, `install` given | The app's own control (an app serving the operations)    | Download file (`download`)        |
 | Instant, no `install`    | A dialog: install it from the product's Marketplace page | Download file (`download`)        |
+| Starter                  | A dialog: the command that creates the app, what follows | Copy create command, the archive  |
 
 The split button is `ButtonGroup` from `@bitakit/ui/components` (0.3.4). Apps discover
 `styles.css` (the typography of READMEs) automatically; a host that renders the components without
@@ -241,7 +279,8 @@ person's own permission.
 | ---------------------------- | ---------------------------------------------------------------- |
 | `src/ids.ts`                 | Id, version, range and path shapes                               |
 | `src/kind.ts`                | Kinds, their status and BitaKit's own kinds                      |
-| `src/install-ways.ts`        | Install ways and the item types people see (Package, Instant)    |
+| `src/install-ways.ts`        | Install ways, the item types people see, a starter's command     |
+| `src/starter.ts`             | What a starter archive may hold (`starterCheck`)                 |
 | `src/product.ts`             | Product profiles                                                 |
 | `src/listing.ts`             | Listings and artifacts                                           |
 | `src/page.ts`                | An item's page: the fields a listing and a page record share     |

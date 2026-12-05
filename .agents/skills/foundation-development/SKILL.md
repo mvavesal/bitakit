@@ -632,13 +632,35 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   with consent, and calls `publish.pages.synced` only when the folder then says the same page.
   `packages/marketplace/tests/publish-listing.test.mjs` proves that the CLI's page is the
   format's `listingPage`.
+- A starter (decision D22, proposed) is a complete app as one item: install way `create`, kind
+  `bitakit.starter`, a file artifact in `starterFormat` (`bitakit.starter@1`, a gzipped tar of
+  the app's files). Three places read such an archive and all apply the same rules:
+  `packages/marketplace/src/starter.ts` (`starterCheck`, no Node APIs; a marketplace site calls
+  it for every archive handed in), `packages/cli/src/starter-archive.mjs` (packing from Git's
+  file list, `readStarter`, `unpackStarter`; the CLI keeps its own copy because it must not
+  depend on the marketplace package) and `packages/create-app/src/starter.mjs`, which uses the
+  CLI's functions. `packages/marketplace/tests/publish-listing.test.mjs` proves that the CLI's
+  copy and the package agree; change both together. Packing never includes environment files
+  but `.env.example`, `node_modules`, `.git`, build output, links or `marketplace/`; unpacking
+  refuses an archive that holds one and never writes outside the target. `bitakit publish`
+  hands an app in as a starter only with `--starter`, a `"kind": "bitakit.starter"` in
+  `marketplace/listing.json` or a yes in a terminal (`publish-starter.mjs`); `create-app
+  --starter` shows the publisher and trust first and asks before a community starter, since
+  installing runs code. Lists hold starters only for `starters: true`, which only a
+  marketplace's own pages send, so an in-app marketplace and a client released before starters
+  list none. A product profile cannot declare a `create` kind. The folder conventions and
+  option tables are listed in the CLI and create-app READMEs and guides, `cli.mdx` and the
+  app-development skill's `references/create-app.md`: change them together.
 - `bitakit login` is OAuth's device authorization (RFC 8628) against the marketplace site's
   `POST /api/auth/device/code` and `POST /api/auth/device/publisher-key` with the client id
   `bitakit-cli`. The site answers with a **publisher key** for one publisher, never a person's
   session; do not add a session, a bearer session token or a personal token to the CLI. The
   browser opens only an address on the marketplace's own origin (`open`). `logout` calls
   `api-keys.current.revoke` with the key itself; `whoami` and `marketplace status` read
-  `publish.overview`. Tests set `BITAKIT_CONFIG_DIR` so a developer's own keys are never read.
+  `publish.overview`. `marketplace open` (`openDesk`) only builds the address of the folder's
+  item on the publisher's desk (`/publish/items/<id>`, else `/publish`) and opens it: no key, no
+  request, since the browser has the person's own sign-in. Tests set `BITAKIT_CONFIG_DIR` so a
+  developer's own keys are never read.
 - Vendor integrations (`@bitakit/better-auth`, `@bitakit/better-auth-ui`, `@bitakit/query`,
   `@bitakit/strapi`, future CMS and auth providers) live in https://github.com/mvavesal/bitakit-integrations and use only published
   `@bitakit/*` APIs. A gap they hit is fixed and released here first; this repository's apps

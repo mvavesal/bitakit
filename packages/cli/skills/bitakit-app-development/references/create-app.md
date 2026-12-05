@@ -23,6 +23,21 @@ npx @bitakit/create-app@latest <directory> --framework next --features <list|non
 - Follow existing network/install authorization and environment approval controls. If a command
   is blocked, report the blocker; do not imitate the generator by hand.
 
+When the user names a starter from the BitaKit marketplace (a complete app, such as
+`acme/storefront`), create that instead of scaffolding:
+
+```sh
+npx @bitakit/create-app@latest <directory> --starter <publisher>/<slug> --dry-run
+npx @bitakit/create-app@latest <directory> --starter <publisher>/<slug>
+```
+
+`--dry-run` shows what it is and who published it. A community publisher's starter is created
+outside a terminal only with `--yes`, because installing runs its code: tell the user the
+publisher and pass it only for the starter they asked for. The app's `.env.example` becomes
+`.env.local` with the example values; say which variables are still empty and let the user fill
+in secrets themselves. `--starter` takes no `--framework`, `--features`, `--sample` or
+`--template`.
+
 The generator installs with the package manager that started it; the `npx` form uses npm.
 For pnpm, Yarn or Bun, start it with that tool and the same arguments, or pass
 `--package-manager <npm|pnpm|yarn|bun>`. Keep that package manager for later installs; a

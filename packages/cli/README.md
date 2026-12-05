@@ -371,6 +371,57 @@ marketplace/
 - `npx bitakit publish <folder>` hands in a folder that already holds one complete version (a
   `listing.json` with its `artifact`, and the files it names) exactly as it is.
 
+### Publish an app as a Starter
+
+A Starter is a complete app people create with one command and continue in their own code. Your
+working app is the starter; nothing is converted:
+
+```sh
+npx bitakit publish --starter --dry-run  # the listing and every file of the archive
+npx bitakit publish --starter            # uploads a draft and prints its preview link
+```
+
+The first hand-in the marketplace takes writes `"kind": "bitakit.starter"` and the item id into
+`marketplace/listing.json`; from then on plain `npx bitakit publish` is enough (in a terminal
+the command also asks instead of needing `--starter`). The app does not have to be on npm.
+
+| In the listing                      | Read from                                                                                 |
+| ----------------------------------- | ----------------------------------------------------------------------------------------- |
+| `id`                                | `marketplace/listing.json`; the first publish proposes `<publisher>/<package name>`       |
+| `version`                           | `package.json` (required; each version of a starter is published under its own)           |
+| `kind`, `artifact`                  | Always `bitakit.starter` and the archive this command packs, with its SHA-256             |
+| `title`, `summary`, `docs`          | `bitakit.title` or the name, `description`, an https `homepage`; a typed field wins       |
+| `product`                           | `listing.json` when the app connects to a product (`id`, `range`); else an app of its own |
+| `needs.setup`                       | `listing.json`: in words, what must exist before the app works                            |
+| icon, cover, pictures, videos, text | The `marketplace/` folder, as for a plugin package                                        |
+
+- **What is packed.** The files Git tracks or would track (not ignored), so the folder must be
+  in a Git repository; `git init` is enough. Never packed: environment files (`.env`,
+  `.env.local`, ...), `node_modules`, `.git`, build output (`.next`, `.output`, `.vercel`,
+  `.turbo`), symbolic links and the `marketplace/` folder, which is the item's page. `--dry-run`
+  lists every file with its size, and what was left out with the reason. A starter holds at most
+  20,000 files and 200 MB unpacked.
+- **`.env.example` is the setup form.** It is always packed when the app has one, and the
+  comment above a variable is the question a new app's creator is asked:
+
+  ```dotenv
+  # The address of your KnightCMS site
+  KNIGHTCMS_URL=
+  # A read key from KnightCMS › Settings › API keys
+  KNIGHTCMS_API_KEY=
+  ```
+
+  The value is the example an Enter keeps. A name with `SECRET`, `TOKEN`, `PASSWORD`, `PRIVATE`
+  or `KEY` (without a public prefix such as `NEXT_PUBLIC_`) is typed hidden. The answers are
+  written to `.env.local` on the creator's computer and go nowhere else.
+
+- **Getting it.** `npm create @bitakit/app@latest <folder> -- --starter <publisher>/<slug>`
+  (see [`@bitakit/create-app`](https://www.npmjs.com/package/@bitakit/create-app)). The
+  marketplace reads every archive again when it arrives and shows your reviewer its files.
+- The item's page, `--submit`, `--json` and the publisher key work as for a plugin package. The
+  JSON result has `type: "starter"` and `archive` (`path`, `size`, `sha256`, `files`,
+  `leftOut`).
+
 ### The item's page
 
 An item has one page that everyone sees (title, summary, text, pictures, videos, documentation
@@ -410,6 +461,7 @@ link) beside its versions, which never change. The `marketplace/` folder is that
 npx bitakit login                # prints a code and opens the marketplace
 npx bitakit whoami               # the publishers this computer publishes for
 npx bitakit marketplace status   # what you handed in, and what the reviewer said
+npx bitakit marketplace open     # this folder's item on your desk, in the browser
 npx bitakit marketplace pull     # the page as the marketplace shows it, into marketplace/
 npx bitakit logout               # deletes the key here and on the marketplace
 ```

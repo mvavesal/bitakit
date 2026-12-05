@@ -18,9 +18,12 @@ import {
   storedKeys,
 } from './marketplace-keys.mjs';
 
+import { findProject } from './project.mjs';
+import { itemIdPattern, readMarketplaceFolder } from './publish-listing.mjs';
+
 // Signing a terminal in to a marketplace and what follows from it: `bitakit login`, `logout`,
-// `whoami` and `marketplace status`. Every function answers a result object and never prints;
-// `log` receives progress lines. A key is never part of a result.
+// `whoami`, `marketplace status` and `marketplace open`. Every function answers a result object
+// and never prints; `log` receives progress lines. A key is never part of a result.
 
 const siteOf = (marketplace, env) =>
   marketplaceAddress(marketplace || env[urlVariable] || defaultMarketplaceUrl);
@@ -284,6 +287,44 @@ export async function marketplaceStatus({
     })),
     versions,
   };
+}
+
+/**
+ * Where a publisher works on the marketplace's website: the desk page of this folder's item
+ * (the id in `marketplace/listing.json`: its page editor and its versions), or the publisher's
+ * desk when the folder names no item. `open(address)` opens the browser; without it the address
+ * is only answered. Needs no key: the browser has the person's own sign-in, and nothing is asked
+ * of the marketplace. Answers `{ marketplace, item, address, opened }`.
+ */
+export async function openDesk({ cwd = process.cwd(), marketplace, env = process.env, open } = {}) {
+  const site = siteOf(marketplace, env);
+  const project = await findProject(cwd).catch(() => undefined);
+  const id = project ? (await readMarketplaceFolder(project.root)).typed.id : undefined;
+  const item = typeof id === 'string' && itemIdPattern.test(id) ? id : undefined;
+  const address = item ? `${site}/publish/items/${item}` : `${site}/publish`;
+  let opened = false;
+  if (open)
+    opened = await open(address).then(
+      () => true,
+      () => false,
+    );
+  return { version: 1, ok: true, marketplace: site, item, address, opened };
+}
+
+/** The lines `bitakit marketplace open` prints. */
+export function formatOpen(result) {
+  const what = result.item ? `${result.item} on your desk` : 'Your desk';
+  return [
+    `${what}: ${result.address}`,
+    result.opened
+      ? 'Opened in your browser.'
+      : 'Open the address in a browser where you are signed in to the marketplace.',
+    ...(result.item
+      ? []
+      : [
+          'Run it in a folder that was published (an "id" in marketplace/listing.json) to open that item.',
+        ]),
+  ];
 }
 
 const day = (value) => (typeof value === 'string' ? value.slice(0, 10) : undefined);
