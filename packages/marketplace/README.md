@@ -78,6 +78,15 @@ Cards show the type as a badge, item pages name it in their facts, lists filter 
 (`installWay`), and search finds its name. The type is not a field of its own: it is the kind's `installWay`, so the format stays
 the same.
 
+### Listings of plugin packages
+
+Nobody writes the listing of an npm package by hand. Inside a plugin package,
+`npx bitakit publish` (from `@bitakit/cli`) writes it from `package.json`, npm's integrity of
+the version and the package's `marketplace/` folder (icon, cover, `screenshots/`, `videos/`, an
+optional `README.md` and a `listing.json` with only the fields set by hand), and hands the
+version in to the marketplace as a draft. `--dry-run` prints the listing without sending it. The
+[CLI's README](https://www.npmjs.com/package/@bitakit/cli) lists what each field is read from.
+
 ## The `/v1` API
 
 The marketplace serves GET-only JSON, open to every origin and cacheable:

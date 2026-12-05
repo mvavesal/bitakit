@@ -136,6 +136,8 @@ npx @bitakit/create-app my-plugin --plugin
 
 This creates a package with the same folders as a plugin inside an app (`src/services`, `src/actions`, `src/events.ts`, `src/ui/pages`), a headless test with `mountPlugin`, and a `playground/` app that discovers the plugin source with hot reload and shows the Inspector. `npm run dev` starts the playground, `npm test` runs the tests, `npm run typecheck` checks the types, and `npm run build` runs `bitakit build` to produce `dist/plugin.js`, the entry apps discover through `bitakit.plugin` in `package.json`. `--plugin` accepts `.` under the same rules as an app.
 
+The package also has a `marketplace/` folder for its page on the BitaKit marketplace: an icon, a cover, `screenshots/`, `videos/` and, when needed, a `README.md` and a `listing.json` with only the fields you set yourself. `npx bitakit publish --dry-run` shows the listing the package gives, and `npx bitakit publish` hands the version in as a draft; the package's own README lists the conventions. `files` in `package.json` keeps the folder out of the npm package.
+
 ## Contributing
 
 Run `npm test --workspace @bitakit/create-app`. To try the generator against this repository's unpublished packages, pack them and pass the directory: `npm run pack -- <directory>` from the repository root, then `node packages/create-app/src/cli.mjs my-app --packages-dir <directory>`. `npm run verify:generated` generates every project shape from packed packages and checks install, types, build and a browser smoke test.

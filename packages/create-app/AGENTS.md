@@ -20,7 +20,9 @@ npx @bitakit/create-app@latest <directory> --framework next --features <list|non
   over the starter files; see the README's Templates section.
 - `--yes` skips prompts. Use `.` as the directory when the folder holds only `.git` and agent
   files; existing agent files are kept and merged.
-- `--plugin` creates a plugin package with a playground app; it always installs with npm.
+- `--plugin` creates a plugin package with a playground app; it always installs with npm. Its
+  `marketplace/` folder holds the package's marketplace page for `npx bitakit publish` (see the
+  package's own `AGENTS.md`); publish only when the user asks.
 - The app installs with the package manager that started the generator:
   `pnpm create @bitakit/app <directory> ...`, `yarn create @bitakit/app ...`,
   `bunx @bitakit/create-app@latest ...`, or `--package-manager <npm|pnpm|yarn|bun>`. Keep using

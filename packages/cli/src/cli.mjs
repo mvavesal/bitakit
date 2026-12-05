@@ -250,8 +250,70 @@ program
     console.log(
       options.check
         ? `\nPlugin "${result.id}" type-checks (${count}).\n`
-        : `\nBuilt plugin "${result.id}" (${count}) into ${relative(result.dist)}.\nPublish it with npm publish; apps that install it discover it automatically.\n`,
+        : `\nBuilt plugin "${result.id}" (${count}) into ${relative(result.dist)}.\nPublish it with npm publish; apps that install it discover it automatically.\nList it on the marketplace with npx bitakit publish.\n`,
     );
+  });
+
+/** Questions for a terminal; each one opens the terminal only while it is asked. */
+async function terminalPrompt() {
+  const { createInterface } = await import('node:readline/promises');
+  const ask = async (question) => {
+    const terminal = createInterface({ input: process.stdin, output: process.stdout });
+    try {
+      return (await terminal.question(question)).trim();
+    } finally {
+      terminal.close();
+    }
+  };
+  return {
+    text: async (question, fallback) => (await ask(`${question} (${fallback}): `)) || fallback,
+    confirm: async (question) => /^y(es)?$/i.test(await ask(`${question} (y/N) `)),
+  };
+}
+
+program
+  .command('publish')
+  .argument(
+    '[folder]',
+    'a plugin package, or a folder that holds one version with its complete listing.json',
+  )
+  .option('--submit', 'hand the draft in for review at once')
+  .option('--dry-run', 'print the listing and the files; send nothing to the marketplace')
+  .option('--json', 'machine-readable output; asks nothing')
+  .option('-y, --yes', 'ask nothing: take the proposed item id, submit only with --submit')
+  .option(
+    '--marketplace <url>',
+    'another marketplace (default: BITAKIT_MARKETPLACE_URL, else marketplace.bitakit.app)',
+  )
+  .description(
+    'Hand a plugin package in to the BitaKit marketplace as a draft: its marketplace/ folder, package.json and npm say what it is. Needs a publisher key in BITAKIT_MARKETPLACE_TOKEN.',
+  )
+  .action(async (folder, options) => {
+    const { formatPublish, publish } = await import('./publish.mjs');
+    const interactive =
+      !options.yes && !options.json && process.stdin.isTTY && process.stdout.isTTY;
+    let result;
+    try {
+      result = await publish({
+        folder,
+        submit: options.submit,
+        dryRun: options.dryRun,
+        marketplace: options.marketplace,
+        prompt: interactive ? await terminalPrompt() : undefined,
+        log: options.json ? undefined : (line) => console.log(styleText('dim', line)),
+      });
+    } catch (error) {
+      if (!options.json) throw error;
+      // Setup problems (no key, no package, the marketplace unreachable) in the same shape.
+      console.log(
+        JSON.stringify({ version: 1, ok: false, error: { message: error.message } }, null, 2),
+      );
+      process.exitCode = 1;
+      return;
+    }
+    if (options.json) console.log(JSON.stringify(result, null, 2));
+    else console.log(`\n${formatPublish(result).join('\n')}\n`);
+    if (!result.ok) process.exitCode = 1;
   });
 
 program

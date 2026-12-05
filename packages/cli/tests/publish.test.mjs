@@ -1,0 +1,544 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { completeListing, publish, readMarketplaceFolder } from '../src/index.mjs';
+import { bitakitWith, project } from './helpers.mjs';
+
+const key = 'bmk_test_key';
+const integrity = 'sha512-' + 'a'.repeat(86) + '==';
+
+/**
+ * A marketplace and an npm registry in one local server. `state.onNpm` says which versions npm
+ * has, `state.startIssues` what the marketplace finds; `calls` and `puts` record what arrived.
+ */
+async function stub(t, state = {}) {
+  const calls = [];
+  const puts = [];
+  const body = async (request) => {
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    return Buffer.concat(chunks);
+  };
+  const server = createServer(async (request, response) => {
+    const url = new URL(request.url, 'http://stub');
+    const send = (status, value) => {
+      response.writeHead(status, { 'content-type': 'application/json' });
+      response.end(JSON.stringify(value));
+    };
+    if (request.method === 'GET' && url.pathname.startsWith('/registry/')) {
+      const name = decodeURIComponent(url.pathname.slice('/registry/'.length));
+      return state.onNpm?.includes(name)
+        ? send(200, { dist: { integrity } })
+        : send(404, { error: 'Not found' });
+    }
+    if (request.method === 'PUT') {
+      puts.push({
+        path: url.pathname,
+        type: request.headers['content-type'],
+        authorization: request.headers.authorization,
+        bytes: await body(request),
+      });
+      return send(200, {});
+    }
+    if (request.method !== 'POST' || !url.pathname.startsWith('/api/rpc/')) return send(404, {});
+    const operation = url.pathname.slice('/api/rpc/'.length);
+    const text = (await body(request)).toString('utf8');
+    const input = text ? JSON.parse(text) : undefined;
+    calls.push({ operation, input, authorization: request.headers.authorization });
+    if (request.headers.authorization !== `Bearer ${key}`)
+      return send(401, { error: { code: 'UNAUTHORIZED', message: 'Sign in.' } });
+    if (operation === 'publish.overview')
+      return send(200, { data: { publisher: { slug: 'acme', name: 'Acme', trust: 'community' } } });
+    if (operation === 'publish.uploads.start') {
+      if (state.startIssues) return send(200, { data: { issues: state.startIssues } });
+      const named = input.files.filter((file) => file.path !== 'listing.json');
+      return send(200, {
+        data: {
+          id: 'upload-1',
+          files: named.map((file, index) => ({
+            path: file.path,
+            // Both shapes the site answers: its own file route, and an address in storage.
+            url:
+              index % 2
+                ? `${origin}/storage/upload-1/${file.path}`
+                : `/api/submissions/upload-1/files/${file.path}`,
+            headers: { 'content-type': file.path.endsWith('.png') ? 'image/png' : 'text/plain' },
+          })),
+        },
+      });
+    }
+    if (operation === 'publish.uploads.finish') return send(200, { data: { id: 'draft-1' } });
+    if (operation === 'publish.submit')
+      return state.submitError
+        ? send(400, { error: { code: 'BAD_REQUEST', message: state.submitError } })
+        : send(200, { data: { status: state.official ? 'approved' : 'submitted' } });
+    return send(404, { error: { code: 'NOT_FOUND', message: 'Operation not found.' } });
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const env = {
+    BITAKIT_MARKETPLACE_URL: origin,
+    BITAKIT_MARKETPLACE_TOKEN: key,
+    npm_config_registry: `${origin}/registry`,
+  };
+  return { origin, env, calls, puts, state };
+}
+
+const manifest = (extra = {}) => ({
+  name: '@acme/price-field',
+  version: '1.2.0',
+  description: 'A price field with a currency.',
+  type: 'module',
+  homepage: 'https://example.com/price-field',
+  files: ['dist'],
+  bitakit: {
+    plugin: './plugin',
+    id: 'price-field',
+    title: 'Price field',
+    dependencies: ['content-builder'],
+    memberOf: ['knightcms'],
+  },
+  ...extra,
+});
+const pluginPackage = (extra = {}) => ({
+  'package.json': manifest(),
+  'README.md': '# Price field\n',
+  'marketplace/icon.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
+  'marketplace/cover.png': 'cover',
+  'marketplace/screenshots/02-editor.png': 'two',
+  'marketplace/screenshots/01-list.png': 'one',
+  'marketplace/videos/tour.mp4': 'video',
+  'marketplace/videos/tour.png': 'poster',
+  'marketplace/notes.txt': 'not part of the page',
+  ...extra,
+});
+const read = (root, file) => readFile(path.join(root, file), 'utf8');
+const published = '@acme/price-field/1.2.0';
+
+test('publish --dry-run prints the listing read from the package and sends nothing', async (t) => {
+  const market = await stub(t, { onNpm: [published] });
+  const root = await project(pluginPackage(), t);
+  const { BITAKIT_MARKETPLACE_TOKEN: _none, ...env } = market.env;
+  const run = await bitakitWith(
+    { ...env, BITAKIT_MARKETPLACE_TOKEN: undefined },
+    root,
+    'publish',
+    '--dry-run',
+    '--json',
+  );
+  assert.equal(run.code, 0, run.stderr);
+  const result = JSON.parse(run.stdout);
+  assert.equal(result.ok, true);
+  assert.equal(result.type, 'package');
+  assert.deepEqual(result.listing, {
+    format: 'bitakit.listing@1',
+    id: '<publisher>/price-field',
+    version: '1.2.0',
+    kind: 'bitakit.plugin',
+    product: { id: 'knightcms' },
+    title: 'Price field',
+    summary: 'A price field with a currency.',
+    icon: 'icon.svg',
+    cover: 'cover.png',
+    images: ['screenshots/01-list.png', 'screenshots/02-editor.png'],
+    videos: [{ path: 'videos/tour.mp4', poster: 'videos/tour.png' }],
+    readme: 'README.md',
+    docs: 'https://example.com/price-field',
+    needs: { plugins: [{ id: 'content-builder' }], setup: [] },
+    artifact: { type: 'npm', name: '@acme/price-field', version: '1.2.0', integrity },
+  });
+  assert.deepEqual(
+    result.files.map((file) => file.path),
+    [
+      'listing.json',
+      'README.md',
+      'icon.svg',
+      'cover.png',
+      'screenshots/01-list.png',
+      'screenshots/02-editor.png',
+      'videos/tour.mp4',
+      'videos/tour.png',
+    ],
+  );
+  assert.deepEqual(result.ignored, ['marketplace/notes.txt']);
+  assert.match(result.hints.join('\n'), /first publish asks for the item id/);
+  // No key was needed, and the marketplace was never called.
+  assert.deepEqual(market.calls, []);
+  assert.deepEqual(market.puts, []);
+  await assert.rejects(read(root, 'marketplace/listing.json'));
+});
+
+test('publish hands a package in as a draft and keeps the item id it proposed', async (t) => {
+  const market = await stub(t, { onNpm: [published] });
+  const root = await project(pluginPackage(), t);
+  const run = await bitakitWith(market.env, root, 'publish');
+  assert.equal(run.code, 0, run.stderr + run.stdout);
+  assert.match(run.stdout, /acme\/price-field 1\.2\.0 \(npm package\)/);
+  assert.match(run.stdout, /Draft saved/);
+  assert.ok(run.stdout.includes(`${market.origin}/publish/submissions/draft-1`));
+  assert.match(run.stdout, /Wrote \(commit it\):\n {2}- marketplace\/listing\.json/);
+  // The key appears nowhere in what is printed.
+  assert.ok(!(run.stdout + run.stderr).includes(key));
+
+  assert.deepEqual(
+    market.calls.map((call) => call.operation),
+    ['publish.overview', 'publish.uploads.start', 'publish.uploads.finish'],
+  );
+  const start = market.calls[1].input;
+  const [listingEntry] = start.files;
+  assert.equal(listingEntry.path, 'listing.json');
+  const sent = JSON.parse(listingEntry.text);
+  assert.equal(sent.id, 'acme/price-field');
+  assert.deepEqual(sent.artifact, {
+    type: 'npm',
+    name: '@acme/price-field',
+    version: '1.2.0',
+    integrity,
+  });
+  // Only listing.json carries text; the other files give their path and size.
+  assert.deepEqual(
+    start.files.slice(1).map((file) => Object.keys(file)),
+    start.files.slice(1).map(() => ['path', 'size']),
+  );
+
+  // Every named file went where the marketplace said, with its header and without the key.
+  assert.deepEqual(market.puts.map((put) => put.path).sort(), [
+    '/api/submissions/upload-1/files/README.md',
+    '/api/submissions/upload-1/files/cover.png',
+    '/api/submissions/upload-1/files/screenshots/02-editor.png',
+    '/api/submissions/upload-1/files/videos/tour.png',
+    '/storage/upload-1/icon.svg',
+    '/storage/upload-1/screenshots/01-list.png',
+    '/storage/upload-1/videos/tour.mp4',
+  ]);
+  assert.ok(market.puts.every((put) => put.authorization === undefined));
+  const cover = market.puts.find((put) => put.path.endsWith('cover.png'));
+  assert.equal(cover.type, 'image/png');
+  assert.equal(cover.bytes.toString(), 'cover');
+  // The package's own README is the page's text when marketplace/ has none.
+  const readme = market.puts.find((put) => put.path.endsWith('README.md'));
+  assert.equal(readme.bytes.toString(), '# Price field\n');
+
+  assert.deepEqual(JSON.parse(await read(root, 'marketplace/listing.json')), {
+    id: 'acme/price-field',
+  });
+});
+
+test('publish --submit hands the draft in; an official publisher is published', async (t) => {
+  const market = await stub(t, { onNpm: [published] });
+  const root = await project(
+    pluginPackage({ 'marketplace/listing.json': { id: 'acme/price-field' } }),
+    t,
+  );
+  const run = await bitakitWith(market.env, root, 'publish', '--submit', '--yes');
+  assert.equal(run.code, 0, run.stderr + run.stdout);
+  assert.match(run.stdout, /Submitted for review/);
+  // The id is in the file, so the publisher is not asked for and nothing is written.
+  assert.deepEqual(
+    market.calls.map((call) => call.operation),
+    ['publish.uploads.start', 'publish.uploads.finish', 'publish.submit'],
+  );
+  assert.deepEqual(market.calls[2].input, { id: 'draft-1' });
+  assert.doesNotMatch(run.stdout, /Wrote/);
+
+  market.state.official = true;
+  const again = await bitakitWith(market.env, root, 'publish', '--submit', '--json');
+  const result = JSON.parse(again.stdout);
+  assert.equal(result.status, 'approved');
+  assert.equal(result.page, `${market.origin}/acme/price-field`);
+});
+
+test('publish reports a refused submit and keeps the draft', async (t) => {
+  const market = await stub(t, { onNpm: [published], submitError: 'The item needs a cover.' });
+  const root = await project(
+    pluginPackage({ 'marketplace/listing.json': { id: 'acme/price-field' } }),
+    t,
+  );
+  const run = await bitakitWith(market.env, root, 'publish', '--submit');
+  assert.equal(run.code, 1);
+  assert.match(run.stdout, /Not submitted:\n {2}- submit: The item needs a cover\./);
+  assert.match(run.stdout, /Draft saved/);
+});
+
+test('what the developer typed wins for descriptions; a typed fact that differs is an issue', async (t) => {
+  const market = await stub(t, { onNpm: [published] });
+  const root = await project(
+    pluginPackage({
+      'marketplace/listing.json': {
+        id: 'acme/price',
+        title: 'Prices',
+        summary: 'Prices in any currency.',
+        product: { range: '>=0.3.0' },
+        needs: { setup: ['Add a currency.'] },
+        cover: 'screenshots/01-list.png',
+        contains: [{ id: 'fields', count: 1 }],
+      },
+      'marketplace/README.md': '# For the marketplace\n',
+    }),
+    t,
+  );
+  const run = await bitakitWith(market.env, root, 'publish', '--dry-run', '--json');
+  const { listing, files } = JSON.parse(run.stdout);
+  assert.equal(listing.id, 'acme/price');
+  assert.equal(listing.title, 'Prices');
+  assert.equal(listing.summary, 'Prices in any currency.');
+  // The typed range joins the product read from bitakit.memberOf.
+  assert.deepEqual(listing.product, { id: 'knightcms', range: '>=0.3.0' });
+  assert.deepEqual(listing.needs, {
+    plugins: [{ id: 'content-builder' }],
+    setup: ['Add a currency.'],
+  });
+  assert.equal(listing.cover, 'screenshots/01-list.png');
+  assert.deepEqual(listing.contains, [{ id: 'fields', count: 1 }]);
+  // marketplace/README.md is the page's text when it exists; cover.png is no longer named.
+  assert.equal(listing.readme, 'README.md');
+  assert.ok(!files.some((file) => file.path === 'cover.png'));
+
+  const facts = await project(
+    pluginPackage({
+      'marketplace/listing.json': { id: 'acme/price', version: '9.9.9', kind: 'acme.theme' },
+    }),
+    t,
+  );
+  const refused = await bitakitWith(market.env, facts, 'publish');
+  assert.equal(refused.code, 1);
+  assert.match(
+    refused.stdout,
+    /marketplace\/listing\.json: version is "9\.9\.9", but package\.json says "1\.2\.0"/,
+  );
+  assert.match(refused.stdout, /kind is "acme\.theme", but an npm package is always/);
+  assert.deepEqual(market.calls, []);
+});
+
+test('publish stops at a package that is not on npm, and can publish it when asked', async (t) => {
+  const market = await stub(t, { onNpm: [] });
+  const root = await project(pluginPackage(), t);
+  const run = await bitakitWith(market.env, root, 'publish');
+  assert.equal(run.code, 1);
+  assert.match(run.stdout, /@acme\/price-field@1\.2\.0 is not on npm\. Publish it there first/);
+  assert.deepEqual(market.calls, []);
+
+  // In a terminal the command offers to run the package manager's publish.
+  const asked = [];
+  const commands = [];
+  const result = await publish({
+    cwd: root,
+    env: market.env,
+    wait: async () => {},
+    prompt: {
+      confirm: async (question) => {
+        asked.push(question);
+        return /npm publish/.test(question);
+      },
+      text: async (_question, fallback) => fallback,
+    },
+    run: async (command, args, cwd) => {
+      commands.push([command, ...args, cwd]);
+      market.state.onNpm = [published];
+    },
+  });
+  assert.deepEqual(commands, [['npm', 'publish', root]]);
+  assert.equal(result.ok, true);
+  assert.equal(result.status, 'draft');
+  assert.match(asked[0], /is not on npm yet\. Run "npm publish" now\?/);
+  // The second question is whether to submit; "no" leaves a draft.
+  assert.match(asked[1], /Submit acme\/price-field 1\.2\.0 for review now\?/);
+
+  // Declining leaves everything as it was.
+  market.state.onNpm = [];
+  const declined = await publish({
+    cwd: root,
+    env: market.env,
+    prompt: { confirm: async () => false, text: async (_question, fallback) => fallback },
+    run: async () => assert.fail('nothing runs after a no'),
+  });
+  assert.equal(declined.ok, false);
+  assert.match(declined.issues[0].message, /is not on npm/);
+});
+
+test('the item id asked in a terminal is checked and kept once the marketplace takes it', async (t) => {
+  const market = await stub(t, { onNpm: [published] });
+  const root = await project(pluginPackage(), t);
+  const prompt = (answer) => ({ confirm: async () => false, text: async () => answer });
+  await assert.rejects(
+    publish({ cwd: root, env: market.env, prompt: prompt('Price Field') }),
+    /"Price Field" is not an item id\. Use "<publisher>\/<slug>"/,
+  );
+  await assert.rejects(read(root, 'marketplace/listing.json'));
+
+  // What the marketplace refuses is shown, and the id is not written.
+  market.state.startIssues = [
+    { source: 'listing.json', message: 'New items of this publisher start with "acme/".' },
+  ];
+  const refused = await publish({ cwd: root, env: market.env, prompt: prompt('other/price') });
+  assert.equal(refused.ok, false);
+  assert.deepEqual(refused.issues, market.state.startIssues);
+  await assert.rejects(read(root, 'marketplace/listing.json'));
+
+  market.state.startIssues = undefined;
+  const taken = await publish({ cwd: root, env: market.env, prompt: prompt('acme/prices') });
+  assert.equal(taken.item, 'acme/prices');
+  assert.deepEqual(taken.wrote, ['marketplace/listing.json']);
+  assert.deepEqual(JSON.parse(await read(root, 'marketplace/listing.json')), { id: 'acme/prices' });
+});
+
+test('a complete version folder is handed in as it is', async (t) => {
+  const market = await stub(t);
+  const listing = `{
+  "format": "bitakit.listing@1",
+  "id": "acme/shop-returns",
+  "version": "1.0.0",
+  "kind": "knightcms.template",
+  "product": { "id": "knightcms" },
+  "title": "Shop returns",
+  "summary": "Return requests for a shop.",
+  "readme": "README.md",
+  "cover": "pictures/cover.png",
+  "artifact": { "type": "file", "path": "shop-returns.json", "format": "knightcms.template@1", "sha256": "${'0'.repeat(64)}" }
+}
+`;
+  const root = await project(
+    {
+      'shop-returns-1.0.0/listing.json': listing,
+      'shop-returns-1.0.0/README.md': '# Shop returns\n',
+      'shop-returns-1.0.0/pictures/cover.png': 'cover',
+      'shop-returns-1.0.0/shop-returns.json': '{}',
+      'shop-returns-1.0.0/unlisted.txt': 'stays here',
+    },
+    t,
+  );
+  const run = await bitakitWith(market.env, root, 'publish', 'shop-returns-1.0.0', '--json');
+  assert.equal(run.code, 0, run.stderr + run.stdout);
+  const result = JSON.parse(run.stdout);
+  assert.equal(result.type, 'folder');
+  assert.equal(result.draft.preview, `${market.origin}/publish/submissions/draft-1`);
+  // The text goes as the publisher wrote it, and only the files it names are offered.
+  const start = market.calls.find((call) => call.operation === 'publish.uploads.start').input;
+  assert.equal(start.files[0].text, listing);
+  assert.deepEqual(
+    start.files.map((file) => file.path),
+    ['listing.json', 'README.md', 'pictures/cover.png', 'shop-returns.json'],
+  );
+  assert.equal(market.puts.length, 3);
+
+  // A named file that is missing is said here, before anything is sent.
+  const broken = await project(
+    { 'v/listing.json': listing, 'v/README.md': '# Shop returns\n', 'v/shop-returns.json': '{}' },
+    t,
+  );
+  const before = market.calls.length;
+  const missing = await bitakitWith(market.env, broken, 'publish', 'v');
+  assert.equal(missing.code, 1);
+  assert.match(missing.stdout, /listing\.json names pictures\/cover\.png, but the folder has no/);
+  assert.equal(market.calls.length, before);
+});
+
+test('publish explains a missing key, a refused key and an unsafe address', async (t) => {
+  const market = await stub(t, { onNpm: [published] });
+  const root = await project(
+    pluginPackage({ 'marketplace/listing.json': { id: 'acme/price-field' } }),
+    t,
+  );
+  const none = await bitakitWith(
+    { ...market.env, BITAKIT_MARKETPLACE_TOKEN: undefined },
+    root,
+    'publish',
+  );
+  assert.equal(none.code, 1);
+  assert.match(none.stderr, /No publisher key: set BITAKIT_MARKETPLACE_TOKEN/);
+
+  const wrong = await bitakitWith(
+    { ...market.env, BITAKIT_MARKETPLACE_TOKEN: 'bmk_revoked' },
+    root,
+    'publish',
+    '--json',
+  );
+  assert.equal(wrong.code, 1);
+  const { ok, error } = JSON.parse(wrong.stdout);
+  assert.equal(ok, false);
+  assert.match(error.message, /refused the publisher key/);
+  assert.ok(!wrong.stdout.includes('bmk_revoked'));
+
+  // The key never travels over plain http to another machine.
+  const unsafe = await bitakitWith(
+    market.env,
+    root,
+    'publish',
+    '--marketplace',
+    'http://marketplace.example.com',
+  );
+  assert.equal(unsafe.code, 1);
+  assert.match(unsafe.stderr, /Use an https:\/\/ marketplace address/);
+
+  const app = await project({ 'package.json': { name: 'app', dependencies: { next: '16' } } }, t);
+  const outside = await bitakitWith(market.env, app, 'publish');
+  assert.equal(outside.code, 1);
+  assert.match(outside.stderr, /inside a plugin package/);
+});
+
+test('completeListing and the folder conventions, without a package on disk', async (t) => {
+  const root = await project(
+    {
+      'package.json': manifest(),
+      'marketplace/icon.png': 'png',
+      'marketplace/icon.svg': 'svg',
+      'marketplace/videos/tour.mp4': 'video',
+      'marketplace/videos/other.png': 'no video has this name',
+    },
+    t,
+  );
+  const folder = await readMarketplaceFolder(root);
+  // svg comes first; a second icon is said, not an error.
+  assert.equal(folder.media.icon, 'icon.svg');
+  assert.match(folder.hints.join('\n'), /Several icon pictures \(icon\.svg, icon\.png\)/);
+  assert.match(folder.hints.join('\n'), /No cover/);
+  assert.match(folder.hints.join('\n'), /No README\.md/);
+  assert.deepEqual(folder.media.videos, [{ path: 'videos/tour.mp4' }]);
+  assert.deepEqual(folder.ignored, ['icon.png', 'videos/other.png']);
+
+  const complete = (changes, typed = {}) =>
+    completeListing({
+      typed,
+      manifest: manifest(changes),
+      metadata: manifest(changes).bitakit,
+      pluginId: 'price-field',
+      media: { images: [], videos: [] },
+      id: 'acme/price-field',
+      integrity,
+    });
+  // No memberOf: the item is for every BitaKit app. No title: the plugin id in words.
+  const plain = complete({ bitakit: { plugin: './plugin' }, homepage: 'http://insecure.test' });
+  assert.deepEqual(plain.issues, []);
+  assert.deepEqual(plain.listing.product, { id: '*' });
+  assert.equal(plain.listing.title, 'Price field');
+  assert.equal(plain.listing.docs, undefined);
+  assert.equal(plain.listing.needs, undefined);
+
+  const several = complete({ bitakit: { plugin: './plugin', memberOf: ['knightcms', 'shop'] } });
+  assert.match(several.issues[0].message, /names several products \(knightcms, shop\)/);
+  assert.deepEqual(
+    complete(
+      { bitakit: { plugin: './plugin', memberOf: ['knightcms', 'shop'] } },
+      { product: { id: 'shop' } },
+    ).issues,
+    [],
+  );
+
+  const bad = complete({ private: true, version: '1.2', description: '' });
+  assert.deepEqual(
+    bad.issues.map((issue) => issue.message.split(/[:;]/)[0]),
+    ['"private"', '"version" "1.2" is not a semver version.', 'Add a "description"'],
+  );
+  // A typed artifact that names this package is fine; another one is not.
+  assert.deepEqual(
+    complete({}, { artifact: { type: 'npm', name: '@acme/price-field' } }).issues,
+    [],
+  );
+  assert.match(
+    complete({}, { artifact: { type: 'npm', name: '@acme/other' } }).issues[0].message,
+    /artifact differs from this package/,
+  );
+});

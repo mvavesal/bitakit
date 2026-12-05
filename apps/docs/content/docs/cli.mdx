@@ -334,6 +334,48 @@ export default {
 
 Only published operations that declare `expose: true` are served and known to `remote`.
 
+## Publish a plugin package to the marketplace
+
+Inside a plugin package, `bitakit publish` hands one version in to a BitaKit marketplace as a draft and prints its preview link. It writes the listing itself from `package.json`, npm and the package's `marketplace/` folder:
+
+```sh
+npx bitakit publish --dry-run
+npx bitakit publish
+npx bitakit publish --submit
+```
+
+`--dry-run` prints the listing and the files, sends nothing and needs no key. Without it the command uploads a draft; `--submit` also hands the draft in for review. The version must be on npm first: in a terminal the command offers to run `npm publish`, elsewhere it stops and says so.
+
+| Listing field              | Read from                                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `id`                       | `marketplace/listing.json`; the first publish proposes `<publisher>/<package name>` and writes it there |
+| `version`, `artifact`      | `name` and `version` in `package.json`, and npm's integrity of that version                             |
+| `title`, `summary`, `docs` | `bitakit.title` (else the plugin ID in words), `description`, an https `homepage`                       |
+| `product`                  | The one entry of `bitakit.memberOf`; `*` (every BitaKit app) without it                                 |
+| `needs.plugins`            | `bitakit.dependencies`                                                                                  |
+| `kind`                     | Always `bitakit.plugin`                                                                                 |
+| `permissions`              | Left out: the marketplace reads them from the published package                                         |
+
+The `marketplace/` folder is the item's page. Nothing in it is required; the command lists what a good page still lacks.
+
+| In `marketplace/`       | What it is                                                                                                             |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `listing.json`          | Only the fields you set yourself. A typed description wins; `format`, `version`, `kind` and `artifact` are never typed |
+| `README.md`             | The page's text; the package's own README without it                                                                   |
+| `icon.svg`, `cover.png` | The item's icon (square) and the picture on its card; svg, png, webp or jpg                                            |
+| `screenshots/`          | Pictures, shown in file-name order (`01-list.png`, `02-editor.png`)                                                    |
+| `videos/`               | MP4 files; a picture with a video's name (`tour.png` beside `tour.mp4`) is its poster                                  |
+
+| Option or variable          | Does                                                                                                                                                                                |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BITAKIT_MARKETPLACE_TOKEN` | The publisher key, created on the marketplace under Settings › Organization › API keys. Read from the environment only; sent only to the marketplace, in the `Authorization` header |
+| `--marketplace <url>`       | Another marketplace (https, or http on this machine); also `BITAKIT_MARKETPLACE_URL`. Default: `https://marketplace.bitakit.app`                                                    |
+| `--yes`                     | Asks nothing: takes the proposed item id; a draft is submitted only with `--submit`                                                                                                 |
+| `--json`                    | One object (`version: 1`) with `ok`, `listing`, `files`, `hints`, `issues`, `draft` and `status`                                                                                    |
+| `[folder]`                  | A plugin package elsewhere, or a folder that holds one complete version (`listing.json` with its `artifact`), handed in as it is                                                    |
+
+The marketplace checks the listing before a file is sent and again when all have arrived; its issues are printed with the file they concern, and the exit code is then 1. In CI, publish to npm in one step and run `npx bitakit publish --submit --yes` in the next, with the key from the job's secrets.
+
 ## Inspect and migrate slot placement
 
 ```sh

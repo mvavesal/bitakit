@@ -76,11 +76,15 @@ export const status = (results, title) => find(results, title)?.status;
 
 const exec = promisify(execFile);
 /** Runs the bitakit CLI inside a fixture. Never throws: `{ code, stdout, stderr }`. */
-export async function bitakit(cwd, ...args) {
+export const bitakit = (cwd, ...args) => bitakitWith({}, cwd, ...args);
+/** The same with other environment variables; `undefined` removes one. */
+export async function bitakitWith(variables, cwd, ...args) {
+  const env = { ...process.env, NO_COLOR: '1', ...variables };
+  for (const [name, value] of Object.entries(env)) if (value === undefined) delete env[name];
   try {
     const { stdout, stderr } = await exec(process.execPath, [cli, ...args], {
       cwd,
-      env: { ...process.env, NO_COLOR: '1' },
+      env,
     });
     return { code: 0, stdout, stderr };
   } catch (error) {

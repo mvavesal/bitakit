@@ -799,7 +799,8 @@ test('a plugin package has the same folders as an app plugin, a headless test an
   // One React: the plugin develops against the playground's exact version.
   assert.equal(manifest.devDependencies.react, '19.2.0');
   assert.equal(manifest.devDependencies['react-dom'], '19.2.0');
-  assert.equal(manifest.devDependencies['@bitakit/cli'], bitakitRange);
+  // The README names `bitakit publish`, so the package needs the CLI that has it.
+  assert.equal(manifest.devDependencies['@bitakit/cli'], packageRange('cli'));
   assert.equal(manifest.devDependencies['@bitakit/discovery'], packageRange('discovery'));
   assert.equal(manifest.scripts.build, 'bitakit build');
   assert.equal(manifest.scripts.typecheck, 'bitakit build --check');
@@ -838,7 +839,17 @@ test('a plugin package has the same folders as an app plugin, a headless test an
     /# BitaKit plugin package[\s\S]*the ID "my-notes"[\s\S]*`src\/ui\/pages\/<path>\.tsx`/,
   );
   assert.equal(await read(plan.target, 'CLAUDE.md'), '@AGENTS.md\n');
-  assert.match(await read(plan.target, 'README.md'), /npm install my-notes/);
+  const readme = await read(plan.target, 'README.md');
+  assert.match(readme, /npm install my-notes/);
+  // The marketplace page has its folder from the start; `files` keeps it out of the npm package.
+  await exists(plan.target, 'marketplace/screenshots/.gitkeep');
+  assert.match(readme, /npx bitakit publish --dry-run/);
+  assert.match(readme, /\| `screenshots\/` \| Pictures, shown in file-name order/);
+  assert.match(readme, /BITAKIT_MARKETPLACE_TOKEN/);
+  assert.match(
+    await read(plan.target, 'AGENTS.md'),
+    /`marketplace\/` holds this plugin's marketplace page[\s\S]*check-page \/my-notes --screenshot marketplace\/screenshots\/01-<name>\.png[\s\S]*only\s+when the user asks/,
+  );
 
   const playground = path.join(plan.target, 'playground');
   const playgroundManifest = JSON.parse(await read(playground, 'package.json'));

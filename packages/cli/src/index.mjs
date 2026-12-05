@@ -33,6 +33,14 @@ export {
   wrapNextConfig,
 } from './init.mjs';
 export { findProject, findProjectRoot, packagePluginId } from './project.mjs';
+export { createPublishClient, defaultMarketplaceUrl } from './marketplace-client.mjs';
+export { publish } from './publish.mjs';
+export {
+  completeListing,
+  marketplaceFolder,
+  namedFiles,
+  readMarketplaceFolder,
+} from './publish-listing.mjs';
 export { appRoutes, catchAllRoute, serverRoute, serverRouteFor } from './routes.mjs';
 export { describeSlots, formatSlots } from './slots.mjs';
 export {

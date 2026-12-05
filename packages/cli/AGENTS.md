@@ -23,6 +23,7 @@ checks a project. It also ships the `bitakit-app-development` skill, which `crea
 | `npx bitakit shell [use <name>\|reset] [--part <id>]`           | The app's frame (`layout.app`): candidates, what renders; `use` and `reset` write `choose`            |
 | `npx bitakit doctor [--json]`                                   | Wiring, versions, routes, links, slots, replaceable parts, server boundary, agent files               |
 | `npx bitakit check-page /<path> --json`                         | Opens the page headlessly and reports headings and errors (Playwright)                                |
+| `npx bitakit publish --dry-run [--json]`                        | In a plugin package: the marketplace listing and files it would hand in; sends nothing                |
 | `npx bitakit init --update-agent-files`                         | Refreshes AGENTS.md's BitaKit block and unedited skill copies                                         |
 
 `add` never overwrites a file. Run `npm run typecheck` and `npx bitakit doctor` after changes;
@@ -50,6 +51,32 @@ discovery does not read `server/` folders.
 `add plugin` (including `--example` and `--minimal`) writes an `AGENTS.md` inside that plugin
 and a `CLAUDE.md` importing it. Read the local guide before editing the plugin. Keep its purpose,
 contracts and checks there and update them with the code; shared rules stay in the app guide.
+
+## Publishing a plugin package to the marketplace
+
+`npx bitakit publish` hands one version of a plugin package in to a BitaKit marketplace as a
+draft and prints its preview link; `--submit` also hands it in for review. It uploads with the
+user's publisher key from `BITAKIT_MARKETPLACE_TOKEN`: run it without `--dry-run` only when the
+user asks, and never write the key into a file, an argument or a log.
+
+- The listing is written for you: `id` from `marketplace/listing.json`, `version` and the npm
+  `artifact` from `package.json` and npm, `title` from `bitakit.title`, `summary` from
+  `description`, `docs` from an https `homepage`, `product` from `bitakit.memberOf` (`*` without
+  it), `needs.plugins` from `bitakit.dependencies`, `kind` always `bitakit.plugin`.
+- The package's `marketplace/` folder is its page: `icon.*`, `cover.*`, `screenshots/` (pictures in
+  file-name order), `videos/` (MP4; a picture with the same name is the poster), an optional
+  `README.md` (else the package's own) and `listing.json` with only the fields set by hand.
+  `npx bitakit check-page /<path> --screenshot marketplace/screenshots/01-<name>.png` takes a
+  picture of the running playground.
+- In `listing.json` a typed description wins; `format`, `version`, `kind` and `artifact` are
+  never typed. Leave `permissions` out. Do not invent categories, a kind or a hash.
+- Prepare a page with `--dry-run --json` (`version: 1`): `listing`, `files`, `hints`, `issues`,
+  `ignored`. Fix every issue and consider every hint before the user publishes. Exit code 1
+  means issues; a setup problem prints `{ ok: false, error }`.
+- The version must be on npm first; outside a terminal the command stops and says so. Do not run
+  `npm publish` unless the user asked for it.
+- `npx bitakit publish <folder>` hands in a folder that holds one complete version (a
+  `listing.json` with its `artifact`) as it is.
 
 ## Explicit updates
 

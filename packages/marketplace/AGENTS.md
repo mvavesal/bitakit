@@ -50,6 +50,10 @@ that shows the catalog in an app and installs items through installers of other 
   (`contains id → category id`), `suggestCategories(contains, map)`, `publisherTrustSchema`
   (`publisher id → official / community`; no entry = community).
 
+A plugin package's listing is not written by hand: `npx bitakit publish` (from `@bitakit/cli`)
+writes it from `package.json`, npm and the package's `marketplace/` folder and hands the version
+in as a draft; `--dry-run` only prints it. That CLI's `AGENTS.md` has the conventions.
+
 ## Check a catalog
 
 `checkCatalog({ products, kindDecisions, categories, suggestions, publisherTrust, items })` takes

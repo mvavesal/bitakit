@@ -601,6 +601,19 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   lives in a separate private repository; none of its code belongs in this public repository. A
   product's own formats stay with the product; never parse them in the marketplace package, and
   never put categories or curation into a listing.
+- `bitakit publish` (`packages/cli/src/publish.mjs`, `publish-listing.mjs`,
+  `marketplace-client.mjs`) is a client of a marketplace site's publishing operations
+  (`publish.overview`, `publish.uploads.start` and `finish`, `publish.submit` under `/api/rpc`,
+  with a publisher key as Bearer token) and a producer of `bitakit.listing@1`. The CLI must not
+  depend on `@bitakit/marketplace`: that package needs `@bitakit/ui` and React as peers, which a
+  CLI install may never pull in. So the CLI writes the listing from the package
+  (`completeListing`, `readMarketplaceFolder`) and validates nothing itself; the marketplace
+  judges it with `listingSchema`, and `packages/marketplace/tests/publish-listing.test.mjs`
+  proves here that what the CLI writes passes that schema. Change the folder conventions and the
+  derivation table together with the places that list them: the CLI README and guide, `cli.mdx`
+  and create-app's plugin README template. The key is read only from
+  `BITAKIT_MARKETPLACE_TOKEN`, sent only to the marketplace's operations, never to an upload
+  address, and never printed. `--dry-run` never calls the marketplace.
 - Vendor integrations (`@bitakit/better-auth`, `@bitakit/better-auth-ui`, `@bitakit/query`,
   `@bitakit/strapi`, future CMS and auth providers) live in https://github.com/mvavesal/bitakit-integrations and use only published
   `@bitakit/*` APIs. A gap they hit is fixed and released here first; this repository's apps
