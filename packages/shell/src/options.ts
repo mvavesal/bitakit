@@ -11,11 +11,27 @@ export type ShellPreset = { id: string; label?: string };
  */
 export type ShellFrameOptions = Partial<ShellFrame> & { userChoice?: boolean };
 /**
- * The frame of sign-in pages (the `layout.auth` family) while nothing replaces it: `centered`
- * (default), a narrow column with the brand above the page, or `split`, the page beside a panel
- * that shows the `shell.auth.aside` slot. `form` is the side the page takes in a split frame.
+ * A picture for the split sign-in frame: its address (an app path such as `/sign-in.jpg`, or a
+ * full URL), or an object with the address, the text for people who cannot see it (`alt`; empty
+ * by default, for a picture that only decorates) and a `title` and `text` that the frame shows
+ * over the picture's lower edge.
  */
-export type ShellAuthOptions = { layout?: 'centered' | 'split'; form?: 'start' | 'end' };
+export type ShellAuthPicture =
+  | string
+  | { src: string; alt?: string; title?: string; text?: string };
+/**
+ * The frame of sign-in pages (the `layout.auth` family) while nothing replaces it: `centered`
+ * (default), a narrow column with the brand above the page, or `split`, the page beside a panel.
+ * `form` is the side the page takes in a split frame. The panel shows what fills the
+ * `shell.auth.aside` slot, otherwise the picture of the page (`pictures`, keyed by the last
+ * segment of the page's path: `sign-in`, `sign-up`, `forgot-password`, ...), otherwise `picture`.
+ */
+export type ShellAuthOptions = {
+  layout?: 'centered' | 'split';
+  form?: 'start' | 'end';
+  picture?: ShellAuthPicture;
+  pictures?: Readonly<Record<string, ShellAuthPicture>>;
+};
 export type ShellOptions = {
   /** Explicit Action slot rendered by the frame. Default `shell.navigation`. */
   navigationSlot?: string;
@@ -28,6 +44,16 @@ export type ShellOptions = {
   /** The frame of sign-in pages. */
   auth?: ShellAuthOptions;
 };
+
+const authPicture = z.union([
+  z.string().min(1),
+  z.strictObject({
+    src: z.string().min(1),
+    alt: z.string().optional(),
+    title: z.string().optional(),
+    text: z.string().optional(),
+  }),
+]);
 
 /**
  * The Shell options, for example as the schema of `configs/shell.ts`. Unknown keys are
@@ -54,6 +80,14 @@ export const shellOptions: z.ZodType<ShellOptions, ShellOptions> = z.strictObjec
     .strictObject({
       layout: z.enum(['centered', 'split']).optional(),
       form: z.enum(['start', 'end']).optional(),
+      picture: authPicture.optional(),
+      pictures: z
+        .record(
+          z.string().regex(/^[a-z0-9-]+$/, 'Use the last segment of a page path.'),
+          authPicture,
+        )
+        .readonly()
+        .optional(),
     })
     .optional(),
 });

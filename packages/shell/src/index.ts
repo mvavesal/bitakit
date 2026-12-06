@@ -34,6 +34,7 @@ export { shellPlugin } from './plugin.js';
 export {
   shellOptions,
   type ShellAuthOptions,
+  type ShellAuthPicture,
   type ShellFrameOptions,
   type ShellOptions,
   type ShellPreset,
@@ -73,6 +74,9 @@ export {
   ShellFooter,
   ShellHeaderRow,
   ShellDrawer,
+  ShellPicture,
+  flatAuthSurface,
+  useShellAuthPicture,
   type ShellAuthLayoutProps,
   type ShellSurfaceProps,
   type ShellDrawerProps,

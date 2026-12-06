@@ -1370,7 +1370,13 @@ one user-scope setting (`shell.layout`, `shell.sidebar`, `shell.sidebarSide`,
 `shell.sidebarCollapse`, `shell.navbar`), so there is still one owner of the confirmed value.
 Settings → Layout offers those settings only while Shell's own frame renders `layout.app` and
 `frame.userChoice` is not `false`; a replacement that reads them would be a second frame engine.
-The split sign-in frame shows the `shell.auth.aside` slot beside the page.
+The split sign-in frame shows the `shell.auth.aside` slot beside the page, otherwise the page's
+picture (`auth.pictures` keyed by the last path segment, then `auth.picture`; `useShellAuthPicture()`
+and `AppShell.Picture` let other frames show the same). It is the page's surface and marks the
+page `data-auth-surface="flat"` (`flatAuthSurface`): Shell's styles flatten a `Card` of
+`@bitakit/ui/components` there, and a sign-in package flattens its own forms with CSS keyed on
+the same attribute; never couple Shell to a sign-in package for it. The first `shell.toolbar`
+Action is the bar's primary button, the others are outlined; phones show an Action's icon alone.
 
 A frame that replaces `layout.app` composes Shell's parts instead of rebuilding them:
 `AppShell.Sidebar` (`variant`, `side`, `collapse`), `.TopBar` (`layout`, `navbar`,

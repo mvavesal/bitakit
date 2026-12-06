@@ -222,10 +222,30 @@ export default defineConfig({
 | `frame.userChoice`      | `true`, `false`                 | none                    |
 | `auth.layout`           | `centered`, `split`             | none                    |
 | `auth.form`             | `start`, `end`                  | none                    |
+| `auth.picture`          | a picture                       | none                    |
+| `auth.pictures`         | a picture per sign-in page      | none                    |
 
 Each `frame` value is the default of its setting under Settings → Layout; `userChoice: false`
 keeps the frame as configured and offers none of them. A split sign-in frame shows the page in
-one half and, from 1024 px, the `shell.auth.aside` slot in the other.
+one half and, from 1024 px, a panel in the other: what fills the `shell.auth.aside` slot,
+otherwise the page's picture. A picture is an address (`'/sign-in.jpg'`) or
+`{ src, alt, title, text }`, whose title and text show over its lower edge; `pictures` is keyed
+by the last segment of a page's path (`sign-in`, `sign-up`, `forgot-password`, ...) and falls
+back to `picture`:
+
+```ts title="src/configs/shell.ts"
+auth: {
+  layout: 'split',
+  picture: { src: '/sign-in.jpg', title: 'Plan, track and ship together.' },
+  pictures: { 'sign-up': '/sign-up.jpg' },
+},
+```
+
+The split frame is the page's own surface: it marks the page `data-auth-surface="flat"`, and a
+sign-in form there shows without a card of its own (Shell flattens a `Card` of
+`@bitakit/ui/components`; a sign-in package flattens its forms). In both frames the first
+`shell.toolbar` Action is the bar's primary button and the others are outlined; on phones an
+Action with an icon shows the icon alone.
 
 A frame that is built differently is a layout file: the app's `src/layouts/app.tsx`, or a
 plugin's or an installed package's `ui/layouts/app.tsx` (`ui/layouts/auth.tsx` for the sign-in

@@ -36,22 +36,28 @@ export default defineConfig({
 });
 ```
 
-| Option                  | Values, default first           | What it is                                                     |
-| ----------------------- | ------------------------------- | -------------------------------------------------------------- |
-| `frame.navigation`      | `sidebar`, `navbar`             | Where the navigation is (setting `shell.layout`)               |
-| `frame.sidebar`         | `inset`, `floating`, `classic`  | The sidebar's surface (`shell.sidebar`)                        |
-| `frame.sidebarSide`     | `left`, `right`                 | The sidebar's side (`shell.sidebarSide`)                       |
-| `frame.sidebarCollapse` | `hidden`, `icons`               | What a collapsed sidebar leaves (`shell.sidebarCollapse`)      |
-| `frame.navbar`          | `inline`, `stacked`, `centered` | Where the navigation bar shows its links (`shell.navbar`)      |
-| `frame.userChoice`      | `true`, `false`                 | Whether people may change the frame under Settings → Layout    |
-| `auth.layout`           | `centered`, `split`             | The frame of sign-in pages (the `auth` family)                 |
-| `auth.form`             | `start`, `end`                  | Split: the side the page takes; the other shows the aside slot |
+| Option                  | Values, default first                     | What it is                                                        |
+| ----------------------- | ----------------------------------------- | ----------------------------------------------------------------- |
+| `frame.navigation`      | `sidebar`, `navbar`                       | Where the navigation is (setting `shell.layout`)                  |
+| `frame.sidebar`         | `inset`, `floating`, `classic`            | The sidebar's surface (`shell.sidebar`)                           |
+| `frame.sidebarSide`     | `left`, `right`                           | The sidebar's side (`shell.sidebarSide`)                          |
+| `frame.sidebarCollapse` | `hidden`, `icons`                         | What a collapsed sidebar leaves (`shell.sidebarCollapse`)         |
+| `frame.navbar`          | `inline`, `stacked`, `centered`           | Where the navigation bar shows its links (`shell.navbar`)         |
+| `frame.userChoice`      | `true`, `false`                           | Whether people may change the frame under Settings → Layout       |
+| `auth.layout`           | `centered`, `split`                       | The frame of sign-in pages (the `auth` family)                    |
+| `auth.form`             | `start`, `end`                            | Split: the side the page takes; the other shows the aside slot    |
+| `auth.picture`          | an address or `{ src, alt, title, text }` | Split: the picture of the panel when no file fills the aside slot |
+| `auth.pictures`         | `{ '<page>': picture }`                   | Split: a picture per page, by the last segment of its path        |
 
 - Each `frame` value is the default of its Layout setting, for people who have not chosen yet.
   With `frame.userChoice: false` the frame stays as configured: Settings → Layout offers none of
   these settings, and a value a person stored earlier is not used.
-- A split sign-in frame shows the page in one half and, from 1024 px, the `shell.auth.aside`
-  slot in the other (a picture, a quote, what the app does); phones show the page alone.
+- A split sign-in frame shows the page in one half and, from 1024 px, a panel in the other:
+  the `shell.auth.aside` slot when something fills it (a quote, what the app does), otherwise
+  the page's picture (`auth.pictures`, then `auth.picture`); phones show the page alone. The
+  form shows flat there (`data-auth-surface="flat"`), without a card of its own.
+- The first `shell.toolbar` Action is the bar's primary button; the others are outlined. Put
+  the main action first.
 - `useShellFrame()` returns the frame as it renders, one field per `frame` option above
   (`navigation`, `sidebar`, `sidebarSide`, `sidebarCollapse`, `navbar`); `useShellLayout()` is
   its `navigation`. While a frame replaces `layout.app` it returns the app's `frame` option, not
@@ -64,7 +70,7 @@ export default defineConfig({
 | Services | `notifications` (`show(message, { type, description, duration })`, `dismiss(id)`), `themes`                                                                                                                                                                         |
 | Actions  | `shell.selectTheme`, `shell.saveThemeCopy`, `shell.updateTheme`, `shell.deleteTheme`, `shell.testNotification`                                                                                                                                                      |
 | Settings | `shell.mode` (device), `shell.layout`, `shell.sidebar`, `shell.sidebarSide`, `shell.sidebarCollapse`, `shell.navbar`, `shell.contentWidth`, `shell.density`, `shell.corners`, `shell.toasts` (device), `shell.themeLibrary` (hidden), `shell.preset` (with presets) |
-| Hooks    | `useShellFrame()`, `useShellLayout()`, `useShellNavigation()`, `useShellParts()`, `useNotifications()`                                                                                                                                                              |
+| Hooks    | `useShellFrame()`, `useShellLayout()`, `useShellNavigation()`, `useShellParts()`, `useShellAuthPicture()`, `useNotifications()`                                                                                                                                     |
 | Pages    | `NotFoundPage`, `ErrorPage`, `AccessDeniedPage`, `LoadingPage`, `PageState` from `@bitakit/shell/pages`                                                                                                                                                             |
 
 ## Put things into the frame (list slots)

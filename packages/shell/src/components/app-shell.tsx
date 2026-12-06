@@ -60,6 +60,7 @@ import {
   ShellFullPage,
   ShellAuthLayout,
   ShellErrorLayout,
+  ShellPicture,
   ShellFooter,
   ShellHeaderRow,
   ShellDrawer,
@@ -816,7 +817,9 @@ function AppShellRoot({
 /**
  * The application frame with its parts: `AppShell.Sidebar`, `.TopBar`, `.Content`,
  * `.NavigationItem`, `.Toolbar` (the `shell.toolbar` Actions, for a frame with a bar of its own)
- * and `.Brand`, `.Account`, `.Header` for what the app handed in (`useShellParts()` says which).
+ * and `.Brand`, `.Account`, `.Header` for what the app handed in (`useShellParts()` says which),
+ * plus `.AuthLayout`, `.ErrorLayout` and `.Picture` (a picture with its title and text, such as
+ * `useShellAuthPicture()` for frames around sign-in pages).
  */
 export const AppShell = Object.assign(AppShellRoot, {
   Sidebar: AppShellSidebar,
@@ -830,6 +833,7 @@ export const AppShell = Object.assign(AppShellRoot, {
   FullPage: ShellFullPage,
   AuthLayout: ShellAuthLayout,
   ErrorLayout: ShellErrorLayout,
+  Picture: ShellPicture,
   Footer: ShellFooter,
   HeaderRow: ShellHeaderRow,
   Drawer: ShellDrawer,

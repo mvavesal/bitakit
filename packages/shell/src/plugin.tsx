@@ -61,7 +61,7 @@ export function shellPlugin(options: ShellOptions = {}) {
     config: {
       navigationSlot,
       frame: { ...frame, userChoice },
-      auth: { layout: auth.layout ?? 'centered', form: auth.form ?? 'start' },
+      auth: { ...auth, layout: auth.layout ?? 'centered', form: auth.form ?? 'start' },
     },
     slots: shellSlots,
     settings: appearanceSettings(presets, frame, userChoice),
