@@ -1,5 +1,29 @@
 # @bitakit/create-app
 
+## 0.3.4
+
+### Patch Changes
+
+- f6d9400: New option `--starter <publisher>/<slug>` (or `...@<version>`): start from a complete app of the BitaKit
+  marketplace. The generator shows what it is and who published it before anything is written, asks before
+  it creates a community publisher's app (installing runs its code; `--yes` outside a terminal), downloads
+  the archive, checks it against the listing's SHA-256 and against what a starter may hold, and only then
+  unpacks it. It asks the questions of the app's `.env.example` and writes the answers to `.env.local` (a file
+  only its owner can read), names the package after the folder, removes other package managers' lockfiles,
+  installs, and prints the starter's setup steps. A starter that is a BitaKit app gets this release's agent
+  rules and skill.
+  `--marketplace <url>` names another marketplace.
+- 92bbac4: A plugin package (`--plugin`) now starts with a `marketplace/` folder for its page on the BitaKit
+  marketplace, and its README and agent rules explain the folder, `npx bitakit login` and
+  `npx bitakit publish`. The package depends on the CLI release that has the commands.
+- Updated dependencies [d447fc4]
+- Updated dependencies [f6d9400]
+- Updated dependencies [92bbac4]
+- Updated dependencies [a841089]
+- Updated dependencies [a841089]
+  - @bitakit/cli@0.3.8
+  - @bitakit/discovery@0.3.6
+
 ## 0.3.3
 
 ### Patch Changes
