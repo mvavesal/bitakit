@@ -1,8 +1,9 @@
 // node scripts/permission-record.mjs <package folder> <plugin id>
 //
-// Writes dist/plugin.permissions.json for a hand-composed plugin package (one whose bitakit.plugin
-// entry is written by hand, so `bitakit build` does not build it). The marketplace reads this
-// record to show what a package adds to an app's roles and what its operations check.
+// Writes dist/plugin.permissions.json for a plugin package `bitakit build` does not build: one
+// whose bitakit.plugin entry is written by hand, or one apps compose themselves (no bitakit
+// manifest). The marketplace reads this record to show what a package adds to an app's roles and
+// what its operations check.
 //
 // Such a package declares no permissions and has no server operations; this script checks that
 // in its sources and writes the record that says so. It stops with an error instead when it finds
