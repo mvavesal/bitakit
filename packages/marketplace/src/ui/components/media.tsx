@@ -12,6 +12,7 @@ import {
 import { apiPaths } from '../../api.js';
 import type { ItemCard } from '../../catalog-views.js';
 import { CoverPlaceholder } from './cover-placeholder.js';
+import { PictureViewer } from './picture-viewer.js';
 
 type Version = { readonly id: string; readonly version: string };
 
@@ -112,63 +113,81 @@ export const itemVideos = (item: Pictured) => item.files.videos ?? [];
 /**
  * The listing's videos, then its pictures (cover first), as a row that scrolls sideways like an
  * app store's previews: about two per row on wider screens, the next one peeking in at the edge.
- * A video shows its poster (or first frame) with a play button and plays in place. Arrow keys and
+ * A video shows its poster (or first frame) with a play button and plays in place; a picture opens
+ * at the size of the screen (`PictureViewer`), where the others are an arrow away. Arrow keys and
  * the arrows move the row; dragging on a playing video seeks instead. Nothing renders when the
  * listing has neither.
  */
 export function Gallery({ item, base }: { item: Pictured; base: string }) {
+  const [viewing, setViewing] = useState<number | null>(null);
   const pictures = itemPictures(item);
   const videos = itemVideos(item);
   const several = videos.length + pictures.length > 1;
   if (!videos.length && !pictures.length) return null;
   const slide = 'basis-[85%] md:basis-[48%]';
+  const alt = (index: number) =>
+    pictures.length > 1 ? `${item.title}, picture ${index + 1} of ${pictures.length}` : item.title;
   return (
-    <Carousel
-      opts={{
-        align: 'start',
-        watchDrag: (_, event) =>
-          !(event.target instanceof Element && event.target.closest('video[controls]')),
-      }}
-      aria-label="Videos and pictures"
-    >
-      <CarouselContent>
-        {videos.map((video, index) => (
-          <CarouselItem key={video.path} className={slide}>
-            <VideoTile
-              src={fileUrl(base, item, video.path)}
-              poster={video.poster ? fileUrl(base, item, video.poster) : undefined}
-              label={
-                videos.length > 1
-                  ? `${item.title}, video ${index + 1} of ${videos.length}`
-                  : `${item.title}, video`
-              }
-            />
-          </CarouselItem>
-        ))}
-        {pictures.map((path, index) => (
-          <CarouselItem key={path} className={slide}>
-            <div className="aspect-[16/10] overflow-hidden rounded-2xl bg-muted">
-              <img
-                src={fileUrl(base, item, path)}
-                alt={
-                  pictures.length > 1
-                    ? `${item.title}, picture ${index + 1} of ${pictures.length}`
-                    : item.title
+    <>
+      <Carousel
+        opts={{
+          align: 'start',
+          watchDrag: (_, event) =>
+            !(event.target instanceof Element && event.target.closest('video[controls]')),
+        }}
+        aria-label="Videos and pictures"
+      >
+        <CarouselContent>
+          {videos.map((video, index) => (
+            <CarouselItem key={video.path} className={slide}>
+              <VideoTile
+                src={fileUrl(base, item, video.path)}
+                poster={video.poster ? fileUrl(base, item, video.poster) : undefined}
+                label={
+                  videos.length > 1
+                    ? `${item.title}, video ${index + 1} of ${videos.length}`
+                    : `${item.title}, video`
                 }
-                loading={index > 1 ? 'lazy' : undefined}
-                className="size-full object-cover"
               />
-            </div>
-          </CarouselItem>
-        ))}
-      </CarouselContent>
-      {several && (
-        <>
-          <CarouselPrevious className="left-3" />
-          <CarouselNext className="right-3" />
-        </>
-      )}
-    </Carousel>
+            </CarouselItem>
+          ))}
+          {pictures.map((path, index) => (
+            <CarouselItem key={path} className={slide}>
+              {/* The picture is the button: it opens the picture at the size of the screen. */}
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-label={`${alt(index)}: show at full size`}
+                onClick={() => setViewing(index)}
+                className="block aspect-[16/10] w-full cursor-zoom-in overflow-hidden rounded-2xl bg-muted outline-none focus-visible:ring-(length:--focus-ring-width) focus-visible:ring-ring/50"
+              >
+                <img
+                  src={fileUrl(base, item, path)}
+                  alt={alt(index)}
+                  loading={index > 1 ? 'lazy' : undefined}
+                  className="size-full object-cover"
+                />
+              </button>
+            </CarouselItem>
+          ))}
+        </CarouselContent>
+        {several && (
+          <>
+            <CarouselPrevious className="left-3" />
+            <CarouselNext className="right-3" />
+          </>
+        )}
+      </Carousel>
+      <PictureViewer
+        title={item.title}
+        pictures={pictures.map((path, index) => ({
+          src: fileUrl(base, item, path),
+          alt: alt(index),
+        }))}
+        index={viewing}
+        onClose={() => setViewing(null)}
+      />
+    </>
   );
 }
 

@@ -160,7 +160,8 @@ width, shadows, focus and motion. Define tokens after the generated root CSS imp
 consumer apps do not patch individual plugin selectors.
 
 The optional `./components` entry exports `Button`, `Input`, `Field`, `Label`, `Badge`,
-`Checkbox`, `RadioGroup`, `RadioGroupItem`, `Dialog`, `DropdownMenu`, `Sidebar`,
+`Checkbox`, `RadioGroup`, `RadioGroupItem`, `Dialog` (`DialogContent` sizes `default`, `wide` and
+`full`), `DropdownMenu`, `Sidebar`,
 `NavigationMenu`, `Sheet`, `Skeleton`, `Tooltip`, `Carousel` (Embla), `ButtonGroup`,
 `InputGroup`, `Empty`, `Separator`, `PageHeader` (optional `icon`), `AppBar`, `StandardActionMenu`, `ActionSidebarNavigation`,
 `ActionNavigationMenu`, `ActionBadge` and `standardBitaKitUI`. These compose the host theme tokens and

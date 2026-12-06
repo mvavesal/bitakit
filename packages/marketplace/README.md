@@ -181,8 +181,9 @@ The client never sends cookies; a failed answer is a `CatalogRequestError` (`sta
 
 `@bitakit/marketplace/ui` renders the marketplace with the app's theme (`@bitakit/ui/components`):
 `ItemBrowser`, `FeaturedItems`, `SearchField`, `ItemGrid`, `ItemCard`, `ItemDetail`,
-`ItemTypeBadge`, `TrustBadge`, `ProductCard`, `Filters`, `Gallery`, `ItemIcon`, `ItemCover`,
-`MarkdownText` and `fileUrl`. Every prop is plain data (but `ItemDetail`'s `install`), so a server
+`ItemTypeBadge`, `TrustBadge`, `ProductCard`, `Filters`, `Gallery`, `PictureViewer`, `ItemIcon`,
+`ItemCover`, `MarkdownText` and `fileUrl`. Every prop is plain data (but `ItemDetail`'s `install`,
+`uninstall` and `report`), so a server
 page can render them; `basePath` prefixes item links and `filesBase` is where files load from
 (`''` on the marketplace itself, its address in an app). `@bitakit/marketplace/filters` holds the
 nuqs parsers of the filter URLs.
@@ -196,6 +197,15 @@ nuqs parsers of the filter URLs.
   resource with what it adds and checks) and an Information section (categories, documentation,
   versions, file and checksum or npm package). Product ranges read as versions
   (`>=0.1.0 <1.0.0` is `0.1.0 – 0.x`); with `listHref` its categories link to that list, filtered.
+  A picture of the row or the README opens at the size of the screen (`PictureViewer`, the shared
+  `Dialog` at `size="full"`), where the others are an arrow away. `report` ends the Information
+  section (the marketplace's Report a problem); `related` (`RelatedItems`: `title`, cards,
+  optional `href` for "See all") adds a last section of items like this one, for example the
+  other looks of its category: up to ten cards in a row that scrolls sideways. Once the head
+  has scrolled away, a bar of frosted glass stays at the top of the screen with the way back,
+  the item's icon and name, and its main button.
+- `MarkdownText`: READMEs with GitHub's additions (tables, task lists, strikethrough); a wide
+  table scrolls sideways.
 
 Every item has one main button at the head's right edge. It follows the app's install state:
 **Install**, **Update to** the newer version, or **Uninstall** once the item is installed and
