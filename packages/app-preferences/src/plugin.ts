@@ -68,7 +68,7 @@ export function appPreferencesPlugin(options: AppPreferencesPluginOptions = {}) 
       }),
     },
     ui: { settings: { component: PluginsOverview, showHeader: false }, providers: [] },
-    setup: ({ scope }) => {
+    setup: ({ scope, services }) => {
       if (!basePath.startsWith('/'))
         throw new Error(`basePath "${basePath}" must start with "/", for example "/settings".`);
       const modules = scopeModules(scope);
@@ -79,6 +79,7 @@ export function appPreferencesPlugin(options: AppPreferencesPluginOptions = {}) 
         basePath,
         groups,
         slots: options.slots,
+        context: { services },
       });
     },
   });

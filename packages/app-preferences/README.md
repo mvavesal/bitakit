@@ -73,6 +73,13 @@ export default defineSettings(
   number, string → text, a list → list (add and remove short texts), a list with options →
   checkboxes (several of them). `radio`, `cards` and `textarea` are chosen explicitly. Other
   values (objects) need a custom page.
+- `visible` (`false`, or a function of `{ services }`) hides a section from the
+  navigation, the settings search, Quick Search and its URL, which then reads as unavailable. A
+  function re-runs when a service store it reads changes; one that throws hides the section;
+  additional pages follow their plugin's rule unless they set their own. Before App Preferences
+  has started (the server render, the first frames, a restart) a rule has no answer yet: its page
+  and the base path render nothing until it has. It shapes the UI only: the settings storage or
+  the server still decides who may read or change the values.
 - Categories group the navigation: `general`, `appearance`, `account`, `organization`,
   `plugins`, `administration` in that order (`settingsCategories`); other categories follow by
   title. A section without a category is listed under `plugins`, the app under `general`.
@@ -208,6 +215,7 @@ server decides what is writable; the UI shows read-only settings as such.
 | `SettingsShell({ basePath?, pathname?, backHref?, embedded?, children })` | Frame: sidebar with search (a drawer on narrow screens), skip link, breadcrumb. |
 | `SettingsNavigation({ basePath?, pathname?, query? })`                    | The pages by category; marks the current one; a status when nothing matches.    |
 | `SettingsPage({ basePath?, pathname?, unavailable? })`                    | The page at `pathname`, or the unavailable status.                              |
+| `useSettingsSections()`                                                   | The sections this person sees: with fields or a page, allowed by `visible`.     |
 | `SettingsSectionPage({ section, showHeader? })`                           | Header, then the plugin's own page or the generated fields.                     |
 | `SettingsFields({ section?, fields?, exclude? })`                         | Generated fields in cards, grouped by `group`; empty state.                     |
 | `SettingField({ field } \| { settingKey })`                               | Label, description, control, saving state, inline error and reset.              |
@@ -239,8 +247,10 @@ Use `slots: []` when the host supplies its own placement instead of Shell's main
 The plugin's setup projects the catalog into the ActionList, so Quick Search and navigation need
 no settings code:
 
-- `settings.section.<id>` per page: href `<basePath>/<path>`, the section's icon, order and
-  `shortcut`, group `settings.pages`, headed by `settings.category.<category>`.
+- `settings.section.<id>` per page: href `<basePath>/<path>`, the section's icon, order,
+  `shortcut` and `visible` rule (as the Action's `visible`), group `settings.pages`, headed by
+  `settings.category.<category>`. `useSettingsSections()` reads that Action, so the pages, the
+  navigation and Quick Search agree.
 - `app-preferences.settings`: the "Settings" entry (href `basePath`) in `groups`.
 - `settings.plugins.<id>` per plugin: href `<basePath>/plugins?plugin=<id>`, group
   `settings.plugins`, headed by "Plugins" (`settings.plugins.heading`).

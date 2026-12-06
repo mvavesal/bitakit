@@ -7,6 +7,7 @@ export {
   type SettingsNavigationProps,
 } from './components/settings-navigation.js';
 export { SettingsPage, type SettingsPageProps } from './components/settings-page.js';
+export { useSettingsSections } from './components/use-settings-sections.js';
 export {
   SettingsSectionPage,
   type SettingsSectionPageProps,

@@ -1,6 +1,6 @@
 'use client';
 import { Suspense, useCallback, useId, type ReactNode } from 'react';
-import { PluginSlot, useSettingsCatalog } from '@bitakit/ui';
+import { PluginSlot } from '@bitakit/ui';
 import {
   Sidebar,
   SidebarContent,
@@ -11,7 +11,6 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@bitakit/ui/components';
-import { visibleSections } from '../catalog.js';
 import { isBasePath, normalizePath, sectionHref } from '../paths.js';
 import { BackLink } from './back-link.js';
 import { SettingsLocationContext, useSettingsLocation } from './location.js';
@@ -26,6 +25,7 @@ import {
   BreadcrumbSeparator,
 } from './ui/breadcrumb.js';
 import { useMessages } from './use-messages.js';
+import { useSettingsSections } from './use-settings-sections.js';
 
 export type SettingsShellProps = {
   basePath?: string;
@@ -126,7 +126,7 @@ export function SettingsShell({
   const messages = useMessages();
   const contentId = useId();
   const current = location.pathname === undefined ? undefined : normalizePath(location.pathname);
-  const section = visibleSections(useSettingsCatalog()).find(
+  const section = useSettingsSections().find(
     (entry) => sectionHref(location.basePath, entry) === current,
   );
   const { Link } = location;

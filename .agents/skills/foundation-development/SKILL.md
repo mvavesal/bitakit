@@ -140,7 +140,7 @@ and are candidates of the single slot `layout.<family>`; pages opt in with
 defineService(({ services, config, events, store, onStart, onStop }) => instance, { requires, provides, exposeAs });
 defineAction({ title, enabled, visible, icon, href, input, execute, dialog, confirm, concurrency, success, failure, groups, slots, shortcut, ... });
 defineEvents({ changed: event<Payload>(), deleting: event<P>({ cancelable: true }) });
-defineSettings({ pageSize: setting({ default: 20, schema?, scope?, label?, control?, options? }) }, { title, category, order, path });
+defineSettings({ pageSize: setting({ default: 20, schema?, scope?, label?, control?, options? }) }, { title, category, order, path, visible });
 defineInterceptor({ action: 'todos.*', before, after, onError, order, scope }) | defineInterceptor({ service, method, before, after, onError });
 defineConfig({ schema?, defaults? });
 defineSlot({ accepts: 'actions' | 'component' | 'data', policy: 'list' | 'single' | 'keyed', payload?, schema? });
@@ -506,8 +506,9 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   `ActionMenu`, `ActionBoundary`, `PluginSlot`, `PluginPage` (passes `params`).
 - `useServiceState(name, selector?, fallback?)` is the one way to read service state;
   `useService(name)` the instance; `useEvent(name, handler)` the bus; `app.has(name)` for
-  availability; `useSetting(key)` one setting; `useSettingsCatalog()` the sections of a
-  settings UI; `useNavigation(slotName)` and `useSlot(name, { payload })` the data layouts render;
+  availability; `useSetting(key)` one setting; `useSettingsCatalog()` every declared
+  settings section (their `visible` rule not applied), `useSettingsSections()` from App
+  Preferences the ones a settings UI shows; `useNavigation(slotName)` and `useSlot(name, { payload })` the data layouts render;
   `useCurrentPage()` the page and its `layout` name. Readiness is handled inside the hooks.
 - One `BitaKitRuntimeProvider` with `config`, `additionalPlugins` (merge by ID, replace only
   when explicit), `controls` (prop-name adapters), `notify`, `services`, `isolateFailures`.
@@ -941,7 +942,8 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   with standard section metadata and an opaque component. The discovered settings page can
   export the same object. Never create fake plugins or host registries just to add pages.
 - The pure catalog in UI is shared by `useSettingsCatalog` and App Preferences action
-  projection. Keep stable page IDs separate from owning plugin metadata; fields remain on
+  projection. A section's `visible` rule becomes its navigation Action's `visible`; the
+  settings pages read that Action through `useSettingsSections()`, never a second evaluation. Keep stable page IDs separate from owning plugin metadata; fields remain on
   the default section and values remain owned by Core.
 - The host owns the single page heading. Embedded organization content retains its toolbar,
   but omits its page heading. Wait for runtime readiness before reading organization services.
