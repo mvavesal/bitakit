@@ -16,6 +16,7 @@ import {
   useShellParts,
 } from '../dist/index.js';
 import { LayoutSettings } from '../dist/ui/settings/layout.js';
+import { parseShellOptions } from '../dist/options.js';
 
 const place = (name) => () => h('span', { 'data-place': name }, name);
 /** The component places every frame shows; navigation and toolbar take Actions instead. */
@@ -630,4 +631,97 @@ test('the sign-in frame is centered, or split with a panel when the app says so'
   } finally {
     await view.unmount();
   }
+  // A look's own content takes the panel, before the slot.
+  view = await mounted(
+    undefined,
+    h(AppShell.AuthLayout, { layout: 'split', aside: h('div', { 'data-look': '' }) }, page),
+  );
+  try {
+    const aside = view.container.querySelector('aside');
+    assert.equal(count(aside, '[data-look]'), 1);
+    assert.equal(count(aside, '[data-place="aside"]'), 0);
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('the split sign-in frame shows the picture of the page, and the page flat', async () => {
+  const pages = definePlugin({
+    id: 'sign-in',
+    ui: {
+      pages: [
+        { path: '/auth/sign-in', component: () => null, layout: 'auth' },
+        { path: '/auth/sign-up', component: () => null, layout: 'auth' },
+      ],
+    },
+  });
+  const page = h('form', { 'data-page': '' });
+  const auth = {
+    layout: 'split',
+    picture: '/pictures/default.jpg',
+    pictures: {
+      'sign-up': { src: '/pictures/join.jpg', alt: 'A team', title: 'Join', text: 'Free' },
+    },
+  };
+  const mounted = async (path, plugins = [pages], options = { auth }) => {
+    const { tree } = setup({ options, plugins });
+    const view = await mount(tree(h(AppShell, handed, page), path));
+    await settle();
+    return view;
+  };
+  let view = await mounted('/auth/sign-in');
+  try {
+    const frame = view.container.querySelector('[data-shell-layout="auth"]');
+    const image = frame.querySelector('aside img');
+    assert.equal(image.getAttribute('src'), '/pictures/default.jpg', 'pages without their own');
+    assert.equal(image.getAttribute('alt'), '', 'a picture that decorates');
+    assert.equal(frame.querySelector('aside p'), null, 'no title, no text');
+    const surface = frame.querySelector('[data-auth-surface="flat"]');
+    assert.ok(surface?.querySelector('[data-page]'), 'the page shows flat in the split frame');
+  } finally {
+    await view.unmount();
+  }
+  view = await mounted('/auth/sign-up');
+  try {
+    const aside = view.container.querySelector('aside');
+    assert.equal(aside.querySelector('img').getAttribute('src'), '/pictures/join.jpg');
+    assert.equal(aside.querySelector('img').getAttribute('alt'), 'A team');
+    assert.deepEqual(
+      [...aside.querySelectorAll('[data-shell-glass] p')].map((text) => text.textContent),
+      ['Join', 'Free'],
+      'the title and text sit on frosted glass',
+    );
+  } finally {
+    await view.unmount();
+  }
+  // What the app puts into the aside slot wins over the picture.
+  const aside = definePlugin({
+    id: 'quote',
+    ui: { slots: [{ slot: 'shell.auth.aside', component: place('aside') }] },
+  });
+  view = await mounted('/auth/sign-in', [pages, aside]);
+  try {
+    const panel = view.container.querySelector('aside');
+    assert.equal(count(panel, '[data-place="aside"]'), 1);
+    assert.equal(count(panel, 'img'), 0);
+  } finally {
+    await view.unmount();
+  }
+  // The centered frame keeps the page's own surface.
+  view = await mounted('/auth/sign-in', [pages], { auth: { ...auth, layout: 'centered' } });
+  try {
+    assert.equal(count(view.container, '[data-auth-surface]'), 0);
+    assert.equal(count(view.container, 'img'), 0);
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('the picture options are checked when the app starts', () => {
+  assert.throws(
+    () => parseShellOptions({ auth: { pictures: { 'Sign In': '/a.jpg' } } }),
+    /auth\.pictures/,
+  );
+  assert.throws(() => parseShellOptions({ auth: { picture: { alt: 'x' } } }), /auth\.picture/);
+  assert.deepEqual(parseShellOptions({ auth: { picture: '/a.jpg' } }).auth, { picture: '/a.jpg' });
 });

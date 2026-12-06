@@ -24,22 +24,28 @@ export default defineConfig({
 });
 ```
 
-| Option                  | Values, default first           |
-| ----------------------- | ------------------------------- |
-| `frame.navigation`      | `sidebar`, `navbar`             |
-| `frame.sidebar`         | `inset`, `floating`, `classic`  |
-| `frame.sidebarSide`     | `left`, `right`                 |
-| `frame.sidebarCollapse` | `hidden`, `icons`               |
-| `frame.navbar`          | `inline`, `stacked`, `centered` |
-| `frame.userChoice`      | `true`, `false`                 |
-| `auth.layout`           | `centered`, `split`             |
-| `auth.form`             | `start`, `end`                  |
+| Option                  | Values, default first                           |
+| ----------------------- | ----------------------------------------------- |
+| `frame.navigation`      | `sidebar`, `navbar`                             |
+| `frame.sidebar`         | `inset`, `floating`, `classic`                  |
+| `frame.sidebarSide`     | `left`, `right`                                 |
+| `frame.sidebarCollapse` | `hidden`, `icons`                               |
+| `frame.navbar`          | `inline`, `stacked`, `centered`                 |
+| `frame.userChoice`      | `true`, `false`                                 |
+| `auth.layout`           | `centered`, `split`                             |
+| `auth.form`             | `start`, `end`                                  |
+| `auth.picture`          | `'/sign-in.jpg'` or `{ src, alt, title, text }` |
+| `auth.pictures`         | the same per page: `{ 'sign-up': '/join.jpg' }` |
 
 - Each `frame` value is where the app starts; people change it under Settings → Layout. Set
   `frame.userChoice: false` when the user wants one fixed frame: the settings are then not
   offered.
-- A split sign-in frame shows the page in one half and the `shell.auth.aside` slot in the
-  other (from 1024 px). Fill it with a file: `src/ui/slots/shell.auth.aside.tsx`.
+- A split sign-in frame shows the page in one half and, from 1024 px, a panel in the other:
+  the `shell.auth.aside` slot when a file fills it (`src/ui/slots/shell.auth.aside.tsx`),
+  otherwise the page's picture. A picture is an address in `public/` or a full URL, or
+  `{ src, alt, title, text }` (title and text show over the picture); `pictures` is keyed by
+  the last segment of the page's path (`sign-in`, `sign-up`, `forgot-password`) and falls back
+  to `picture`. Ask for `alt` only when the picture shows something people need to know.
 - Keep any option the file already has (`navigationSlot`, `presets`). Unknown keys stop startup
   with their name.
 

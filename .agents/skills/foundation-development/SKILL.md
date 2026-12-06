@@ -71,18 +71,18 @@ feature needs it; never scaffold every kind. Every entry is optional.
 Kinds that hold many entries are a folder, dotted flat files or one record file; all three
 spellings declare the same IDs. The other kinds are always one file per plugin.
 
-| Kind                | Per plugin | Spellings                                                    | ID                         |
-| ------------------- | ---------- | ------------------------------------------------------------ | -------------------------- |
-| `defineAction`      | many       | `actions/add.ts`, `actions.add.ts`, `actions.ts` `{ add }`   | `<id>.add`                 |
-| `defineService`     | many       | `services/list.ts`, `services.list.ts`, `services.ts`        | `services.<id>.list`       |
-| `defineConfig`      | many       | `configs/limits.ts`, `configs.limits.ts`, `configs.ts`       | `app.config.<id>.limits`   |
-| `defineSlot`        | many       | `slots/toolbar.ts`, `slots.toolbar.ts`, `slots.ts`           | `<id>.toolbar` (owned)     |
-| `defineInterceptor` | many       | `interceptors/audit.ts`, `interceptors.audit.ts`, record     | plugin-local by default    |
-| `defineEvents`      | one        | `events.ts`                                                  | `<id>.<name>`              |
-| `defineSettings`    | one        | `settings.ts`                                                | `settings.<id>.<name>`     |
-| setup               | one        | `setup.ts`, `({ scope, services }) => cleanup?`              |                            |
-| manifest            | one        | `plugin.config.ts`: dependencies, metadata, id, entries      |                            |
-| translations        | per locale | `locales/<lang>.json` with `{ "<id>": { ... } }`             |                            |
+| Kind                | Per plugin | Spellings                                                  | ID                       |
+| ------------------- | ---------- | ---------------------------------------------------------- | ------------------------ |
+| `defineAction`      | many       | `actions/add.ts`, `actions.add.ts`, `actions.ts` `{ add }` | `<id>.add`               |
+| `defineService`     | many       | `services/list.ts`, `services.list.ts`, `services.ts`      | `services.<id>.list`     |
+| `defineConfig`      | many       | `configs/limits.ts`, `configs.limits.ts`, `configs.ts`     | `app.config.<id>.limits` |
+| `defineSlot`        | many       | `slots/toolbar.ts`, `slots.toolbar.ts`, `slots.ts`         | `<id>.toolbar` (owned)   |
+| `defineInterceptor` | many       | `interceptors/audit.ts`, `interceptors.audit.ts`, record   | plugin-local by default  |
+| `defineEvents`      | one        | `events.ts`                                                | `<id>.<name>`            |
+| `defineSettings`    | one        | `settings.ts`                                              | `settings.<id>.<name>`   |
+| setup               | one        | `setup.ts`, `({ scope, services }) => cleanup?`            |                          |
+| manifest            | one        | `plugin.config.ts`: dependencies, metadata, id, entries    |                          |
+| translations        | per locale | `locales/<lang>.json` with `{ "<id>": { ... } }`           |                          |
 
 React files stay under `ui/` (the only place that imports React), with the same rule inside:
 `ui/pages/<path>.tsx` (`/<id>/<path>`, `[param]` segments, `export const layout`),
@@ -150,7 +150,7 @@ defineAction({ access, expose?, input?, output?, requires?, title?, description?
 ```
 
 - **Services** own behavior and state. `store(initial)` returns `{ get, set, subscribe,
-  optimistic }`; anything with `subscribe(listener)` is observed by the runtime, which
+optimistic }`; anything with `subscribe(listener)` is observed by the runtime, which
   re-evaluates function-valued action fields and feeds `useServiceState`. Services never
   notify by hand. `requires` is an optional startup check that also orders creation; a
   missing service fails with a named error either way. `provides` registers a contract
@@ -182,7 +182,7 @@ defineAction({ access, expose?, input?, output?, requires?, title?, description?
   must also handle absent input during Action enumeration. Call-site input stays
   optional: toggle/choice bindings, forms and controls supply it at execution. `input` schemas (zod, valibot, Standard Schema) type, validate and
   disable while invalid. `execute({ input, services, config, settings, app, events, signal,
-  id, get, update })` is sync or async; pending is set only when a promise is returned.
+id, get, update })` is sync or async; pending is set only when a promise is returned.
   `href` is navigation, `dialog` opens a component (`{ input, close, services }`), never both
   with `execute`; `dialog: { component, kind, size }` names a host frame, and hosts register
   frames through `BitaKitRuntimeProvider` `dialogs` to decide the appearance. Built in without a
@@ -280,7 +280,7 @@ defineAction({ access, expose?, input?, output?, requires?, title?, description?
   App Preferences projects catalog pages into these slots; compatible host updates rebuild its projection.
 
 - Use runtime-issued `scope.slots.attach({ slot, component | data | actionId, id?, key?, order? },
-  { availability: 'require' | 'wait' })`. Default require checks owner readiness; wait accepts
+{ availability: 'require' | 'wait' })`. Default require checks owner readiness; wait accepts
   known definitions only. Both follow subsequent availability. Contributor close immediately
   revokes entries and waiters before awaited cleanup. Never attach by emitting status events.
 - `runtime.slots.get/subscribe/watch` retain current immutable snapshots; watch subscribes
@@ -379,7 +379,7 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   the browser.
 - **Transport (D13).** `fetchHandler(server, { trustedOrigins, origin, maxBodyBytes })` is the
   built-in JSON handler (the user's approval of custom transport code is D13): `POST
-  <endpoint>/<id>`, JSON only, exact Origin or trusted origins, `Sec-Fetch-Site`, 1 MiB, `{ data }`
+<endpoint>/<id>`, JSON only, exact Origin or trusted origins, `Sec-Fetch-Site`, 1 MiB, `{ data }`
   or `{ error }`, `no-store`. No CORS preflight yet. oRPC/OpenAPI/MCP adapters are follow-ups in
   their own packages, never Core.
 - **`remote`.** Built once per client runtime: nested plain frozen functions, never observable;
@@ -403,7 +403,7 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
 - **Tooling.** `mountServer(folder, { app, plugins, services, configOverrides, kinds })` and
   `identity(...)` from `@bitakit/core/testing`: the test `requestContext` provider wins over the
   folder's own; `mounted.import()` shares the mounted files' jiti instance; `mountPlugin(folder,
-  { remote })` connects a client half to it. Doctor walks the client import graph (generated
+{ remote })` connects a client half to it. Doctor walks the client import graph (generated
   client files, discovered client entries, every `'use client'` file; TanStack route files; not
   `'use server'` modules or code Start strips) and fails on `server/`, `@bitakit/core/server` or
   `bitakit.gen.server`; server code importing React, `@bitakit/ui` or its own `ui/` fails too. It
@@ -459,12 +459,12 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   in the config module, keeps CSS eager and excludes catalog entries from startup. Configured
   host packages remain eager. A new catalog/version needs a deployment. Dynamic mode is an explicit separate option:
   `createPackageHost({ runtime, dynamic: { provider, journal, dataCompatibility: 'unchanged',
-  health? } })`. It shares Core lifecycle ownership, uses complete static ID preflight, records
+health? } })`. It shares Core lifecycle ownership, uses complete static ID preflight, records
   durable intent before switching and restores the previous cohort after startup/health failure.
   `recover()` restores committed active bytes or an interrupted operation's predecessor on a
   fresh runtime. `packages.dispose()` releases the session resources while preserving durable
   selection; an empty reconcile explicitly uninstalls. Failed cleanup/recovery blocks reuse. Core's `plugins.replace(ids, definitions,
-  options?)` and `preview({ operation: 'replace', ids, plugins })` use the same existing planner,
+options?)` and `preview({ operation: 'replace', ids, plugins })` use the same existing planner,
   validate before teardown and refuse outside dependents/incomplete descendants. Catalog APIs
   remain unchanged; `reconcilePlugins` keeps its narrower compatibility contract.
   Optional `@bitakit/packages/server` uses standard npm installation with scripts disabled,
@@ -653,7 +653,7 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   refuses an archive that holds one and never writes outside the target. `bitakit publish`
   hands an app in as a starter only with `--starter`, a `"kind": "bitakit.starter"` in
   `marketplace/listing.json` or a yes in a terminal (`publish-starter.mjs`); `create-app
-  --starter` shows the publisher and trust first and asks before a community starter, since
+--starter` shows the publisher and trust first and asks before a community starter, since
   installing runs code. Lists hold starters only for `starters: true`, which only a
   marketplace's own pages send, so an in-app marketplace and a client released before starters
   list none. A product profile cannot declare a `create` kind. The folder conventions and
@@ -975,7 +975,6 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
 
 - Scroll regions containing standard cards need inner spacing for their outward rings and shadows; otherwise overflow clips the top and side borders. Verify the rendered edges, not only scroll geometry.
 
-
 ### Plugin catalog metadata
 
 Plugin metadata may declare `tags: readonly string[]` and `coverImage`. Tags are optional,
@@ -1038,7 +1037,6 @@ IDs, and preserve the bundler's browser/import conditions for nested package ent
 every ID emitted by the existing package build remains readable by static discovery. Diagnostic
 checks must cover local metadata precedence and concrete source attribution; a filename containing
 `metadata` or `bundle` must not change a warning's category or recommended repair.
-
 
 - Protected organization settings must wait for an installed auth contract and render an
   actionable sign-in state when it settles without a user; never infer perpetual loading
@@ -1205,7 +1203,6 @@ within the release line, not another package's exact patch. Keep concrete plugin
 in their owning guides. Reuse CLI commands and app scripts; additional skill scripts need a
 demonstrated gap rather than a duplicate implementation of scaffolding or diagnostics.
 
-
 ### Positioning
 
 Every entry surface (root README, docs introduction, package READMEs and descriptions,
@@ -1302,7 +1299,6 @@ generated README and AGENTS.md, create-app help) preserves this positioning:
 - "Why BitaKit?" states only numbers from `npm run measure:onboarding` (o200k tokenizer, package
   sources, sample plugins, agent guides) and says how they were measured.
 
-
 ## Runtime diagnostics
 
 `runtime.lifecycle.get()` reports an active `operation` (`start`, `stop`, or `update`)
@@ -1310,12 +1306,12 @@ and its `startedAt` time. Plugin/service entries have `since` timestamps for the
 phase. Compute elapsed time at the observer; Core does not run a diagnostic timer.
 `inspectRuntime()` includes those times and cleanup status, without raw errors or values.
 
-| Read | Meaning | Not evidence of |
-| --- | --- | --- |
-| `inventory.live.slots[].count` | Attached contributions | Mounted or visible UI |
-| `mountedOutlets`, `visibleCount`, `renderFailures` | `null`: not observed by Core | Zero outlets or errors |
-| `useSlot(name).diagnostics` | This outlet's selected entries and exclusions | Successful render or on-screen visibility |
-| `SlotRenderError` / recovery UI | A render failure, attributed to contribution and owner | A failed plugin lifecycle |
+| Read                                               | Meaning                                                | Not evidence of                           |
+| -------------------------------------------------- | ------------------------------------------------------ | ----------------------------------------- |
+| `inventory.live.slots[].count`                     | Attached contributions                                 | Mounted or visible UI                     |
+| `mountedOutlets`, `visibleCount`, `renderFailures` | `null`: not observed by Core                           | Zero outlets or errors                    |
+| `useSlot(name).diagnostics`                        | This outlet's selected entries and exclusions          | Successful render or on-screen visibility |
+| `SlotRenderError` / recovery UI                    | A render failure, attributed to contribution and owner | A failed plugin lifecycle                 |
 
 Outlet diagnostics name initialization, owner unavailability, update pending, payload
 validation/failure, key/condition filtering, hidden/missing Actions and binding errors.
@@ -1327,7 +1323,6 @@ its advisory threshold (default 10 seconds). Escalation is reporting/investigati
 hook, then stopping the host process if necessary. A deadline never completes cleanup,
 starts an overlapping replacement, cancels a promise or grants access. Static CLI inventory
 continues to return `live: null`.
-
 
 ## Development refresh
 
@@ -1353,7 +1348,6 @@ restart/reload. Server-half files swap the server kernel on the next call (its s
 they import from outside `server/` needs a restart. Restart the dev
 server after changing Node-loaded generator/integration code. No universal HMR promise.
 
-
 ## Shared layouts and extension regions
 
 Shell owns `brand`, `header.start/center/end`, `header.rows`, contextual `header.row.start/end`,
@@ -1370,7 +1364,15 @@ one user-scope setting (`shell.layout`, `shell.sidebar`, `shell.sidebarSide`,
 `shell.sidebarCollapse`, `shell.navbar`), so there is still one owner of the confirmed value.
 Settings → Layout offers those settings only while Shell's own frame renders `layout.app` and
 `frame.userChoice` is not `false`; a replacement that reads them would be a second frame engine.
-The split sign-in frame shows the `shell.auth.aside` slot beside the page.
+The split sign-in frame shows the `shell.auth.aside` slot beside the page, otherwise the page's
+picture (`auth.pictures` keyed by the last path segment, then `auth.picture`; `useShellAuthPicture()`
+and `AppShell.Picture` let other frames show the same; `AppShell.AuthLayout`'s `aside` hands the
+panel a look's own content, before the slot; captions and controls over a picture or a video use
+frosted glass, `AppShell.PictureCaption` and `glassSurface`, never colors of their own). It is the page's surface and marks the
+page `data-auth-surface="flat"` (`flatAuthSurface`): Shell's styles flatten a `Card` of
+`@bitakit/ui/components` there, and a sign-in package flattens its own forms with CSS keyed on
+the same attribute; never couple Shell to a sign-in package for it. The first `shell.toolbar`
+Action is the bar's primary button, the others are outlined; phones show an Action's icon alone.
 
 A frame that replaces `layout.app` composes Shell's parts instead of rebuilding them:
 `AppShell.Sidebar` (`variant`, `side`, `collapse`), `.TopBar` (`layout`, `navbar`,
@@ -1472,7 +1474,6 @@ The ordinary package build must run before packed-consumer inspection/Doctor.
 Mobile Sidebar uses one Radix Sheet root around its trigger and content; preserve that relation
 so Escape restores focus and `aria-expanded` follows the actual open state.
 
-
 ## Compatible identifier references and integration ownership
 
 Preserve registered spellings and exact-match lookup, including historical case-only names.
@@ -1491,7 +1492,6 @@ Service observers correlate calls with runtime-local `callId`, epoch `startedAt`
 `durationMs`. They observe promises without replacing them or awaiting logging. A service's
 internal self-call bypasses its decorated container method; test real producers that promise
 public interception. No automatic persistence or durable observer guarantee is implied.
-
 
 Shell's `shell.contentWidth` uses the existing appearance declaration and root attribute
 projection; `contained` preserves the existing surface and `full` removes its maximum width.

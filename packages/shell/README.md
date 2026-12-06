@@ -221,8 +221,20 @@ A frame is what surrounds every page. Three steps, from the least work to the mo
    `userChoice: false` keeps the frame as configured: Settings → Layout offers none of these
    settings, and a value a person stored earlier is not used. The `auth` option is the frame of
    sign-in pages: `layout: 'centered'` (default) or `'split'`, which shows the page in one half
-   and, from 1024 px, the `shell.auth.aside` slot in the other; `form: 'start' | 'end'` is the
-   side the page takes.
+   and, from 1024 px, a panel in the other; `form: 'start' | 'end'` is the side the page takes.
+   The panel shows what fills the `shell.auth.aside` slot, otherwise the page's picture:
+   `picture` is an address (`'/sign-in.jpg'`) or `{ src, alt, title, text }`, whose title and
+   text show over its lower edge, and `pictures` gives single pages their own, keyed by the
+   last segment of the page's path (`{ 'sign-up': '/join.jpg' }`). The split frame is the
+   page's surface: it marks the page `data-auth-surface="flat"` (`flatAuthSurface`), and a
+   `Card` of `@bitakit/ui/components` inside shows flat; sign-in packages flatten their own
+   forms. A frame that puts the page on a card instead of the background names that card's
+   colors on the marked element (`--auth-surface`, `--auth-surface-foreground`). Frames of
+   other packages show the configured picture with `useShellAuthPicture()` and
+   `AppShell.Picture`. Its title and text sit on frosted glass; `AppShell.PictureCaption` puts
+   them over a video, and `glassSurface` marks a control over a picture the same way. A
+   sign-in look with content of its own (slides, quotes, a video) keeps Shell's split frame
+   and hands the panel that content: `<AppShell.AuthLayout layout="split" aside={…}>`.
 
 2. **A package.** A frame that is built differently (a rail, a page without navigation on
    screen, a cover picture behind the sign-in form) can come from a plugin package: its
@@ -358,7 +370,9 @@ the app's brand and account have no place before sign-in.
 
 For a toolbar Action, set `slots: ['shell.toolbar']` on its `defineAction` declaration. Shell
 uses the existing Action binding for its title, icon, badge, visibility, disabled and pending
-state; `href` Actions render as native links. No widget file is needed.
+state; `href` Actions render as native links. No widget file is needed. The first toolbar
+Action is the bar's primary button, the others are outlined; on phones an Action with an icon
+shows the icon alone and keeps its title for screen readers.
 
 Navigation entries and toolbar Actions show the Action's `badge` (a count or short text) after
 the title with `ActionBadge` from `@bitakit/ui/components`: at the row's end in the sidebar,

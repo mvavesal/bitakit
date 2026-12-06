@@ -26,3 +26,44 @@
 .toast__close-button {
   color: var(--popover-foreground);
 }
+
+/* A frame that is itself a sign-in page's surface marks the page `data-auth-surface="flat"`
+   (Shell's split frame): a card of the page shows flat there, without its own background, ring,
+   shadow or padding, and what it paints in the card's color takes the page's. Cards nested in it
+   keep theirs; a card the frame draws around the surface (a sign-in look's own card) does not
+   count. A frame whose surface is not the page's background (a card) names its colors with
+   `--auth-surface` and `--auth-surface-foreground` on the marked element. Sign-in packages
+   flatten their own forms. */
+[data-auth-surface='flat']
+  [data-slot='card']:not([data-auth-surface='flat'] [data-slot='card'] [data-slot='card']) {
+  /* What the card's content paints in the card's color (a separator's label) takes the page's. */
+  --card: var(--auth-surface, var(--background));
+  --card-foreground: var(--auth-surface-foreground, var(--foreground));
+  background: transparent;
+  box-shadow: none;
+  padding-block: 0;
+  overflow: visible;
+}
+[data-auth-surface='flat']
+  [data-slot='card']:not([data-auth-surface='flat'] [data-slot='card'] [data-slot='card'])
+  > :is([data-slot='card-header'], [data-slot='card-content'], [data-slot='card-footer']) {
+  padding-inline: 0;
+}
+
+/* Frosted glass for what lies over a picture or a video (a caption, a control): the picture shows
+   through, blurred and darkened, so white text and icons read on any picture in either color
+   scheme. Mark the element with `data-shell-glass` (`glassSurface`); the rule wins over a
+   component's own background, and a control keeps a hover and a pressed state. */
+[data-shell-glass] {
+  background-color: rgb(0 0 0 / 0.28);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  backdrop-filter: blur(24px) saturate(1.5);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+  color: white;
+}
+:is(button, a)[data-shell-glass]:hover {
+  background-color: rgb(0 0 0 / 0.4);
+}
+:is(button, a)[data-shell-glass]:active {
+  background-color: rgb(0 0 0 / 0.5);
+}
