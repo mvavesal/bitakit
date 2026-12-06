@@ -1,6 +1,6 @@
 ---
 title: Layouts and regions
-description: Start with one header widget, then compose rows, drawers and full-page layouts.
+description: Start with one header widget, then compose rows, drawers, layouts and the app's frame.
 ---
 
 These examples assume the Shell plugin is installed and the host renders `<AppShell>`.
@@ -148,6 +148,7 @@ file replaces it.
 | Navigation and header                     | No export (or `'app'`): `<AppShell>{children}</AppShell>`            |
 | Shared page spacing, no navigation/header | `export const layout = 'full-page'`                                  |
 | Sign-in, sign-up and similar              | `export const layout = 'auth'`: a centered column with `shell.brand` |
+| The same, beside a picture or a message   | The Shell option `auth: { layout: 'split' }` (section 6)             |
 | Error pages                               | `export const layout = 'error'`                                      |
 | Completely bare plugin page               | `export const layout = 'blank'`                                      |
 | A family of your own                      | `src/layouts/<family>.tsx` and `export const layout = '<family>'`    |
@@ -173,11 +174,12 @@ export default function AuthSplitLayout({ children }: { children?: ReactNode }) 
 - `src/layouts/<family>.tsx` is the variant `default`; `src/layouts/<family>/<variant>.tsx`
   adds variants, and a plugin keeps its layouts in `ui/layouts/`. `npx bitakit add layout
 auth/split` scaffolds one.
-- One candidate renders automatically; the app's own file beats plugins. With several, choose in
-  `bitakit.config.ts`: `choose: { 'layout.auth': 'split' }`. A tie renders Shell's default and
+- One candidate renders automatically; the app's own file beats plugins and packages. With
+  several, choose in `bitakit.config.ts`: `choose: { 'layout.auth': 'split' }`, which
+  `npx bitakit shell use split --part layout.auth` writes. A tie renders Shell's default and
   doctor asks for a decision.
-- `src/layouts/app.tsx` replaces the whole frame of normal pages; compose `AppShell.Sidebar`,
-  `AppShell.TopBar` and `AppShell.Content` so navigation and header slots keep working.
+- `src/layouts/app.tsx` replaces the whole frame of normal pages; section 6 lists the parts it
+  arranges and what it has to show.
 - Framework files pass the family: `<AppShell layout="error"><NotFoundPage /></AppShell>`.
 
 Native host routes compose the components directly. Layout selection does not replace the
@@ -185,7 +187,87 @@ router. Each layout renders `children` once. Full-page supports `shell.content.b
 the other chrome regions have no outlet there. Attached content is not automatically visible in
 every layout.
 
-## 6. Change a shared part once
+## 6. Pick or write the frame
+
+The frame is what surrounds every normal page (`layout.app`) and the sign-in pages
+(`layout.auth`). Shell's own covers the usual ones as options in `src/configs/shell.ts`:
+
+```ts
+import { defineConfig } from '@bitakit/core';
+import type { ShellOptions } from '@bitakit/shell';
+
+export default defineConfig({
+  defaults: {
+    frame: { navigation: 'sidebar', sidebar: 'floating', sidebarCollapse: 'icons' },
+    auth: { layout: 'split', form: 'end' },
+  } satisfies ShellOptions,
+});
+```
+
+| Option                  | Values, default first           | Layout setting          |
+| ----------------------- | ------------------------------- | ----------------------- |
+| `frame.navigation`      | `sidebar`, `navbar`             | `shell.layout`          |
+| `frame.sidebar`         | `inset`, `floating`, `classic`  | `shell.sidebar`         |
+| `frame.sidebarSide`     | `left`, `right`                 | `shell.sidebarSide`     |
+| `frame.sidebarCollapse` | `hidden`, `icons`               | `shell.sidebarCollapse` |
+| `frame.navbar`          | `inline`, `stacked`, `centered` | `shell.navbar`          |
+| `frame.userChoice`      | `true`, `false`                 | none                    |
+| `auth.layout`           | `centered`, `split`             | none                    |
+| `auth.form`             | `start`, `end`                  | none                    |
+
+Each `frame` value is the default of its setting under Settings → Layout; `userChoice: false`
+keeps the frame as configured and offers none of them. A split sign-in frame shows the page in
+one half and, from 1024 px, the `shell.auth.aside` slot in the other.
+
+A frame that is built differently is a layout file: the app's `src/layouts/app.tsx`, or a
+plugin's or an installed package's `ui/layouts/app.tsx` (`ui/layouts/auth.tsx` for the sign-in
+pages). The command lists and chooses them:
+
+```sh
+npx bitakit shell                          # the candidates, what renders, the choice
+npx bitakit shell use rail                 # a candidate: "plugin:variant", a plugin or a variant
+npx bitakit shell use @acme/rail           # an installed package's name
+npx bitakit shell use @acme/studio --all   # every part the package fills
+npx bitakit shell reset                    # back to the only candidate or Shell's own
+```
+
+`--part layout.auth` names another replaceable part. While something replaces `layout.app`,
+Settings → Layout offers no frame settings.
+
+A frame receives the page alone and arranges Shell's parts:
+
+| Part or hook                                      | What it gives a frame                                                                |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `AppShell.Sidebar`, `.TopBar`, `.Content`         | Shell's own parts; props name their look (`variant`, `side`, `collapse`, `navbar`)   |
+| `AppShell.Surface`, `AppShell.Footer`             | The page's spacing with `shell.content.before/after`, and the `shell.footer` slot    |
+| `AppShell.Brand`, `.Account`, `.Header`           | What the app handed to `<AppShell brand account header>`, each rendered in one place |
+| `AppShell.Toolbar`                                | The `shell.toolbar` Actions                                                          |
+| `AppShell.NavigationItem`, `useShellNavigation()` | One entry as Shell draws it; the app's navigation entries for a frame's own drawing  |
+| `AppShell.Drawer`                                 | A panel behind a control                                                             |
+| `useShellParts()`, `useShellFrame()`              | Which nodes the app handed in; Shell's own frame as people chose it                  |
+
+Features never name a frame, so every frame shows the same places (`shellPlaces`):
+
+| Family        | Slots                                                                                                                                                                 | Nodes              |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `layout.app`  | `shell.navigation`, `shell.toolbar`, `shell.brand`, `shell.header.start`, `.center`, `.end`, `.rows`, `app-bar.end`, `shell.content.before`, `.after`, `shell.footer` | `brand`, `account` |
+| `layout.auth` | `shell.brand`                                                                                                                                                         | none               |
+
+| Rule                           | Meaning                                                                         |
+| ------------------------------ | ------------------------------------------------------------------------------- |
+| Shows every place              | Every slot and node above, every navigation entry and toolbar Action, the page  |
+| Shows each once                | A component with state is never mounted twice                                   |
+| Reachable by keyboard          | Every navigation entry and toolbar Action on screen takes the Tab key           |
+| The page in `AppShell.Surface` | The content width setting and the places around the page apply                  |
+| No navigation of its own       | The frame draws no link of its own: navigation is the app's slot                |
+| Fits the screen                | Nothing is wider than the screen: at a desktop width, on a phone, right-to-left |
+
+A frame may keep its navigation, and what shares its panel, behind a control. A sign-in frame
+shows the `shell.brand` slot and the page. The
+[Shell README](https://github.com/mvavesal/bitakit/tree/main/packages/shell#frames) has a
+complete frame.
+
+## 7. Change a shared part once
 
 The built-in framed and full-page layouts both use `ShellSurface`. Host replacements can
 share the same component too:
@@ -224,7 +306,8 @@ Definitions use the normal `defineSlot` / programmatic / flat-or-nested discover
 
 | Target                                     | Context                             | Where                                                     |
 | ------------------------------------------ | ----------------------------------- | --------------------------------------------------------- |
-| `shell.brand`                              | None                                | Sidebar header or navbar start                            |
+| `shell.brand`                              | None                                | Sidebar header or navbar start; sign-in frames            |
+| `shell.auth.aside`                         | None                                | Beside the page in a split sign-in frame                  |
 | `shell.header.start/center/end`            | None                                | Main header areas                                         |
 | `shell.toolbar`                            | None                                | Standard Action buttons/links before `shell.header.end`   |
 | `app-bar.end`                              | None                                | Existing trailing region, before `shell.header.end`       |
@@ -245,7 +328,7 @@ Slash notation abbreviates **separate slot IDs**. Hiding/unmounting a region hid
 it does not stop the contributors. Empty optional rows/footer wrappers collapse. Dotted names do
 not create DOM nesting: the owning component chooses which child outlet to mount.
 
-## 7. Replace a screen
+## 8. Replace a screen
 
 `NotFoundPage`, `ErrorPage`, `AccessDeniedPage` and `LoadingPage` render the single slots
 `screen.not-found`, `screen.error`, `screen.forbidden` and `screen.loading`. A contribution
@@ -278,7 +361,7 @@ export default function ErrorScreen({ payload }: SlotProps<'screen.error'>) {
 A replacement that throws renders the default instead. Outside a runtime the defaults render
 unchanged. To change only the message of one occurrence, use the surface extensions below.
 
-## 8. Extend an empty or error surface
+## 9. Extend an empty or error surface
 
 Start with host-owned recovery that works even without BitaKit:
 

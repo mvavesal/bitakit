@@ -255,7 +255,14 @@ defineAction({ access, expose?, input?, output?, requires?, title?, description?
   Hints never override typed declarations or activate owners. `runtime.modules[].slots` is
   immutable declared inventory, not readiness or proof of a mounted renderer.
 - `bitakit add slot-definition` writes `slots/`; `bitakit add slot` still writes `ui/slots/`.
-  `bitakit build` generates types and `dist/plugin.slots.json` static hints from source.
+  `bitakit build` generates types and `dist/plugin.slots.json` static hints from source. The
+  record also lists `contributions` (`slot`, `key`, `file`): the package's `ui/slots` files and
+  its layout files, which the built entry attaches as `pluginLayout` candidates for
+  `layout.<family>` (the variant is the `key`), exactly as in a plugin inside an app. Discovery
+  returns them for installed packages as `slotContributions` of `describeBitaKit` (`plugin` is
+  the runtime ID), which is how `bitakit shell`, `bitakit slots` and doctor see a package's
+  candidates without running it. A package built before the list existed shows none there and
+  attaches at runtime only. Actions placed through `slots` are not in the list.
   It also ships `permissions.ts` (which must default-export `definePermissions`) and writes
   `dist/plugin.permissions.json` (declared permissions, literal operation `access`,
   `unresolved` files) for the marketplace, which fills and checks a listing's `permissions` from
@@ -651,6 +658,17 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   list none. A product profile cannot declare a `create` kind. The folder conventions and
   option tables are listed in the CLI and create-app READMEs and guides, `cli.mdx` and the
   app-development skill's `references/create-app.md`: change them together.
+- What a package fills is read, never declared. `packages/marketplace/src/listing-contains.ts`
+  holds `pluginParts` (the replaceable parts a `bitakit.plugin` listing counts in `contains`:
+  Shell's `layout.*` and `screen.*`, the sign-in screens of `@bitakit/better-auth-ui`),
+  `slotManifestSchema` (the build record as far as a marketplace reads it), `packageContains`
+  (a listing's `contains` from that record, in the parts' order) and `sameContains`. The CLI's
+  `publish` computes none of it and nobody writes `contains` by hand: a marketplace reads
+  `dist/plugin.slots.json` from the published package and suggests an item's categories (shells,
+  sign-in styles) from the part ids. `chooseCommand(item)` is the Install dialog's "Choose it for
+  your app" step (`npx bitakit shell use <package>`, with `--all` unless `layout.app` is all the
+  package fills); the Uninstall dialog asks to remove the item's `choose` entries. Add a new
+  replaceable part of Shell or of the sign-in package to `pluginParts` in the same change.
 - `bitakit login` is OAuth's device authorization (RFC 8628) against the marketplace site's
   `POST /api/auth/device/code` and `POST /api/auth/device/publisher-key` with the client id
   `bitakit-cli`. The site answers with a **publisher key** for one publisher, never a person's
@@ -810,7 +828,10 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   publishes through npm trusted publishing. Generated apps depend on the release line
   (`^0.2.0`), so create-app may be released alone; a template that uses a newer API raises that
   package in create-app's `minimumVersions` (pnpm 11 skips releases younger than a day, and old
-  lockfiles keep old patches). Never bump versions or publish by hand. A published package that
+  lockfiles keep old patches). Never bump versions or publish by hand. Doctor's version check
+  wants every installed `@bitakit/*` package of an app on one release line, so a package of
+  another repository under that scope (the integrations, the shells collection) carries
+  BitaKit's line and starts at its `.0`. A published package that
   ships `dist` is built before packing by `build:actions` (the release Pack job runs it) or by its
   own `"prepack": "npm run build"`; `scripts/check-package-builds.mjs` fails otherwise. Inspect
   `npm pack --dry-run --json` for a new package.
@@ -1340,6 +1361,31 @@ and optional `state.content/actions` under the `shell.` prefix. Existing `sideba
 `ShellSurface` is the shared base for `AppShell.Content` and `AppShell.FullPage`; layout
 families are single slots (below). `blank` remains bare. Render children once.
 
+Shell's own frame is configured before anything is replaced. The options `frame` (`navigation`,
+`sidebar`, `sidebarSide`, `sidebarCollapse`, `navbar`, `userChoice`) and `auth` (`layout`
+`centered` or `split`, `form`) are the app's start values; each `frame` value is the default of
+one user-scope setting (`shell.layout`, `shell.sidebar`, `shell.sidebarSide`,
+`shell.sidebarCollapse`, `shell.navbar`), so there is still one owner of the confirmed value.
+Settings → Layout offers those settings only while Shell's own frame renders `layout.app` and
+`frame.userChoice` is not `false`; a replacement that reads them would be a second frame engine.
+The split sign-in frame shows the `shell.auth.aside` slot beside the page.
+
+A frame that replaces `layout.app` composes Shell's parts instead of rebuilding them:
+`AppShell.Sidebar` (`variant`, `side`, `collapse`), `.TopBar` (`layout`, `navbar`,
+`sidebarSide`), `.Content`, `.Surface`, `.Footer`, `.Drawer`, `.NavigationItem`, and the nodes
+the app hands to `<AppShell>` through `.Brand`, `.Account`, `.Header` and `.Toolbar`. The look
+props default to the settings, so a part without props follows the user's choice and a prop
+fixes it. `useShellFrame()` reads the frame in effect, `useShellNavigation(slot?)` the
+navigation entries with `isActive`, `useShellParts()` the handed nodes. `shellPlaces`
+(`packages/shell/src/places.ts`) lists what every frame has to show (`app.slots`, `app.parts`,
+`auth.slots`): features never name a frame, so a place a frame leaves out hides what was put
+there without an error. A new region that every frame must show is added to `shellPlaces`, to
+Shell's own frames and to the README's table in one change; a region only some frames have
+(`sidebar.*`, the `header` node) stays out. Frames built differently (a rail, a focus frame, a
+cover sign-in, a matching set) are packages of a separate shells repository, built on these
+parts and checked against `shellPlaces` there in jsdom and in a browser; do not add such a
+frame to Shell, and do not give Shell a frame registry or a preview mode for them.
+
 ## Replaceable parts (single slots)
 
 One mechanism replaces UI parts; there is no layout, screen or override registry.
@@ -1364,6 +1410,15 @@ One mechanism replaces UI parts; there is no layout, screen or override registry
   prop), and the page-state components render screen occupants, falling back to their defaults
   without a runtime. CLI: `add layout <family>[/<variant>] [--plugin]`, `slots` selection,
   doctor "Replaceable parts are decided".
+- `bitakit shell` (`packages/cli/src/shell.mjs`) reads and writes `choose` and nothing else:
+  `--json` reports `{ part, exists, owner, candidates, renders, reason, choice }` with
+  `renders: null` while the owner's default renders. `shell use <name>` takes a candidate, a
+  plugin, a variant or an installed package's name; a plugin's or package's name alone means its
+  `default` variant and the command names the others. `--all` chooses every part the package
+  brings and excludes `--part`; `reset` removes the entry. It uses the same `selectSingle`
+  inputs as the runtime (static `ui/slots` and layout files plus installed packages'
+  `slotContributions`), so the command, doctor and the rendered page agree; never add a second
+  selection rule to a tool.
 - Better Auth screens (`screen.sign-in`, ...) belong to bitakit-integrations after a release.
 
 ## Package agent guides
