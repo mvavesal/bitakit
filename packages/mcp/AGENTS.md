@@ -28,7 +28,8 @@ export { handle as GET, handle as POST, handle as DELETE };
   saying when to use it, and `.describe()` its input fields. `name` and `version` name the server;
   `instructions` is what a client hands its agent on connecting (which tool to start with, how
   the tools fit together).
-- A BitaKit refusal reaches the agent as `CODE: message` (it can act on it); other errors only as
-  "The operation failed."
+- A BitaKit refusal reaches the agent as `CODE: message` with one `- field: message` line per
+  invalid input field (it can act on it), also when a bundler loaded Core twice (a brand check,
+  not `instanceof`); other errors only as "The operation failed."
 - Browser requests follow `fetchHandler`'s Origin rule (`origin`, `trustedOrigins`), which also
   stops DNS rebinding. The MCP SDK is pinned to one version; upgrade it here, never in the app.
