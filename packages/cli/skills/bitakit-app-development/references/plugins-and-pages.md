@@ -140,7 +140,8 @@ export default function AboutTeamPage() {
 - Values: no export or `'app'` for the normal frame, `'blank'` for a bare page, Shell's
   `'auth'`, `'error'` and `'full-page'`, or a family of the app such as `'onboarding'`
   (`src/layouts/onboarding.tsx`). An unknown name stops startup with an error that names the
-  files to add and the known families.
+  files to add and the known families. A list such as `['auth', 'app']` takes the first family
+  the app has; startup stops only when none exists.
 - Shell's `AppShell` applies the choice. In an app without Shell, read its layout before relying
   on `export const layout`.
 - To change how a family looks, replace its layout: `npx bitakit add layout full-page` writes

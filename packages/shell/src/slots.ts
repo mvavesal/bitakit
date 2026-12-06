@@ -6,6 +6,8 @@ export const shellSlots = {
   navigation: defineSlot({ accepts: 'actions' }),
   toolbar: defineSlot({ accepts: 'actions' }),
   brand: defineSlot({ accepts: 'component' }),
+  /** The panel beside the page in a split sign-in frame: a picture, a quote, what the app does. */
+  'auth.aside': defineSlot({ accepts: 'component' }),
   'header.start': defineSlot({ accepts: 'component' }),
   'header.center': defineSlot({ accepts: 'component' }),
   'header.end': defineSlot({ accepts: 'component' }),
@@ -91,6 +93,7 @@ export default shellSlots;
 declare module '@bitakit/core' {
   interface SlotMap {
     'shell.brand': (typeof shellSlots)['brand'];
+    'shell.auth.aside': (typeof shellSlots)['auth.aside'];
     'shell.header.start': (typeof shellSlots)['header.start'];
     'shell.header.center': (typeof shellSlots)['header.center'];
     'shell.header.end': (typeof shellSlots)['header.end'];

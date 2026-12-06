@@ -1,9 +1,11 @@
 'use client';
 import { createElement, type ReactNode, type ReactElement, type ComponentType } from 'react';
 import { Direction } from 'radix-ui';
+import { cn } from 'cn';
 import {
   PluginSlot,
   SlotErrorBoundary,
+  useBitaKit,
   useSlot,
   type SlotView,
   type SlotErrorFallback,
@@ -61,17 +63,55 @@ export function ShellFullPage({
     </div>
   );
 }
-/** Shell's default `layout.auth`: a narrow centered column with the brand above the page. */
-export function ShellAuthLayout({ children }: ShellSurfaceProps) {
+export type ShellAuthLayoutProps = ShellSurfaceProps & {
+  /** `centered` or `split`. Defaults to the Shell option `auth.layout` (`centered`). */
+  layout?: 'centered' | 'split';
+  /** Split: the side the page takes. Defaults to the Shell option `auth.form` (`start`). */
+  form?: 'start' | 'end';
+};
+/**
+ * Shell's default `layout.auth`. `centered`: a narrow centered column with the brand above the
+ * page. `split`: the brand and the page in one half, and from `lg` a panel in the other that shows
+ * the `shell.auth.aside` slot; phones show the page alone. The page keeps the same narrow width
+ * in both.
+ */
+export function ShellAuthLayout({ children, layout, form }: ShellAuthLayoutProps) {
+  const config = useBitaKit().runtime.configuration.plugin('shell');
+  const split = (layout ?? config.get('auth.layout', 'centered')) === 'split';
+  const brand = useSlot('shell.brand');
+  if (!split)
+    return (
+      <div
+        data-shell-layout="auth"
+        className="flex min-h-svh min-w-0 flex-col items-center justify-center bg-muted p-6 md:p-10"
+      >
+        <div className="flex w-full max-w-sm flex-col gap-6">
+          <PluginSlot name="shell.brand" />
+          {children}
+        </div>
+      </div>
+    );
+  const end = (form ?? config.get('auth.form', 'start')) === 'end';
   return (
     <div
       data-shell-layout="auth"
-      className="flex min-h-svh min-w-0 flex-col items-center justify-center bg-muted p-6 md:p-10"
+      data-shell-auth="split"
+      className="grid min-h-svh min-w-0 lg:grid-cols-2"
     >
-      <div className="flex w-full max-w-sm flex-col gap-6">
-        <PluginSlot name="shell.brand" />
-        {children}
+      <div className={cn('flex min-w-0 flex-col gap-6 p-6 md:p-10', end && 'lg:order-last')}>
+        {/* Without a brand the page has the half to itself. */}
+        {brand.items.length ? (
+          <div className="flex justify-center lg:justify-start">
+            <PluginSlot name="shell.brand" />
+          </div>
+        ) : null}
+        <div className="flex flex-1 items-center justify-center">
+          <div className="flex w-full max-w-sm flex-col gap-6">{children}</div>
+        </div>
       </div>
+      <aside className="relative hidden min-w-0 flex-col items-center justify-center gap-6 overflow-hidden bg-muted p-10 lg:flex">
+        <PluginSlot name="shell.auth.aside" />
+      </aside>
     </div>
   );
 }

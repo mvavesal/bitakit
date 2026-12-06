@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  bitakitKinds,
   checkCatalog,
+  chooseCommand,
   findItems,
   installWays,
   itemDetail,
@@ -10,10 +12,13 @@ import {
   listingFiles,
   listingPage,
   listingSchema,
+  packageContains,
   packagePermissions,
   pageFiles,
+  pluginParts,
   pageSchema,
   productSchema,
+  sameContains,
   samePermissions,
   starterCommand,
   starterFormat,
@@ -575,6 +580,128 @@ test('only a package lists permissions, and its item page shows them', () => {
     listings: [entry('1.0.0', { ...template, permissions })],
   };
   assert.match(messages(onFile).join('\n'), /a file artifact has none/);
+});
+
+/** A build's `dist/plugin.slots.json` with what the package puts into slots. */
+const slotRecord = (contributions) => ({
+  version: 1,
+  pluginId: 'aurora',
+  definitions: [],
+  unresolved: [],
+  ...(contributions ? { contributions } : {}),
+});
+
+test('a package counts the replaceable parts it fills, read from its build', () => {
+  assert.deepEqual(
+    bitakitKinds.find((kind) => kind.id === 'bitakit.plugin').contains,
+    pluginParts.map(({ id, label }) => ({ id, label })),
+  );
+  assert.deepEqual(
+    packageContains(
+      slotRecord([
+        { slot: 'screen.not-found', file: 'ui/slots/screen.not-found.tsx' },
+        { slot: 'layout.auth', key: 'split', file: 'ui/layouts/auth/split.tsx' },
+        { slot: 'layout.app', key: 'rail', file: 'ui/layouts/app/rail.tsx' },
+        { slot: 'layout.app', key: 'default', file: 'ui/layouts/app.tsx' },
+        // Not a replaceable part: an ordinary slot and a family of the package's own.
+        { slot: 'shell.header.end', file: 'ui/slots/shell.header.end.tsx' },
+        { slot: 'layout.onboarding', key: 'default', file: 'ui/layouts/onboarding.tsx' },
+      ]),
+    ),
+    {
+      contains: [
+        { id: 'layout.app', count: 2 },
+        { id: 'layout.auth', count: 1 },
+        { id: 'screen.not-found', count: 1 },
+      ],
+    },
+  );
+  // A build from before the list was recorded says nothing, so the package fills nothing.
+  assert.deepEqual(packageContains(slotRecord()), { contains: [] });
+  for (const bad of [null, {}, { version: 2 }, slotRecord([{ slot: '', file: 'a.tsx' }])])
+    assert.match(packageContains(bad).error, /not a slot record/);
+  assert.equal(
+    sameContains(
+      [
+        { id: 'layout.auth', count: 1 },
+        { id: 'layout.app', count: 2 },
+      ],
+      [
+        { id: 'layout.app', count: 2 },
+        { id: 'layout.auth', count: 1 },
+      ],
+    ),
+    true,
+  );
+  assert.equal(
+    sameContains([{ id: 'layout.app', count: 2 }], [{ id: 'layout.app', count: 1 }]),
+    false,
+  );
+  assert.equal(sameContains([{ id: 'layout.app', count: 2 }], []), false);
+});
+
+test('a shell is a package that fills the frame: it is listed, suggested and chosen by command', () => {
+  const shell = {
+    ...plugin,
+    id: 'bitakit/icon-rail-layout',
+    title: 'Rail',
+    contains: [{ id: 'layout.app', count: 2 }],
+    artifact: { ...plugin.artifact, name: '@bitakit/icon-rail-layout' },
+  };
+  const input = catalog({
+    categories: entry('categories.json', [
+      { id: 'email', label: 'Email' },
+      { id: 'shells', label: 'Shells' },
+    ]),
+    suggestions: entry('suggestions.json', {
+      'email-templates.emails': 'email',
+      'layout.app': 'shells',
+    }),
+  });
+  input.items.push({ id: 'bitakit/icon-rail-layout', listings: [entry('0.3.1', shell)] });
+  const { catalog: resolved, issues } = checkCatalog(input);
+  assert.deepEqual(issues, []);
+  assert.deepEqual(itemDetail(resolved, 'bitakit/icon-rail-layout').contains, [
+    { id: 'layout.app', label: 'App frames', count: 2 },
+  ]);
+  assert.deepEqual(suggestCategories(shell.contains, resolved.suggestions), ['shells']);
+  assert.deepEqual(
+    findItems(resolved, { contains: ['layout.app'] }).items.map((item) => item.id),
+    ['bitakit/icon-rail-layout'],
+  );
+
+  // A slot that is no replaceable part is not something a plugin listing counts.
+  const other = catalog();
+  other.items.push({
+    id: 'bitakit/icon-rail-layout',
+    listings: [entry('0.3.1', { ...shell, contains: [{ id: 'shell.header.end', count: 1 }] })],
+  });
+  assert.match(
+    messages(other).join('\n'),
+    /A "bitakit\.plugin" does not list the contents "shell\.header\.end"/,
+  );
+
+  assert.equal(chooseCommand(shell), 'npx bitakit shell use @bitakit/icon-rail-layout');
+  assert.equal(
+    chooseCommand({ ...shell, contains: [{ id: 'layout.auth', count: 3 }] }),
+    'npx bitakit shell use @bitakit/icon-rail-layout --all',
+  );
+  assert.equal(
+    chooseCommand({
+      ...shell,
+      contains: [
+        { id: 'layout.app', count: 1 },
+        { id: 'screen.not-found', count: 1 },
+      ],
+    }),
+    'npx bitakit shell use @bitakit/icon-rail-layout --all',
+  );
+  assert.equal(
+    chooseCommand({ ...plugin, contains: [] }),
+    undefined,
+    'a package that fills no part',
+  );
+  assert.equal(chooseCommand(template), undefined, 'not a package');
 });
 
 const page = {

@@ -1,4 +1,5 @@
 import type {
+  PageLayout,
   Plugin,
   PluginPageDefinition,
   PluginView,
@@ -18,16 +19,22 @@ export function validatePluginPages(
   const owners = new Map<string, string>();
   for (const plugin of plugins) {
     for (const page of plugin.pages ?? []) {
-      if (
-        page.layout &&
-        page.layout !== 'app' &&
-        page.layout !== 'blank' &&
-        !layouts.has(page.layout)
-      )
+      const names = layoutNames(page.layout);
+      if (names && !names.length)
         throw new BitaKitStartupError(
-          `Page ${page.path} of plugin "${plugin.id}" names layout "${page.layout}", but no layout family "${page.layout}" exists. Add src/layouts/${page.layout}.tsx (or src/layouts/${page.layout}/<variant>.tsx), or a plugin's ui/layouts/${page.layout}.tsx.${known.length ? ` Known layouts: ${known.join(', ')}.` : ''} Use "app", "blank" or an existing layout.`,
+          `Page ${page.path} of plugin "${plugin.id}" names an empty list of layouts. Name at least one, for example ['auth', 'app'].`,
           plugin.id,
         );
+      if (names && pageLayout(names, layouts) === undefined) {
+        const named = names.map((name) => `"${name}"`).join(', ');
+        const [first] = names;
+        throw new BitaKitStartupError(
+          names.length === 1
+            ? `Page ${page.path} of plugin "${plugin.id}" names layout "${first}", but no layout family "${first}" exists. Add src/layouts/${first}.tsx (or src/layouts/${first}/<variant>.tsx), or a plugin's ui/layouts/${first}.tsx.${known.length ? ` Known layouts: ${known.join(', ')}.` : ''} Use "app", "blank" or an existing layout.`
+            : `Page ${page.path} of plugin "${plugin.id}" names the layouts ${named}, but none of them exists. Add src/layouts/${first}.tsx, or end the list with "app".${known.length ? ` Known layouts: ${known.join(', ')}.` : ''}`,
+          plugin.id,
+        );
+      }
       if (
         !/^\/(?:(?:[a-zA-Z0-9_-]+|\[[a-zA-Z0-9_-]+\])(?:\/(?:[a-zA-Z0-9_-]+|\[[a-zA-Z0-9_-]+\]))*)?$/.test(
           page.path,
@@ -60,26 +67,68 @@ function matchPath(pattern: string, pathname: string): Record<string, string> | 
   }
   return params;
 }
+/** The names a page's `layout` lists, or undefined when it names none (the `app` frame). */
+function layoutNames(layout: PageLayout | undefined): readonly string[] | undefined {
+  if (layout === undefined || layout === '') return undefined;
+  return typeof layout === 'string' ? [layout] : layout;
+}
 /**
- * The registered page for a pathname, with its parameters and the ID of the module that owns
- * it. Exact paths win over parameterized ones.
+ * The family a page renders in: the first entry of its `layout` that is `app`, `blank` or one of
+ * the app's `families` (`layoutFamilies`), or undefined for the `app` frame and for a list none of
+ * whose families exists (startup refuses such a page).
+ */
+export function pageLayout(
+  layout: PageLayout | undefined,
+  families: ReadonlySet<string>,
+): string | undefined {
+  const names = layoutNames(layout);
+  if (!names) return undefined;
+  return names.find((name) => name === 'app' || name === 'blank' || families.has(name));
+}
+/** A registered page as `findPluginPage` answers it: `layout` is the family it renders in. */
+export type FoundPluginPage = Omit<PluginPageDefinition, 'layout'> & {
+  layout?: string;
+  plugin: string;
+  key: string;
+  params: Record<string, string>;
+};
+/**
+ * The registered page for a pathname, with its parameters, the ID of the module that owns it
+ * and the layout family it renders in (a list in `layout` resolved against the modules' declared
+ * families). Exact paths win over parameterized ones.
  */
 export function findPluginPage(
-  plugins: readonly { id: string; pages?: readonly PluginPageDefinition[] }[],
+  plugins: readonly {
+    id: string;
+    pages?: readonly PluginPageDefinition[];
+    slots?: readonly { id: string }[];
+    ui?: { layouts?: object };
+  }[],
   pathname: string,
-) {
+): FoundPluginPage | undefined {
   const path = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;
-  let fallback:
-    | (PluginPageDefinition & { plugin: string; key: string; params: Record<string, string> })
-    | undefined;
+  const found = (page: PluginPageDefinition, plugin: string, params: Record<string, string>) => {
+    const { layout, ...rest } = page;
+    // A single name stays as written (startup checked it); only a list needs the families.
+    const family =
+      typeof layout === 'string' || layout === undefined
+        ? layout
+        : pageLayout(layout, layoutFamilies(plugins));
+    return {
+      ...rest,
+      ...(family !== undefined ? { layout: family } : {}),
+      plugin,
+      key: `${plugin}:${page.path}`,
+      params,
+    };
+  };
+  let fallback: FoundPluginPage | undefined;
   for (const plugin of plugins) {
     for (const page of plugin.pages ?? []) {
-      if (page.path === path)
-        return { ...page, plugin: plugin.id, key: `${plugin.id}:${page.path}`, params: {} };
+      if (page.path === path) return found(page, plugin.id, {});
       if (!fallback && page.path.includes('[')) {
         const params = matchPath(page.path, path);
-        if (params)
-          fallback = { ...page, plugin: plugin.id, key: `${plugin.id}:${page.path}`, params };
+        if (params) fallback = found(page, plugin.id, params);
       }
     }
   }
@@ -88,7 +137,7 @@ export function findPluginPage(
 
 type Exported<T> = {
   default: T;
-  layout?: string;
+  layout?: PageLayout;
   order?: number;
   key?: string;
   when?: PluginView['when'];
@@ -164,11 +213,11 @@ export function layoutSlots(families: readonly string[]): (LayoutSlot & { id: st
 
 /** The layout families pages may name: declared `layout.<family>` slots and legacy app layouts. */
 export function layoutFamilies(
-  modules: readonly { slots: readonly { id: string }[]; ui?: { layouts?: object } }[],
+  modules: readonly { slots?: readonly { id: string }[]; ui?: { layouts?: object } }[],
 ): ReadonlySet<string> {
   const families = new Set<string>();
   for (const module of modules) {
-    for (const slot of module.slots)
+    for (const slot of module.slots ?? [])
       if (slot.id.startsWith('layout.')) families.add(slot.id.slice('layout.'.length));
     for (const name of Object.keys(module.ui?.layouts ?? {})) families.add(name);
   }

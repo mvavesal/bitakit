@@ -12,13 +12,50 @@ import manifest from '../package.json' with { type: 'json' };
 
 test('the factory validates its options and names the invalid key', () => {
   assert.equal(foundationEntry, shellPlugin, 'the discovery entry exports the factory');
-  assert.deepEqual(shellPlugin().config, { navigationSlot: 'shell.navigation' });
+  assert.deepEqual(shellPlugin().config, {
+    navigationSlot: 'shell.navigation',
+    frame: {
+      navigation: 'sidebar',
+      sidebar: 'inset',
+      sidebarSide: 'left',
+      sidebarCollapse: 'hidden',
+      navbar: 'inline',
+      userChoice: true,
+    },
+    auth: { layout: 'centered', form: 'start' },
+  });
   assert.equal(shellPlugin({ navigationSlot: 'custom.nav' }).config.navigationSlot, 'custom.nav');
   // Discovery passes the frozen config subtree of configs/shell.ts.
   assert.doesNotThrow(() => shellPlugin(Object.freeze({ navigationSlot: 'shell.navigation' })));
   assert.throws(
     () => shellPlugin({ appearance: true, notifications: true }),
-    /^Error: Unknown Shell option "appearance", "notifications"\. Supported options: navigationSlot, presets, themes\.$/,
+    /^Error: Unknown Shell option "appearance", "notifications"\. Supported options: auth, frame, navigationSlot, presets, themes\.$/,
+  );
+  // The app's own frame: what it sets replaces the default, the rest stays.
+  const configured = shellPlugin({
+    frame: { navigation: 'navbar', navbar: 'stacked', sidebar: undefined, userChoice: false },
+    auth: { layout: 'split' },
+  });
+  assert.deepEqual(configured.config.frame, {
+    navigation: 'navbar',
+    sidebar: 'inset',
+    sidebarSide: 'left',
+    sidebarCollapse: 'hidden',
+    navbar: 'stacked',
+    userChoice: false,
+  });
+  assert.deepEqual(configured.config.auth, { layout: 'split', form: 'start' });
+  assert.throws(
+    () => shellPlugin({ frame: { sidebar: 'wide' } }),
+    /Invalid Shell option "frame\.sidebar"/,
+  );
+  assert.throws(
+    () => shellPlugin({ frame: { position: 'left' } }),
+    /Unknown Shell option "frame\.position"\.$/,
+  );
+  assert.throws(
+    () => shellPlugin({ auth: { layout: 'cover' } }),
+    /Invalid Shell option "auth\.layout"/,
   );
   assert.throws(() => shellPlugin({ navigationSlot: [] }), /Invalid Shell option "navigationSlot"/);
   assert.throws(
@@ -51,6 +88,10 @@ test('appearance settings: keys, scopes and defaults; preset only with presets',
     {
       mode: ['device', 'system', 'cards', ['light', 'dark', 'system']],
       layout: ['user', 'sidebar', 'cards', ['sidebar', 'navbar']],
+      sidebar: ['user', 'inset', 'cards', ['inset', 'floating', 'classic']],
+      sidebarSide: ['user', 'left', 'cards', ['left', 'right']],
+      sidebarCollapse: ['user', 'hidden', 'cards', ['hidden', 'icons']],
+      navbar: ['user', 'inline', 'cards', ['inline', 'stacked', 'centered']],
       contentWidth: ['user', 'contained', 'cards', ['contained', 'full']],
       density: ['user', 'comfortable', 'cards', ['comfortable', 'compact']],
       corners: ['user', 'default', 'radio', ['default', 'round', 'square']],
@@ -77,6 +118,10 @@ test('appearance settings: keys, scopes and defaults; preset only with presets',
     'themeLibrary',
     'mode',
     'layout',
+    'sidebar',
+    'sidebarSide',
+    'sidebarCollapse',
+    'navbar',
     'contentWidth',
     'preset',
     'density',
@@ -101,6 +146,10 @@ test('appearance settings: keys, scopes and defaults; preset only with presets',
       'shell.themeLibrary',
       'shell.mode',
       'shell.layout',
+      'shell.sidebar',
+      'shell.sidebarSide',
+      'shell.sidebarCollapse',
+      'shell.navbar',
       'shell.contentWidth',
       'shell.density',
       'shell.corners',
@@ -108,6 +157,32 @@ test('appearance settings: keys, scopes and defaults; preset only with presets',
     ],
   );
   assert.equal(runtime.settings.has('shell.preset'), false);
+
+  // The app's frame is the default of each frame setting; without a choice they are hidden.
+  const own = shellPlugin({ frame: { sidebar: 'floating', sidebarCollapse: 'icons' } }).settings
+    .settings;
+  assert.deepEqual(
+    ['layout', 'sidebar', 'sidebarSide', 'sidebarCollapse', 'navbar'].map((name) => [
+      own[name].default,
+      own[name].hidden ?? false,
+    ]),
+    [
+      ['sidebar', false],
+      ['floating', false],
+      ['left', false],
+      ['icons', false],
+      ['inline', false],
+    ],
+  );
+  const fixed = shellPlugin({ frame: { navigation: 'navbar', userChoice: false } }).settings
+    .settings;
+  assert.deepEqual(
+    Object.entries(fixed)
+      .filter(([, spec]) => spec.hidden)
+      .map(([name]) => name),
+    ['themeLibrary', 'layout', 'sidebar', 'sidebarSide', 'sidebarCollapse', 'navbar'],
+  );
+  assert.equal(fixed.layout.default, 'navbar');
   assert.throws(
     () => runtime.settings.parse('shell.layout', 'stacked'),
     /accepts "sidebar", "navbar"/,
@@ -152,7 +227,7 @@ test('the settings catalog labels the Themes and Layout pages from the Shell loc
     );
     assert.equal(
       sections.find((section) => section.id === 'shell/layout').description,
-      'Navigation, spacing and notification position.',
+      'Navigation, sidebar, spacing and notification position.',
     );
     assert.equal(shell().category, 'appearance');
     assert.equal(shell().order, -5);
@@ -163,6 +238,10 @@ test('the settings catalog labels the Themes and Layout pages from the Shell loc
       fields: [
         ['shell.mode', 'Color scheme', ['Light', 'Dark', 'System']],
         ['shell.layout', 'Navigation', ['Sidebar', 'Navigation bar']],
+        ['shell.sidebar', 'Sidebar style', ['Inset', 'Floating', 'Classic']],
+        ['shell.sidebarSide', 'Sidebar side', ['Left', 'Right']],
+        ['shell.sidebarCollapse', 'Collapsed sidebar', ['Hidden', 'Icons']],
+        ['shell.navbar', 'Navigation bar style', ['One row', 'Two rows', 'Centered']],
         ['shell.contentWidth', 'Content width', ['Centered container', 'Full width']],
         ['shell.preset', 'Theme', ['Default', 'Ocean']],
         ['shell.density', 'Density', ['Comfortable', 'Compact']],
@@ -183,7 +262,11 @@ test('the settings catalog labels the Themes and Layout pages from the Shell loc
     assert.equal(labels().title, 'Themes');
     assert.equal(
       sections.find((section) => section.id === 'shell/layout').description,
-      'Navigation, Abstände und Position der Benachrichtigungen.',
+      'Navigation, Seitenleiste, Abstände und Position der Benachrichtigungen.',
+    );
+    assert.deepEqual(
+      labels().fields.find(([key]) => key === 'shell.navbar'),
+      ['shell.navbar', 'Stil der Navigationsleiste', ['Eine Zeile', 'Zwei Zeilen', 'Zentriert']],
     );
     assert.deepEqual(labels().fields[0], [
       'shell.mode',

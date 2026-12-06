@@ -1117,7 +1117,9 @@ function checkSlots(description) {
 }
 /**
  * Replaceable (`single`) slots: every `choose` entry names one, and no part has several
- * candidates in the app's files without a decision. Packages add candidates only at runtime.
+ * candidates without a decision. Candidates are the app's files and the components installed
+ * packages list in their build record (`dist/plugin.slots.json`); a package built without that
+ * record adds its candidates only at runtime.
  */
 async function checkParts(description) {
   const { slots } = await describeSlots(description);

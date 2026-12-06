@@ -20,7 +20,7 @@ checks a project. It also ships the `bitakit-app-development` skill, which `crea
 | `npx bitakit add test <plugin>`                                 | A headless test, plus the setup commands it still needs                                               |
 | `npx bitakit info --json`                                       | Plugins, services, Actions, events, settings, pages; server entries as `server:<id>`                  |
 | `npx bitakit slots [--json]`                                    | Every slot, its owner, contributions and, for replaceable parts, what renders                         |
-| `npx bitakit shell [use <name>\|reset] [--part <id>]`           | The app's frame (`layout.app`): candidates, what renders; `use` and `reset` write `choose`            |
+| `npx bitakit shell [use <name>\|reset] [--part <id>] [--all]`   | The app's frame (`layout.app`): candidates, what renders; `use` and `reset` write `choose`            |
 | `npx bitakit doctor [--json]`                                   | Wiring, versions, routes, links, slots, replaceable parts, server boundary, agent files               |
 | `npx bitakit check-page /<path> --json`                         | Opens the page headlessly and reports headings and errors (Playwright)                                |
 | `npx bitakit publish --dry-run [--json]`                        | In a plugin package: the marketplace listing and files it would hand in; sends nothing                |
@@ -31,6 +31,35 @@ checks a project. It also ships the `bitakit-app-development` skill, which `crea
 
 `add` never overwrites a file. Run `npm run typecheck` and `npx bitakit doctor` after changes;
 doctor exits 1 on errors and names the fix.
+
+## Frames and other replaceable parts
+
+`npx bitakit shell` is the short way to pick what renders a replaceable part (a single slot):
+the app's frame by default, another part with `--part <id>` (`layout.auth`, `screen.not-found`,
+...). `--json` prints the part's state (`part`, `exists`, `owner`, `candidates`, `renders`,
+`reason`, `choice`): `renders` is `null` while the owner's default renders, and `reason` says
+why no candidate does (`ambiguous`: several candidates and no choice).
+
+- `shell use <name>` writes `choose: { '<part>': '<candidate>' }` into `bitakit.config.ts`
+  (creating the file when missing) and generates the wiring again. `<name>` is a candidate
+  (`plugin:variant`), a plugin, a variant only one plugin offers, or an installed package's name
+  (`@acme/rail`, `@acme/rail:compact`): the command resolves it to the plugin's ID.
+- A plugin's name alone means its variant `default` (the file `ui/layouts/<family>.tsx`) when it
+  offers several; the command then lists the others. Without a `default` variant the name stays
+  undecided and the command lists the candidates.
+- `shell use <name> --all` chooses the plugin or package in every part it fills (a set: frame,
+  sign-in frame, screens) and prints one line per part. Where it offers several candidates and
+  none is `default`, that part is listed as still to choose. `--all` and `--part` exclude each
+  other.
+- `shell reset [--part <id>]` removes the choice: the only candidate or the owner's default
+  renders again.
+- The candidates come from the app's own files and from what installed packages record in their
+  build (`dist/plugin.slots.json`), so a package's frame is listed without running it. A package
+  built with an older CLI records none: rebuild it with the current one.
+
+Installing a package that fills a part changes nothing by itself when the part has other
+candidates. After `npm install`, run `npx bitakit shell` (or `npx bitakit slots`) and choose;
+doctor's "Replaceable parts are decided" names every part that still needs a decision.
 
 ## Server operations
 
@@ -172,6 +201,13 @@ Info text includes runtime plugin IDs and labels unselected physical copies sepa
 disabled plugins. JSON includes `selected` and `diagnostics.identityConflicts`; Info and Doctor
 use the same passive startup collision evidence. Unknown package versions are never printed
 as JavaScript undefined. Inventory record keys can change when packages are hoisted differently.
+
+`bitakit build` makes a package's layout files candidates, as in an app's own plugin:
+`ui/layouts/<family>.tsx` is `<plugin>:default` for `layout.<family>`,
+`ui/layouts/<family>/<variant>.tsx` is `<plugin>:<variant>`. It records them and the package's
+`ui/slots` files as `contributions` in `dist/plugin.slots.json` (`slot`, the variant as `key`,
+the source `file`). `slots`, `shell` and Doctor read that list, and a marketplace counts from
+it which replaceable parts a package fills. Keep the file in the published `dist`.
 
 `bitakit build` ships a plugin's `permissions.ts` in both entries and records
 `dist/plugin.permissions.json`: what it declares, each server operation's literal `access` and

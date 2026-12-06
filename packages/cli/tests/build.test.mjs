@@ -431,6 +431,8 @@ test('packaged slot definitions retain runtime ownership, payload types and deri
       },
     ],
     unresolved: [],
+    // What the package puts into slots, for tools that read it without running it.
+    contributions: [{ slot: 'toolbar.header.end', file: 'ui/slots/toolbar.header.end.ts' }],
   });
 
   const { mkdir, symlink } = await import('node:fs/promises');
@@ -474,6 +476,53 @@ test('packaged slot definitions retain runtime ownership, payload types and deri
     result.results.find((entry) => /Slot files target declared slots/.test(entry.title))?.status,
     'ok',
   );
+});
+
+test('a package ships its layout files as candidates and records the parts it fills', async (t) => {
+  const root = await project(
+    {
+      'package.json': {
+        name: '@acme/bitakit-rail',
+        version: '0.1.0',
+        type: 'module',
+        exports: {
+          './package.json': './package.json',
+          './plugin': { types: './dist/plugin.d.ts', default: './dist/plugin.js' },
+        },
+        bitakit: { plugin: './plugin', id: 'rail' },
+      },
+      'tsconfig.json': tsconfig,
+      // A shell: two frames for normal pages, one for sign-in pages and a screen.
+      'src/ui/layouts/app.tsx': 'export default () => null;',
+      'src/ui/layouts/app/compact.tsx': 'export default () => null;',
+      'src/ui/layouts/auth/split.tsx': 'export default () => null;',
+      'src/ui/slots/screen.not-found.tsx': 'export default () => null;',
+      // Not a layout: a helper beside them, and a folder one level too deep.
+      'src/ui/layouts/app/parts/bar.tsx': 'export default () => null;',
+    },
+    t,
+  );
+  await toolchain(root);
+  await buildPlugin({ cwd: root });
+  const { default: plugin } = await import(path.join(root, 'dist/plugin.js'));
+  const views = plugin().ui.slots;
+  assert.deepEqual(
+    views.map(({ slot, key }) => [slot, key]),
+    [
+      ['screen.not-found', undefined],
+      ['layout.app', 'compact'],
+      ['layout.app', 'default'],
+      ['layout.auth', 'split'],
+    ],
+  );
+  assert.ok(views.every((view) => typeof view.component === 'function'));
+  const info = JSON.parse(await readFile(path.join(root, 'dist/plugin.slots.json'), 'utf8'));
+  assert.deepEqual(info.contributions, [
+    { slot: 'screen.not-found', file: 'ui/slots/screen.not-found.tsx' },
+    { slot: 'layout.app', key: 'compact', file: 'ui/layouts/app/compact.tsx' },
+    { slot: 'layout.app', key: 'default', file: 'ui/layouts/app.tsx' },
+    { slot: 'layout.auth', key: 'split', file: 'ui/layouts/auth/split.tsx' },
+  ]);
 });
 
 test('packaged settings and custom pages retain their normalizers, access boundary and slot predicates', async (t) => {

@@ -39,6 +39,19 @@ that shows the catalog in an app and installs items through installers of other 
   `packagePermissions(manifest)` turns that into the field and refuses a record with `unresolved`
   files; `samePermissions(a, b)` compares two. The marketplace fills the field from the package
   and refuses a listing that differs; never write it by hand.
+- **Contents of a package** (`contains` of a `bitakit.plugin` listing): the replaceable parts of
+  an app the package fills, counted. The ids are `pluginParts`, each a part's slot name: the
+  frames `layout.app`, `layout.auth`, `layout.error`, `layout.full-page` and the screens
+  (`screen.sign-in`, `screen.sign-up`, `screen.not-found`, `screen.error`, ...). `bitakit build`
+  records a package's candidates in `dist/plugin.slots.json` (`slotManifestSchema`, the
+  `contributions` list); `packageContains(manifest)` turns that into the field (`{ id, count }`
+  per part, in the parts' order; a record without the list fills nothing) and
+  `sameContains(a, b)` compares two. A package that fills `layout.app` is a shell without saying
+  so: the marketplace fills the field from the package, suggests categories from it and refuses
+  a listing that differs. Never write it by hand.
+- `chooseCommand(item)` is the command that chooses such a package in an app
+  (`npx bitakit shell use <package>`, with `--all` unless the app's frame is all it fills), or
+  `undefined` for an item that fills no part.
 - **Product profile** (`bitakit.product@1`, `productSchema`): `id` (= `bitakit.bundle`), name,
   summary, optional homepage and logo, the kinds the product owns, each `<product>.<name>`, and
   optionally its own `plugins` (`productPluginSchema`: `id` as listings name it in `needs.plugins`,
@@ -47,8 +60,8 @@ that shows the catalog in an app and installs items through installers of other 
 - **Kind** (`kindSchema`): `installWay` `in-app` (data the product installs itself, also on a
   shared cloud), `build` (code) or `create` (a whole app to start from), the file `formats` it
   owns and the `contains` ids a listing may count. BitaKit's own kinds are `bitakitKinds`:
-  `bitakit.plugin` (build, npm packages) and `bitakit.starter` (create, one archive in
-  `starterFormat`). A product's profile declares only `in-app` and `build` kinds; an app made
+  `bitakit.plugin` (build, npm packages; its `contains` ids are `pluginParts`) and
+  `bitakit.starter` (create, one archive in `starterFormat`). A product's profile declares only `in-app` and `build` kinds; an app made
   for a product is a `bitakit.starter` that names the product.
 - **Item type**: what people see for a kind's install way (`installWays`, ids `installWayIds`):
   `build` is a **Package** (needs installation: code added to the app and built), `in-app` an

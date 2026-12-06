@@ -32,6 +32,7 @@ import {
 } from '@bitakit/ui/components';
 import type { ItemDetail as ItemDetailData, RequiredPlugin } from '../../catalog-views.js';
 import { installWays, starterCommand, type InstallWay } from '../../install-ways.js';
+import { chooseCommand } from '../../listing-contains.js';
 import { rangeText } from '../../range-text.js';
 import { shownInstall } from './install-badge.js';
 import { ItemTypeIcon } from './item-type.js';
@@ -352,11 +353,31 @@ function CopyCommandItem({
   );
 }
 
+/** A command to read and copy: it wraps inside the dialog and has its own copy button. */
+function CommandLine({ command, label = 'Copy the command' }: { command: string; label?: string }) {
+  const { copied, copy } = useCopy();
+  return (
+    <span className="mt-2 flex items-center gap-2 rounded-lg bg-muted py-1 ps-3 pe-1">
+      <code className="min-w-0 flex-1 py-1 font-mono text-xs wrap-anywhere">{command}</code>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        aria-label={copied ? 'Copied' : label}
+        onClick={() => void copy(command)}
+      >
+        {copied ? <TickCircle aria-hidden="true" /> : <Copy aria-hidden="true" />}
+      </Button>
+    </span>
+  );
+}
+
 /**
  * The steps where this page cannot act by itself, as a dialog. A package is added to the app's
  * code, updated or removed, then the app is built; its added permissions are granted to (or taken
- * from) the app's roles. An Instant item installs from the Marketplace page of the product's app,
- * without a build. A starter is created on a developer's computer with one command.
+ * from) the app's roles, and one that fills replaceable parts of the app (a frame, a sign-in
+ * frame, screens) is chosen for them with `chooseCommand`. An Instant item installs from the
+ * Marketplace page of the product's app, without a build. A starter is created on a developer's
+ * computer with one command.
  */
 function StepsDialog({
   item,
@@ -369,10 +390,12 @@ function StepsDialog({
   open: boolean;
   onClose: () => void;
 }) {
-  const { copied, copy } = useCopy();
   const npm = item.artifact.type === 'npm' ? item.artifact : undefined;
   const product = item.product.id === '*' ? 'your BitaKit app' : item.product.name;
   const permissions = addedPermissions(item);
+  // A shell, a sign-in style or a set: the parts of the app it fills are chosen with one command.
+  const choose = chooseCommand(item);
+  const variants = choose !== undefined && item.contains.some((entry) => entry.count > 1);
   const create = item.kind.installWay === 'create' ? starterCommand(item) : undefined;
   const command = create
     ? create
@@ -418,19 +441,7 @@ function StepsDialog({
                 A long command wraps inside the dialog: it is read before it is copied. */}
             <li className="min-w-0">
               {create ? 'Create your app in a terminal:' : texts.command}
-              <span className="mt-2 flex items-center gap-2 rounded-lg bg-muted py-1 ps-3 pe-1">
-                <code className="min-w-0 flex-1 py-1 font-mono text-xs wrap-anywhere">
-                  {command}
-                </code>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label={copied ? 'Copied' : 'Copy the command'}
-                  onClick={() => void copy(command)}
-                >
-                  {copied ? <TickCircle aria-hidden="true" /> : <Copy aria-hidden="true" />}
-                </Button>
-              </span>
+              <CommandLine command={command} />
             </li>
             {create ? (
               <>
@@ -442,6 +453,23 @@ function StepsDialog({
                 {permissions.length > 0 && (
                   <li>
                     {texts.permissions} <code>roles.ts</code>: {permissions.join('; ')}.
+                  </li>
+                )}
+                {choose && kind === 'install' && (
+                  <li className="min-w-0">
+                    Choose it for your app:
+                    <CommandLine command={choose} label="Copy the command that chooses it" />
+                    {variants && (
+                      <span className="mt-2 block text-muted-foreground">
+                        Where it offers several variants, the command names them.
+                      </span>
+                    )}
+                  </li>
+                )}
+                {choose && kind === 'uninstall' && (
+                  <li>
+                    Remove its entries from <code>choose</code> in your app&apos;s{' '}
+                    <code>bitakit.config.ts</code>.
                   </li>
                 )}
                 <li>Build and deploy your app.</li>

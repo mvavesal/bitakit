@@ -30,6 +30,60 @@
           }
         }
       },
+      "sidebar": {
+        "label": "Sidebar style",
+        "description": "Inset shows the page as a card, Floating shows the sidebar as one, Classic separates them with a line.",
+        "options": {
+          "inset": {
+            "label": "Inset"
+          },
+          "floating": {
+            "label": "Floating"
+          },
+          "classic": {
+            "label": "Classic"
+          }
+        }
+      },
+      "sidebarSide": {
+        "label": "Sidebar side",
+        "description": "The side of the window the sidebar is on.",
+        "options": {
+          "left": {
+            "label": "Left"
+          },
+          "right": {
+            "label": "Right"
+          }
+        }
+      },
+      "sidebarCollapse": {
+        "label": "Collapsed sidebar",
+        "description": "What stays when you close the sidebar: nothing, or a column of icons.",
+        "options": {
+          "hidden": {
+            "label": "Hidden"
+          },
+          "icons": {
+            "label": "Icons"
+          }
+        }
+      },
+      "navbar": {
+        "label": "Navigation bar style",
+        "description": "Where the links are: after the logo, in a row of their own or in the middle.",
+        "options": {
+          "inline": {
+            "label": "One row"
+          },
+          "stacked": {
+            "label": "Two rows"
+          },
+          "centered": {
+            "label": "Centered"
+          }
+        }
+      },
       "preset": {
         "label": "Theme",
         "description": "Colors and surfaces of the interface.",
@@ -93,7 +147,7 @@
       "pages": {
         "layout": {
           "title": "Layout",
-          "description": "Navigation, spacing and notification position."
+          "description": "Navigation, sidebar, spacing and notification position."
         }
       },
       "contentWidth": {

@@ -1,7 +1,10 @@
 'use client';
 export {
   AppShell,
+  useShellFrame,
   useShellLayout,
+  useShellNavigation,
+  useShellParts,
   type AppShellProps,
   type AppShellComponents,
   type AppShellSidebarProps,
@@ -9,7 +12,16 @@ export {
   type AppShellContentProps,
   type NavigationItemProps,
 } from './components/app-shell.js';
-export type { ShellLayout, NotificationPlacement } from './appearance.js';
+export {
+  defaultFrame,
+  type ShellFrame,
+  type ShellLayout,
+  type ShellNavbarStyle,
+  type ShellSidebarCollapse,
+  type ShellSidebarSide,
+  type ShellSidebarStyle,
+  type NotificationPlacement,
+} from './appearance.js';
 export { useNotifications } from './ui/use-notifications.js';
 export {
   notificationService,
@@ -19,7 +31,13 @@ export {
 } from './services/notifications.js';
 export { ShellThemeScript } from './ui/providers/theme.js';
 export { shellPlugin } from './plugin.js';
-export { shellOptions, type ShellOptions, type ShellPreset } from './options.js';
+export {
+  shellOptions,
+  type ShellAuthOptions,
+  type ShellFrameOptions,
+  type ShellOptions,
+  type ShellPreset,
+} from './options.js';
 export {
   PageState,
   NotFoundPage,
@@ -45,6 +63,7 @@ export {
 export { themeService, type ThemeService } from './services/themes.js';
 
 export { shellSlots } from './slots.js';
+export { shellPlaces, type ShellPlacePart } from './places.js';
 
 export {
   ShellSurface,
@@ -54,6 +73,7 @@ export {
   ShellFooter,
   ShellHeaderRow,
   ShellDrawer,
+  type ShellAuthLayoutProps,
   type ShellSurfaceProps,
   type ShellDrawerProps,
 } from './components/regions.js';
