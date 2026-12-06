@@ -1,5 +1,11 @@
 # @bitakit/mcp
 
+## 0.3.4
+
+### Patch Changes
+
+- c6b0819: `mcpHandler` takes `instructions`, which a client hands its agent on connecting.
+
 ## 0.3.3
 
 ### Patch Changes

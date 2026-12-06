@@ -1,5 +1,12 @@
 # @bitakit/cli
 
+## 0.3.10
+
+### Patch Changes
+
+- c6b0819: The app skill tells agents to look for a package on the BitaKit marketplace (its MCP server or
+  `/v1` API) before building a feature, and how to follow an item's install steps.
+
 ## 0.3.9
 
 ### Patch Changes

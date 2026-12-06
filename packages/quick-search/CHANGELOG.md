@@ -1,5 +1,14 @@
 # @bitakit/quick-search
 
+## 0.3.3
+
+### Patch Changes
+
+- c6b0819: The package ships `dist/plugin.permissions.json`, so a marketplace shows that it adds no
+  permissions and has no server operations.
+- Updated dependencies [c6b0819]
+  - @bitakit/app-preferences@0.3.4
+
 ## 0.3.2
 
 ### Patch Changes

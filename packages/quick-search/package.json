@@ -1,6 +1,6 @@
 {
   "name": "@bitakit/quick-search",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "BitaKit Quick Search: plugin-owned search sources, navigation, preferences and recent history.",
   "type": "module",
   "sideEffects": [
@@ -46,7 +46,7 @@
     "cmdk": "^1.1.1",
     "reicon-react": "1.2.5",
     "zod": "^4.6.5",
-    "@bitakit/app-preferences": "^0.3.1"
+    "@bitakit/app-preferences": "^0.3.4"
   },
   "peerDependencies": {
     "react": "^19",

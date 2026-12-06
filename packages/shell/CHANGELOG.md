@@ -1,5 +1,12 @@
 # @bitakit/shell
 
+## 0.3.5
+
+### Patch Changes
+
+- c6b0819: The package ships `dist/plugin.permissions.json`, so a marketplace shows that it adds no
+  permissions and has no server operations.
+
 ## 0.3.4
 
 ### Patch Changes
