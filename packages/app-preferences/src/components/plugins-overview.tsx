@@ -39,7 +39,6 @@ import ListIcon from 'reicon-react/icons/List';
 import ChevronRightIcon from 'reicon-react/icons/ChevronRight';
 import PuzzleIcon from 'reicon-react/icons/Puzzle';
 import SearchIcon from 'reicon-react/icons/Search';
-import { visibleSections } from '../catalog.js';
 import { pluginId } from '../id.js';
 import { normalizePath, sectionHref } from '../paths.js';
 import { BackLink } from './back-link.js';
@@ -61,6 +60,7 @@ import {
 
 import { useMessages } from './use-messages.js';
 import { PluginToggle, PluginChangeFeedback } from './plugin-toggle.js';
+import { useSettingsSections } from './use-settings-sections.js';
 
 const statuses = ['all', 'enabled', 'disabled'] as const;
 type PluginStatus = (typeof statuses)[number];
@@ -161,9 +161,7 @@ function PluginDetail({ plugin, back }: { plugin: PluginEntry; back: ReactNode }
   const messages = useMessages();
   const location = useSettingsLocation({});
   const id = useId();
-  const sections = visibleSections(useSettingsCatalog()).filter(
-    (entry) => entry.plugin === plugin.id,
-  );
+  const sections = useSettingsSections().filter((entry) => entry.plugin === plugin.id);
   const { Link } = location;
   return (
     <section

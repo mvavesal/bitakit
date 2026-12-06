@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useSyncExternalStore } from 'react';
 import type { ComponentType, ReactNode } from 'react';
-import type { SettingEntry } from '@bitakit/core';
+import type { SettingEntry, SettingsSectionOptions } from '@bitakit/core';
 import { settingsCatalog } from '../settings/catalog.js';
 import { useBitaKit } from '../providers/foundation-context.js';
 import { useTranslation } from './use-translation.js';
@@ -39,6 +39,11 @@ export type SettingsCatalogSection = {
   component?: ComponentType;
   /** Encloses content and extensions; the owning plugin retains access policy. */
   boundary?: ComponentType<{ children: ReactNode }>;
+  /**
+   * The declared visibility rule (`defineSettings` options; an additional page inherits its
+   * plugin's). `@bitakit/app-preferences` evaluates it; the catalog lists every section.
+   */
+  visible?: SettingsSectionOptions['visible'];
 };
 
 export function useSettingsCatalog(): readonly SettingsCatalogSection[] {

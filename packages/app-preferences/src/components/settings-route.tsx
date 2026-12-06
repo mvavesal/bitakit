@@ -1,13 +1,12 @@
 'use client';
 import type { ElementType } from 'react';
-import { useSettingsCatalog } from '@bitakit/ui';
-import { visibleSections } from '../catalog.js';
 import { groupByCategory } from '../categories.js';
 import { isBasePath, sectionHref } from '../paths.js';
 import { SettingsLocationContext, useSettingsLocation } from './location.js';
 import { SettingsPage } from './settings-page.js';
 import { SettingsShell } from './settings-shell.js';
 import { useCategoryTitle } from './use-messages.js';
+import { useSectionVisibility } from './use-settings-sections.js';
 
 export type SettingsRouteProps = {
   /** Where this route is mounted. Default: `/settings`. */
@@ -32,9 +31,11 @@ export function SettingsRoute({
 }: SettingsRouteProps) {
   const location = useSettingsLocation({ basePath, pathname, Link: linkComponent });
   const categoryTitle = useCategoryTitle();
-  const sections = visibleSections(useSettingsCatalog());
-  const first = groupByCategory(sections, (section) => section.category, categoryTitle)[0]
+  const { pending, candidates } = useSectionVisibility();
+  // The first page this person may see; none while that one's `visible` rule has no answer yet.
+  const leading = groupByCategory(candidates, (section) => section.category, categoryTitle)[0]
     ?.items[0];
+  const first = leading && !pending.includes(leading) ? leading : undefined;
   const current = location.pathname ?? location.basePath;
   const resolved =
     first && isBasePath(current, location.basePath)

@@ -206,10 +206,11 @@ on a server, add one service that provides the `settings.storage` contract; your
 files stay unchanged. See the [Settings reference](/docs/reference/settings) and the
 [Counter lesson on preferences](/docs/concepts/settings).
 
-| Need                             | Option                                                 |
-| -------------------------------- | ------------------------------------------------------ |
-| A value per device, not per user | `scope: 'device'`                                      |
-| A team-wide value                | `scope: 'organization'` (with organizations installed) |
-| Validation                       | `schema` with zod or another Standard Schema           |
-| A setting only code uses         | `hidden: true`                                         |
-| Group fields on the page         | `group` and `order`                                    |
+| Need                             | Option                                                    |
+| -------------------------------- | --------------------------------------------------------- |
+| A value per device, not per user | `scope: 'device'`                                         |
+| A team-wide value                | `scope: 'organization'` (with organizations installed)    |
+| Validation                       | `schema` with zod or another Standard Schema              |
+| A setting only code uses         | `hidden: true`                                            |
+| Group fields on the page         | `group` and `order`                                       |
+| A page only some people see      | `visible` (second argument), a function of `{ services }` |

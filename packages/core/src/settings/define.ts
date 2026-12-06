@@ -1,5 +1,5 @@
 import type { NamedValue } from '../name-resolution.js';
-import type { InputSchema, SchemaOutput } from '../definitions.js';
+import type { InputSchema, SchemaOutput, Services } from '../definitions.js';
 import type { PresentationType } from '../presentation.js';
 import type { GeneratedName } from '../names.js';
 import { validateSync } from '../schema.js';
@@ -114,6 +114,8 @@ export function isSettingSpec(value: unknown): value is SettingSpec {
   return !!value && typeof value === 'object' && (value as { kind?: unknown }).kind === 'setting';
 }
 
+/** What a settings section's `visible` rule reads: the application's services. */
+export type SettingsSectionContext = { services: Services };
 /** Optional presentation of the generated settings section of one plugin. */
 export type SettingsSectionOptions = {
   title?: string;
@@ -126,6 +128,13 @@ export type SettingsSectionOptions = {
   /** Groups sections in navigation, for example `appearance` or `account`. */
   category?: string;
   order?: number;
+  /**
+   * Whether people see the section: its navigation entry, the settings search, Quick Search and
+   * the page at its URL. A function re-runs when a service store it reads changes; one that
+   * throws hides the section. Like an Action's `visible`, a UI rule, not authorization: the
+   * settings storage and the server still decide who may read or change the values.
+   */
+  visible?: boolean | ((context: SettingsSectionContext) => boolean);
 };
 export type SettingsDefinition<
   Specs extends Record<string, SettingSpec<any>> = Record<string, SettingSpec<any>>,
@@ -164,6 +173,12 @@ export function defineSettings<const Specs extends Record<string, SettingSpec<an
     throw new Error(
       `Invalid settings section path "${section.path}". Use lowercase letters, digits and hyphens.`,
     );
+  if (
+    section?.visible !== undefined &&
+    typeof section.visible !== 'boolean' &&
+    typeof section.visible !== 'function'
+  )
+    throw new Error('Settings section `visible` must be a boolean or a function of { services }.');
   if (section?.category !== undefined && !/^[a-z][a-z0-9-]*$/.test(section.category))
     throw new Error(
       `Invalid settings category "${section.category}". Use lowercase letters, digits and hyphens.`,

@@ -53,6 +53,7 @@ export type {
   SettingOption,
   SettingsDefinition,
   SettingsSectionOptions,
+  SettingsSectionContext,
   SettingsMap,
   SettingKey,
   SettingValue,

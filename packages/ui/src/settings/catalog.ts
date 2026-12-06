@@ -110,6 +110,7 @@ export function settingsCatalog(
         fields,
         component: page,
         boundary: module.ui?.settings?.boundary as SettingsCatalogSection['boundary'],
+        visible: section?.visible,
       });
     for (const extra of module.ui?.settings?.pages ?? []) {
       sections.push({
@@ -130,13 +131,17 @@ export function settingsCatalog(
         showHeader: extra.showHeader,
         boundary: (extra.boundary ??
           module.ui?.settings?.boundary) as SettingsCatalogSection['boundary'],
+        visible: extra.visible ?? section?.visible,
       });
     }
   }
   return sections.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
 }
 
-/** Sections a settings UI shows: those with visible fields or their own page. */
+/**
+ * Sections a settings UI can show: those with visible fields or their own page. Their `visible`
+ * rule is not applied here; `@bitakit/app-preferences` applies it.
+ */
 export function visibleSections(
   sections: readonly SettingsCatalogSection[],
 ): readonly SettingsCatalogSection[] {

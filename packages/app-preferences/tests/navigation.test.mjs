@@ -193,3 +193,60 @@ test('Settings entry uses explicit slot targets independently of logical groups'
     assert.equal(runtime.slots.get('custom.nav').items.length, 0);
   }
 });
+
+test('a section visible rule follows its stores, hides on a throw and covers additional pages', async () => {
+  const { defineService } = await import('@bitakit/core');
+  let gate;
+  let seen;
+  const admin = definePlugin({
+    id: 'admin',
+    services: {
+      gate: defineService(({ store }) => {
+        gate = store({ open: false, fail: false });
+        return { state: gate };
+      }),
+    },
+    settings: defineSettings(
+      { paused: setting({ default: false }) },
+      {
+        title: 'Marketplace',
+        visible: (context) => {
+          seen = context;
+          const { open, fail } = context.services.admin.gate.state.get();
+          if (fail) throw new Error('not yet');
+          return open;
+        },
+      },
+    ),
+    ui: { settings: { pages: [{ id: 'rules', title: 'Rules', component: () => null }] } },
+  });
+  const quiet = definePlugin({
+    id: 'quiet',
+    settings: defineSettings({ hush: setting({ default: true }) }, { visible: false }),
+  });
+  const runtime = createRuntime({ plugins: [appPreferencesPlugin(), admin, quiet, todos] });
+  const stop = runtime.mount();
+  try {
+    await runtime.ready;
+    const visible = (id) => runtime.actions.getState().actions[`settings.section.${id}`]?.visible;
+    assert.equal(visible('admin'), false, 'closed until the rule answers true');
+    assert.equal(visible('admin/rules'), false, 'an additional page follows its plugin');
+    assert.equal(visible('quiet'), false, 'a static false');
+    assert.equal(visible('todos'), true, 'no rule, always shown');
+    assert.deepEqual(Object.keys(seen), ['services'], 'the rule reads the services');
+    gate.set({ open: true, fail: false });
+    assert.equal(visible('admin'), true, 'a store change runs the rule again');
+    assert.equal(visible('admin/rules'), true);
+    gate.set({ open: true, fail: true });
+    assert.equal(visible('admin'), false, 'a rule that throws hides the section');
+  } finally {
+    await stop();
+  }
+});
+
+test('a settings section visible rule must be a boolean or a function', () => {
+  assert.throws(
+    () => defineSettings({ a: setting({ default: 1 }) }, { visible: 'yes' }),
+    /`visible` must be a boolean or a function/,
+  );
+});
