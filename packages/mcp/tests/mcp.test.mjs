@@ -47,6 +47,20 @@ function app() {
       throw new OperationError('CONFLICT', 'Reload first.');
     },
   });
+  // A refusal from another copy of Core (a bundler may load it twice): same brand, other class.
+  const foreign = defineAction({
+    access: 'public',
+    expose: true,
+    execute: () => {
+      const error = new Error('internal detail');
+      Object.assign(error, {
+        [Symbol.for('bitakit.operation-error')]: true,
+        code: 'NOT_FOUND',
+        safeMessage: 'This item is not in the marketplace.',
+      });
+      throw error;
+    },
+  });
   const other = defineAction({ access: 'public', expose: true, execute: () => ran.push('other') });
   const secret = defineAction({ access: 'public', execute: () => ran.push('secret') });
   const identity = defineService(
@@ -62,7 +76,7 @@ function app() {
     plugins: [
       definePlugin({
         id: 'todos',
-        actions: { list, add, fail, other, secret },
+        actions: { list, add, fail, foreign, other, secret },
         services: { identity },
       }),
     ],
@@ -84,7 +98,7 @@ async function connect(handle, headers = {}) {
 test('only the named operations are tools; calls run as the caller of their request', async () => {
   const { server, ran } = app();
   const handle = mcpHandler(server, {
-    tools: ['todos.list', 'todos.add', 'todos.fail'],
+    tools: ['todos.list', 'todos.add', 'todos.fail', 'todos.foreign'],
     name: 'todos',
     instructions: 'Start with todos_list.',
   });
@@ -95,7 +109,7 @@ test('only the named operations are tools; calls run as the caller of their requ
     const { tools } = await client.listTools();
     assert.deepEqual(
       tools.map((tool) => tool.name),
-      ['todos_list', 'todos_add', 'todos_fail'],
+      ['todos_list', 'todos_add', 'todos_fail', 'todos_foreign'],
     );
     const add = tools.find((tool) => tool.name === 'todos_add');
     assert.equal(add.description, 'Adds a todo.');
@@ -110,6 +124,11 @@ test('only the named operations are tools; calls run as the caller of their requ
     // The kernel validates and refuses; the agent reads why.
     const empty = await client.callTool({ name: 'todos_add', arguments: { title: '' } });
     assert.equal(empty.isError, true);
+    assert.match(empty.content[0].text, /^BAD_REQUEST: .*\n- title: /);
+    const missing = await client.callTool({ name: 'todos_foreign', arguments: {} });
+    assert.deepEqual(missing.content, [
+      { type: 'text', text: 'NOT_FOUND: This item is not in the marketplace.' },
+    ]);
     const failed = await client.callTool({ name: 'todos_fail', arguments: {} });
     assert.deepEqual(failed, {
       isError: true,

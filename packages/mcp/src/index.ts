@@ -2,8 +2,8 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import {
-  OperationError,
   crossOrigin,
+  isOperationError,
   type FetchHandlerOptions,
   type JsonSchema,
   type OperationInfo,
@@ -170,11 +170,17 @@ export function mcpHandler(
           ...(structured ? { structuredContent: result as Record<string, unknown> } : {}),
         };
       } catch (error) {
-        // A refusal is data the agent can act on; anything else stays a generic failure.
-        const text =
-          error instanceof OperationError
-            ? `${error.code}: ${error.message}`
-            : 'The operation failed.';
+        // A refusal is data the agent can act on; anything else stays a generic failure. The
+        // brand check (not instanceof) also knows a refusal from another bundled copy of Core,
+        // and only the safe parts leave: code, safe message and the invalid fields.
+        const text = isOperationError(error)
+          ? [
+              `${error.code}: ${String(error.safeMessage)}`,
+              ...(error.issues ?? []).map(
+                (issue) => `- ${issue.path.join('.') || 'input'}: ${String(issue.message)}`,
+              ),
+            ].join('\n')
+          : 'The operation failed.';
         return { isError: true, content: [{ type: 'text' as const, text }] };
       }
     });
