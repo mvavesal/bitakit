@@ -153,6 +153,10 @@ file replaces it.
 | Completely bare plugin page               | `export const layout = 'blank'`                                      |
 | A family of your own                      | `src/layouts/<family>.tsx` and `export const layout = '<family>'`    |
 
+The sign-in pages of `@bitakit/better-auth-ui` (`/auth/*`) join the `auth` family when
+`src/configs/better-auth-ui.ts` sets `authLayout: 'auth'`. Without it they render in the app
+frame, and neither Shell's sign-in options nor an installed sign-in frame applies to them.
+
 Replace a family's look with a layout file; the page arrives as `children`:
 
 ```tsx

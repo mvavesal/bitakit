@@ -82,6 +82,10 @@ export default function LoginPage() {
   renders the page bare.
 - Any other name is a new family: add `src/layouts/<family>.tsx`, and discovery declares it.
   A page that names a family nobody provides stops startup with the files to add.
+- Better Auth UI's sign-in pages (`/auth/*`) join the `auth` family only when
+  `src/configs/better-auth-ui.ts` sets `authLayout: 'auth'`. Without it they render in the app
+  frame, and neither Shell's sign-in options nor an installed sign-in frame reaches them: check
+  that line first when a sign-in frame "does nothing".
 
 ## Replace a layout
 
