@@ -1,5 +1,68 @@
 # @bitakit/cli
 
+## 0.3.8
+
+### Patch Changes
+
+- d447fc4: `bitakit publish` knows an item's page: for a version that is published already it hands in only the
+  changed page of the `marketplace/` folder (or nothing, with exit code 0), and a page that was edited on the
+  marketplace's website is never overwritten silently. When both changed, the command asks in a terminal and
+  stops elsewhere; `--page folder` or `--page site` decides. The JSON result gains `change` (`version`, `page`
+  or `none`).
+
+  New command `bitakit marketplace pull`: writes the item's page as the marketplace shows it into
+  `marketplace/` (text, icon, cover, screenshots in page order, videos, and `title`, `summary`, `docs` in
+  `listing.json`), with `--dry-run`, `--yes` and `--json`.
+
+  A marketplace without item pages is used as before.
+
+- f6d9400: `bitakit publish` hands an app in to the marketplace as a **Starter**, a complete app people create with
+  `npm create @bitakit/app@latest <folder> -- --starter <id>`. In an app's folder, `--starter` (or a yes in a
+  terminal) packs the files Git tracks into one archive and hands it in with the `marketplace/` folder as its
+  page; `marketplace/listing.json` then remembers the kind and the item id. The archive never holds
+  environment files (only `.env.example`, whose comments are the questions a new app's creator is asked),
+  `node_modules`, `.git`, build output, symbolic links or the `marketplace/` folder, and `--dry-run` lists
+  every file and what was left out. The JSON result gains `type: "starter"` and `archive`.
+
+  New command `bitakit marketplace open`: opens this folder's item on your desk on the marketplace's website
+  (its page editor and versions), or the desk itself; `--no-browser` and `--json` only answer the address.
+
+  The package now exports what reads a starter (`readStarter`, `unpackStarter`, `starterText`,
+  `createCatalogReader`) for `@bitakit/create-app`, and depends on `tar`.
+
+- 92bbac4: New command `bitakit publish`: inside a plugin package it hands one version in to a BitaKit marketplace as
+  a draft and prints its preview link (`--submit` also hands it in for review). It writes the listing itself
+  from `package.json` (name, version, description, `bitakit.title`, `memberOf`, `dependencies`), npm's
+  integrity of the version and the package's `marketplace/` folder (`icon.*`, `cover.*`, `screenshots/`,
+  `videos/`, an optional `README.md` and a `listing.json` with only the fields set by hand). `--dry-run`
+  prints the listing and the files and sends nothing; `--json` is for scripts and agents. A folder that
+  already holds one complete version is handed in as it is (`bitakit publish <folder>`).
+
+  New commands `bitakit login`, `logout`, `whoami` and `marketplace status`. `login` shows a code, the
+  person confirms it on the marketplace, and the computer receives a publisher key of its own for one
+  publisher (not the person's sign-in; 90 days; revocable on the marketplace), stored in the user's config
+  folder and readable only by them. `publish` uses that key, or `BITAKIT_MARKETPLACE_TOKEN` when it is set
+  (CI jobs and servers). `marketplace status` lists what was handed in with the reviewer's notes.
+
+- a841089: `bitakit build` registers a package's layout files (`ui/layouts/<family>.tsx`,
+  `ui/layouts/<family>/<variant>.tsx`) as candidates for `layout.<family>`, as it does for a plugin inside an
+  app; until now they were compiled and then left out. `dist/plugin.slots.json` gains `contributions`: the
+  components a package puts into slots (`slot`, the variant as `key`, `file`).
+
+  `bitakit shell`, `bitakit slots` and `bitakit doctor` list the candidates of installed packages from that
+  record. `bitakit shell use` also takes an installed package's name (`npx bitakit shell use @acme/rail`); a
+  plugin's or a package's name alone means its `default` variant and the command names the others. New option
+  `--all` chooses every part a package brings (a frame, a sign-in frame, screens). A package built with an
+  older CLI records no candidates: rebuild it with this one.
+
+  The app skill's layout reference describes Shell's frame options, the parts a frame composes and how to
+  offer a frame as a package.
+
+- Updated dependencies [a841089]
+- Updated dependencies [6b6e77b]
+  - @bitakit/discovery@0.3.6
+  - @bitakit/core@0.3.8
+
 ## 0.3.7
 
 ### Patch Changes

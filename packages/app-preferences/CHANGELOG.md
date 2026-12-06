@@ -1,5 +1,15 @@
 # @bitakit/app-preferences
 
+## 0.3.2
+
+### Patch Changes
+
+- af4076b: Marketplace: a featured item's mark on its card is gold with a star (the `warning` Badge) instead of the grey one. Uninstall and the other delete controls use the simple bin icon (`Trash2`) instead of the patterned basket.
+- Updated dependencies [6b6e77b]
+- Updated dependencies [6b6e77b]
+  - @bitakit/core@0.3.8
+  - @bitakit/ui@0.3.5
+
 ## 0.3.1
 
 ### Patch Changes
