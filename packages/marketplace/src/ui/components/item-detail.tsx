@@ -31,6 +31,7 @@ import {
 import type { ItemDetail as ItemDetailData, RequiredPlugin } from '../../catalog-views.js';
 import { installWays, starterCommand, type InstallWay } from '../../install-ways.js';
 import { chooseCommand } from '../../listing-contains.js';
+import { addedPermissions, npmInstallCommand, productApp } from '../../install-steps.js';
 import { rangeText } from '../../range-text.js';
 import { shownInstall } from './install-badge.js';
 import { ItemTypeIcon } from './item-type.js';
@@ -306,7 +307,7 @@ function InstallControl({
                 </a>
               </DropdownMenuItem>
             )}
-            {npm && <CopyCommandItem command={npmCommand(npm)} />}
+            {npm && <CopyCommandItem command={npmInstallCommand(npm)} />}
             {create && <CopyCommandItem command={create} label="Copy create command" />}
             {npm && (
               <DropdownMenuItem asChild>
@@ -329,7 +330,6 @@ function InstallControl({
 }
 
 type NpmArtifact = { name: string; version: string };
-const npmCommand = ({ name, version }: NpmArtifact) => `npm install ${name}@${version}`;
 const npmPage = ({ name, version }: NpmArtifact) =>
   `https://www.npmjs.com/package/${name}/v/${encodeURIComponent(version)}`;
 
@@ -417,7 +417,7 @@ function StepsDialog({
   const create = item.kind.installWay === 'create' ? starterCommand(item) : undefined;
   const command = create
     ? create
-    : npm && (kind === 'uninstall' ? `npm uninstall ${npm.name}` : npmCommand(npm));
+    : npm && (kind === 'uninstall' ? `npm uninstall ${npm.name}` : npmInstallCommand(npm));
   const texts = {
     install: {
       title: `Install ${item.title}`,
@@ -496,7 +496,7 @@ function StepsDialog({
           </ol>
         ) : (
           <ol className="flex list-decimal flex-col gap-2 ps-5 text-sm">
-            <li>Open Marketplace in your {product} app.</li>
+            <li>Open Marketplace in {productApp(item)}.</li>
             <li>Find {item.title} and choose Install.</li>
           </ol>
         )}
@@ -792,12 +792,6 @@ function Requirements({ item }: { item: ItemPageData }) {
     </>
   );
 }
-
-/** The permissions a package adds, as `resource: operation, …` texts. */
-const addedPermissions = (item: ItemPageData) =>
-  Object.entries(item.permissions?.adds ?? {}).map(
-    ([resource, operations]) => `${resource}: ${operations.join(', ')}`,
-  );
 
 /**
  * A package's permissions as the marketplace read them from its build: one line per resource with

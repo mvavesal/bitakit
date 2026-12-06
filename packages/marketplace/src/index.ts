@@ -37,6 +37,14 @@ export {
 } from './kind.js';
 export { installWayIds, installWays, starterCommand, type InstallWay } from './install-ways.js';
 export {
+  addedPermissions,
+  installSteps,
+  npmInstallCommand,
+  productApp,
+  type InstallSteps,
+  type InstallStepsItem,
+} from './install-steps.js';
+export {
   starterCheck,
   starterLimits,
   starterRefusal,

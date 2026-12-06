@@ -1,0 +1,119 @@
+// How an item gets into an app, as data: the commands and steps the item page's Install dialog
+// shows, for tools without a page (a marketplace's API, an MCP server, a CLI). No React here.
+import { installWays, starterCommand, type InstallWay } from './install-ways.js';
+import { chooseCommand } from './listing-contains.js';
+import type { ListingPermissions } from './listing-permissions.js';
+
+/** What the install steps read of an item version (`ItemDetail` has it all). */
+export type InstallStepsItem = {
+  readonly id: string;
+  readonly version: string;
+  readonly latest: string;
+  readonly title: string;
+  readonly product: { readonly id: string; readonly name: string };
+  readonly kind: { readonly installWay: InstallWay };
+  readonly artifact: { readonly type: string; readonly name?: string; readonly version?: string };
+  readonly contains: readonly { readonly id: string; readonly count: number }[];
+  readonly permissions?: ListingPermissions;
+  readonly needs: {
+    readonly plugins: readonly { readonly id: string; readonly name?: string }[];
+    readonly setup: readonly string[];
+  };
+};
+
+/** How one item version gets into an app; `commands` run in this order. */
+export type InstallSteps = {
+  readonly id: string;
+  readonly version: string;
+  readonly title: string;
+  /** The item's type: `build` (a package), `in-app` (an Instant item) or `create` (a starter). */
+  readonly type: { readonly id: InstallWay; readonly label: string; readonly description: string };
+  readonly commands: readonly string[];
+  /** Every step in words, the commands included. */
+  readonly steps: readonly string[];
+  /** What a package adds to the app's roles (`resource: operation, …`), to grant in `roles.ts`. */
+  readonly permissions: readonly string[];
+  readonly needs: InstallStepsItem['needs'];
+};
+
+/** The npm command that adds a package at one version. */
+export const npmInstallCommand = ({ name, version }: { name: string; version: string }) =>
+  `npm install ${name}@${version}`;
+
+/** The permissions a package adds, as `resource: operation, …` texts. */
+export const addedPermissions = (item: Pick<InstallStepsItem, 'permissions'>) =>
+  Object.entries(item.permissions?.adds ?? {}).map(
+    ([resource, operations]) => `${resource}: ${operations.join(', ')}`,
+  );
+
+/** The app an Instant item installs in, for a sentence: "your BitaKit app" or "your <name> app". */
+export const productApp = (item: Pick<InstallStepsItem, 'product'>) =>
+  item.product.id === '*' ? 'your BitaKit app' : `your ${item.product.name} app`;
+
+/**
+ * The install steps of one item version. A package is added with npm, its added permissions are
+ * granted to the app's roles, one that fills replaceable parts (a frame, a sign-in frame, screens)
+ * is chosen with `chooseCommand`, and the app is built; the plugins it needs and its setup come
+ * first. A starter is created with `starterCommand`. Anything else installs from the Marketplace
+ * page of the product's app.
+ */
+export function installSteps(item: InstallStepsItem): InstallSteps {
+  const way = item.kind.installWay;
+  const permissions = addedPermissions(item);
+  const base = {
+    id: item.id,
+    version: item.version,
+    title: item.title,
+    type: { id: way, ...installWays[way] },
+    permissions,
+    needs: item.needs,
+  };
+  if (way === 'create') {
+    const create = starterCommand(item);
+    return {
+      ...base,
+      commands: [create],
+      steps: [
+        `Create your app in a terminal: ${create}`,
+        'Answer its questions: they fill in the settings the app needs.',
+        'Start the app with the command it prints.',
+      ],
+    };
+  }
+  const { artifact } = item;
+  if (artifact.type === 'npm' && artifact.name && artifact.version) {
+    const add = npmInstallCommand({ name: artifact.name, version: artifact.version });
+    const choose = chooseCommand(item);
+    const variants = choose !== undefined && item.contains.some((entry) => entry.count > 1);
+    const plugins = item.needs.plugins.map((plugin) =>
+      plugin.name ? `${plugin.name} (${plugin.id})` : plugin.id,
+    );
+    return {
+      ...base,
+      commands: choose ? [add, choose] : [add],
+      steps: [
+        ...(plugins.length ? [`It needs these plugins in the app: ${plugins.join(', ')}.`] : []),
+        `Add it to your app: ${add}`,
+        ...item.needs.setup.map((step) => `Set it up: ${step}`),
+        ...(permissions.length
+          ? [
+              `Grant the permissions it adds to roles in your app's roles.ts: ${permissions.join('; ')}.`,
+            ]
+          : []),
+        ...(choose
+          ? [
+              `Choose it for your app: ${choose}${
+                variants ? ' (where it offers several variants, the command names them)' : ''
+              }`,
+            ]
+          : []),
+        'Build and deploy your app.',
+      ],
+    };
+  }
+  return {
+    ...base,
+    commands: [],
+    steps: [`Open Marketplace in ${productApp(item)}.`, `Find ${item.title} and choose Install.`],
+  };
+}

@@ -86,9 +86,12 @@ test('only the named operations are tools; calls run as the caller of their requ
   const handle = mcpHandler(server, {
     tools: ['todos.list', 'todos.add', 'todos.fail'],
     name: 'todos',
+    instructions: 'Start with todos_list.',
   });
   try {
     const client = await connect(handle, { 'x-user': 'u1' });
+    assert.equal(client.getInstructions(), 'Start with todos_list.');
+    assert.equal(client.getServerVersion()?.name, 'todos');
     const { tools } = await client.listTools();
     assert.deepEqual(
       tools.map((tool) => tool.name),

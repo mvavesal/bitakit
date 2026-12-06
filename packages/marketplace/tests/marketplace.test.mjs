@@ -5,6 +5,7 @@ import {
   checkCatalog,
   chooseCommand,
   findItems,
+  installSteps,
   installWays,
   itemDetail,
   jsonSchemas,
@@ -804,4 +805,69 @@ test('a page with problems is left out, and the item shows its version', () => {
   const broken = withPage({ ...page, summary: '' });
   assert.equal(checkCatalog(broken).issues[0].source, 'page.json');
   assert.equal(shown(broken), 'Shop returns');
+});
+
+test('install steps: a package, one that fills app parts, a starter and an Instant item', () => {
+  const item = (extra) => ({
+    id: 'acme/audit-log',
+    version: '0.2.0',
+    latest: '0.2.0',
+    title: 'Audit log',
+    product: { id: '*', name: 'Every BitaKit app' },
+    kind: { installWay: 'build' },
+    artifact: { type: 'npm', name: '@acme/audit-log', version: '0.2.0' },
+    contains: [],
+    needs: { plugins: [], setup: [] },
+    ...extra,
+  });
+
+  const plugin = installSteps(
+    item({
+      permissions: { adds: { audit: ['read', 'export'] }, checks: {} },
+      needs: { plugins: [{ id: 'better-auth', name: 'Better Auth' }], setup: ['An SMTP sender'] },
+    }),
+  );
+  assert.equal(plugin.type.label, 'Package');
+  assert.deepEqual(plugin.commands, ['npm install @acme/audit-log@0.2.0']);
+  assert.deepEqual(plugin.permissions, ['audit: read, export']);
+  assert.deepEqual(plugin.steps, [
+    'It needs these plugins in the app: Better Auth (better-auth).',
+    'Add it to your app: npm install @acme/audit-log@0.2.0',
+    'Set it up: An SMTP sender',
+    "Grant the permissions it adds to roles in your app's roles.ts: audit: read, export.",
+    'Build and deploy your app.',
+  ]);
+
+  const set = installSteps(
+    item({
+      artifact: { type: 'npm', name: '@bitakit/floating-layout-set', version: '0.2.0' },
+      contains: [
+        { id: 'layout.app', count: 2 },
+        { id: 'layout.auth', count: 1 },
+      ],
+    }),
+  );
+  assert.deepEqual(set.commands, [
+    'npm install @bitakit/floating-layout-set@0.2.0',
+    'npx bitakit shell use @bitakit/floating-layout-set --all',
+  ]);
+  assert.match(set.steps.join('\n'), /several variants, the command names them/);
+
+  const starter = installSteps(item({ id: 'acme/shop', kind: { installWay: 'create' } }));
+  assert.deepEqual(starter.commands, [
+    'npm create @bitakit/app@latest shop -- --starter acme/shop',
+  ]);
+
+  const instant = (product) =>
+    installSteps(
+      item({ product, kind: { installWay: 'in-app' }, artifact: { type: 'file', path: 'x.json' } }),
+    ).steps[0];
+  assert.equal(
+    instant({ id: 'knightcms', name: 'KnightCMS' }),
+    'Open Marketplace in your KnightCMS app.',
+  );
+  assert.equal(
+    instant({ id: '*', name: 'Every BitaKit app' }),
+    'Open Marketplace in your BitaKit app.',
+  );
 });

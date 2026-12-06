@@ -45,6 +45,7 @@ commands, file locations, examples and the rules that matter; do not load every 
 | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | Create an app or a standalone plugin package                                       | [references/create-app.md](references/create-app.md)                             |
 | A whole new feature (plan, files, checks, report, step by step)                    | [references/worked-example.md](references/worked-example.md)                     |
+| Something a package may already do: sign-in, a frame, search, jobs, a CMS, email   | [references/finding-packages.md](references/finding-packages.md)                 |
 | A new feature, a page, or a link in the sidebar                                    | [references/plugins-and-pages.md](references/plugins-and-pages.md)               |
 | A button, link, menu entry or operation                                            | [references/actions.md](references/actions.md)                                   |
 | Shared state or logic, or reacting to another feature                              | [references/services-and-events.md](references/services-and-events.md)           |

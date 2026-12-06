@@ -42,8 +42,8 @@
     "bitakit",
     "ai-agents",
     "composition",
-    "email",
-    "smtp",
-    "nodemailer"
+    "mcp",
+    "model-context-protocol",
+    "agents"
   ]
 }

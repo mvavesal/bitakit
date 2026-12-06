@@ -24,6 +24,10 @@ export { handle as GET, handle as POST, handle as DELETE };
   headers (a session cookie or bearer token); the operation's `access` decides as for any caller.
 - Tool names are the IDs with `_` for dots (`todos_add`); input and output schemas come from the
   operations (zod 4 → JSON Schema); `type: 'query'` marks a tool read-only.
+- Agents choose tools by their descriptions: give each operation a `title` and a `description`
+  saying when to use it, and `.describe()` its input fields. `name` and `version` name the server;
+  `instructions` is what a client hands its agent on connecting (which tool to start with, how
+  the tools fit together).
 - A BitaKit refusal reaches the agent as `CODE: message` (it can act on it); other errors only as
   "The operation failed."
 - Browser requests follow `fetchHandler`'s Origin rule (`origin`, `trustedOrigins`), which also
