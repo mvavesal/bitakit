@@ -142,7 +142,9 @@ of the filter URLs. Cards show the item's type as a badge (`ItemTypeBadge`) and 
 Type facet (`facets.installWays`; a marketplace without it sends none). In an app, `Filters`
 leads with a Status facet (`facets.install`: all items, installed, update available) under the
 URL key `status` (`statusParser`); the marketplace itself sends no such facet. Facet counts
-are secondary `Badge`s.
+are secondary `Badge`s. Chips never share one colour (`chip-tones.ts` for the tones the theme
+has no variant for): Featured violet, Instant `warning` (amber), Package sky, Installed `success`
+with a tick, Update available `default`, Needs setup rose, Not available `outline`.
 
 An empty list is an `Empty` state (the standard one from `@bitakit/ui/components`) with an icon
 and a way back: `ItemBrowser` says why (no results for the search, no match for the filters,
@@ -157,19 +159,23 @@ videos first, each with a play button, playing in place), the README, contents, 
 package's Permissions (one line per resource with what it adds and checks; nothing without a
 record) and an Information section (categories, the listing's `docs`, versions, file and checksum or npm
 package). `listHref` makes its categories links into that list,
-filtered. Install is the main action of every item, a split button (`ButtonGroup`, @bitakit/ui
-0.3.4) with the other ways in its menu: a package's Install opens its steps (npm command,
-granting the permissions it adds to roles in the app's `roles.ts`, then a build) and its menu
-copies the command or opens npm; an Instant item's Install is `install`, the app's own control,
-when given, else a dialog with the steps in the product's app, and its menu offers `download`.
-A Starter's Install opens the command that creates the app (`starterCommand`) with what follows
-(its questions, the start command), and its menu copies the command or offers the archive
-(`download`); its facts read "A new app" and, without a product, "On its own".
-Once the app has an item, the button reads Installed, or Update to the newer version (a package's
-opens the update steps), and a `removable` item's menu ends with Uninstall: a package's shows the
-steps to remove it (`npm uninstall`, taking its permissions out of `roles.ts`, then a build), an
-Instant item's is `uninstall`, the app's own menu entry. Never put a second primary button beside
-it. Docs links open in a new tab. A
+filtered. Every item has one main button that follows the install state – Install, Update to the
+newer version, or Uninstall once it is installed and current – never a split button, and the
+rarer actions in a "…" menu at its left (an outline icon button, shown only with an entry): a
+package's button opens its steps (npm command, granting or taking the permissions it adds in the
+app's `roles.ts`, then a build) and its menu copies the command or opens npm; an Instant item's
+button is `install`, the app's own button for all three states, when given, else a dialog with
+the steps in the product's app, and its menu offers `download`. A Starter's button is Install: it
+opens the command that creates the app (`starterCommand`) with what follows (its questions, the
+start command), and its menu copies the command or offers the archive (`download`); its facts
+read "A new app" and, without a product, "On its own". While the button reads Update, a
+`removable` item's menu ends with Uninstall (a package's opens the steps, an Instant item's is
+`uninstall`, the app's own menu entry). An installed item says so beside its publisher line
+(`InstalledMark`). Never put a second primary button beside the main one. An item without a
+picture shows `CoverPlaceholder` (`cover-placeholder.tsx`: a parcel in tints of the app's colour
+in front of two same-size warm parcels, amber and apricot, tucked behind it, on a warm subtle
+gradient with fixed colours) on its card and banner, and its page has no Preview section; never ship a stand-in
+picture for it. Docs links open in a new tab. A
 README shows only pictures its listing names (`cover`, `images`); other images render as their alt
 text.
 
@@ -221,10 +227,10 @@ export default defineBitaKit({
 ```
 
 - **Served** (`server.publish` lists the operations): pages read through the app's server, show
-  this organization's install state and install (Install, Installed or Update to a newer version)
-  and uninstall through the installers.
+  this organization's install state and install, update or uninstall through the installers (one
+  button: Install, Update to a newer version, or Uninstall).
 - **Browse-only** (nothing published): pages read the public API from the browser; Install
-  explains the steps and its menu offers the file. `install` and `uninstall` reject and Instant
+  explains the steps and the "…" menu offers the file. `install` and `uninstall` reject and Instant
   items have no install state.
 - **Starters** are in no list of an app (`marketplace.items` and the browse-only list never ask
   for them); a starter's page opened by address says that it is a new app and shows its command.

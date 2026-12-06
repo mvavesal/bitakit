@@ -4,6 +4,7 @@ import Package from 'reicon-react/icons/Package';
 import Rocket from 'reicon-react/icons/Rocket';
 import { Badge } from '@bitakit/ui/components';
 import { installWays, type InstallWay } from '../../install-ways.js';
+import { chipTones } from './chip-tones.js';
 
 const icons = {
   build: Package,
@@ -12,14 +13,18 @@ const icons = {
 } satisfies Record<InstallWay, unknown>;
 
 /**
- * An item's type as a badge: Package (needs installation), Instant (installs while the app runs)
- * or Starter (a complete app to create).
+ * An item's type as a badge: Package (needs installation) in sky, Instant (installs while the app
+ * runs) in amber, or Starter (a complete app to create) in the plain secondary tone.
  */
 export function ItemTypeBadge({ installWay }: { installWay: InstallWay }) {
   const Icon = icons[installWay];
   const type = installWays[installWay];
   return (
-    <Badge variant="secondary" title={type.description}>
+    <Badge
+      variant={installWay === 'in-app' ? 'warning' : 'secondary'}
+      className={installWay === 'build' ? chipTones.sky : undefined}
+      title={type.description}
+    >
       <Icon aria-hidden="true" data-icon="inline-start" />
       {type.label}
     </Badge>

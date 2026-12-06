@@ -40,7 +40,15 @@ export function MarkdownText({
     },
   };
   return (
-    <div className={`prose max-w-none ${size === 'sm' ? 'prose-sm' : ''}`}>
+    <div
+      className={
+        size === 'sm'
+          ? 'prose prose-sm max-w-none'
+          : // A page's text: a readable line length, and headings that stay below the page's own
+            // section titles (text-xl).
+            'prose max-w-3xl prose-headings:font-semibold prose-headings:tracking-tight prose-h1:text-xl prose-h2:mt-8 prose-h2:mb-3 prose-h2:text-lg prose-h3:text-base'
+      }
+    >
       <Markdown skipHtml components={components}>
         {children}
       </Markdown>
