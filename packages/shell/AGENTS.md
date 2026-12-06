@@ -123,6 +123,10 @@ chosen in `bitakit.config.ts` (`choose: { 'layout.auth': 'split' }`), which
   family from `useCurrentPage()`.
 - A layout receives `{ children }`, the page; it can compose `AppShell.Sidebar`,
   `AppShell.TopBar`, `AppShell.Content`, `AppShell.AuthLayout` and `AppShell.ErrorLayout`.
+  `AppShell.AuthLayout` takes `layout`, `form`, `picture` and `aside` (the split panel's content
+  instead of the `shell.auth.aside` slot and the picture), so a sign-in look with slides, quotes
+  or a video keeps Shell's split frame. Text and controls over a picture or a video use frosted
+  glass: `AppShell.PictureCaption` for a title and text, `glassSurface` on a control.
 - Framework files pass the family directly: `<AppShell layout="error"><NotFoundPage /></AppShell>`.
 - A screen replacement renders wherever the page state renders (catch-all route, `error.tsx`,
   `not-found.tsx`) and replaces the call-site title and description too.

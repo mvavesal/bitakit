@@ -631,6 +631,18 @@ test('the sign-in frame is centered, or split with a panel when the app says so'
   } finally {
     await view.unmount();
   }
+  // A look's own content takes the panel, before the slot.
+  view = await mounted(
+    undefined,
+    h(AppShell.AuthLayout, { layout: 'split', aside: h('div', { 'data-look': '' }) }, page),
+  );
+  try {
+    const aside = view.container.querySelector('aside');
+    assert.equal(count(aside, '[data-look]'), 1);
+    assert.equal(count(aside, '[data-place="aside"]'), 0);
+  } finally {
+    await view.unmount();
+  }
 });
 
 test('the split sign-in frame shows the picture of the page, and the page flat', async () => {
@@ -675,8 +687,9 @@ test('the split sign-in frame shows the picture of the page, and the page flat',
     assert.equal(aside.querySelector('img').getAttribute('src'), '/pictures/join.jpg');
     assert.equal(aside.querySelector('img').getAttribute('alt'), 'A team');
     assert.deepEqual(
-      [...aside.querySelectorAll('p')].map((text) => text.textContent),
+      [...aside.querySelectorAll('[data-shell-glass] p')].map((text) => text.textContent),
       ['Join', 'Free'],
+      'the title and text sit on frosted glass',
     );
   } finally {
     await view.unmount();

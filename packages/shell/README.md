@@ -228,8 +228,13 @@ A frame is what surrounds every page. Three steps, from the least work to the mo
    last segment of the page's path (`{ 'sign-up': '/join.jpg' }`). The split frame is the
    page's surface: it marks the page `data-auth-surface="flat"` (`flatAuthSurface`), and a
    `Card` of `@bitakit/ui/components` inside shows flat; sign-in packages flatten their own
-   forms. Frames of other packages show the configured picture with `useShellAuthPicture()` and
-   `AppShell.Picture`.
+   forms. A frame that puts the page on a card instead of the background names that card's
+   colors on the marked element (`--auth-surface`, `--auth-surface-foreground`). Frames of
+   other packages show the configured picture with `useShellAuthPicture()` and
+   `AppShell.Picture`. Its title and text sit on frosted glass; `AppShell.PictureCaption` puts
+   them over a video, and `glassSurface` marks a control over a picture the same way. A
+   sign-in look with content of its own (slides, quotes, a video) keeps Shell's split frame
+   and hands the panel that content: `<AppShell.AuthLayout layout="split" aside={…}>`.
 
 2. **A package.** A frame that is built differently (a rail, a page without navigation on
    screen, a cover picture behind the sign-in form) can come from a plugin package: its

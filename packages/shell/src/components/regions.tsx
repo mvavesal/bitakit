@@ -72,6 +72,12 @@ export type ShellAuthLayoutProps = ShellSurfaceProps & {
   form?: 'start' | 'end';
   /** Split: the picture beside the page. Defaults to the Shell options `auth.pictures` and `auth.picture`. */
   picture?: ShellAuthPicture;
+  /**
+   * Split: what the panel beside the page shows instead of the `shell.auth.aside` slot and the
+   * picture, for a sign-in look with content of its own (slides, quotes, a video). Content that
+   * fills the panel uses `absolute inset-0`; the panel clips it to the theme's radius.
+   */
+  aside?: ReactNode;
 };
 
 /** The picture configured for a sign-in page: its own entry in `pictures`, else `picture`. */
@@ -103,20 +109,37 @@ export function useShellAuthPicture() {
 }
 
 /**
- * A picture that covers the panel beside a sign-in page, with its title and text over the lower
- * edge. The text sits on a dark gradient over the photograph, so it is white whatever the theme:
- * the one place where the frame does not use the theme's colours.
+ * Marks an element that lies over a picture or a video (a caption, a control) as frosted glass:
+ * Shell's styles blur and darken what shows through and make the element's text white, whatever
+ * the theme: the one place where frames do not use the theme's colors.
+ */
+export const glassSurface = { 'data-shell-glass': '' } as const;
+
+/**
+ * The title and text of a picture or a video, on frosted glass over its lower edge. Renders
+ * nothing without either; the picture's container is `relative`.
+ */
+export function ShellPictureCaption({ title, text }: { title?: string; text?: string }) {
+  if (!title && !text) return null;
+  return (
+    <div className="absolute inset-x-4 bottom-4 xl:inset-x-6 xl:bottom-6">
+      <div {...glassSurface} className="flex max-w-lg flex-col gap-1.5 rounded-card p-5 xl:p-6">
+        {title ? <p className="text-xl font-semibold text-balance xl:text-2xl">{title}</p> : null}
+        {text ? <p className="text-sm text-pretty text-white/80">{text}</p> : null}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A picture that covers the panel beside a sign-in page, with its title and text on frosted
+ * glass over the lower edge (`ShellPictureCaption`).
  */
 export function ShellPicture({ src, alt = '', title, text }: Exclude<ShellAuthPicture, string>) {
   return (
     <>
       <img alt={alt} src={src} className="absolute inset-0 size-full object-cover" />
-      {title || text ? (
-        <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-linear-to-t from-black/70 via-black/35 to-transparent p-8 pt-32 text-white xl:p-10 xl:pt-40">
-          {title ? <p className="max-w-lg text-2xl font-semibold text-balance">{title}</p> : null}
-          {text ? <p className="max-w-lg text-sm text-pretty text-white/80">{text}</p> : null}
-        </div>
-      ) : null}
+      <ShellPictureCaption title={title} text={text} />
     </>
   );
 }
@@ -125,6 +148,8 @@ export function ShellPicture({ src, alt = '', title, text }: Exclude<ShellAuthPi
  * Marks the element that holds a sign-in page in a frame that is itself the page's surface (the
  * split frame and frames like it): a sign-in form inside shows flat, without a card of its own.
  * Shell's styles flatten a `Card` of `@bitakit/ui/components`; a sign-in package flattens its own.
+ * A frame whose surface is not the page's background (a card) also sets `--auth-surface` and
+ * `--auth-surface-foreground` on the element, so what the form paints in its card's color matches.
  */
 export const flatAuthSurface = { 'data-auth-surface': 'flat' } as const;
 
@@ -132,14 +157,21 @@ export const flatAuthSurface = { 'data-auth-surface': 'flat' } as const;
  * Shell's default `layout.auth`. `centered`: a narrow centered column with the brand above the
  * page. `split`: the brand and the page in one half, and from `lg` a panel in the other that
  * shows the `shell.auth.aside` slot, otherwise the page's picture (`auth.pictures`,
- * `auth.picture`); phones show the page alone. The page keeps the same narrow width in both and
- * shows flat in the split frame (`flatAuthSurface`).
+ * `auth.picture`), or what a look hands it as `aside`; phones show the page alone. The page keeps
+ * the same narrow width in both and shows flat in the split frame (`flatAuthSurface`).
  */
-export function ShellAuthLayout({ children, layout, form, picture }: ShellAuthLayoutProps) {
+export function ShellAuthLayout({
+  children,
+  layout,
+  form,
+  picture,
+  aside: content,
+}: ShellAuthLayoutProps) {
   const config = useBitaKit().runtime.configuration.plugin('shell');
   const split = (layout ?? config.get('auth.layout', 'centered')) === 'split';
   const brand = useSlot('shell.brand');
   const aside = useSlot('shell.auth.aside');
+  const configured = useShellAuthPicture();
   if (!split)
     return (
       <div
@@ -157,7 +189,6 @@ export function ShellAuthLayout({ children, layout, form, picture }: ShellAuthLa
       </div>
     );
   const end = (form ?? config.get('auth.form', 'start')) === 'end';
-  const configured = useShellAuthPicture();
   const shown = picture === undefined ? configured : authPictureFor({ picture }, undefined);
   return (
     <div
@@ -181,7 +212,9 @@ export function ShellAuthLayout({ children, layout, form, picture }: ShellAuthLa
       {/* The panel sits inside the page's margin, with the theme's surface radius. */}
       <aside className="relative hidden min-w-0 p-3 lg:flex">
         <div className="relative isolate flex flex-1 flex-col items-center justify-center gap-6 overflow-hidden rounded-card bg-muted p-10">
-          {aside.items.length ? (
+          {content !== undefined ? (
+            content
+          ) : aside.items.length ? (
             <PluginSlot name="shell.auth.aside" />
           ) : shown ? (
             <ShellPicture {...shown} />
