@@ -1,5 +1,13 @@
 # @bitakit/marketplace
 
+## 0.3.6
+
+### Patch Changes
+
+- c6b0819: `installSteps(item)` returns an item's install steps as data (commands and steps in order, the
+  permissions a package adds and what it needs), for an API, an MCP server or a CLI; the item page
+  uses the same helpers. An Instant item's dialog no longer says "your your BitaKit app app".
+
 ## 0.3.5
 
 ### Patch Changes
