@@ -2,9 +2,11 @@
 
 ![BitaKit Shell. Give your app a shared layout.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/shell.webp)
 
-The application frame for BitaKit apps: sidebar and navbar layouts that render navigation
-actions and plugin slots, page layouts, appearance settings projected onto the document, the
-pre-paint theme script, standalone page states and the shared notification surface.
+The application frame for BitaKit apps: sidebar and navbar frames that render navigation
+actions and plugin slots, a centered or split frame for sign-in pages, page layouts, appearance
+settings projected onto the document, the pre-paint theme script, standalone page states and the
+shared notification surface. An app picks its frame with options; a frame built differently is
+a file or a package that arranges the same parts (see [Frames](#frames)).
 
 Shell declares its settings with `defineSettings` and supplies its Themes and Layout pages through
 `ui.settings.component`; `@bitakit/app-preferences` supplies the surrounding settings shell. Navigation, slots and settings come from the
@@ -59,14 +61,19 @@ export default defineConfig({
   defaults: {
     navigationSlot: 'shell.navigation',
     presets: [{ id: 'ocean', label: 'Ocean' }],
+    frame: { navigation: 'sidebar', sidebar: 'floating', sidebarCollapse: 'icons' },
+    auth: { layout: 'split', form: 'end' },
   } satisfies ShellOptions,
 });
 ```
 
-| Option           | Default              | Meaning                                                                      |
-| ---------------- | -------------------- | ---------------------------------------------------------------------------- |
-| `navigationSlot` | `'shell.navigation'` | Explicit Action slot rendered by the frame                                   |
-| `presets`        | none                 | Theme presets offered next to `default`; see [Theme presets](#theme-presets) |
+| Option           | Default                  | Meaning                                                                                |
+| ---------------- | ------------------------ | -------------------------------------------------------------------------------------- |
+| `navigationSlot` | `'shell.navigation'`     | Explicit Action slot rendered by the frame                                             |
+| `themes`         | none                     | Additional theme objects, beside the bundled ones and `src/themes/*.json`              |
+| `presets`        | none                     | Theme presets offered next to `default`; see [Theme presets](#theme-presets)           |
+| `frame`          | an inset sidebar, left   | The frame the app starts with, and whether people may change it; see [Frames](#frames) |
+| `auth`           | `{ layout: 'centered' }` | The frame of sign-in pages; see [Frames](#frames)                                      |
 
 `shellOptions` is the zod schema of these options (`defineConfig({ schema: shellOptions })`
 works too). The factory validates its input and throws an error that names the invalid key;
@@ -74,13 +81,19 @@ options that no longer exist fail the same way.
 
 ## AppShell
 
-`<AppShell>` renders the default frame in the layout the user chose (`shell.layout`):
+`<AppShell>` renders Shell's own frame as people chose it under Settings → Layout, starting from
+the app's `frame` option (`useShellFrame()` returns it):
 
 - **Sidebar**: the vertical navigation with the `sidebar.header` and `sidebar.footer` slots, a
-  drawer below 768 px. Above the page, the top bar with the sidebar trigger and `header`.
-- **Navbar**: one bar with `brand` at the start, the navigation menu after it and `account` at
-  the end. From 768 px the links never wrap and scroll sideways when they do not fit; below
-  768 px a menu button opens the same links in the Shell drawer (`drawerId` `navigation`).
+  drawer below 768 px. Above the page, the top bar with the sidebar trigger and `header`. Its
+  surface is `inset` (the page is a card beside it), `floating` (the sidebar is a card of its
+  own) or `classic` (flush with the window's edge); it sits `left` or `right`; collapsed it is
+  `hidden` or a column of `icons` that show each entry's title as a tooltip.
+- **Navbar**: one bar with `brand` at the start, the navigation menu and `account` at the end.
+  The links follow the brand (`inline`), have a row of their own under the bar (`stacked`) or
+  take the bar's middle (`centered`). From 768 px they never wrap and scroll sideways when they
+  do not fit; below 768 px a menu button opens the same links in the Shell drawer (`drawerId`
+  `navigation`).
 
 Both layouts keep the page at the same position in the tree, so switching does not remount it
 or lose unsaved input. The top bar renders the `app-bar.end` slot in both layouts. Below
@@ -108,16 +121,18 @@ it through `useCurrentPage()` (or its `layout` prop):
 
 - `blank` renders the page without a frame; no export or `app` renders the frame.
 - Every other family is the replaceable part `layout.<family>`, a single slot. Shell declares
-  `layout.auth` (default `ShellAuthLayout`: a centered column with `shell.brand`),
-  `layout.error` (`ShellErrorLayout`) and `layout.full-page` (`ShellFullPage`). A family the app
-  invents (`src/layouts/onboarding.tsx`) is declared by discovery and falls back to the frame.
+  `layout.auth` (default `ShellAuthLayout`: a centered column with `shell.brand`, or the page
+  beside a panel with the `auth` option's `layout: 'split'`), `layout.error`
+  (`ShellErrorLayout`) and `layout.full-page` (`ShellFullPage`). A family the app invents
+  (`src/layouts/onboarding.tsx`) is declared by discovery and falls back to the frame.
 - A layout file replaces the default and receives the page as `children`: the app's
   `src/layouts/<family>.tsx` (variant `default`) or `src/layouts/<family>/<variant>.tsx`, or a
   plugin's `ui/layouts/...`. The app's file beats plugins; several candidates need
   `choose: { 'layout.<family>': '<variant>' }` in `bitakit.config.ts`. A layout may render its
   own `<AppShell>`, which then draws the frame.
 - `layout.app` replaces the whole frame of normal pages. The occupant renders inside the
-  frame's `SidebarProvider`, so it can compose `AppShell.Sidebar`, `.TopBar` and `.Content`.
+  frame's `SidebarProvider`, so it can compose `AppShell.Sidebar`, `.TopBar` and `.Content`;
+  [Frames](#frames) lists the parts and what a frame has to show.
 - An unknown family throws with the files that would add it; startup already rejects plugin
   pages that name one.
 
@@ -134,12 +149,16 @@ renders the children as given instead of the default parts:
 </AppShell>
 ```
 
-| Part                      | Props                                                                         |
-| ------------------------- | ----------------------------------------------------------------------------- |
-| `AppShell.Sidebar`        | `navigationSlot?`, `header?` (before the slot), `footer?` (after the slot)    |
-| `AppShell.TopBar`         | `navigationSlot?`, `brand?`, `header?`, `end?` (after the `app-bar.end` slot) |
-| `AppShell.Content`        | `topBar?` (above the page inside the content area), `children`                |
-| `AppShell.NavigationItem` | `item` (bound action), `active`, `layout` (`'sidebar'` or `'navbar'`)         |
+| Part                      | Props                                                                                                               |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `AppShell.Sidebar`        | `navigationSlot?`, `header?` (before the slot), `footer?` (after the slot), `variant?`, `side?`, `collapse?`        |
+| `AppShell.TopBar`         | `navigationSlot?`, `brand?`, `header?`, `end?` (after the `app-bar.end` slot), `layout?`, `navbar?`, `sidebarSide?` |
+| `AppShell.Content`        | `topBar?` (above the page inside the content area), `children`                                                      |
+| `AppShell.NavigationItem` | `item` (bound action), `active`, `layout` (`'sidebar'` or `'navbar'`)                                               |
+
+`variant`, `side` and `collapse` of the sidebar, and `layout`, `navbar` and `sidebarSide` of the
+top bar, default to people's Layout settings. A frame that names them keeps its look whatever
+the settings say.
 
 Each part reads its data from the hooks, so it also works in a hand-written frame inside the
 standard `SidebarProvider`. Parts and `components` overrides are client components; a layout
@@ -181,6 +200,145 @@ export default function MinimalLayout({ children }: { children: ReactNode }) {
 
 `examples/composition.tsx` shows a layout from the parts and one from the hooks.
 
+## Frames
+
+A frame is what surrounds every page. Three steps, from the least work to the most:
+
+1. **Options.** Shell's own frame covers the usual ones. The `frame` option sets the app's
+   start values, and each is a setting people change under Settings → Layout:
+
+   | `frame` option    | Values, default first           | Setting                 |
+   | ----------------- | ------------------------------- | ----------------------- |
+   | `navigation`      | `sidebar`, `navbar`             | `shell.layout`          |
+   | `sidebar`         | `inset`, `floating`, `classic`  | `shell.sidebar`         |
+   | `sidebarSide`     | `left`, `right`                 | `shell.sidebarSide`     |
+   | `sidebarCollapse` | `hidden`, `icons`               | `shell.sidebarCollapse` |
+   | `navbar`          | `inline`, `stacked`, `centered` | `shell.navbar`          |
+   | `userChoice`      | `true`, `false`                 | none                    |
+
+   `userChoice: false` keeps the frame as configured: Settings → Layout offers none of these
+   settings, and a value a person stored earlier is not used. The `auth` option is the frame of
+   sign-in pages: `layout: 'centered'` (default) or `'split'`, which shows the page in one half
+   and, from 1024 px, the `shell.auth.aside` slot in the other; `form: 'start' | 'end'` is the
+   side the page takes.
+
+2. **A package.** A frame that is built differently (a rail, a page without navigation on
+   screen, a cover picture behind the sign-in form) can come from a plugin package: its
+   `ui/layouts/app.tsx` is a candidate for `layout.app`, `ui/layouts/auth.tsx` for
+   `layout.auth`, and `ui/slots/screen.<name>.tsx` for a screen. The only candidate of a part
+   renders as soon as the package is installed. With several, Shell's own stays until
+   `npx bitakit shell use <package>` chooses one (`--all` for every part a package fills);
+   `npx bitakit shell` lists the candidates and says which one renders.
+
+3. **A file of the app.** `src/layouts/app.tsx` wins over every package.
+
+While something replaces `layout.app`, Settings → Layout offers no frame settings: they
+describe Shell's own frame.
+
+### Write a frame
+
+A frame for `layout.app` receives the page alone (`{ children }`) and arranges Shell's parts.
+It renders inside Shell's `SidebarProvider`.
+
+| Part or hook                                      | What it gives a frame                                                                                           |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `AppShell.Sidebar`, `.TopBar`, `.Content`         | Shell's own parts, with their look named by props (see [Parts](#parts))                                         |
+| `AppShell.Surface`, `AppShell.Footer`             | The page's spacing with `shell.content.before` and `.after`, and the `shell.footer` slot                        |
+| `AppShell.Brand`, `.Account`, `.Header`           | What the app handed to `<AppShell brand account header>`: one node each, rendered in one place                  |
+| `AppShell.Toolbar`                                | The `shell.toolbar` Actions                                                                                     |
+| `AppShell.NavigationItem`, `useShellNavigation()` | One entry as Shell draws it; the entries of the app's navigation slot for a frame that draws its own            |
+| `AppShell.Drawer`                                 | A panel behind a control, for a frame that keeps its navigation there                                           |
+| `useShellParts()`                                 | Which of `brand`, `account` and `header` the app handed in: a control exists only when it has something to hold |
+| `useShellFrame()`                                 | Shell's own frame as people chose it, for a frame that follows one of the settings                              |
+
+```tsx
+// src/layouts/app.tsx (in a plugin or a package: ui/layouts/app.tsx)
+'use client';
+import type { ReactNode } from 'react';
+import { PluginSlot } from '@bitakit/ui';
+import {
+  AppBar,
+  NavigationMenu,
+  NavigationMenuItem,
+  NavigationMenuList,
+} from '@bitakit/ui/components';
+import { AppShell, useShellNavigation } from '@bitakit/shell';
+
+// The frame of every normal page: one bar, the navigation in a row under it, then the page.
+export default function TopBarFrame({ children }: { children?: ReactNode }) {
+  const { items, isActive } = useShellNavigation();
+  return (
+    <div className="flex min-h-svh w-full min-w-0 flex-col">
+      {/* AppBar renders the app-bar.end slot itself. */}
+      <AppBar
+        left={
+          // One wrapping row: the start of the bar never makes the page wider than a phone.
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+            <AppShell.Brand />
+            <PluginSlot name="shell.brand" />
+            <PluginSlot name="shell.header.start" />
+            <AppShell.Header />
+          </div>
+        }
+        center={<PluginSlot name="shell.header.center" />}
+        right={
+          <>
+            <AppShell.Toolbar />
+            <PluginSlot name="shell.header.end" />
+            <AppShell.Account />
+          </>
+        }
+        bottom={<PluginSlot name="shell.header.rows" />}
+      />
+      <NavigationMenu
+        viewport={false}
+        aria-label="Main navigation"
+        className="max-w-full justify-start px-4 py-1"
+      >
+        <NavigationMenuList className="flex-wrap justify-start gap-1">
+          {items.map((item) => (
+            <NavigationMenuItem key={item.key}>
+              <AppShell.NavigationItem item={item} active={isActive(item.href)} layout="navbar" />
+            </NavigationMenuItem>
+          ))}
+        </NavigationMenuList>
+      </NavigationMenu>
+      <AppShell.Surface>{children}</AppShell.Surface>
+      <AppShell.Footer />
+    </div>
+  );
+}
+```
+
+This frame keeps the rules below at a desktop width, on a phone and right-to-left: the start of
+its bar and its navigation wrap instead of making the page wider than the screen.
+
+### What every frame shows
+
+Features never name a frame: they put Actions and components into slots, and the app hands its
+brand and account menu to `<AppShell>`. So every frame has to show the same places, or what was
+put there disappears without an error. `shellPlaces` lists them:
+
+| Family        | Slots                                                                                                                                                                 | Nodes              |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `layout.app`  | `shell.navigation`, `shell.toolbar`, `shell.brand`, `shell.header.start`, `.center`, `.end`, `.rows`, `app-bar.end`, `shell.content.before`, `.after`, `shell.footer` | `brand`, `account` |
+| `layout.auth` | `shell.brand`                                                                                                                                                         | none               |
+
+A frame for the app's pages keeps six rules:
+
+- It shows every place, every navigation entry and toolbar Action, and the page.
+- It shows each of them once: a component with state is never mounted twice.
+- Every navigation entry and toolbar Action on screen is reachable with the Tab key.
+- The page sits inside `AppShell.Surface`, so the content width setting and the places around
+  the page apply.
+- It draws no link of its own: navigation is the app's slot.
+- Nothing is wider than the screen, at a desktop width, on a phone and right-to-left.
+
+A frame may keep its navigation, and what shares its panel, behind a control: on a phone or at
+every width. The `sidebar.*` slots and the `header` node are not in the list: Shell's own frames
+do not show them everywhere either. A sign-in frame shows the `shell.brand` slot and the page;
+the app's brand and account have no place before sign-in.
+
 ## Slots
 
 | Slot               | Rendered by                                                              |
@@ -190,6 +348,7 @@ export default function MinimalLayout({ children }: { children: ReactNode }) {
 | `app-bar.end`      | The top bar in both layouts (`AppBar`)                                   |
 | `sidebar.header`   | `AppShell.Sidebar`, after the `header` prop                              |
 | `sidebar.footer`   | `AppShell.Sidebar`, before the `footer` prop                             |
+| `shell.auth.aside` | The panel beside the page in a split sign-in frame                       |
 | `layout.*`         | Single slots: the frame of a layout family (see Page layouts)            |
 | `screen.*`         | Single slots: the page states (see Replaceable screens)                  |
 
@@ -210,19 +369,27 @@ in `app-bar.end`. The plugin owns typed `defineSlot` contracts; manifest names a
 
 Shell declares its settings once and presents two pages in the `appearance` category:
 **Themes** at `/settings/theme` for color scheme, theme selection and personal copies, and
-**Layout** at `/settings/layout` for navigation, content width, density and notification position.
+**Layout** at `/settings/layout` for the frame (navigation, then the sidebar's or the navigation
+bar's look, whichever shows), content width, density and notification position.
 The existing Appearance URL remains valid. Labels come from `shell.settings.*` in the Shell locales.
 
-| Key                  | Scope  | Default       | Values                                                                | Applied as                       |
-| -------------------- | ------ | ------------- | --------------------------------------------------------------------- | -------------------------------- |
-| `shell.mode`         | device | `system`      | `light`, `dark`, `system`                                             | `dark` class and `color-scheme`  |
-| `shell.layout`       | user   | `sidebar`     | `sidebar`, `navbar`                                                   | `data-shell-layout` on the frame |
-| `shell.preset`       | user   | `default`     | `default` and the configured presets                                  | `data-theme-preset`              |
-| `shell.contentWidth` | user   | `contained`   | `contained`, `full`                                                   | `data-shell-content-width`       |
-| `shell.density`      | user   | `comfortable` | `comfortable`, `compact`                                              | `data-density`                   |
-| `shell.corners`      | user   | `default`     | `default`, `round`, `square`                                          | `data-shell-corners`             |
-| `shell.toasts`       | device | `bottom`      | `top start`, `top`, `top end`, `bottom start`, `bottom`, `bottom end` | Toast region placement           |
+| Key                     | Scope  | Default       | Values                                                                | Applied as                       |
+| ----------------------- | ------ | ------------- | --------------------------------------------------------------------- | -------------------------------- |
+| `shell.mode`            | device | `system`      | `light`, `dark`, `system`                                             | `dark` class and `color-scheme`  |
+| `shell.layout`          | user   | `sidebar`     | `sidebar`, `navbar`                                                   | `data-shell-layout` on the frame |
+| `shell.sidebar`         | user   | `inset`       | `inset`, `floating`, `classic`                                        | The sidebar's surface            |
+| `shell.sidebarSide`     | user   | `left`        | `left`, `right`                                                       | The sidebar's side               |
+| `shell.sidebarCollapse` | user   | `hidden`      | `hidden`, `icons`                                                     | What a collapsed sidebar leaves  |
+| `shell.navbar`          | user   | `inline`      | `inline`, `stacked`, `centered`                                       | Where the bar shows its links    |
+| `shell.preset`          | user   | `default`     | `default` and the configured presets                                  | `data-theme-preset`              |
+| `shell.contentWidth`    | user   | `contained`   | `contained`, `full`                                                   | `data-shell-content-width`       |
+| `shell.density`         | user   | `comfortable` | `comfortable`, `compact`                                              | `data-density`                   |
+| `shell.corners`         | user   | `default`     | `default`, `round`, `square`                                          | `data-shell-corners`             |
+| `shell.toasts`          | device | `bottom`      | `top start`, `top`, `top end`, `bottom start`, `bottom`, `bottom end` | Toast region placement           |
 
+The defaults of the five frame settings (`shell.layout` to `shell.navbar`) are the app's `frame`
+option. The Layout page offers them only while Shell's own frame renders and the app leaves the
+choice (`frame.userChoice`); a frame that replaces `layout.app` draws its own.
 `shell.preset` exists only when presets are configured. Read and write them like any setting:
 `useSetting('shell.layout')`, `settings.shell.mode.get()` in services and actions. The Shell
 theme provider sets the class and attributes on `<html>` once values are loaded for the current
@@ -326,14 +493,14 @@ to set the HTTP status.
 
 ## Entries
 
-| Entry                              | Content                                                                                                                                        |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@bitakit/shell`                   | `AppShell`, `useShellLayout`, `useNotifications`, `notificationService`, `ShellThemeScript`, `shellPlugin`, `shellOptions`, page states, types |
-| `@bitakit/shell/foundation`        | `shellPlugin` as the default export, for discovery                                                                                             |
-| `@bitakit/shell/pages`             | The page states                                                                                                                                |
-| `@bitakit/shell/theme.schema.json` | JSON Schema of theme files (`$schema` of downloaded themes)                                                                                    |
-| `@bitakit/shell/styles.css`        | HeroUI styles, the theme's dark variant and the package sources                                                                                |
-| `@bitakit/shell/locales/*.json`    | `shell.settings`, `shell.ui` and `shell.pages` catalogs                                                                                        |
+| Entry                              | Content                                                                                                                                                                                                                               |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@bitakit/shell`                   | `AppShell`, `useShellFrame`, `useShellLayout`, `useShellNavigation`, `useShellParts`, `shellPlaces`, `defaultFrame`, `useNotifications`, `notificationService`, `ShellThemeScript`, `shellPlugin`, `shellOptions`, page states, types |
+| `@bitakit/shell/foundation`        | `shellPlugin` as the default export, for discovery                                                                                                                                                                                    |
+| `@bitakit/shell/pages`             | The page states                                                                                                                                                                                                                       |
+| `@bitakit/shell/theme.schema.json` | JSON Schema of theme files (`$schema` of downloaded themes)                                                                                                                                                                           |
+| `@bitakit/shell/styles.css`        | HeroUI styles, the theme's dark variant and the package sources                                                                                                                                                                       |
+| `@bitakit/shell/locales/*.json`    | `shell.settings`, `shell.ui` and `shell.pages` catalogs                                                                                                                                                                               |
 
 ## Source responsibilities
 
@@ -341,13 +508,14 @@ to set the HTTP status.
 | ------------------------------------ | --------------------------------------------------------------- |
 | `src/plugin.tsx`                     | `shellPlugin`: settings, notification service, providers        |
 | `src/options.ts`                     | `ShellOptions`, the `shellOptions` schema and option validation |
-| `src/appearance.ts`                  | The Appearance settings declaration                             |
+| `src/appearance.ts`                  | The Appearance settings declaration and the frame's types       |
+| `src/places.ts`                      | `shellPlaces`: what every frame shows                           |
 | `src/services/notifications.ts`      | Notification contract and translation at the service boundary   |
 | `src/ui/notification-queue.ts`       | The HeroUI toast queue implementation of the contract           |
 | `src/ui/providers/theme.tsx`         | Theme projection onto `<html>` and `ShellThemeScript`           |
 | `src/ui/providers/notifications.tsx` | Toast region and the runtime notifier                           |
 | `src/ui/use-notifications.ts`        | `useNotifications`                                              |
-| `src/components/app-shell.tsx`       | `AppShell`, its parts, page layouts and `useShellLayout`        |
+| `src/components/app-shell.tsx`       | `AppShell`, its parts, page layouts and the frame hooks         |
 | `src/components/page-states.tsx`     | Standalone page states                                          |
 | `src/components/ui/empty.tsx`        | The standard empty-state component used by the page states      |
 
@@ -403,7 +571,7 @@ the saved color scheme. The preview also includes an interactive Checkbox and Ra
 using the shared theme tokens. Theme menu items show small text, button and radio samples. Radius, shadow and button finish
 use the same standard selection cards as color scheme, with an isolated sample inside each.
 Font choices show text rendered in the corresponding system family.
-The Layout page reads the same settings catalog for navigation, content width, density and notification controls.
+The Layout page reads the same settings catalog for the frame, content width, density and notification controls.
 The editor composes existing standard cards, inputs and popovers with react-colorful and
 Culori color conversion. Colors, radius, surface shadow, font family and raised/flat button finish can be edited;
 unexposed tokens in a copied theme are retained. Empty values inherit central CSS. Personal

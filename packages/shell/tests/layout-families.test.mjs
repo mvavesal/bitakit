@@ -4,7 +4,8 @@ import { mount, settle } from './support.mjs';
 import { createElement as h } from 'react';
 import { createMemorySettingsStorage, definePlugin, layoutSlots } from '@bitakit/core';
 import { BitaKitRuntimeProvider } from '@bitakit/ui';
-import { AppShell, ErrorPage, NotFoundPage, shellPlugin } from '../dist/index.js';
+import { AppShell, ErrorPage, NotFoundPage, shellPlaces, shellPlugin } from '../dist/index.js';
+import { LayoutSettings } from '../dist/ui/settings/layout.js';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 /** A page plugin whose pages name layout families; layouts render around `[data-page]`. */
@@ -93,6 +94,115 @@ test('layout.app replaces the whole frame; other pages keep their families', asy
     assert.equal(c.querySelector('[data-slot="sidebar"]'), null, 'no built-in sidebar');
     await view.render(tree('/login', h(AppShell, null, page)));
     assert.ok(c.querySelector('[data-shell-layout="auth"] [data-page]'));
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('a replaced frame shows what the app handed to AppShell: brand, account and header', async () => {
+  // A frame of its own receives only the page; the parts carry the app's nodes into it.
+  function Dock({ children }) {
+    return h(
+      'section',
+      { 'data-frame': 'dock' },
+      h('header', null, h(AppShell.Brand), h(AppShell.Header), h(AppShell.Account)),
+      children,
+    );
+  }
+  function Split({ children }) {
+    return h('section', { 'data-frame': 'split' }, h(AppShell.Brand), children);
+  }
+  const tree = setup({
+    app: [
+      { slot: 'layout.app', component: Dock, key: 'default' },
+      { slot: 'layout.auth', component: Split, key: 'default' },
+    ],
+  });
+  const handed = {
+    brand: h('b', { 'data-brand': '' }, 'Acme'),
+    account: h('button', { 'data-account': '' }, 'Ada'),
+    header: h('span', { 'data-header': '' }, 'Projects'),
+  };
+  const view = await mount(tree('/docs', h(AppShell, handed, page)));
+  try {
+    await settle();
+    const c = view.container;
+    for (const part of ['brand', 'header', 'account'])
+      assert.equal(c.querySelectorAll(`[data-frame="dock"] header [data-${part}]`).length, 1, part);
+    assert.ok(c.querySelector('[data-frame="dock"] [data-page]'));
+    // The sign-in frame gets the brand the same way.
+    await view.render(tree('/login', h(AppShell, handed, page)));
+    assert.equal(c.querySelectorAll('[data-frame="split"] [data-brand]').length, 1);
+    assert.equal(c.querySelector('[data-account]'), null, 'a frame shows only what it places');
+  } finally {
+    await view.unmount();
+  }
+  // Without anything handed in, the parts render nothing.
+  const bare = await mount(tree('/docs', h(AppShell, null, page)));
+  try {
+    await settle();
+    assert.equal(bare.container.querySelector('[data-frame="dock"] header').childNodes.length, 0);
+  } finally {
+    await bare.unmount();
+  }
+});
+
+test('a frame names the bar it draws, and Settings offers no Navigation choice for it', async () => {
+  const trigger = '[data-sidebar="trigger"]';
+  function Bars({ children }) {
+    return h(
+      'section',
+      { 'data-frame': 'bars' },
+      h('div', { 'data-bar': 'navbar' }, h(AppShell.TopBar, { layout: 'navbar' })),
+      h('div', { 'data-bar': 'sidebar' }, h(AppShell.TopBar, { layout: 'sidebar' })),
+      h('div', { 'data-bar': 'setting' }, h(AppShell.TopBar)),
+      children,
+    );
+  }
+  const settings = h('div', { 'data-settings': '' }, h(LayoutSettings));
+  const fields = (view) => view.container.querySelector('[data-settings]').textContent;
+  const own = setup({ app: [{ slot: 'layout.app', component: Bars, key: 'default' }] });
+  let view = await mount(own('/docs', h(AppShell, null, settings)));
+  try {
+    await settle();
+    const c = view.container;
+    assert.equal(c.querySelector(`[data-bar="navbar"] ${trigger}`), null);
+    assert.ok(c.querySelector(`[data-bar="sidebar"] ${trigger}`));
+    assert.ok(c.querySelector(`[data-bar="setting"] ${trigger}`), 'the setting is sidebar');
+    assert.match(fields(view), /Content width/);
+    assert.doesNotMatch(fields(view), /Navigation/, 'no choice the frame would ignore');
+  } finally {
+    await view.unmount();
+  }
+  // Shell's own frame keeps the choice.
+  view = await mount(setup()('/docs', h(AppShell, null, settings)));
+  try {
+    await settle();
+    assert.match(fields(view), /Navigation/);
+    assert.match(fields(view), /Content width/);
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('shellPlaces names slots that exist', async () => {
+  const tree = setup();
+  let runtime;
+  function Probe() {
+    return null;
+  }
+  const { useBitaKit } = await import('@bitakit/ui');
+  function Read() {
+    runtime = useBitaKit().runtime;
+    return h(Probe);
+  }
+  const view = await mount(tree('/docs', h(Read)));
+  try {
+    await settle();
+    for (const family of ['app', 'auth'])
+      for (const id of shellPlaces[family].slots) assert.ok(runtime.slots.has(id), id);
+    assert.deepEqual([...shellPlaces.app.parts], ['brand', 'account']);
+    assert.deepEqual([...shellPlaces.auth.parts], [], 'sign-in shows none of the app frame nodes');
   } finally {
     await view.unmount();
   }

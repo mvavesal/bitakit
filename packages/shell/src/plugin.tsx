@@ -13,7 +13,7 @@ import { testNotification } from './actions/test-notification.js';
 import WindowIcon from 'reicon-react/icons/Window';
 import SidebarIcon from 'reicon-react/icons/Sidebar';
 import { shellSlots } from './slots.js';
-import { appearanceSettings } from './appearance.js';
+import { appearanceSettings, defaultFrame, type ShellFrame } from './appearance.js';
 import { parseShellOptions, type ShellOptions } from './options.js';
 import { notificationService, translatedNotifications } from './services/notifications.js';
 import { createNotificationService } from './ui/notification-queue.js';
@@ -41,7 +41,14 @@ export function shellPlugin(options: ShellOptions = {}) {
     navigationSlot = 'shell.navigation',
     presets = [],
     themes = [],
+    frame: { userChoice = true, ...configured } = {},
+    auth = {},
   } = parseShellOptions(options);
+  // An option written as `undefined` is an option not set.
+  const frame: ShellFrame = {
+    ...defaultFrame,
+    ...Object.fromEntries(Object.entries(configured).filter(([, value]) => value !== undefined)),
+  };
   return definePlugin({
     id: 'shell',
     metadata: {
@@ -51,9 +58,13 @@ export function shellPlugin(options: ShellOptions = {}) {
       description:
         'Application frame for BitaKit apps: navigation layouts, slots, appearance settings and notifications.',
     },
-    config: { navigationSlot },
+    config: {
+      navigationSlot,
+      frame: { ...frame, userChoice },
+      auth: { layout: auth.layout ?? 'centered', form: auth.form ?? 'start' },
+    },
     slots: shellSlots,
-    settings: appearanceSettings(presets),
+    settings: appearanceSettings(presets, frame, userChoice),
     services: {
       notifications,
       themes: defineService(
@@ -76,7 +87,7 @@ export function shellPlugin(options: ShellOptions = {}) {
             id: 'layout',
             path: 'layout',
             title: 'Layout',
-            description: 'Navigation, spacing and notification position.',
+            description: 'Navigation, sidebar, spacing and notification position.',
             icon: SidebarIcon,
             order: -4,
             component: LayoutSettings,

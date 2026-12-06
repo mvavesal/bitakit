@@ -30,6 +30,60 @@
           }
         }
       },
+      "sidebar": {
+        "label": "Stil der Seitenleiste",
+        "description": "Eingerückt zeigt die Seite als Karte, Schwebend die Seitenleiste, Klassisch trennt beide mit einer Linie.",
+        "options": {
+          "inset": {
+            "label": "Eingerückt"
+          },
+          "floating": {
+            "label": "Schwebend"
+          },
+          "classic": {
+            "label": "Klassisch"
+          }
+        }
+      },
+      "sidebarSide": {
+        "label": "Seite der Seitenleiste",
+        "description": "Die Fensterseite, auf der die Seitenleiste steht.",
+        "options": {
+          "left": {
+            "label": "Links"
+          },
+          "right": {
+            "label": "Rechts"
+          }
+        }
+      },
+      "sidebarCollapse": {
+        "label": "Eingeklappte Seitenleiste",
+        "description": "Was beim Schließen der Seitenleiste bleibt: nichts oder eine Spalte mit Symbolen.",
+        "options": {
+          "hidden": {
+            "label": "Ausgeblendet"
+          },
+          "icons": {
+            "label": "Symbole"
+          }
+        }
+      },
+      "navbar": {
+        "label": "Stil der Navigationsleiste",
+        "description": "Wo die Links stehen: nach dem Logo, in einer eigenen Zeile oder in der Mitte.",
+        "options": {
+          "inline": {
+            "label": "Eine Zeile"
+          },
+          "stacked": {
+            "label": "Zwei Zeilen"
+          },
+          "centered": {
+            "label": "Zentriert"
+          }
+        }
+      },
       "preset": {
         "label": "Theme",
         "description": "Farben und Oberflächen der Anwendung.",
@@ -93,7 +147,7 @@
       "pages": {
         "layout": {
           "title": "Layout",
-          "description": "Navigation, Abstände und Position der Benachrichtigungen."
+          "description": "Navigation, Seitenleiste, Abstände und Position der Benachrichtigungen."
         }
       },
       "contentWidth": {

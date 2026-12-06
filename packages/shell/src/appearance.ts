@@ -15,6 +15,47 @@ import { themeLibrarySchema, type ThemeLibrary } from './themes.js';
 import type { ShellPreset } from './options.js';
 
 export type ShellLayout = 'sidebar' | 'navbar';
+/**
+ * The sidebar's surface: `inset` (the page is a card beside it), `floating` (the sidebar is a card
+ * of its own) or `classic` (flush with the window's edge, a line between it and the page).
+ */
+export type ShellSidebarStyle = 'inset' | 'floating' | 'classic';
+export type ShellSidebarSide = 'left' | 'right';
+/** What a collapsed sidebar leaves: nothing (`hidden`) or a column of icons (`icons`). */
+export type ShellSidebarCollapse = 'hidden' | 'icons';
+/**
+ * Where the navigation bar shows its links: after the brand (`inline`), in a row of their own
+ * under it (`stacked`) or in the middle of the bar (`centered`).
+ */
+export type ShellNavbarStyle = 'inline' | 'stacked' | 'centered';
+/**
+ * Shell's own frame as it renders: where the navigation is, and how the sidebar and the navigation
+ * bar look. Each field is a Layout setting (`shell.layout`, `shell.sidebar`, `shell.sidebarSide`,
+ * `shell.sidebarCollapse`, `shell.navbar`) whose default an app sets with the Shell option `frame`.
+ */
+export type ShellFrame = {
+  navigation: ShellLayout;
+  sidebar: ShellSidebarStyle;
+  sidebarSide: ShellSidebarSide;
+  sidebarCollapse: ShellSidebarCollapse;
+  navbar: ShellNavbarStyle;
+};
+/** The frame of an app that configures none: the sidebar as an inset, hidden when collapsed. */
+export const defaultFrame: ShellFrame = Object.freeze({
+  navigation: 'sidebar',
+  sidebar: 'inset',
+  sidebarSide: 'left',
+  sidebarCollapse: 'hidden',
+  navbar: 'inline',
+});
+/** The settings that describe the frame, by the `ShellFrame` field each one is. */
+export const frameSettings = Object.freeze({
+  navigation: 'layout',
+  sidebar: 'sidebar',
+  sidebarSide: 'sidebarSide',
+  sidebarCollapse: 'sidebarCollapse',
+  navbar: 'navbar',
+} as const satisfies Record<keyof ShellFrame, string>);
 export type NotificationPlacement =
   | 'top start'
   | 'top'
@@ -26,9 +67,16 @@ export type NotificationPlacement =
 /**
  * Appearance settings, shared by the Themes and Layout pages: `shell.mode` and `shell.toasts` belong to the device, the others to
  * the user. Labels and descriptions resolve from `shell.settings.*` in the Shell locales; the
- * English labels here are fallbacks. `preset` exists only when presets are configured.
+ * English labels here are fallbacks. `preset` exists only when presets are configured. `frame` is
+ * the app's own frame (the Shell option): the default of each frame setting. With
+ * `userChoice: false` those settings are hidden: no generated page or search offers them.
  */
-export function appearanceSettings(presets: readonly ShellPreset[]) {
+export function appearanceSettings(
+  presets: readonly ShellPreset[],
+  frame: ShellFrame = defaultFrame,
+  userChoice = true,
+) {
+  const hidden = !userChoice;
   return defineSettings(
     {
       themeLibrary: setting({
@@ -48,12 +96,55 @@ export function appearanceSettings(presets: readonly ShellPreset[]) {
         ],
       }),
       layout: setting({
-        default: 'sidebar',
+        default: frame.navigation,
+        hidden,
         control: 'cards',
         label: 'Navigation',
         options: [
           { value: 'sidebar', label: 'Sidebar', icon: SidebarIcon },
           { value: 'navbar', label: 'Navigation bar', icon: NavbarIcon },
+        ],
+      }),
+      sidebar: setting({
+        default: frame.sidebar,
+        hidden,
+        control: 'cards',
+        label: 'Sidebar style',
+        options: [
+          { value: 'inset', label: 'Inset' },
+          { value: 'floating', label: 'Floating' },
+          { value: 'classic', label: 'Classic' },
+        ],
+      }),
+      sidebarSide: setting({
+        default: frame.sidebarSide,
+        hidden,
+        control: 'cards',
+        label: 'Sidebar side',
+        options: [
+          { value: 'left', label: 'Left' },
+          { value: 'right', label: 'Right' },
+        ],
+      }),
+      sidebarCollapse: setting({
+        default: frame.sidebarCollapse,
+        hidden,
+        control: 'cards',
+        label: 'Collapsed sidebar',
+        options: [
+          { value: 'hidden', label: 'Hidden' },
+          { value: 'icons', label: 'Icons' },
+        ],
+      }),
+      navbar: setting({
+        default: frame.navbar,
+        hidden,
+        control: 'cards',
+        label: 'Navigation bar style',
+        options: [
+          { value: 'inline', label: 'One row' },
+          { value: 'stacked', label: 'Two rows' },
+          { value: 'centered', label: 'Centered' },
         ],
       }),
       contentWidth: setting({
