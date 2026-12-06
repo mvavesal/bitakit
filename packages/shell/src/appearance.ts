@@ -48,14 +48,6 @@ export const defaultFrame: ShellFrame = Object.freeze({
   sidebarCollapse: 'hidden',
   navbar: 'inline',
 });
-/** The settings that describe the frame, by the `ShellFrame` field each one is. */
-export const frameSettings = Object.freeze({
-  navigation: 'layout',
-  sidebar: 'sidebar',
-  sidebarSide: 'sidebarSide',
-  sidebarCollapse: 'sidebarCollapse',
-  navbar: 'navbar',
-} as const satisfies Record<keyof ShellFrame, string>);
 export type NotificationPlacement =
   | 'top start'
   | 'top'

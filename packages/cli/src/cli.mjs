@@ -772,7 +772,10 @@ shell
       return;
     }
     if (!state.exists) throw new Error(formatShell(state).join(' '));
-    const candidate = resolveCandidate(state.candidates, name);
+    // A package's name can only mean its own plugin, never another plugin's variant.
+    const candidate = resolveCandidate(state.candidates, name, {
+      plugin: name !== given && !name.includes(':'),
+    });
     const { changed } = await chooseCandidate(project.root, options.part, candidate);
     // A plugin's name chose its default variant: say which others it offers.
     const others = candidate === name ? [] : otherVariants(state.candidates, candidate);

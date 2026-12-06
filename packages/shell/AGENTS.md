@@ -54,7 +54,8 @@ export default defineConfig({
   slot in the other (a picture, a quote, what the app does); phones show the page alone.
 - `useShellFrame()` returns the frame as it renders, one field per `frame` option above
   (`navigation`, `sidebar`, `sidebarSide`, `sidebarCollapse`, `navbar`); `useShellLayout()` is
-  its `navigation`.
+  its `navigation`. While a frame replaces `layout.app` it returns the app's `frame` option, not
+  people's stored settings: the parts' look props default to it.
 
 ## What it provides
 
@@ -93,7 +94,8 @@ keep header widgets compact and add no CSS that forces the bar onto one row.
 ## Replace parts (single slots)
 
 Each part renders Shell's default until one contribution replaces it. Write the file and it
-wins; the app's own file wins over plugins and packages. A plugin or an installed package that
+wins; the app's own file wins over plugins and packages, but not over a choice in
+`bitakit.config.ts` (`npx bitakit shell reset` removes it). A plugin or an installed package that
 is the only candidate renders too; with several candidates Shell's default stays until one is
 chosen in `bitakit.config.ts` (`choose: { 'layout.auth': 'split' }`), which
 `npx bitakit shell use <name>` writes.
@@ -123,7 +125,8 @@ chosen in `bitakit.config.ts` (`choose: { 'layout.auth': 'split' }`), which
 - `npx bitakit shell` lists the frames the app can pick from and which one renders;
   `shell use <name>` takes a candidate (`plugin:variant`, a plugin, a variant) or an installed
   package's name, `--part layout.auth` names another part, `--all` chooses every part a plugin or
-  package fills, and `shell reset` returns a part to Shell's default.
+  package fills, and `shell reset` removes the choice (the app's own file, the only candidate or Shell's
+  default renders again).
 - While something replaces `layout.app`, or with `frame.userChoice: false`, Settings → Layout
   offers no frame settings: they describe Shell's own frame.
 

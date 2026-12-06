@@ -89,6 +89,16 @@ test('the shell: candidates, what renders, and choosing one in bitakit.config.ts
     /No candidate "nope"\. Candidates: app:wide, kiosk:default\./,
   );
   assert.throws(() => resolveCandidate(['a:x', 'b:x'], 'x'), /fits several candidates: a:x, b:x/);
+  // A package's name means its plugin, even where the app has a variant of the same name.
+  assert.throws(() => resolveCandidate(['app:rail', 'rail:default'], 'rail'), /fits several/);
+  assert.equal(
+    resolveCandidate(['app:rail', 'rail:default'], 'rail', { plugin: true }),
+    'rail:default',
+  );
+  assert.equal(
+    resolveCandidate(['app:rail', 'rail:compact', 'rail:default'], 'rail', { plugin: true }),
+    'rail:default',
+  );
 
   assert.deepEqual(await chooseCandidate(root, 'layout.app', 'kiosk:default'), {
     file: path.join(root, 'bitakit.config.ts'),

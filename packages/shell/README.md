@@ -158,8 +158,9 @@ renders the children as given instead of the default parts:
 | `AppShell.NavigationItem` | `item` (bound action), `active`, `layout` (`'sidebar'` or `'navbar'`)                                               |
 
 `variant`, `side` and `collapse` of the sidebar, and `layout`, `navbar` and `sidebarSide` of the
-top bar, default to people's Layout settings. A frame that names them keeps its look whatever
-the settings say.
+top bar, default to `useShellFrame()`. In a frame that replaces Shell's that is the app's `frame`
+option, not people's Layout settings: the Layout page offers none of them then. A frame that
+names them keeps its look whatever the options say.
 
 Each part reads its data from the hooks, so it also works in a hand-written frame inside the
 standard `SidebarProvider`. Parts and `components` overrides are client components; a layout
@@ -231,7 +232,9 @@ A frame is what surrounds every page. Three steps, from the least work to the mo
    `npx bitakit shell use <package>` chooses one (`--all` for every part a package fills);
    `npx bitakit shell` lists the candidates and says which one renders.
 
-3. **A file of the app.** `src/layouts/app.tsx` wins over every package.
+3. **A file of the app.** `src/layouts/app.tsx` wins over every package the app has not chosen.
+   A choice in `bitakit.config.ts` wins over the file: after `npx bitakit shell use <package>`,
+   run `npx bitakit shell reset` so the app's own file renders.
 
 While something replaces `layout.app`, Settings → Layout offers no frame settings: they
 describe Shell's own frame.
@@ -250,7 +253,7 @@ It renders inside Shell's `SidebarProvider`.
 | `AppShell.NavigationItem`, `useShellNavigation()` | One entry as Shell draws it; the entries of the app's navigation slot for a frame that draws its own            |
 | `AppShell.Drawer`                                 | A panel behind a control, for a frame that keeps its navigation there                                           |
 | `useShellParts()`                                 | Which of `brand`, `account` and `header` the app handed in: a control exists only when it has something to hold |
-| `useShellFrame()`                                 | Shell's own frame as people chose it, for a frame that follows one of the settings                              |
+| `useShellFrame()`                                 | The frame options in effect: people's Layout settings, or the app's `frame` option in a replaced frame          |
 
 ```tsx
 // src/layouts/app.tsx (in a plugin or a package: ui/layouts/app.tsx)

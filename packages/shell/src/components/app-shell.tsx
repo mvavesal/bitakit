@@ -95,9 +95,9 @@ export type AppShellSidebarProps = {
   /** After the `sidebar.footer` slot, for example the account menu. */
   footer?: ReactNode;
   /**
-   * The sidebar's surface, side and what it leaves when collapsed. Each defaults to people's
-   * Layout setting (`useShellFrame()`); a frame of its own names them, so settings it does not
-   * offer cannot change it. On the right it stays first in the document: `AppShell` reverses
+   * The sidebar's surface, side and what it leaves when collapsed. Each defaults to
+   * `useShellFrame()`: people's Layout setting under Shell's own frame, the app's configured
+   * `frame` option in a frame that replaces it. A frame names a prop to keep it fixed. On the right it stays first in the document: `AppShell` reverses
    * the row of a sidebar that is its direct child.
    */
   variant?: ShellSidebarStyle;
@@ -114,13 +114,12 @@ export type AppShellTopBarProps = {
   end?: ReactNode;
   /**
    * Which bar to draw: `sidebar` (sidebar trigger and `header`) or `navbar` (`brand` and the
-   * navigation). Defaults to the user's Navigation setting. A frame of its own (`layout.app`)
-   * names it, so a setting it does not offer cannot change its bar.
+   * navigation). Defaults to `useShellFrame().navigation`; a frame names it to keep its bar.
    */
   layout?: ShellLayout;
-  /** Navbar bar: where the links are. Defaults to the Layout setting `shell.navbar`. */
+  /** Navbar bar: where the links are. Defaults to `useShellFrame().navbar`. */
   navbar?: ShellNavbarStyle;
-  /** Sidebar bar: the side of the sidebar its trigger opens. Defaults to `shell.sidebarSide`. */
+  /** Sidebar bar: the side of the sidebar its trigger opens. Defaults to `useShellFrame()`. */
   sidebarSide?: ShellSidebarSide;
 };
 export type AppShellContentProps = {
@@ -182,14 +181,18 @@ function requireShell(runtime: BitaKitRuntime) {
     );
 }
 /**
- * Shell's own frame as it renders now: people's Layout settings, or the app's configured frame
- * when it leaves them no choice (the Shell option `frame.userChoice: false`). A frame that
- * replaces Shell's (`layout.app`) does not follow it.
+ * The frame settings as they apply now: people's Layout settings while Shell's own frame renders,
+ * otherwise the app's configured frame (the Shell option `frame`). People have no choice when the
+ * app keeps the frame fixed (`frame.userChoice: false`) or when a frame replaces Shell's
+ * (`layout.app`), because Settings → Layout then offers none of these settings: a value stored
+ * earlier must not reach a part the person can no longer change. The parts read this hook for the
+ * props a frame leaves out.
  */
 export function useShellFrame(): ShellFrame {
   const { runtime } = useBitaKit();
   requireShell(runtime);
   const config = runtime.configuration.plugin('shell');
+  const replaced = useSlot('layout.app').items.length > 0;
   const chosen: ShellFrame = {
     navigation: useSetting('shell.layout').value as ShellFrame['navigation'],
     sidebar: useSetting('shell.sidebar').value as ShellFrame['sidebar'],
@@ -197,7 +200,7 @@ export function useShellFrame(): ShellFrame {
     sidebarCollapse: useSetting('shell.sidebarCollapse').value as ShellFrame['sidebarCollapse'],
     navbar: useSetting('shell.navbar').value as ShellFrame['navbar'],
   };
-  if (config.get('frame.userChoice', true)) return chosen;
+  if (!replaced && config.get('frame.userChoice', true)) return chosen;
   const { userChoice: _, ...configured } = config.get('frame', defaultFrame) as ShellFrame & {
     userChoice?: boolean;
   };
@@ -395,48 +398,56 @@ function AppShellSidebar({
         'Links to the areas of this app.',
       )}
     >
-      <SidebarLook.Provider value={look}>
-        {header != null || top.items.length || brand.items.length ? (
-          // Collapsed to icons, the header and footer keep their leading icon or picture.
-          <SidebarHeader className="group-data-[collapsible=icon]:overflow-hidden">
-            {header}
-            <PluginSlot name="shell.brand" />
-            {renderRegion('sidebar.header', top)}
-          </SidebarHeader>
-        ) : null}
-        <SidebarContent>
-          {navigation.items.length ? (
-            <nav aria-label={label}>
-              <SidebarGroup>
-                <SidebarGroupLabel>{label}</SidebarGroupLabel>
-                <PluginSlot name="shell.navigation.group.before" payload={{ groupId: 'main' }} />
-                <SidebarMenu>
-                  {navigation.items.map((item) => (
-                    <SidebarMenuItem key={item.key}>
-                      <Item item={item} active={navigation.isActive(item.href)} layout="sidebar" />
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
-                <PluginSlot name="shell.navigation.group.after" payload={{ groupId: 'main' }} />
-              </SidebarGroup>
-            </nav>
+      {/* Collapsed to icons, every entry has a tooltip: a frame that composes the sidebar inside a
+          bare SidebarProvider has no TooltipProvider of Shell's above it. */}
+      <TooltipProvider>
+        <SidebarLook.Provider value={look}>
+          {header != null || top.items.length || brand.items.length ? (
+            // Collapsed to icons, the header and footer keep their leading icon or picture.
+            <SidebarHeader className="group-data-[collapsible=icon]:overflow-hidden">
+              {header}
+              <PluginSlot name="shell.brand" />
+              {renderRegion('sidebar.header', top)}
+            </SidebarHeader>
           ) : null}
-          <PluginSlot name="sidebar.body" payload={payload} />
-        </SidebarContent>
-        {bottom.items.length || footer != null ? (
-          <SidebarFooter className="group-data-[collapsible=icon]:overflow-hidden">
-            {renderRegion('sidebar.footer', bottom)}
-            {footer}
-          </SidebarFooter>
-        ) : null}
-        {/* The edge of a sidebar that collapses to icons opens and closes it. */}
-        {icons ? (
-          <SidebarRail
-            aria-label={t('shell.ui.toggle', undefined, 'Toggle navigation')}
-            title={t('shell.ui.toggle', undefined, 'Toggle navigation')}
-          />
-        ) : null}
-      </SidebarLook.Provider>
+          <SidebarContent>
+            {navigation.items.length ? (
+              <nav aria-label={label}>
+                <SidebarGroup>
+                  <SidebarGroupLabel>{label}</SidebarGroupLabel>
+                  <PluginSlot name="shell.navigation.group.before" payload={{ groupId: 'main' }} />
+                  <SidebarMenu>
+                    {navigation.items.map((item) => (
+                      <SidebarMenuItem key={item.key}>
+                        <Item
+                          item={item}
+                          active={navigation.isActive(item.href)}
+                          layout="sidebar"
+                        />
+                      </SidebarMenuItem>
+                    ))}
+                  </SidebarMenu>
+                  <PluginSlot name="shell.navigation.group.after" payload={{ groupId: 'main' }} />
+                </SidebarGroup>
+              </nav>
+            ) : null}
+            <PluginSlot name="sidebar.body" payload={payload} />
+          </SidebarContent>
+          {bottom.items.length || footer != null ? (
+            <SidebarFooter className="group-data-[collapsible=icon]:overflow-hidden">
+              {renderRegion('sidebar.footer', bottom)}
+              {footer}
+            </SidebarFooter>
+          ) : null}
+          {/* The edge of a sidebar that collapses to icons opens and closes it. */}
+          {icons ? (
+            <SidebarRail
+              aria-label={t('shell.ui.toggle', undefined, 'Toggle navigation')}
+              title={t('shell.ui.toggle', undefined, 'Toggle navigation')}
+            />
+          ) : null}
+        </SidebarLook.Provider>
+      </TooltipProvider>
     </Sidebar>
   );
 }

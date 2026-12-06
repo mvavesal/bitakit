@@ -1373,9 +1373,12 @@ The split sign-in frame shows the `shell.auth.aside` slot beside the page.
 A frame that replaces `layout.app` composes Shell's parts instead of rebuilding them:
 `AppShell.Sidebar` (`variant`, `side`, `collapse`), `.TopBar` (`layout`, `navbar`,
 `sidebarSide`), `.Content`, `.Surface`, `.Footer`, `.Drawer`, `.NavigationItem`, and the nodes
-the app hands to `<AppShell>` through `.Brand`, `.Account`, `.Header` and `.Toolbar`. The look
-props default to the settings, so a part without props follows the user's choice and a prop
-fixes it. `useShellFrame()` reads the frame in effect, `useShellNavigation(slot?)` the
+the app hands to `<AppShell>` through `.Brand`, `.Account` and `.Header`, plus `.Toolbar` (the
+`shell.toolbar` Actions). The look props default to `useShellFrame()`: people's Layout settings
+while Shell's own frame renders, the app's `frame` option while a frame replaces it or with
+`frame.userChoice: false`, because Settings → Layout then offers no frame settings and a stored
+value must not reach a part nobody can change. A prop fixes the look. `useShellFrame()` reads
+the frame in effect, `useShellNavigation(slot?)` the
 navigation entries with `isActive`, `useShellParts()` the handed nodes. `shellPlaces`
 (`packages/shell/src/places.ts`) lists what every frame has to show (`app.slots`, `app.parts`,
 `auth.slots`): features never name a frame, so a place a frame leaves out hides what was put

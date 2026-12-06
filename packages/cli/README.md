@@ -236,16 +236,18 @@ Workspace/catalog/file/URL dependency specifications are reported as unsupported
 rewritten. Unknown package managers or incomplete registry checks prevent mutation.
 
 For a replaceable (`single`) slot, `slots` also prints which candidate renders, from the app's
-files and `choose` in `bitakit.config.ts` (`renders app:split`, or `renders the default: choose
-one of ...`); `--json` adds `selection: { candidates, renders, reason, choice }`. Layout files
-count as candidates of `layout.<family>`. Packages can add candidates at runtime.
+files, the installed packages and `choose` in `bitakit.config.ts` (`renders app:split`, or
+`renders the default: choose one of ...`); `--json` adds
+`selection: { candidates, renders, reason, choice }`. Layout files count as candidates of
+`layout.<family>`. A package's candidates come from the build record `bitakit build` writes
+(`dist/plugin.slots.json`); a package built without it adds its candidates only at runtime.
 
 Doctor checks package versions, duplicate copies of `@bitakit/core`, the config wrapper and
 provider wiring, scripts that still force Webpack or `foundation-generate`, ignored generated
 files, plugin pages and links no route reaches, colliding service names, `requires` entries that
 name nothing, plugin dependency cycles, missing package styles, deprecated layouts, replaceable
-parts without a decision (several candidates in the app's files, or `choose` entries for unknown
-or non-single slots) and agent files that are out of sync, and prints a fix for each problem.
+parts without a decision (several candidates in the app's files or installed packages, or
+`choose` entries for unknown or non-single slots) and agent files that are out of sync, and prints a fix for each problem.
 
 For plugins' server halves, doctor walks the browser's import graph: from the generated client
 files, the discovered client files and every `'use client'` file (in TanStack apps also the

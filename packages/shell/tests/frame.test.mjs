@@ -6,6 +6,7 @@ import { mount, settle, click } from './support.mjs';
 import { createElement as h, act } from 'react';
 import { createMemorySettingsStorage, defineAction, definePlugin, defineSlot } from '@bitakit/core';
 import { BitaKitRuntimeProvider, useBitaKit } from '@bitakit/ui';
+import { SidebarProvider } from '@bitakit/ui/components';
 import {
   AppShell,
   shellPlaces,
@@ -410,6 +411,63 @@ test('a frame of its own names what its parts draw, whatever the settings say', 
     } finally {
       await view.unmount();
     }
+  }
+});
+
+test('in a frame of its own, parts without look props follow the app’s frame, not stored settings', async () => {
+  // Settings → Layout offers no frame settings while a frame replaces Shell's, so a value a
+  // person stored earlier (here the navigation bar) must not reach a part they cannot change.
+  function Plain({ children }) {
+    return h(
+      'section',
+      { 'data-frame': 'plain' },
+      h(AppShell.Sidebar, { header: h(AppShell.Brand) }),
+      h(AppShell.Content, { topBar: h(AppShell.TopBar) }, children),
+    );
+  }
+  const { tree } = setup({
+    options: { frame: { sidebar: 'floating', sidebarCollapse: 'icons' } },
+    stored: {
+      'shell.layout': 'navbar',
+      'shell.sidebar': 'classic',
+      'shell.sidebarSide': 'right',
+      'shell.sidebarCollapse': 'hidden',
+    },
+    app: [{ slot: 'layout.app', component: Plain, key: 'default' }],
+  });
+  const view = await mount(tree(h(AppShell, handed, h('p', { 'data-page': '' }))));
+  try {
+    await settle();
+    const c = view.container;
+    const sidebar = c.querySelector('[data-slot="sidebar"]');
+    assert.deepEqual([sidebar.dataset.variant, sidebar.dataset.side], ['floating', 'left']);
+    assert.ok(c.querySelector('main header [data-slot="sidebar-trigger"]'), 'the sidebar’s bar');
+    assert.equal(count(c, 'nav[aria-label="Main navigation"]'), 1, 'the navigation once');
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('a sidebar collapsed to icons works in a frame with a bare SidebarProvider', async () => {
+  // Every entry gets a tooltip then; the sidebar brings the tooltip provider itself.
+  const { tree } = setup({ stored: { 'shell.sidebarCollapse': 'icons' } });
+  const view = await mount(
+    tree(
+      h(
+        SidebarProvider,
+        null,
+        h(AppShell.Sidebar),
+        h(AppShell.Content, null, h('p', { 'data-page': '' })),
+      ),
+    ),
+  );
+  try {
+    await settle();
+    const navigation = view.container.querySelector('nav[aria-label="Main navigation"]');
+    assert.deepEqual(titles(navigation), ['Home', 'Inbox3']);
+    assert.equal(count(view.container, 'main [data-page]'), 1);
+  } finally {
+    await view.unmount();
   }
 });
 

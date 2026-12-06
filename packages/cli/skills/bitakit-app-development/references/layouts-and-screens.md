@@ -236,7 +236,8 @@ npx bitakit shell --part layout.auth     # the same for another replaceable part
   the wiring again. A plugin's name alone means its variant `default` when it offers several.
 - A package that is the only candidate of a part renders as soon as it is installed. With
   several candidates and no choice the default renders and Doctor asks for one; the app's own
-  `src/layouts/app.tsx` wins over every plugin and package.
+  `src/layouts/app.tsx` wins over every plugin and package that is not chosen. A choice wins over
+  the app's file: after writing the file, run `npx bitakit shell reset`.
 - After installing a frame package, run `npx bitakit shell` and tell the user what renders. Use
   `--all` for a package that brings more than the app's frame (a set with a sign-in frame and
   screens).

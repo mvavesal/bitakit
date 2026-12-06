@@ -201,7 +201,11 @@ test('a frame names the bar it draws, and Settings offers no Navigation choice f
     assert.ok(c.querySelector(`[data-bar="sidebar"] ${trigger}`));
     assert.ok(c.querySelector(`[data-bar="setting"] ${trigger}`), 'the setting is sidebar');
     assert.match(fields(view), /Content width/);
-    assert.doesNotMatch(fields(view), /Navigation/, 'no choice the frame would ignore');
+    assert.doesNotMatch(
+      fields(view),
+      /Navigation/,
+      'no choice: the frame follows the app’s options',
+    );
   } finally {
     await view.unmount();
   }

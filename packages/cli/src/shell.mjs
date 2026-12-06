@@ -47,15 +47,17 @@ export function formatShell(shell) {
 
 /**
  * The candidate a name means: `plugin:variant` exactly, a plugin with one candidate, a plugin's
- * variant `default` when it offers several, or a variant that only one plugin offers. Throws with
- * the candidates when the name fits none or several.
+ * variant `default` when it offers several, or a variant that only one plugin offers. With
+ * `plugin: true` the name is a plugin's ID and never a variant (an installed package's name, which
+ * `candidateName` turned into its plugin's ID). Throws with the candidates when the name fits none
+ * or several.
  */
-export function resolveCandidate(candidates, name) {
+export function resolveCandidate(candidates, name, { plugin: only = false } = {}) {
   const matches = candidates.includes(name)
     ? [name]
     : candidates.filter((candidate) => {
         const [plugin, variant] = candidate.split(':');
-        return plugin === name || variant === name;
+        return plugin === name || (!only && variant === name);
       });
   if (matches.length === 1) return matches[0];
   // A plugin with several variants: its name alone means the one called `default`, which is what
