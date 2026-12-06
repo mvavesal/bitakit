@@ -5,8 +5,9 @@ import { Badge } from '@bitakit/ui/components';
 import type { Trust } from '../../curation.js';
 
 /**
- * Whether the marketplace vouches for an item's publisher: Official, or Community for every other
- * publisher. Cards show only Official; the item page names both.
+ * Whether the marketplace vouches for an item's publisher: Official in the app's colour, or
+ * Community, for every other publisher, as a soft tint of it. Cards show only Official; the item
+ * page names both.
  */
 export function TrustBadge({ trust }: { trust: Trust }) {
   return trust === 'official' ? (
@@ -15,7 +16,11 @@ export function TrustBadge({ trust }: { trust: Trust }) {
       Official
     </Badge>
   ) : (
-    <Badge variant="outline" title="A community publisher.">
+    <Badge
+      variant="secondary"
+      className="bg-primary/10 text-primary"
+      title="A community publisher."
+    >
       <People aria-hidden="true" data-icon="inline-start" />
       Community
     </Badge>

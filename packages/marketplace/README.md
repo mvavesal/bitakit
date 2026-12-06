@@ -126,16 +126,22 @@ nuqs parsers of the filter URLs.
   versions, file and checksum or npm package). Product ranges read as versions
   (`>=0.1.0 <1.0.0` is `0.1.0 – 0.x`); with `listHref` its categories link to that list, filtered.
 
-Install is the main action of every item, a split button whose menu holds the other ways to get
-it:
+Every item has one main button at the head's right edge. It follows the app's install state:
+**Install**, **Update to** the newer version, or **Uninstall** once the item is installed and
+current. The rarer actions sit in a "…" menu at its left, shown only when it has an entry:
 
-| Item                     | Install                                                  | Its menu                          |
+| Item                     | The main button                                          | The "…" menu                      |
 | ------------------------ | -------------------------------------------------------- | --------------------------------- |
 | Package                  | A dialog: npm command, grant its permissions, build      | Copy install command, View on npm |
-| Instant, `install` given | The app's own control (an app serving the operations)    | Download file (`download`)        |
+| Instant, `install` given | The app's own button (an app serving the operations)     | Download file (`download`)        |
 | Instant, no `install`    | A dialog: install it from the product's Marketplace page | Download file (`download`)        |
 
-The split button is `ButtonGroup` from `@bitakit/ui/components` (0.3.4). Apps discover
+While the main button reads Update, Uninstall is in the "…" menu. An installed item also says so
+beside its publisher line. An item without a picture shows `CoverPlaceholder` on its card (one
+calm illustration: a parcel in the app's colour in front of two warm ones, on a warm subtle
+gradient) and no Preview section on its page. Chips each have their own soft colour: Featured
+violet, Instant amber, Package sky, Installed green, Update available the app's colour, Needs
+setup rose. Apps discover
 `styles.css` (the typography of READMEs) automatically; a host that renders the components without
 the plugin imports `@bitakit/marketplace/styles.css`.
 
@@ -161,14 +167,14 @@ export default defineBitaKit({
 });
 ```
 
-With the operations published, the page shows this organization's install state and Install
-installs (or reads Installed, or Update to the newer version); Uninstall in its menu removes the
-item again. Without them it is **browse-only**: it reads the public API from the browser, and
-Install explains the steps; the file is in its menu.
+With the operations published, the page shows this organization's install state and its one
+button installs, updates or, once the item is installed and current, uninstalls it (after asking).
+Without them it is **browse-only**: it reads the public API from the browser, and Install explains
+the steps; the file is in the "…" menu.
 
 The app's packages are recognized in both modes: the page matches its runtime inventory against
-the items' npm packages, so a package reads Installed or Update to the newer version, and its
-Uninstall shows the steps to remove it. A Status filter beside the list narrows it to installed
+the items' npm packages, so a package's button reads Uninstall or Update to the newer version, and
+shows the steps to remove or update it. A Status filter beside the list narrows it to installed
 items or those with an update.
 
 Packages need a build, so an app whose people cannot build it, such as a shared cloud, leaves them

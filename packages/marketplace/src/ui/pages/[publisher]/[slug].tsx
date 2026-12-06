@@ -10,11 +10,12 @@ import { versionParser } from '../../../filters.js';
 import { inventoryPackages, withPackageState } from '../../../installed.js';
 import { ItemDetail, type ItemPageData } from '../../components/item-detail.js';
 
-// Served at /marketplace/<publisher>/<slug>: one item and its state in this organization. Install
-// installs an Instant item where the app serves the marketplace's operations, and Install's menu
-// uninstalls it once installed; browse-only (none served) it explains how, and the file is in the
-// menu. A package the app has (its runtime inventory) reads Installed or Update, with the steps to
-// update or remove it. `?version=` opens an older version.
+// Served at /marketplace/<publisher>/<slug>: one item and its state in this organization. One
+// button follows the state of an Instant item where the app serves the marketplace's operations:
+// Install, Update, or Uninstall once it is installed and current (beside Update, Uninstall is in
+// the "…" menu); browse-only (none served) Install explains how. The file is in the "…" menu. A
+// package the app has (its runtime inventory) reads Uninstall or Update, with the steps to remove
+// or update it. `?version=` opens an older version.
 export default function MarketplaceItemPage({
   params,
 }: {
@@ -51,7 +52,7 @@ export default function MarketplaceItemPage({
       listHref="/marketplace"
       filesBase={browse?.url}
       download={browse?.download(data)}
-      install={browse?.served ? <Install item={data} /> : undefined}
+      install={browse?.served ? <MainButton item={data} /> : undefined}
       uninstall={
         browse?.served ? (
           <Action
@@ -71,13 +72,23 @@ export default function MarketplaceItemPage({
 }
 
 /**
- * The Install (or Update) button while this organization can install the item; otherwise a
- * disabled Installed or Install button, and ItemDetail's Requirements and Information say why.
+ * The one button of an Instant item, by its state in this organization: Install, Update to the
+ * newer version, or Uninstall once it is installed and current (asked for again before it is
+ * removed). Where nothing can be done it is disabled: Installed for an item this app cannot
+ * remove, Install for one it cannot install, and ItemDetail's Requirements and Information say why.
  */
-function Install({ item }: { item: ItemPageData }) {
-  const state = item.install?.state ?? 'installable';
-  if (state === 'installed')
-    return (
+function MainButton({ item }: { item: ItemPageData }) {
+  const install = item.install;
+  const state = install?.state ?? 'installable';
+  if (install?.state === 'installed')
+    return install.removable ? (
+      <Action id="marketplace.uninstall" input={{ id: item.id, title: item.title }}>
+        <Button variant="outline">
+          <Trash aria-hidden="true" data-icon="inline-start" />
+          Uninstall
+        </Button>
+      </Action>
+    ) : (
       <Button disabled>
         <TickCircle aria-hidden="true" data-icon="inline-start" />
         Installed

@@ -11,6 +11,7 @@ import {
 } from '@bitakit/ui/components';
 import { apiPaths } from '../../api.js';
 import type { ItemCard } from '../../catalog-views.js';
+import { CoverPlaceholder } from './cover-placeholder.js';
 
 type Version = { readonly id: string; readonly version: string };
 
@@ -64,8 +65,8 @@ export function Monogram({
 }
 
 /**
- * A card's picture: the listing's cover (or first image), else a quiet tinted placeholder with the
- * item's first letter, so a list without pictures still reads as one grid. Decorative.
+ * A card's picture: the listing's cover (or first image), else the generic placeholder
+ * (`CoverPlaceholder`), so a list without pictures still reads as one grid. Decorative.
  */
 export function ItemCover({
   item,
@@ -84,11 +85,7 @@ export function ItemCover({
           className="size-full object-cover transition-transform duration-300 group-hover/item:scale-[1.02]"
         />
       ) : (
-        <div className="flex size-full items-center justify-center bg-linear-to-br from-primary/15 via-muted to-muted">
-          <span className="text-6xl font-semibold tracking-tight text-primary/25">
-            {item.title.trim().charAt(0).toLocaleUpperCase()}
-          </span>
-        </div>
+        <CoverPlaceholder />
       )}
     </div>
   );

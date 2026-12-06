@@ -3,11 +3,11 @@ import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { HostLink as Link } from './link.js';
 import ArrowLeft from 'reicon-react/icons/ArrowLeft';
 import ArrowUpRight from 'reicon-react/icons/ArrowUpRight';
-import ChevronDown from 'reicon-react/icons/ChevronDown';
 import Copy from 'reicon-react/icons/Copy';
 import Download from 'reicon-react/icons/Download';
 import Key from 'reicon-react/icons/Key';
 import ListCheck from 'reicon-react/icons/ListCheck';
+import More from 'reicon-react/icons/More';
 import Plug from 'reicon-react/icons/Plug';
 import PuzzlePiece from 'reicon-react/icons/PuzzlePiece';
 import TickCircle from 'reicon-react/icons/TickCircle';
@@ -15,8 +15,6 @@ import Trash from 'reicon-react/icons/Trash2';
 import {
   Badge,
   Button,
-  ButtonGroup,
-  ButtonGroupSeparator,
   Dialog,
   DialogClose,
   DialogContent,
@@ -43,21 +41,23 @@ export type ItemPageData = ItemDetailData & { readonly readme: string | null };
 
 /**
  * The page of one item version, laid out like an app store's: a head with the icon, the
- * publisher's trust and one Install control at its right edge; a row of key facts; the videos and
- * pictures as a sideways row; then the README, contents, requirements, a package's permissions and
- * an Information section with the remaining details (categories, documentation, versions,
- * checksum).
+ * publisher's trust and one main button at its right edge; a row of key facts; the videos and
+ * pictures as a sideways row (no section without any); then the README, contents, requirements, a
+ * package's permissions and an Information section with the remaining details (categories,
+ * documentation, versions, checksum).
  *
- * Install is the main action for every item. A package's Install opens its install steps (the npm
- * command, then a build); with the app's install state (`item.install`) it reads Installed or
- * Update to its newer version, and its menu offers Uninstall with the steps to remove it. An
- * Instant item uses `install`, the app's own control, when given (an app that serves the
- * marketplace's operations); otherwise Install explains how to install it from the product's
- * app. Install's menu holds `download` (the file), a package's npm command and page, and for an
- * installed Instant item the app's `uninstall` entry (a `DropdownMenuItem`). Versions link to `<basePath>/<publisher>/<slug>?version=`; `filesBase` is
- * where its files live (`''` on the marketplace site, its address in an app); `listHref` is the
- * list the item belongs to, so its categories link there, filtered. All props but `install` and
- * `uninstall` are plain data, so a server page can render it.
+ * The main button is one button that follows the app's install state (`item.install`): Install,
+ * Update to the newer version, or Uninstall once the item is installed and current. A package's
+ * button opens the steps (the npm command, then a build). An Instant item uses `install`, the
+ * app's own button for all three states, when given (an app that serves the marketplace's
+ * operations); otherwise Install explains how to install it from the product's app. The rarer
+ * actions sit in a "…" menu at the button's left, shown only when it has an entry: `download`
+ * (the file), a package's npm command and page, and Uninstall while the main button reads Update
+ * (for an Instant item the app's `uninstall` entry, a `DropdownMenuItem`). Versions link to
+ * `<basePath>/<publisher>/<slug>?version=`; `filesBase` is where its files live (`''` on the
+ * marketplace site, its address in an app); `listHref` is the list the item belongs to, so its
+ * categories link there, filtered. All props but `install` and `uninstall` are plain data, so a
+ * server page can render it.
  */
 export function ItemDetail({
   item,
@@ -108,9 +108,12 @@ export function ItemDetail({
             <p className="max-w-2xl text-base text-muted-foreground sm:col-span-2">
               {item.summary}
             </p>
-            <p className="text-sm text-muted-foreground sm:col-span-2">
-              {item.publisher} · {item.kind.label} for{' '}
-              {general ? 'every BitaKit app' : item.product.name}
+            <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground sm:col-span-2">
+              <span>
+                {item.publisher} · {item.kind.label} for{' '}
+                {general ? 'every BitaKit app' : item.product.name}
+              </span>
+              <InstalledMark item={item} />
             </p>
             <div className="mt-2 sm:col-start-2 sm:row-start-1 sm:mt-0 sm:self-center">
               <InstallControl
@@ -193,10 +196,25 @@ function Section({
 /** What a steps dialog explains: installing, updating or removing a package (or an Instant item). */
 type StepsKind = 'install' | 'update' | 'uninstall';
 
+/** Beside the publisher line: that this app has the item, and which version when a newer one exists. */
+function InstalledMark({ item }: { item: ItemPageData }) {
+  const state = shownInstall(item);
+  if (state?.state !== 'installed' && state?.state !== 'update') return null;
+  return (
+    <>
+      <span aria-hidden="true">·</span>
+      <span className="inline-flex items-center gap-1 font-medium text-success-foreground">
+        <TickCircle aria-hidden="true" className="size-4" />
+        {state.state === 'update' ? `${state.installed} installed` : 'Installed'}
+      </span>
+    </>
+  );
+}
+
 /**
- * Install as a split button: the main action, and a menu with the other ways to get the item
- * (its file, or a package's npm command and page) and, once it is installed, Uninstall. Without
- * anything for the menu, only the main action.
+ * The main button (Install, Update or Uninstall, by the install state) at the right edge and, at
+ * its left, a "…" menu with the rarer actions: the item's file, a package's npm command and page,
+ * and Uninstall while the main button reads Update. Without anything for the menu, only the button.
  */
 function InstallControl({
   item,
@@ -217,8 +235,9 @@ function InstallControl({
   const show = (kind: StepsKind) => setSteps({ kind, open: true });
   const npm = item.artifact.type === 'npm' ? item.artifact : undefined;
   const state = shownInstall(item);
+  // Uninstall is the main button of an installed item; beside Update it moves into the menu.
   const removal =
-    (state?.state === 'installed' || state?.state === 'update') && state.removable ? (
+    state?.state === 'update' && state.removable ? (
       npm ? (
         <DropdownMenuItem variant="destructive" onSelect={() => show('uninstall')}>
           <Trash aria-hidden="true" />
@@ -232,9 +251,9 @@ function InstallControl({
     item.kind.installWay === 'in-app' && install ? (
       install
     ) : npm && state?.state === 'installed' ? (
-      <Button disabled>
-        <TickCircle aria-hidden="true" data-icon="inline-start" />
-        Installed
+      <Button variant="outline" onClick={() => show('uninstall')}>
+        <Trash aria-hidden="true" data-icon="inline-start" />
+        Uninstall
       </Button>
     ) : npm && state?.state === 'update' ? (
       <Button onClick={() => show('update')}>
@@ -264,13 +283,11 @@ function InstallControl({
     );
   return (
     <>
-      <ButtonGroup>
-        {main}
-        <ButtonGroupSeparator />
+      <div className="flex items-center gap-2">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="icon" aria-label="More options">
-              <ChevronDown aria-hidden="true" />
+            <Button variant="outline" size="icon" aria-label="More options">
+              <More aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -296,7 +313,8 @@ function InstallControl({
             {removal}
           </DropdownMenuContent>
         </DropdownMenu>
-      </ButtonGroup>
+        {main}
+      </div>
       {dialog}
     </>
   );
@@ -652,29 +670,42 @@ function installedText(item: ItemPageData) {
 }
 
 type Line = {
-  icon: ComponentType<{ 'aria-hidden'?: boolean | 'true'; className?: string }>;
+  /** The tile's icon; a setup step has its number (`mark`) instead. */
+  icon?: ComponentType<{ 'aria-hidden'?: boolean | 'true'; className?: string }>;
+  mark?: string;
   text: string;
   note?: string;
   summary?: string;
   href?: string;
 };
 
-/** What must be there first (plugins it needs, setup steps), then the plugins it adds to. */
+/**
+ * What must be there first (the plugins it needs, what this app still misses), the setup steps in
+ * their order, then the plugins it adds to. Sentences read as one column; short names sit in a grid.
+ */
 function Requirements({ item }: { item: ItemPageData }) {
   const state = shownInstall(item);
   const needs: Line[] = [
     ...item.needs.plugins.map(pluginLine),
-    ...item.needs.setup.map((step) => ({ icon: ListCheck, text: step })),
     ...(state?.state === 'needs'
       ? state.reasons.map((reason) => ({ icon: ListCheck, text: reason }))
       : []),
   ];
+  const setup = item.needs.setup;
+  const steps: Line[] = setup.map((step, index) =>
+    setup.length > 1 ? { mark: String(index + 1), text: step } : { icon: ListCheck, text: step },
+  );
   const adds: Line[] = item.extends.map((plugin) => ({ icon: PuzzlePiece, text: plugin }));
   return (
     <>
       {needs.length > 0 && (
         <Section title="Requirements">
-          <Lines lines={needs} />
+          <Lines lines={needs} stacked />
+        </Section>
+      )}
+      {steps.length > 0 && (
+        <Section title="Setup">
+          <Lines lines={steps} stacked ordered={steps.length > 1} />
         </Section>
       )}
       {adds.length > 0 && (
@@ -743,13 +774,35 @@ function pluginLine(plugin: RequiredPlugin): Line {
 }
 
 /** Lines as a flow: as many columns of at least 12rem as fit, the rest wrap below. */
-function Lines({ lines }: { lines: Line[] }) {
+/**
+ * Lines with a tile each. `stacked`: one column at the README's line length, for sentences;
+ * otherwise a grid of short names. `ordered`: the lines are steps.
+ */
+function Lines({
+  lines,
+  stacked,
+  ordered,
+}: {
+  lines: Line[];
+  stacked?: boolean;
+  ordered?: boolean;
+}) {
+  const List = ordered ? 'ol' : 'ul';
   return (
-    <ul className="grid grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] gap-x-8 gap-y-6">
-      {lines.map(({ icon: Icon, text, note, summary, href }) => (
-        <li key={text} className="flex items-start gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted">
-            <Icon aria-hidden="true" className="size-5 text-muted-foreground" />
+    <List
+      className={
+        stacked
+          ? 'flex max-w-2xl flex-col gap-3'
+          : 'grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-x-8 gap-y-6'
+      }
+    >
+      {lines.map(({ icon: Icon, mark, text, note, summary, href }) => (
+        <li key={text} className="flex items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-sm font-medium text-muted-foreground"
+          >
+            {Icon ? <Icon aria-hidden="true" className="size-5" /> : mark}
           </span>
           <span className="flex min-w-0 flex-col gap-0.5 text-sm">
             <span className="font-medium">
@@ -773,7 +826,7 @@ function Lines({ lines }: { lines: Line[] }) {
           </span>
         </li>
       ))}
-    </ul>
+    </List>
   );
 }
 

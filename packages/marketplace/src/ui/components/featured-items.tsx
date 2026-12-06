@@ -9,6 +9,7 @@ import {
 } from '@bitakit/ui/components';
 import type { ItemCard } from '../../catalog-views.js';
 import { ItemTypeBadge } from './item-type.js';
+import { CoverPlaceholder } from './cover-placeholder.js';
 import { fileUrl } from './media.js';
 
 /**
@@ -48,7 +49,7 @@ export function FeaturedItems({
                       className="size-full object-cover transition-transform duration-300 group-hover/banner:scale-[1.02]"
                     />
                   ) : (
-                    <div className="size-full bg-linear-to-br from-primary/25 via-muted to-muted" />
+                    <CoverPlaceholder />
                   )}
                 </div>
                 <div className="absolute inset-0 hidden bg-linear-to-t from-black/80 via-black/30 to-transparent @4xl:block" />
