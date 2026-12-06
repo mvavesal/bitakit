@@ -1,6 +1,7 @@
 'use client';
 import type { ReactNode } from 'react';
 import Shop5 from 'reicon-react/icons/Shop5';
+import Star from 'reicon-react/icons/Star';
 import { HostLink as Link } from './link.js';
 import { EmptyItems } from './empty-items.js';
 import {
@@ -21,7 +22,8 @@ import { ItemCover, ItemIcon } from './media.js';
 /**
  * One item in a list: its picture, icon, name, type (Package or Instant), kind and what it is
  * for, and an Official badge when the marketplace vouches for its publisher (community items stay
- * unmarked). The whole card is the link. `filesBase` is where its pictures live (see `fileUrl`).
+ * unmarked). A featured item carries a gold Featured mark with a star on its picture. The whole
+ * card is the link. `filesBase` is where its pictures live (see `fileUrl`).
  */
 export function ItemCard({
   item,
@@ -41,7 +43,8 @@ export function ItemCard({
       <div className="relative">
         <ItemCover item={item} base={filesBase} />
         {item.featured && (
-          <Badge variant="secondary" className="absolute top-3 right-3 shadow-xs">
+          <Badge variant="warning" className="absolute top-3 right-3 shadow-xs">
+            <Star aria-hidden="true" data-icon="inline-start" />
             Featured
           </Badge>
         )}
