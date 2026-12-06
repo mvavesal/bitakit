@@ -35,7 +35,7 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "build": "node scripts/themes.mjs && tsc -p tsconfig.json && node scripts/theme-schema.mjs && node ../../scripts/visual-slot-metadata.mjs shell",
+    "build": "node scripts/themes.mjs && tsc -p tsconfig.json && node scripts/theme-schema.mjs && node ../../scripts/visual-slot-metadata.mjs shell && node ../../scripts/permission-record.mjs shell shell",
     "test": "npm run build && tsc -p tsconfig.test.json && node --test tests/*.test.mjs"
   },
   "dependencies": {

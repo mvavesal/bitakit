@@ -34,6 +34,11 @@ export type MCPHandlerOptions = Pick<FetchHandlerOptions, 'trustedOrigins' | 'or
   /** How the server introduces itself to MCP clients. */
   name?: string;
   version?: string;
+  /**
+   * How an agent should use these tools, sent when a client connects (MCP `instructions`): for
+   * example which tool to start with and what a caller needs for the others.
+   */
+  instructions?: string;
 };
 
 type Tool = {
@@ -128,7 +133,10 @@ export function mcpHandler(
     const known = await tools;
     const mcp = new Server(
       { name: options.name ?? 'bitakit', version: options.version ?? '1.0.0' },
-      { capabilities: { tools: {} } },
+      {
+        capabilities: { tools: {} },
+        ...(options.instructions ? { instructions: options.instructions } : {}),
+      },
     );
     mcp.setRequestHandler(ListToolsRequestSchema, () => ({
       tools: [...known.values()].map(describe),

@@ -80,6 +80,12 @@ that shows the catalog in an app and installs items through installers of other 
   marketplace applies the check to every archive handed in and never unpacks or runs one.
   `starterCommand(item)` is the command that creates the app
   (`npm create @bitakit/app@latest <slug> -- --starter <id>`, with `@<version>` for an older one).
+- **Install steps**: `installSteps(item)` is the item page's Install dialog as data, for tools
+  without a page (an API, an MCP server, a CLI): `type`, `commands` in order, every step in
+  words, the `permissions` a package adds (`resource: operation, …`) and its `needs`. A package
+  is added with `npmInstallCommand`, one that fills replaceable parts is chosen with
+  `chooseCommand`; a starter is created with `starterCommand`; an Instant item installs from
+  the Marketplace page of the product's app (`productApp`).
 - **Curation**: `kindDecisionsSchema` (`approved` / `rejected`; no entry = proposed),
   `categorySchema` (`archived` keeps old references resolvable), `suggestionsSchema`
   (`contains id → category id`), `suggestCategories(contains, map)`, `publisherTrustSchema`
@@ -127,6 +133,13 @@ hold none without it) and
 listing or the item's page names. `createCatalogClient({ url, fetch? })` reads them without cookies; a failed answer
 is a `CatalogRequestError` with `status` and `code` (`NOT_FOUND`, `BAD_REQUEST`, `UNAVAILABLE`,
 `INTEGRITY`). `artifact(listing)` returns a file artifact's bytes only when they match its sha256.
+
+The marketplace also serves an MCP server at `/mcp` (Streamable HTTP) for agents choosing a
+package: `catalog_search` (items that fit a need in words, best first), `catalog_items`,
+`catalog_item` and `catalog_install` (`installSteps` of one version). With a publisher key in
+`Authorization: Bearer <key>` (the key of `BITAKIT_MARKETPLACE_TOKEN`; never in the address) it
+adds that publisher's tools: `publish_overview`, `publish_items_get`, `publish_submission`,
+`publish_submit` and `publish_discard`.
 
 ## Shared UI
 

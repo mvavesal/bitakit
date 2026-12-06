@@ -85,6 +85,41 @@ session afterwards so it loads the new rules and skill. [Update BitaKit](/docs/c
 has the details, and [Keep agent files current](/docs/cli#keep-agent-files-current) what happens
 to each file.
 
+## Let the agent find packages
+
+Before an agent builds a sign-in, another frame, search or a CMS connection, it should check
+whether a package already does it. The skill tells it to ask the
+[BitaKit marketplace](https://marketplace.bitakit.app), which lists every published package with
+what it needs and adds. Give the agent the marketplace's MCP server so it can search in words and
+read each item's install steps:
+
+```sh
+claude mcp add --transport http bitakit-marketplace https://marketplace.bitakit.app/mcp
+```
+
+Other agents add the same address as a Streamable HTTP server. The tools are `catalog_search`
+(items that fit a need, best first), `catalog_items` (by filter), `catalog_item` (one item) and
+`catalog_install` (its install steps, in order). Without MCP the agent reads the same answers from
+`https://marketplace.bitakit.app/v1/items?q=<words>`.
+
+A publisher's agent also gets that publisher's tools: what it has handed in, the reviewer's notes,
+submitting and discarding a draft. It sends the publisher key from the marketplace in a header,
+never in the address:
+
+```json title=".mcp.json"
+{
+  "mcpServers": {
+    "bitakit-marketplace": {
+      "type": "http",
+      "url": "https://marketplace.bitakit.app/mcp",
+      "headers": { "Authorization": "Bearer ${BITAKIT_MARKETPLACE_TOKEN}" }
+    }
+  }
+}
+```
+
+Keep the key in the environment variable, never in a committed file.
+
 ## What the agent can run
 
 | Command                                | What it gives the agent                                                             |
