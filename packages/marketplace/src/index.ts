@@ -65,6 +65,15 @@ export {
   type PermissionRecord,
 } from './listing-permissions.js';
 export {
+  chooseCommand,
+  packageContains,
+  pluginParts,
+  sameContains,
+  slotManifestSchema,
+  type ListingContains,
+  type SlotManifest,
+} from './listing-contains.js';
+export {
   categorySchema,
   itemRecordSchema,
   kindDecisionsSchema,

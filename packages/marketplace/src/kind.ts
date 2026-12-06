@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { containsId, formatId, kindId } from './ids.js';
 import { installWayIds } from './install-ways.js';
+import { pluginParts } from './listing-contains.js';
 
 /**
  * What a kind of item is and how it installs. A product declares its own kinds in its profile; the
@@ -33,9 +34,17 @@ export type KindStatus = z.output<typeof kindStatus>;
  */
 export const starterFormat = 'bitakit.starter@1';
 
-/** The kinds BitaKit itself owns. They are always available and need no approval. */
+/**
+ * The kinds BitaKit itself owns. They are always available and need no approval. A plugin counts
+ * the replaceable parts of an app it fills (`pluginParts`): frames and screens.
+ */
 export const bitakitKinds: readonly Kind[] = Object.freeze([
-  kindSchema.parse({ id: 'bitakit.plugin', label: 'Plugin', installWay: 'build' }),
+  kindSchema.parse({
+    id: 'bitakit.plugin',
+    label: 'Plugin',
+    installWay: 'build',
+    contains: pluginParts,
+  }),
   kindSchema.parse({
     id: 'bitakit.starter',
     label: 'Starter',

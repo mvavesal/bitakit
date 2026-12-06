@@ -58,6 +58,22 @@ operations check (`checks`), each `{ resource: [operations] }`. Publishers do no
 file from the npm tarball (`packagePermissions`), fills the field in and refuses a listing whose
 `permissions` differ (`samePermissions`). A file artifact has none.
 
+A package's `contains` counts the replaceable parts of an app it fills: a frame for the app's
+pages (`layout.app`), a frame for the sign-in pages (`layout.auth`), a screen
+(`screen.not-found`, `screen.sign-in`, ...). `pluginParts` lists the ids; each is the part's slot
+name. Publishers do not write them either: `bitakit build` records a package's candidates in
+`dist/plugin.slots.json`, and the marketplace reads that file from the npm tarball
+(`packageContains`), fills the field in, suggests categories from it and refuses a listing whose
+`contains` differ (`sameContains`). So a shell or a sign-in style is an ordinary package: what
+it fills says what it is.
+
+```ts
+import { chooseCommand, packageContains } from '@bitakit/marketplace';
+
+const filled = packageContains(slotRecord); // { contains: [{ id: 'layout.app', count: 2 }] }
+chooseCommand(item); // 'npx bitakit shell use @acme/rail', or undefined for other items
+```
+
 A product profile may name its own plugins, so the requirements on item pages read as names and
 link to their documentation instead of showing bare ids:
 
@@ -187,9 +203,15 @@ it:
 | Item                     | Install                                                  | Its menu                          |
 | ------------------------ | -------------------------------------------------------- | --------------------------------- |
 | Package                  | A dialog: npm command, grant its permissions, build      | Copy install command, View on npm |
+| Package that fills parts | The same dialog, with the command that chooses it        | Copy install command, View on npm |
 | Instant, `install` given | The app's own control (an app serving the operations)    | Download file (`download`)        |
 | Instant, no `install`    | A dialog: install it from the product's Marketplace page | Download file (`download`)        |
 | Starter                  | A dialog: the command that creates the app, what follows | Copy create command, the archive  |
+
+A package that fills replaceable parts (a shell, a sign-in style, a set) gets one more step in
+its dialog, between installing and building: `chooseCommand(item)`, for example
+`npx bitakit shell use @acme/studio --all`. Its Uninstall dialog adds removing the package's
+entries from `choose` in `bitakit.config.ts`.
 
 The split button is `ButtonGroup` from `@bitakit/ui/components` (0.3.4). Apps discover
 `styles.css` (the typography of READMEs) automatically; a host that renders the components without
@@ -285,6 +307,7 @@ person's own permission.
 | `src/listing.ts`             | Listings and artifacts                                           |
 | `src/page.ts`                | An item's page: the fields a listing and a page record share     |
 | `src/listing-permissions.ts` | A package's permissions, read from its build                     |
+| `src/listing-contains.ts`    | The parts a package fills, read from its build; `chooseCommand`  |
 | `src/curation.ts`            | Categories, item records, suggestions, kind decisions            |
 | `src/catalog.ts`             | `checkCatalog`: references between records, the resolved catalog |
 | `src/catalog-views.ts`       | Lists, facets and item pages from a resolved catalog             |
