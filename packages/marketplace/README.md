@@ -30,6 +30,7 @@ const { catalog, issues } = checkCatalog({
 | Record                   | Owner                         | Schema                 |
 | ------------------------ | ----------------------------- | ---------------------- |
 | Listing, one per version | Publisher; never changes      | `listingSchema`        |
+| Page, one per item       | Publisher; can change         | `pageSchema`           |
 | Product profile          | The product's repository      | `productSchema`        |
 | Kind                     | Declared in a product profile | `kindSchema`           |
 | Kind decisions           | Marketplace super admin       | `kindDecisionsSchema`  |
@@ -45,11 +46,33 @@ one the first frame shows), which lead that row and play in place; the marketpla
 video up to 100 MB. A listing's optional `docs` (https only) becomes a Documentation link on its
 page.
 
+These fields (title, summary, text, pictures, videos, documentation link) are the item's **page**.
+A listing carries the page its version came with. The publisher can change the page later without
+a new version: the marketplace then keeps a page record (`bitakit.page@1`, `pageSchema`) beside
+the item's versions and shows it at every version. What a version installs, needs and may do
+never changes.
+
 A package's `permissions` say what it adds (`adds`, for the app's roles) and what its server
 operations check (`checks`), each `{ resource: [operations] }`. Publishers do not write them:
 `bitakit build` records them in `dist/plugin.permissions.json`, and the marketplace reads that
 file from the npm tarball (`packagePermissions`), fills the field in and refuses a listing whose
 `permissions` differ (`samePermissions`). A file artifact has none.
+
+A package's `contains` counts the replaceable parts of an app it fills: a frame for the app's
+pages (`layout.app`), a frame for the sign-in pages (`layout.auth`), a screen
+(`screen.not-found`, `screen.sign-in`, ...). `pluginParts` lists the ids; each is the part's slot
+name. Publishers do not write them either: `bitakit build` records a package's candidates in
+`dist/plugin.slots.json`, and the marketplace reads that file from the npm tarball
+(`packageContains`), fills the field in, suggests categories from it and refuses a listing whose
+`contains` differ (`sameContains`). So a shell or a sign-in style is an ordinary package: what
+it fills says what it is.
+
+```ts
+import { chooseCommand, packageContains } from '@bitakit/marketplace';
+
+const filled = packageContains(slotRecord); // { contains: [{ id: 'layout.app', count: 2 }] }
+chooseCommand(item); // 'npx bitakit shell use @acme/rail', or undefined for other items
+```
 
 A product profile may name its own plugins, so the requirements on item pages read as names and
 link to their documentation instead of showing bare ids:
@@ -69,14 +92,61 @@ link to their documentation instead of showing bare ids:
 
 Every kind has an install way, and people see it as the item's type (`installWays`):
 
-| Type    | `installWay` | What it is                                       | How it gets into an app              |
-| ------- | ------------ | ------------------------------------------------ | ------------------------------------ |
-| Package | `build`      | Code, an npm package (`bitakit.plugin`)          | Added to the app's code, built       |
-| Instant | `in-app`     | A file in a format the product owns (a template) | Its installer imports it at run time |
+| Type    | `installWay` | What it is                                        | How it gets into an app              |
+| ------- | ------------ | ------------------------------------------------- | ------------------------------------ |
+| Package | `build`      | Code, an npm package (`bitakit.plugin`)           | Added to the app's code, built       |
+| Instant | `in-app`     | A file in a format the product owns (a template)  | Its installer imports it at run time |
+| Starter | `create`     | A complete app as one archive (`bitakit.starter`) | It does not: it becomes a new app    |
 
 Cards show the type as a badge, item pages name it in their facts, lists filter by it
 (`installWay`), and search finds its name. The type is not a field of its own: it is the kind's `installWay`, so the format stays
 the same.
+
+### Starters
+
+A starter is a complete app people create with one command and continue in their own code: a
+storefront for a product, a blog, a BitaKit app with sign-in. Its kind is BitaKit's own
+`bitakit.starter`, its artifact one gzipped tar archive (`starterFormat`, `bitakit.starter@1`),
+and its `product` what the app connects to (`*` for an app of its own). A product declares no
+`create` kinds of its own.
+
+```sh
+npm create @bitakit/app@latest storefront -- --starter acme/storefront
+```
+
+`starterCommand(item)` writes that command. `npx bitakit publish` packs the archive from an
+app's folder, and `create-app` checks it before unpacking. What an archive may hold is one set
+of rules for all of them, `starterCheck()`: only files and folders, every path inside the
+project, no environment file but `.env.example` (`starterSetupFile`, whose variables are the
+questions a new app's creator is asked), no `node_modules` or `.git`, at most `starterLimits`
+(20,000 files, 200 MB unpacked) and a `package.json` at the root.
+
+```ts
+import { starterCheck } from '@bitakit/marketplace';
+
+const check = starterCheck();
+for (const entry of entries) {
+  // { path, type: 'File' | 'Directory' | ..., size } as a tar reader names them
+  const problem = check.add(entry);
+  if (problem) return problem;
+}
+return check.end(); // undefined: a starter; check.files lists its files
+```
+
+A marketplace applies it to every archive handed in and never unpacks or runs one. Lists hold
+starters only for `starters: true` (`/v1/items?starters=true`): a marketplace's own pages ask
+for them, an app's in-app marketplace does not.
+
+### Listings of plugin packages
+
+Nobody writes the listing of an npm package by hand. Inside a plugin package,
+`npx bitakit publish` (from `@bitakit/cli`) writes it from `package.json`, npm's integrity of
+the version and the package's `marketplace/` folder (icon, cover, `screenshots/`, `videos/`, an
+optional `README.md` and a `listing.json` with only the fields set by hand), and hands the
+version in to the marketplace as a draft. `--dry-run` prints the listing without sending it. For
+a version that is published already the command hands in only the folder's changed page, and
+`npx bitakit marketplace pull` writes a page that was edited on the website back into the folder.
+The [CLI's README](https://www.npmjs.com/package/@bitakit/cli) lists what each field is read from.
 
 ## The `/v1` API
 
@@ -87,11 +157,12 @@ The marketplace serves GET-only JSON, open to every origin and cacheable:
 | `/v1/products`                        | `ProductsAnswer`                        |
 | `/v1/items?product=&scope=&kind=&...` | `ItemsAnswer` (filters as in `filters`) |
 | `/v1/items/<publisher>/<slug>`        | `ItemAnswer` (`?version=` for an older) |
-| `/files/<id>/<version>/<file>`        | A file the listing names, nothing else  |
+| `/files/<id>/<version>/<file>`        | A file the listing or the page names    |
 
-The item filters are `scope`, `installWay`, `kind`, `category`, `contains` and `q`. Two keys come
-from the calling app, not from a person: `product` (its bundle id) and `packages=false` (it lists no
-packages; see the in-app plugin).
+The item filters are `scope`, `installWay`, `kind`, `category`, `contains` and `q`. Three keys
+come from the caller, not from a person: `product` (the app's bundle id), `packages=false` (it
+lists no packages; see the in-app plugin) and `starters=true` (a marketplace's own pages: the
+list then includes starters).
 
 Errors are `{ "error": { "code": "NOT_FOUND" | "BAD_REQUEST", "message" } }` with 404 or 400.
 
@@ -132,8 +203,15 @@ it:
 | Item                     | Install                                                  | Its menu                          |
 | ------------------------ | -------------------------------------------------------- | --------------------------------- |
 | Package                  | A dialog: npm command, grant its permissions, build      | Copy install command, View on npm |
+| Package that fills parts | The same dialog, with the command that chooses it        | Copy install command, View on npm |
 | Instant, `install` given | The app's own control (an app serving the operations)    | Download file (`download`)        |
 | Instant, no `install`    | A dialog: install it from the product's Marketplace page | Download file (`download`)        |
+| Starter                  | A dialog: the command that creates the app, what follows | Copy create command, the archive  |
+
+A package that fills replaceable parts (a shell, a sign-in style, a set) gets one more step in
+its dialog, between installing and building: `chooseCommand(item)`, for example
+`npx bitakit shell use @acme/studio --all`. Its Uninstall dialog adds removing the package's
+entries from `choose` in `bitakit.config.ts`.
 
 The split button is `ButtonGroup` from `@bitakit/ui/components` (0.3.4). Apps discover
 `styles.css` (the typography of READMEs) automatically; a host that renders the components without
@@ -223,10 +301,13 @@ person's own permission.
 | ---------------------------- | ---------------------------------------------------------------- |
 | `src/ids.ts`                 | Id, version, range and path shapes                               |
 | `src/kind.ts`                | Kinds, their status and BitaKit's own kinds                      |
-| `src/install-ways.ts`        | Install ways and the item types people see (Package, Instant)    |
+| `src/install-ways.ts`        | Install ways, the item types people see, a starter's command     |
+| `src/starter.ts`             | What a starter archive may hold (`starterCheck`)                 |
 | `src/product.ts`             | Product profiles                                                 |
 | `src/listing.ts`             | Listings and artifacts                                           |
+| `src/page.ts`                | An item's page: the fields a listing and a page record share     |
 | `src/listing-permissions.ts` | A package's permissions, read from its build                     |
+| `src/listing-contains.ts`    | The parts a package fills, read from its build; `chooseCommand`  |
 | `src/curation.ts`            | Categories, item records, suggestions, kind decisions            |
 | `src/catalog.ts`             | `checkCatalog`: references between records, the resolved catalog |
 | `src/catalog-views.ts`       | Lists, facets and item pages from a resolved catalog             |

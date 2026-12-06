@@ -45,6 +45,8 @@ export async function installedContributions(
   const packages = [];
   const slots = [];
   const slotDeclarations = [];
+  /** Components selected packages put into slots, as their sidecars record them. */
+  const slotContributions = [];
   const unresolvedSlots = [];
   const metadataWarnings = [];
   const packageWarnings = [];
@@ -187,6 +189,16 @@ export async function installedContributions(
           ...slotInfo.definitions.map((item) => ({ ...item, file: `${name}/${item.file}` })),
         );
         unresolvedSlots.push(...slotInfo.unresolved.map((file) => `${name}/${file}`));
+        // Written by newer builds only; a sidecar without the list says nothing about them.
+        if (pluginId && Array.isArray(slotInfo.contributions))
+          for (const item of slotInfo.contributions)
+            if (typeof item?.slot === 'string' && typeof item.file === 'string')
+              slotContributions.push({
+                slot: item.slot,
+                ...(typeof item.key === 'string' ? { key: item.key } : {}),
+                plugin: pluginId,
+                file: `${name}/${item.file}`,
+              });
       }
       if (selected && metadata.configuration) configurations[plugin] = metadata.configuration;
       // Plugin IDs the package plugin depends on at runtime; the generator adds them to the plugin.
@@ -269,6 +281,7 @@ export async function installedContributions(
     packages,
     slots,
     slotDeclarations,
+    slotContributions,
     unresolvedSlots,
     warnings: [...metadataWarnings, ...packageWarnings],
     metadataWarnings,

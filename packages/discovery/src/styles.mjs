@@ -147,13 +147,14 @@ export async function validatePackageStyles(packages) {
     for (const file of entry.themeFiles) await inspect(file, 'theme', entry.name);
     sources.add(entry.manifestFile);
   }
-  for (const entry of packages) await validateScriptStyles(entry, sources);
+  const audit = scriptAudit();
+  for (const entry of packages) await validateScriptStyles(entry, sources, audit);
   return [...sources];
 }
 
-const scriptResolver = (kind) =>
+const scriptResolver = (kind, fileSystem = fs) =>
   enhancedResolve.create.sync({
-    fileSystem: fs,
+    fileSystem,
     extensions: ['.js', '.mjs', '.cjs', '.jsx', '.ts', '.tsx', '.css'],
     conditionNames: ['browser', kind, 'default'],
     mainFields: ['browser', 'module', 'main'],
@@ -166,8 +167,97 @@ export function resolvePluginEntry(specifier, manifestFile) {
   return scriptResolvers.import(path.dirname(manifestFile), specifier);
 }
 
+/**
+ * The scripts of one audit run. Installed packages share most of their graph (React, the UI
+ * components), so a run reads and parses each script once and resolves each of its imports once,
+ * whichever packages reach it. Nothing outlives the run: a watcher's next run reads the files as
+ * they are then.
+ */
+function scriptAudit() {
+  const fileSystem = new enhancedResolve.CachedInputFileSystem(fs, 60_000);
+  const resolvers = {
+    import: scriptResolver('import', fileSystem),
+    require: scriptResolver('require', fileSystem),
+  };
+  const scripts = new Map();
+  /** Whether the package that owns `file` declares the dependency `specifier` names optional. */
+  async function optional(file, specifier) {
+    let owner = path.dirname(file);
+    let manifest;
+    for (;;) {
+      try {
+        manifest = JSON.parse(await readFile(path.join(owner, 'package.json'), 'utf8'));
+        break;
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+      if (owner === path.dirname(owner)) break;
+      owner = path.dirname(owner);
+    }
+    const name = specifier.startsWith('@')
+      ? specifier.split('/').slice(0, 2).join('/')
+      : specifier.split('/')[0];
+    return Boolean(
+      manifest?.peerDependenciesMeta?.[name]?.optional || manifest?.optionalDependencies?.[name],
+    );
+  }
+  /** A script's literal runtime imports and where each leads; `computed` when one is not literal. */
+  async function read(file) {
+    const code = await readFile(file, 'utf8');
+    const tree = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
+    const imports = [];
+    let computed = false;
+    function visit(node) {
+      if (computed) return;
+      if (
+        (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+        !node.isTypeOnly &&
+        !node.importClause?.isTypeOnly &&
+        node.moduleSpecifier &&
+        ts.isStringLiteralLike(node.moduleSpecifier)
+      )
+        imports.push({ specifier: node.moduleSpecifier.text, kind: 'import' });
+      if (
+        ts.isCallExpression(node) &&
+        (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+          (ts.isIdentifier(node.expression) && node.expression.text === 'require'))
+      ) {
+        if (!node.arguments[0] || !ts.isStringLiteralLike(node.arguments[0])) {
+          computed = true;
+          return;
+        }
+        imports.push({
+          specifier: node.arguments[0].text,
+          kind: node.expression.kind === ts.SyntaxKind.ImportKeyword ? 'import' : 'require',
+        });
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(tree);
+    if (computed) return { computed, imports: [] };
+    for (const entry of imports) {
+      if (isBuiltin(entry.specifier)) {
+        entry.builtin = true;
+        continue;
+      }
+      try {
+        entry.target = resolvers[entry.kind](path.dirname(file), entry.specifier);
+      } catch {
+        entry.missing = true;
+        entry.optional = await optional(file, entry.specifier);
+      }
+    }
+    return { computed, imports };
+  }
+  return (file) => {
+    let script = scripts.get(file);
+    if (!script) scripts.set(file, (script = read(file)));
+    return script;
+  };
+}
+
 /** Audit literal runtime imports, including external vendor dependencies. */
-async function validateScriptStyles(entry, sources) {
+async function validateScriptStyles(entry, sources, audit) {
   const seen = new Set();
   const root = path.dirname(entry.manifestFile);
   const candidates = (value) =>
@@ -182,68 +272,20 @@ async function validateScriptStyles(entry, sources) {
     if (seen.has(file) || !/\.[cm]?[jt]sx?$/.test(file) || file.endsWith('.d.ts')) return;
     seen.add(file);
     sources.add(file);
-    const code = await readFile(file, 'utf8');
-    const tree = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
-    const imports = [];
     const fail = (reason) => {
       throw new Error(`[BitaKit CSS: ${entry.name}] ${file}: ${reason}`);
     };
-    function visit(node) {
-      if (
-        (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
-        !node.isTypeOnly &&
-        !node.importClause?.isTypeOnly &&
-        node.moduleSpecifier &&
-        ts.isStringLiteralLike(node.moduleSpecifier)
-      )
-        imports.push({ specifier: node.moduleSpecifier.text, kind: 'import' });
-      if (
-        ts.isCallExpression(node) &&
-        (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
-          (ts.isIdentifier(node.expression) && node.expression.text === 'require'))
-      ) {
-        if (!node.arguments[0] || !ts.isStringLiteralLike(node.arguments[0]))
-          fail(
-            'Computed runtime imports cannot be audited. Use literal import paths or explicit static imports.',
-          );
-        imports.push({
-          specifier: node.arguments[0].text,
-          kind: node.expression.kind === ts.SyntaxKind.ImportKeyword ? 'import' : 'require',
-        });
-      }
-      ts.forEachChild(node, visit);
-    }
-    visit(tree);
-    for (const { specifier, kind } of imports) {
-      if (isBuiltin(specifier)) continue;
-      let target;
-      try {
-        target = scriptResolvers[kind](path.dirname(file), specifier);
-      } catch {
-        let owner = path.dirname(file);
-        let manifest;
-        for (;;) {
-          try {
-            manifest = JSON.parse(await readFile(path.join(owner, 'package.json'), 'utf8'));
-            break;
-          } catch (error) {
-            if (error.code !== 'ENOENT') throw error;
-          }
-          if (owner === path.dirname(owner)) break;
-          owner = path.dirname(owner);
-        }
-        const name = specifier.startsWith('@')
-          ? specifier.split('/').slice(0, 2).join('/')
-          : specifier.split('/')[0];
-        if (
-          manifest?.peerDependenciesMeta?.[name]?.optional ||
-          manifest?.optionalDependencies?.[name]
-        )
-          continue;
+    const script = await audit(file);
+    if (script.computed)
+      fail(
+        'Computed runtime imports cannot be audited. Use literal import paths or explicit static imports.',
+      );
+    for (const { specifier, builtin, missing, optional, target } of script.imports) {
+      if (builtin || (missing && optional)) continue;
+      if (missing)
         fail(
           `Cannot audit runtime import "${specifier}". Install the dependency and expose a resolvable literal entry.`,
         );
-      }
       if (!target) continue; // Package browser map explicitly disables this dependency.
       if (target.endsWith('.css') && !file.startsWith(root + path.sep) && sources.has(target))
         continue; // Unmodified vendor baseline already validated in the eager root graph.

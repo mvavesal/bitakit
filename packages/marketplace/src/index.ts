@@ -1,5 +1,5 @@
-// The BitaKit marketplace format: the records every marketplace part reads (listings, product
-// profiles, kinds, the super admin's curation), the check of a whole catalog, what a marketplace
+// The BitaKit marketplace format: the records every marketplace part reads (listings, item pages,
+// product profiles, kinds, the super admin's curation), the check of a whole catalog, what a marketplace
 // shows (views), its public API (`/v1`) and the installer contract an app's plugins implement.
 // Headless: no React, no Node APIs, safe in the browser and on the server.
 import { z } from 'zod';
@@ -11,6 +11,7 @@ import {
   suggestionsSchema,
 } from './curation.js';
 import { listingSchema } from './listing.js';
+import { pageSchema } from './page.js';
 import { productSchema } from './product.js';
 
 export {
@@ -26,10 +27,33 @@ export {
   relativePath,
   version,
 } from './ids.js';
-export { bitakitKinds, kindSchema, kindStatus, type Kind, type KindStatus } from './kind.js';
-export { installWayIds, installWays, type InstallWay } from './install-ways.js';
+export {
+  bitakitKinds,
+  kindSchema,
+  kindStatus,
+  starterFormat,
+  type Kind,
+  type KindStatus,
+} from './kind.js';
+export { installWayIds, installWays, starterCommand, type InstallWay } from './install-ways.js';
+export {
+  starterCheck,
+  starterLimits,
+  starterRefusal,
+  starterSetupFile,
+  type StarterEntry,
+  type StarterFile,
+} from './starter.js';
 export { productPluginSchema, productSchema, type Product, type ProductPlugin } from './product.js';
 export { artifactSchema, listingSchema, type Artifact, type Listing } from './listing.js';
+export {
+  listingPage,
+  pageFields,
+  pageFiles,
+  pageSchema,
+  type Page,
+  type PageContent,
+} from './page.js';
 export {
   listingPermissionsSchema,
   packagePermissions,
@@ -40,6 +64,15 @@ export {
   type PermissionManifest,
   type PermissionRecord,
 } from './listing-permissions.js';
+export {
+  chooseCommand,
+  packageContains,
+  pluginParts,
+  sameContains,
+  slotManifestSchema,
+  type ListingContains,
+  type SlotManifest,
+} from './listing-contains.js';
 export {
   categorySchema,
   itemRecordSchema,
@@ -113,6 +146,7 @@ export function jsonSchemas() {
   const schema = (value: z.ZodType) => z.toJSONSchema(value, { io: 'input' });
   return {
     listing: schema(listingSchema),
+    page: schema(pageSchema),
     product: schema(productSchema),
     categories: schema(categorySchema.array()),
     itemRecord: schema(itemRecordSchema),

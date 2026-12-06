@@ -697,6 +697,10 @@ ${installed.plugins
       ...(config.slots ?? []),
     ]),
   ];
+  // A package's layout files name families too (its sidecar lists them as candidates).
+  for (const item of installed.slotContributions ?? [])
+    if (item.slot.startsWith('layout.') && item.key !== undefined)
+      layoutFamiliesFound.add(item.slot.slice('layout.'.length));
   const appLayoutFamilies = [...layoutFamiliesFound]
     .filter((family) => !declaredSlotIds.has(`layout.${family}`))
     .sort();

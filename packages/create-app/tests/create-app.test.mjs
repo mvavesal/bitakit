@@ -10,6 +10,7 @@ import {
   symlink,
   access,
   chmod,
+  stat,
 } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import os from 'node:os';
@@ -24,7 +25,16 @@ import {
   releaseLineRange,
 } from '../src/project-files.mjs';
 import { detectPackageManager } from '../src/package-manager.mjs';
-import { bundledSkillFiles, readSkillFiles } from '@bitakit/cli';
+import {
+  downloadStarter,
+  parseStarter,
+  readStarterItem,
+  setupQuestions,
+  setupText,
+} from '../src/starter.mjs';
+import { bundledSkillFiles, packStarter, readSkillFiles } from '@bitakit/cli';
+import { createHash } from 'node:crypto';
+import { createServer } from 'node:http';
 
 async function workspace(t) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'bitakit-create-test-'));
@@ -799,7 +809,8 @@ test('a plugin package has the same folders as an app plugin, a headless test an
   // One React: the plugin develops against the playground's exact version.
   assert.equal(manifest.devDependencies.react, '19.2.0');
   assert.equal(manifest.devDependencies['react-dom'], '19.2.0');
-  assert.equal(manifest.devDependencies['@bitakit/cli'], bitakitRange);
+  // The README names `bitakit publish`, so the package needs the CLI that has it.
+  assert.equal(manifest.devDependencies['@bitakit/cli'], packageRange('cli'));
   assert.equal(manifest.devDependencies['@bitakit/discovery'], packageRange('discovery'));
   assert.equal(manifest.scripts.build, 'bitakit build');
   assert.equal(manifest.scripts.typecheck, 'bitakit build --check');
@@ -838,7 +849,18 @@ test('a plugin package has the same folders as an app plugin, a headless test an
     /# BitaKit plugin package[\s\S]*the ID "my-notes"[\s\S]*`src\/ui\/pages\/<path>\.tsx`/,
   );
   assert.equal(await read(plan.target, 'CLAUDE.md'), '@AGENTS.md\n');
-  assert.match(await read(plan.target, 'README.md'), /npm install my-notes/);
+  const readme = await read(plan.target, 'README.md');
+  assert.match(readme, /npm install my-notes/);
+  // The marketplace page has its folder from the start; `files` keeps it out of the npm package.
+  await exists(plan.target, 'marketplace/screenshots/.gitkeep');
+  assert.match(readme, /npx bitakit publish --dry-run/);
+  assert.match(readme, /\| `screenshots\/` \| Pictures, shown in file-name order/);
+  assert.match(readme, /BITAKIT_MARKETPLACE_TOKEN/);
+  assert.match(readme, /npx bitakit login/);
+  assert.match(
+    await read(plan.target, 'AGENTS.md'),
+    /`marketplace\/` holds this plugin's marketplace page[\s\S]*check-page \/my-notes --screenshot marketplace\/screenshots\/01-<name>\.png[\s\S]*only\s+when the user asks/,
+  );
 
   const playground = path.join(plan.target, 'playground');
   const playgroundManifest = JSON.parse(await read(playground, 'package.json'));
@@ -1001,4 +1023,279 @@ test('a template that does not fit stops before anything is written', async (t) 
   const ownsManifest = await templateFolder(root, { name: 'Greedy' }, { 'package.json': '{}' });
   await assert.rejects(planProject(target, { template: ownsManifest }), /contains package\.json/);
   await assert.rejects(access(target), 'nothing was created');
+});
+
+const starterExample = `# The address of your KnightCMS site
+KNIGHTCMS_URL=
+
+# A read key from KnightCMS
+# (Settings, API keys)
+KNIGHTCMS_API_KEY=
+NEXT_PUBLIC_SITE_NAME="My shop"
+`;
+
+/**
+ * A marketplace that serves one starter, `acme/storefront` 1.2.0, packed from `files`, and one
+ * plugin. `state.sha256` replaces the hash its listing names; `requests` records what was asked.
+ */
+async function starterMarketplace(t, files = {}, state = {}) {
+  const source = await workspace(t);
+  const defaults = {
+    'package.json': JSON.stringify({
+      name: 'storefront',
+      version: '1.2.0',
+      scripts: { dev: 'next dev' },
+      dependencies: { next: '16.4.6', '@bitakit/core': '^0.3.0', '@bitakit/shell': '^0.3.0' },
+    }),
+    '.env.example': starterExample,
+    '.gitignore': 'node_modules/\n.env*\n',
+    'AGENTS.md':
+      '# Storefront\n\n<!-- BEGIN:bitakit-agent-rules -->\nRules of an older release.\n<!-- END:bitakit-agent-rules -->\n',
+    'src/app/page.tsx': 'export default function Page() {}\n',
+    'package-lock.json': '{}',
+    'pnpm-lock.yaml': 'lockfileVersion: 9\n',
+  };
+  // `undefined` takes a default file out of the starter.
+  const all = Object.fromEntries(
+    Object.entries({ ...defaults, ...files }).filter(([, content]) => content !== undefined),
+  );
+  for (const [file, content] of Object.entries(all)) {
+    await mkdir(path.dirname(path.join(source, file)), { recursive: true });
+    await writeFile(path.join(source, file), content);
+  }
+  const archive = path.join(await workspace(t), 'storefront-1.2.0.tgz');
+  await packStarter(
+    source,
+    Object.keys(all).map((file) => ({ path: file })),
+    archive,
+  );
+  const bytes = await readFile(archive);
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const requests = [];
+  const item = (extra) => ({
+    version: '1.2.0',
+    latest: '1.2.0',
+    publisher: 'acme',
+    trust: state.trust ?? 'community',
+    needs: { plugins: [], setup: ['Create a read key in KnightCMS.'] },
+    ...extra,
+  });
+  const items = {
+    'acme/storefront': item({
+      id: 'acme/storefront',
+      title: 'Storefront',
+      kind: { id: 'bitakit.starter', label: 'Starter', installWay: 'create' },
+      product: { id: 'knightcms', name: 'KnightCMS', range: '>=0.3 <1' },
+      artifact: {
+        type: 'file',
+        path: 'storefront-1.2.0.tgz',
+        format: 'bitakit.starter@1',
+        sha256: state.sha256 ?? sha256,
+      },
+    }),
+    'acme/price-field': item({
+      id: 'acme/price-field',
+      title: 'Price field',
+      kind: { id: 'bitakit.plugin', label: 'Plugin', installWay: 'build' },
+      product: { id: '*', name: 'Every BitaKit app', range: '*' },
+      artifact: { type: 'npm', name: '@acme/price-field', version: '1.2.0', integrity: 'sha512-a' },
+    }),
+  };
+  const server = createServer((request, response) => {
+    const url = new URL(request.url, 'http://stub');
+    requests.push(`${url.pathname}${url.search}`);
+    const found = items[url.pathname.replace('/v1/items/', '')];
+    if (url.pathname.startsWith('/v1/items/') && found) {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      return response.end(JSON.stringify(found));
+    }
+    if (url.pathname === '/files/acme/storefront/1.2.0/storefront-1.2.0.tgz') {
+      response.writeHead(200, { 'content-type': 'application/gzip' });
+      return response.end(bytes);
+    }
+    response.writeHead(404, { 'content-type': 'application/json' });
+    response.end(JSON.stringify({ error: { code: 'NOT_FOUND', message: 'Not found.' } }));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  return { origin: `http://127.0.0.1:${server.address().port}`, requests, sha256 };
+}
+
+test('a starter from the marketplace becomes the app: checked, unpacked, named and set up', async (t) => {
+  const market = await starterMarketplace(t);
+  const root = await workspace(t);
+  const target = path.join(root, 'my-shop');
+
+  const starter = await readStarterItem('acme/storefront', { marketplace: market.origin, env: {} });
+  assert.deepEqual(starter, {
+    marketplace: market.origin,
+    id: 'acme/storefront',
+    version: '1.2.0',
+    title: 'Storefront',
+    publisher: 'acme',
+    official: false,
+    product: { name: 'KnightCMS', range: '>=0.3 <1' },
+    setup: ['Create a read key in KnightCMS.'],
+    page: `${market.origin}/acme/storefront`,
+    artifact: { path: 'storefront-1.2.0.tgz', sha256: market.sha256 },
+  });
+  // Reading the item downloads nothing.
+  assert.deepEqual(market.requests, ['/v1/items/acme/storefront']);
+
+  // The archive's own .env.example is the setup form.
+  const download = await downloadStarter(starter);
+  assert.deepEqual(download.questions, [
+    {
+      name: 'KNIGHTCMS_URL',
+      question: 'The address of your KnightCMS site',
+      example: '',
+      secret: false,
+    },
+    {
+      name: 'KNIGHTCMS_API_KEY',
+      question: 'A read key from KnightCMS (Settings, API keys)',
+      example: '',
+      secret: true,
+    },
+    {
+      name: 'NEXT_PUBLIC_SITE_NAME',
+      question: 'NEXT_PUBLIC_SITE_NAME',
+      example: 'My shop',
+      secret: false,
+    },
+  ]);
+  await missing(root, 'my-shop');
+
+  const plan = await planProject(target, { starter, packageManager: 'pnpm' });
+  const commands = [];
+  const answers = { KNIGHTCMS_URL: 'https://acme.example', KNIGHTCMS_API_KEY: 'a key #1' };
+  const { kept } = await createProject(
+    { ...plan, starter: { ...starter, download, answers } },
+    { run: async (command, args, cwd) => commands.push([command, args, cwd]) },
+  );
+  assert.deepEqual(kept, []);
+  // Nothing runs but the install, with the package manager that started the generator.
+  assert.deepEqual(commands, [['pnpm', ['install'], target]]);
+  assert.equal(await read(target, 'src/app/page.tsx'), 'export default function Page() {}\n');
+  // The package is named after its folder, not after the starter.
+  assert.equal(JSON.parse(await read(target, 'package.json')).name, 'my-shop');
+  // The answers are in .env.local; comments and unanswered variables stay as the example had them.
+  assert.equal(
+    await read(target, '.env.local'),
+    starterExample
+      .replace('KNIGHTCMS_URL=', 'KNIGHTCMS_URL=https://acme.example')
+      .replace('KNIGHTCMS_API_KEY=', 'KNIGHTCMS_API_KEY="a key #1"'),
+  );
+  // It may hold keys: nobody else on the computer reads it. Windows has no such file modes.
+  if (process.platform !== 'win32')
+    assert.equal((await stat(path.join(target, '.env.local'))).mode & 0o777, 0o600);
+  assert.equal(await read(target, '.env.example'), starterExample);
+  // Only the lockfile of the package manager that installs stays.
+  await exists(target, 'pnpm-lock.yaml');
+  await missing(target, 'package-lock.json');
+  // A BitaKit app gets this release's rules and skill, whatever the starter shipped.
+  const agents = await read(target, 'AGENTS.md');
+  assert.match(agents, /^# Storefront\n/);
+  assert.doesNotMatch(agents, /Rules of an older release/);
+  assert.match(agents, /One feature = one folder in `src\/plugins\/<name>\/`/);
+  assert.equal(await read(target, 'CLAUDE.md'), '@AGENTS.md\n');
+  await exists(target, '.agents/skills/bitakit-app-development/SKILL.md');
+  await exists(target, '.claude/skills/bitakit-app-development/SKILL.md');
+
+  await download.remove();
+  await assert.rejects(access(download.archive));
+
+  // A starter is the whole app: nothing of the generator's own is combined with it.
+  await assert.rejects(
+    planProject(path.join(root, 'other'), { starter, type: 'plugin' }),
+    /cannot be combined with --plugin/,
+  );
+  await assert.rejects(
+    planProject(path.join(root, 'other'), { starter, template: './template' }),
+    /cannot be combined with --template/,
+  );
+});
+
+test('an archive that does not match its hash, and an item that is no starter, create nothing', async (t) => {
+  const market = await starterMarketplace(t, {}, { sha256: 'f'.repeat(64) });
+  const options = { marketplace: market.origin, env: {} };
+  const starter = await readStarterItem('acme/storefront@1.2.0', options);
+  assert.deepEqual(market.requests, ['/v1/items/acme/storefront?version=1.2.0']);
+  await assert.rejects(downloadStarter(starter), /does not match its SHA-256.*not unpacked/);
+
+  await assert.rejects(
+    readStarterItem('acme/price-field', options),
+    /acme\/price-field is a Plugin, not a starter\. Its page says how to install it: http/,
+  );
+  await assert.rejects(readStarterItem('acme/unknown', options), /has no item "acme\/unknown"/);
+  await assert.rejects(
+    readStarterItem('acme/unknown@9.9.9', options),
+    /has no item "acme\/unknown" at version 9\.9\.9/,
+  );
+  assert.deepEqual(parseStarter('acme/storefront@2.0.0-beta.1'), {
+    id: 'acme/storefront',
+    version: '2.0.0-beta.1',
+  });
+  for (const spec of ['storefront', '@acme/storefront', 'acme/storefront@', 'Acme/Store'])
+    assert.throws(() => parseStarter(spec), /is not a starter\. Use its item id/);
+  // Only an https marketplace, or one on this computer.
+  await assert.rejects(
+    readStarterItem('acme/storefront', { marketplace: 'http://marketplace.example.com', env: {} }),
+    /Use an https:\/\/ marketplace address/,
+  );
+});
+
+test('.env.example is the setup form: comments are the questions, answers fill .env.local', () => {
+  const example = '# Where it runs\nexport APP_URL=http://localhost:3000 # dev\n\nAUTH_SECRET=\n';
+  assert.deepEqual(setupQuestions(example), [
+    { name: 'APP_URL', question: 'Where it runs', example: 'http://localhost:3000', secret: false },
+    { name: 'AUTH_SECRET', question: 'AUTH_SECRET', example: '', secret: true },
+  ]);
+  assert.equal(
+    setupText(example, { APP_URL: 'https://shop.example', AUTH_SECRET: 'say "hi"' }),
+    '# Where it runs\nAPP_URL=https://shop.example\n\nAUTH_SECRET="say \\"hi\\""\n',
+  );
+  // Without answers the example is the file.
+  assert.equal(setupText(example), example);
+  assert.equal(setupText(example, { AUTH_SECRET: '' }), example);
+});
+
+test('CLI --starter shows what it is, asks nothing with --yes and refuses a community one without', async (t) => {
+  const market = await starterMarketplace(t, { 'pnpm-lock.yaml': undefined });
+  const root = await workspace(t);
+  const cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
+  const run = (...args) =>
+    execa(process.execPath, [cli, ...args], {
+      cwd: root,
+      reject: false,
+      env: { BITAKIT_MARKETPLACE_URL: market.origin },
+    });
+
+  const dry = await run('shop', '--starter', 'acme/storefront', '--dry-run');
+  assert.equal(dry.exitCode, 0, dry.stderr);
+  assert.match(dry.stdout, /Starter: +Storefront 1\.2\.0 \(acme\/storefront\)/);
+  assert.match(dry.stdout, /Publisher: +acme · Community/);
+  assert.match(dry.stdout, /Works with: KnightCMS >=0\.3 <1/);
+  await missing(root, 'shop');
+  // A dry run reads the item and downloads nothing.
+  assert.ok(!market.requests.some((request) => request.startsWith('/files/')));
+
+  // Installing runs the app's packages: a person agrees to that for a community publisher.
+  const refused = await run('shop', '--starter', 'acme/storefront', '--no-install');
+  assert.equal(refused.exitCode, 1);
+  assert.match(refused.stderr, /acme is a community publisher.*run again with --yes/s);
+  await missing(root, 'shop');
+
+  const created = await run('shop', '--starter', 'acme/storefront', '--no-install', '--yes');
+  assert.equal(created.exitCode, 0, created.stderr);
+  assert.match(created.stdout, /Done! Created Storefront 1\.2\.0\./);
+  assert.match(created.stdout, /cd shop\nnpm install\nnpm run dev/);
+  assert.match(created.stdout, /Fill in \.env\.local first: KNIGHTCMS_URL, KNIGHTCMS_API_KEY\./);
+  assert.match(created.stdout, /Before it works:\n- Create a read key in KnightCMS\./);
+  assert.equal(JSON.parse(await read(root, 'shop/package.json')).name, 'shop');
+  assert.equal(await read(root, 'shop/.env.local'), starterExample);
+
+  const combined = await run('other', '--starter', 'acme/storefront', '--framework', 'next');
+  assert.equal(combined.exitCode, 1);
+  assert.match(combined.stderr, /cannot be combined with --framework/);
 });

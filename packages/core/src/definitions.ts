@@ -272,9 +272,17 @@ export type PluginView = {
 export type PluginPageDefinition = {
   path: string;
   component: PresentationType<'component'>;
-  /** Layout name; `app` by default, `blank` for none. */
-  layout?: string;
+  /**
+   * The layout family that frames the page: `app` by default, `blank` for none, or a declared
+   * family such as Shell's `auth`. A list names families in order of preference and the page
+   * uses the first one the app has: `['auth', 'app']` joins the `auth` family where an app
+   * provides it and the normal frame elsewhere, so a package's page needs no app setting for
+   * it. `app` and `blank` always exist; startup stops when no entry does.
+   */
+  layout?: PageLayout;
 };
+/** A page's layout family, or families in order of preference (`PluginPageDefinition.layout`). */
+export type PageLayout = string | readonly string[];
 /** Ordered outside-in. Dependencies must already appear before this provider. */
 export type ProviderDefinition = {
   id: string;

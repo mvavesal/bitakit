@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createJiti } from 'jiti';
 import ts from 'typescript';
 import { generateBitaKit } from '@bitakit/discovery';
@@ -17,9 +18,10 @@ import {
   roleProblems,
 } from '../dist/core.js';
 
-const coreRuntime = new URL('../dist/core.js', import.meta.url).pathname;
-const coreTypes = new URL('../dist/core.d.ts', import.meta.url).pathname;
-const actionTypes = new URL('../dist/actions/core.d.ts', import.meta.url).pathname;
+// File paths, not URL paths: a checkout folder may hold a space, which a URL writes as %20.
+const coreRuntime = fileURLToPath(new URL('../dist/core.js', import.meta.url));
+const coreTypes = fileURLToPath(new URL('../dist/core.d.ts', import.meta.url));
+const actionTypes = fileURLToPath(new URL('../dist/actions/core.d.ts', import.meta.url));
 const content = definePermissions({ content: ['read', 'edit', 'publish'] });
 const media = definePermissions({ media: ['read', 'upload'] });
 const withSource = (definition, source) => ({ ...definition, source });

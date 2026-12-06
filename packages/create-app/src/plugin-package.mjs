@@ -5,8 +5,9 @@ import { bitakitRange, packageRange, writeProjectFiles } from './project-files.m
 import { useLocalPackages } from './create-app.mjs';
 
 /**
- * A standalone plugin package: the same folders as a plugin inside an app, a headless test and a
- * playground app (an npm workspace) that discovers the package source with hot reload.
+ * A standalone plugin package: the same folders as a plugin inside an app, a headless test, a
+ * playground app (an npm workspace) that discovers the package source with hot reload, and the
+ * `marketplace/` folder `bitakit publish` reads its marketplace page from.
  */
 export async function createPluginPackage(plan, { run, createApp, packagesDir }) {
   const id = packagePluginId(plan.name);
@@ -39,7 +40,7 @@ export async function createPluginPackage(plan, { run, createApp, packagesDir })
     },
     // React is added below with the playground's exact version, so both share one copy.
     devDependencies: {
-      '@bitakit/cli': bitakitRange,
+      '@bitakit/cli': packageRange('cli'),
       '@bitakit/core': packageRange('core'),
       '@bitakit/discovery': packageRange('discovery'),
       '@bitakit/ui': bitakitRange,
@@ -76,6 +77,8 @@ export async function createPluginPackage(plan, { run, createApp, packagesDir })
     'README.md': pluginReadme(plan, id, title),
     'AGENTS.md': pluginAgentRules(id),
     'CLAUDE.md': '@AGENTS.md\n',
+    // Keeps the folder in Git until the first picture is there; `files` keeps it out of npm.
+    'marketplace/screenshots/.gitkeep': '',
     [`tests/${id}.test.ts`]: `import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mountPlugin } from '@bitakit/core/testing';
@@ -204,6 +207,30 @@ npm publish
 \`\`\`
 
 Apps install it with \`npm install ${plan.name}\`; the plugin ID is \`${id}\`.
+
+## List it on the BitaKit marketplace
+
+\`\`\`sh
+npx bitakit publish --dry-run   # shows the listing and the files; sends nothing
+npx bitakit publish             # hands this version in as a draft and prints its preview link
+\`\`\`
+
+The command reads \`package.json\` (name, version, description, \`bitakit.title\`), the version
+on npm and the \`marketplace/\` folder. Nothing in that folder is required:
+
+| In \`marketplace/\` | What it is |
+| --- | --- |
+| \`icon.svg\`, \`cover.png\` | The item's icon (square) and the picture on its card |
+| \`screenshots/\` | Pictures, shown in file-name order (\`01-list.png\`, \`02-editor.png\`) |
+| \`videos/\` | Up to three MP4 videos; \`tour.png\` beside \`tour.mp4\` is its poster |
+| \`README.md\` | The page's text, when it should differ from this README |
+| \`listing.json\` | Only what you set yourself; the first publish writes the item id into it |
+
+Sign this computer in once with \`npx bitakit login\`: it shows a code, you confirm it on the
+marketplace, and the computer gets a key of its own for your publisher (owners and admins can
+confirm). A CI job uses a key from the marketplace's Settings › Organization › API keys in
+\`BITAKIT_MARKETPLACE_TOKEN\` instead. Keep keys out of the repository. \`--submit\` hands the draft
+in for review at once; \`npx bitakit marketplace status\` shows what the reviewer said.
 `;
 }
 
@@ -226,6 +253,13 @@ through \`bitakit.plugin\` in package.json; nothing needs registering.
 - Keep \`@bitakit/core\`, \`@bitakit/ui\` and \`react\` in peerDependencies so apps load one copy.
 - Use components from \`@bitakit/ui/components\` and the host theme; do not restyle them.
 - Never edit generated files: \`.bitakit/\` and \`dist/\`.
+- \`marketplace/\` holds this plugin's marketplace page: \`icon.svg\`, \`cover.png\`, \`screenshots/\`
+  (file-name order), \`videos/\` (MP4, a picture of the same name is the poster), an optional
+  \`README.md\` and \`listing.json\` with only the fields set by hand. \`npx bitakit publish --dry-run\`
+  shows the listing; \`npx bitakit check-page /${id} --screenshot marketplace/screenshots/01-<name>.png\`
+  takes a picture of the running playground. Run \`npx bitakit publish\` without \`--dry-run\` only
+  when the user asks: it uploads with their publisher key (from \`npx bitakit login\`, which the user
+  confirms in their browser, or \`BITAKIT_MARKETPLACE_TOKEN\` in CI). A key never goes into a file.
 
 <!-- END:bitakit-agent-rules -->
 `;

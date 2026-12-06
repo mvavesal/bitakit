@@ -33,6 +33,36 @@ export {
   wrapNextConfig,
 } from './init.mjs';
 export { findProject, findProjectRoot, packagePluginId } from './project.mjs';
+export {
+  createCatalogReader,
+  createLoginClient,
+  createPublishClient,
+  defaultMarketplaceUrl,
+  MarketplaceError,
+} from './marketplace-client.mjs';
+export { login, logout, marketplaceStatus, openDesk, whoami } from './login.mjs';
+export { publish } from './publish.mjs';
+export { pullPage } from './marketplace-pull.mjs';
+export { pageDigest, pageOf, pagePlan } from './publish-page.mjs';
+export {
+  completeListing,
+  marketplaceFolder,
+  namedFiles,
+  readMarketplaceFolder,
+} from './publish-listing.mjs';
+export { completeStarter } from './publish-starter.mjs';
+export {
+  packStarter,
+  readStarter,
+  setupFile,
+  starterArchiveFiles,
+  starterFormat,
+  starterKind,
+  starterLimits,
+  starterRefusal,
+  starterText,
+  unpackStarter,
+} from './starter-archive.mjs';
 export { appRoutes, catchAllRoute, serverRoute, serverRouteFor } from './routes.mjs';
 export { describeSlots, formatSlots } from './slots.mjs';
 export {

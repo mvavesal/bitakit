@@ -121,6 +121,7 @@ export async function buildPlugin({ cwd, check = false } = {}) {
           policy: item.policy ?? 'list',
         })),
         unresolved: slotInfo.unresolved.map(source),
+        contributions: componentContributions(module, source),
       },
       null,
       2,
@@ -189,6 +190,24 @@ export default serverPlugin;
     },
   ]);
   return { id, module, dist };
+}
+
+/**
+ * The components a package puts into slots, for tools that read a package without running it:
+ * its `ui/slots` files and its layout files, which are candidates for `layout.<family>` with the
+ * variant as their key. Discovery reads the list to show an installed package's candidates
+ * (`bitakit slots`, `bitakit shell`, Doctor), and a marketplace reads it from the published
+ * package to say what an item contains. Actions placed through `slots` are not part of it.
+ */
+function componentContributions(module, source) {
+  return [
+    ...module.slots.map((item) => ({ slot: item.path, file: source(item.file) })),
+    ...(module.layouts ?? []).map((item) => ({
+      slot: `layout.${item.family}`,
+      key: item.variant,
+      file: source(item.file),
+    })),
+  ];
 }
 
 /** Typed services, actions, events and config for TypeScript, through @bitakit/core augmentation. */
@@ -315,12 +334,17 @@ function entry(id, module, manifest, metadata, local) {
     (item) =>
       `pluginSlot(${load(item.file, true)}, ${quote(item.path)}, ${quote(path.relative(module.directory, item.file).split(path.sep).join('/'))})`,
   );
+  // Layout files are candidates for `layout.<family>`, exactly as in a plugin inside an app.
+  const layouts = (module.layouts ?? []).map(
+    (item) =>
+      `pluginLayout(${load(item.file, true)}, ${quote(item.family)}, ${quote(item.variant)}, ${quote(path.relative(module.directory, item.file).split(path.sep).join('/'))})`,
+  );
   const providers = module.providers.map(
     (item) => `pluginProvider(${load(item.file, true)}, ${quote(`${id}.${item.path}`)})`,
   );
   const setup = module.setup ? load(module.setup) : 'undefined';
   return `'use client';
-${header}import { definePlugin, discoveredFile, discoverActions, discoverServices, discoverSlots, discoverConfig, discoverInterceptors, discoverInstallers, discoverEvents, discoverSettings, ${permissions.length ? 'discoverPermissions, ' : ''}pluginSettingsPage, pluginPage, pluginSlot, pluginProvider } from '@bitakit/core';
+${header}import { definePlugin, discoveredFile, discoverActions, discoverServices, discoverSlots, discoverConfig, discoverInterceptors, discoverInstallers, discoverEvents, discoverSettings, ${permissions.length ? 'discoverPermissions, ' : ''}pluginSettingsPage, pluginPage, pluginSlot, ${layouts.length ? 'pluginLayout, ' : ''}pluginProvider } from '@bitakit/core';
 ${imports.join('\n')}
 
 /** Creates the ${quote(id)} plugin; apps call this once per runtime. */
@@ -337,7 +361,7 @@ export default function plugin() {
     config: discoverConfig([${configs.join(', ')}]),
     interceptors: discoverInterceptors([${interceptors.join(', ')}]),
     installs: discoverInstallers([${installers.join(', ')}]),
-    ui: { pages: [${pages.join(', ')}], slots: [${slots.join(', ')}], providers: [${providers.join(', ')}]${settingsPage ? `, settings: ${settingsPage}` : ''} },
+    ui: { pages: [${pages.join(', ')}], slots: [${[...slots, ...layouts].join(', ')}], providers: [${providers.join(', ')}]${settingsPage ? `, settings: ${settingsPage}` : ''} },
     setup: ${setup},
   });
 }

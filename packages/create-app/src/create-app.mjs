@@ -11,13 +11,16 @@ import { writeProjectFiles } from './project-files.mjs';
 import { createInExistingFolder, existingFolder, failUnchanged } from './existing-folder.mjs';
 import { detectPackageManager, packageManagers } from './package-manager.mjs';
 import { applyTemplate, readTemplate, templateMismatch } from './template.mjs';
+import { createStarterApp } from './starter.mjs';
 
 export const adapters = { next, tanstack };
 
 /**
  * Resolves the options into a plan. The destination is a new directory, or an existing folder
  * that holds only version control, editor and agent files (`existing` lists them); anything else,
- * including a symbolic link, is refused, so a starter never edits an existing project.
+ * including a symbolic link, is refused, so the generator never edits an existing project.
+ * `options.starter` is a marketplace starter as `readStarterItem` answers it: the project is
+ * then that complete app, and the framework, features, sample and template do not apply.
  */
 export async function planProject(directory, options = {}) {
   const target = path.resolve(directory);
@@ -52,6 +55,10 @@ export async function planProject(directory, options = {}) {
   // A plugin package is an npm workspace (package and playground) with npm overrides.
   if (type === 'plugin' && options.packageManager && packageManager !== 'npm')
     throw new Error('A plugin package uses npm workspaces; create it with npm.');
+  if (options.starter && type === 'plugin')
+    throw new Error('A starter is a complete app; it cannot be combined with --plugin.');
+  if (options.starter && options.template)
+    throw new Error('A starter is a complete app; it cannot be combined with --template.');
   // A template is read and checked here, so a template that does not fit stops before anything is written.
   if (options.template && type === 'plugin')
     throw new Error('A template starts an app; it cannot be combined with --plugin.');
@@ -69,8 +76,9 @@ export async function planProject(directory, options = {}) {
     framework,
     features,
     packageManager: type === 'plugin' ? 'npm' : packageManager,
-    sample: type === 'app' && !!options.sample,
+    sample: type === 'app' && !options.starter && !!options.sample,
     template,
+    starter: options.starter,
     install: options.install !== false,
     existing,
   };
@@ -96,7 +104,9 @@ export async function createProject(plan, options = {}) {
   const create = (overrides) =>
     plan.type === 'plugin'
       ? createPluginPackage({ ...plan, ...overrides }, { ...options, run, createApp })
-      : createApp({ ...plan, ...overrides }, { ...options, run });
+      : plan.starter
+        ? createStarterApp({ ...plan, ...overrides }, { ...options, run, useLocalPackages })
+        : createApp({ ...plan, ...overrides }, { ...options, run });
   if (!existing) {
     await mkdir(path.dirname(plan.target), { recursive: true });
     return { target: await create({}), kept: [] };
