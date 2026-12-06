@@ -1,10 +1,12 @@
 'use client';
 // shadcn/ui registry `carousel` (radix-vega style, Embla). BitaKit adapter: Reicon chevrons instead of
-// the registry's icon placeholder.
+// the registry's icon placeholder, and the mouse wheel and trackpad scroll it like any scroller
+// (Embla's wheel gestures plugin).
 
 import * as React from 'react';
 import { cn } from 'cn';
 import useEmblaCarousel, { type UseEmblaCarouselType } from 'embla-carousel-react';
+import { WheelGesturesPlugin } from 'embla-carousel-wheel-gestures';
 
 import ChevronLeft from 'reicon-react/icons/ChevronLeft';
 import ChevronRight from 'reicon-react/icons/ChevronRight';
@@ -53,12 +55,22 @@ function Carousel({
   children,
   ...props
 }: React.ComponentProps<'div'> & CarouselProps) {
+  // A swipe on a trackpad or mouse along the carousel's axis (Shift and the wheel on a plain
+  // mouse) moves it; scrolling across the axis still scrolls the page. A `wheelGestures` plugin
+  // of the caller's replaces this one, for example with other options.
+  const allPlugins = React.useMemo(
+    () =>
+      plugins?.some((plugin) => plugin.name === 'wheelGestures')
+        ? plugins
+        : [WheelGesturesPlugin(), ...(plugins ?? [])],
+    [plugins],
+  );
   const [carouselRef, api] = useEmblaCarousel(
     {
       ...opts,
       axis: orientation === 'horizontal' ? 'x' : 'y',
     },
-    plugins,
+    allPlugins,
   );
   const [canScrollPrev, setCanScrollPrev] = React.useState(false);
   const [canScrollNext, setCanScrollNext] = React.useState(false);
