@@ -108,7 +108,9 @@ export aliases), and audits every emitted file matching JS wildcard exports. Com
 Missing optional peers remain unavailable until installed; installing them makes their graph
 subject to the same audit. Unmodified vendor CSS imports are allowed only when their target
 already belongs to the validated eager root stylesheet graph. Plugin-owned JS CSS imports
-remain rejected. Explicit `bitakit.theme` entries are trusted theme authority. These checks
+remain rejected. Installed packages share most of their import graph (React, the UI components),
+so one audit run reads each script once and resolves each of its imports once, whichever
+packages reach it; nothing outlives the run, and a watcher's next run reads the files again. Explicit `bitakit.theme` entries are trusted theme authority. These checks
 are an import contract, not a sandbox for arbitrary scripts, runtime-created style elements
 or CSS injected outside this contract.
 Doctor checks static root integration; computed cascade correctness is
@@ -188,6 +190,14 @@ family, variant, source)` entries in the module's `ui.slots`, and declares app-o
 `layout.<family>` slots (`layoutSlots([...])`) for every family that no installed package
 (`*.slots.json`), plugin or app slot file declares. `describeBitaKit` lists them as `layouts`
 (`{ family, variant, file }`) per module.
+
+A package built with `bitakit build` ships the same candidates: its sidecar lists the package's
+`ui/slots` files and layout files as `contributions` (`slot`, a layout's variant as `key`, the
+source `file`). `describeBitaKit` returns them for the selected packages as `slotContributions`
+(`{ slot, key?, plugin, file }`, `plugin` the package's runtime ID), so tools name an installed
+package's candidates without running it, and a family that only a package's layout file names
+counts as declared. A sidecar from an older build has no list; such a package attaches its
+components at runtime only.
 
 `choose` in `bitakit.config.ts` maps single slots to the candidate the app picks (`'<plugin>'`,
 `'<plugin>:<key>'` or `'<key>'`) and is emitted as `choose` in the runtime configuration;

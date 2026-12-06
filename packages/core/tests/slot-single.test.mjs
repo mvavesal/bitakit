@@ -4,7 +4,10 @@ import {
   createRuntime,
   definePlugin,
   defineSlot,
+  findPluginPage,
+  pageLayout,
   pluginLayout,
+  pluginPage,
   selectSingle,
   candidateNames,
 } from '../dist/core.js';
@@ -116,4 +119,66 @@ test('pages may name any declared layout family; layout files become slot candid
     () => createRuntime({ plugins: [frames, page('onboarding')] }),
     /no layout family "onboarding" exists\. Add src\/layouts\/onboarding\.tsx .*Known layouts: auth\./,
   );
+});
+
+test('a page that lists layouts renders in the first family the app has', async () => {
+  const Component = () => null;
+  const frames = definePlugin({
+    id: 'frames',
+    slots: { auth: defineSlot({ id: 'layout.auth', accepts: 'component', policy: 'single' }) },
+  });
+  const login = (layout) =>
+    definePlugin({
+      id: 'login',
+      ui: { pages: [{ path: '/login', component: Component, layout }] },
+    });
+
+  // With the family, the page joins it; without, it takes the next entry (the normal frame).
+  const framed = createRuntime({ plugins: [frames, login(['auth', 'app'])] });
+  await framed.mount()();
+  assert.equal(findPluginPage(framed.modules, '/login').layout, 'auth');
+  const plain = createRuntime({ plugins: [login(['auth', 'app'])] });
+  await plain.mount()();
+  assert.equal(findPluginPage(plain.modules, '/login').layout, 'app');
+  assert.equal(findPluginPage(plain.modules, '/login').path, '/login');
+
+  // A single name is answered as written; none at all is the normal frame.
+  assert.equal(
+    findPluginPage(
+      [{ id: 'x', pages: [{ path: '/a', component: Component, layout: 'blank' }] }],
+      '/a',
+    ).layout,
+    'blank',
+  );
+  assert.equal(
+    'layout' in findPluginPage([{ id: 'x', pages: [{ path: '/a', component: Component }] }], '/a'),
+    false,
+  );
+
+  // The resolution rule on its own: `app` and `blank` always exist.
+  assert.equal(pageLayout(['kiosk', 'blank', 'app'], new Set()), 'blank');
+  assert.equal(pageLayout(['kiosk', 'auth'], new Set(['auth'])), 'auth');
+  assert.equal(pageLayout(['kiosk'], new Set()), undefined);
+  assert.equal(pageLayout(undefined, new Set(['auth'])), undefined);
+
+  // Startup stops when no entry exists, and for an empty list.
+  assert.throws(
+    () => createRuntime({ plugins: [frames, login(['kiosk', 'onboarding'])] }),
+    /names the layouts "kiosk", "onboarding", but none of them exists\. Add src\/layouts\/kiosk\.tsx, or end the list with "app"\. Known layouts: auth\./,
+  );
+  assert.throws(
+    () => createRuntime({ plugins: [frames, login([])] }),
+    /names an empty list of layouts/,
+  );
+  // A single missing name keeps its message.
+  assert.throws(
+    () => createRuntime({ plugins: [frames, login(['onboarding'])] }),
+    /no layout family "onboarding" exists/,
+  );
+
+  // A page file may export a list as its layout.
+  assert.deepEqual(pluginPage({ default: Component, layout: ['auth', 'app'] }, '/x').layout, [
+    'auth',
+    'app',
+  ]);
 });

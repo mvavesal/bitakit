@@ -8,9 +8,11 @@ import {
   type ActionIcon,
   type PluginScope,
   type ScopeTranslation,
+  type SettingsSectionContext,
 } from '@bitakit/core';
 import PuzzleIcon from 'reicon-react/icons/Puzzle';
 import SettingIcon from 'reicon-react/icons/Setting';
+import type { SettingsCatalogSection } from '@bitakit/ui';
 import { settingsCatalog, visibleSections, type SettingsCatalogModule } from './catalog.js';
 import { SettingsBody } from './components/settings-body.js';
 import { pluginId } from './id.js';
@@ -33,6 +35,8 @@ export type SettingsNavigationProjection = {
   /** Action groups the "Settings" entry joins. */
   readonly groups: readonly string[];
   readonly slots?: readonly string[];
+  /** What a section's `visible` rule reads (from `setup`). */
+  readonly context: SettingsSectionContext;
 };
 type Target = ReturnType<PluginScope['actions']['getGroup']>;
 type Registration = { handle: ReturnType<Target['add']>; groups: string };
@@ -42,6 +46,28 @@ const groupKey = (groups: readonly ActionGroup[] = []) =>
 // Category names are free text; group IDs are not.
 const groupId = (prefix: string, name: string) =>
   `${prefix}.${name.replace(/[^a-zA-Z0-9._:/-]+/g, '-')}`;
+
+/**
+ * A section's `visible` rule as the presentation of its Action: a boolean stays static; a
+ * function becomes `resolve`, which the runtime re-runs when a store changes. A rule
+ * that throws hides the section.
+ */
+function visibility(
+  visible: SettingsCatalogSection['visible'],
+  context: SettingsSectionContext,
+): Pick<ActionDefinition, 'visible' | 'resolve'> {
+  if (typeof visible !== 'function') return { visible: visible ?? true, resolve: undefined };
+  return {
+    visible: true,
+    resolve: () => {
+      try {
+        return { visible: visible(context) === true };
+      } catch {
+        return { visible: false };
+      }
+    },
+  };
+}
 
 /**
  * Keeps one registration per Action ID in a scope group. An update must not replace the groups
@@ -79,14 +105,14 @@ function registry(target: Target) {
 /**
  * Projects the settings catalog into URL Actions so navigation and search find every page:
  * one `settings.section.<id>` per visible section (group `settings.pages`, headed by its
- * `settings.category.<id>`, with the section's `shortcut`), the `app-preferences.settings`
+ * `settings.category.<id>`, with the section's `shortcut` and its `visible` rule), the `app-preferences.settings`
  * entry in the configured groups and
  * one `settings.plugins.<id>` per plugin linking to its view in the plugin overview. Titles
  * follow the translator; every registration leaves with the plugin.
  */
 export function bindSettingsNavigation(
   scope: PluginScope,
-  { modules, appId, translation, basePath, groups, slots }: SettingsNavigationProjection,
+  { modules, appId, translation, basePath, groups, slots, context }: SettingsNavigationProjection,
 ): () => void {
   const lifecycle = scopeLifecycle(scope);
   let closed = false;
@@ -116,6 +142,7 @@ export function bindSettingsNavigation(
         href: sectionHref(basePath, section),
         icon: section.icon as ActionIcon | undefined,
         order: section.order,
+        ...visibility(section.visible, context),
         shortcut: section.shortcut ? { keys: section.shortcut } : undefined,
         metadata: destinationMetadata({
           kind: 'settings',

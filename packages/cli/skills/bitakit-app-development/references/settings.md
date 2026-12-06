@@ -36,6 +36,11 @@ export default defineSettings(
   synchronous Standard Schema (zod, valibot) the app already depends on.
 - The second argument styles the page: `title`, `description`, `icon`, `path` (URL segment,
   default the plugin ID), `category`, `order`, `shortcut` (for example `'Alt+Shift+T'`).
+- `visible` decides who sees the page (navigation, settings search, Quick Search and its URL):
+  `false`, or a function of `{ services }` that re-runs when a service store it reads changes,
+  for example `visible: ({ services }) => services.admin.access.state.get().admin === true`.
+  Additional pages in `ui/settings/page.tsx` follow it. It only shapes the UI: keep the check in
+  the settings storage or server operation that saves the values.
 
 ## Read and write in Actions
 

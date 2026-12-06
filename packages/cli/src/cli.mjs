@@ -13,10 +13,13 @@ import { initProject } from './init.mjs';
 import { findProject, findProjectRoot } from './project.mjs';
 import { describeSlots, formatSlots } from './slots.mjs';
 import {
+  candidateName,
   chooseCandidate,
   describeShell,
   formatShell,
   framePart,
+  otherVariants,
+  plannedParts,
   resolveCandidate,
 } from './shell.mjs';
 
@@ -250,8 +253,228 @@ program
     console.log(
       options.check
         ? `\nPlugin "${result.id}" type-checks (${count}).\n`
-        : `\nBuilt plugin "${result.id}" (${count}) into ${relative(result.dist)}.\nPublish it with npm publish; apps that install it discover it automatically.\n`,
+        : `\nBuilt plugin "${result.id}" (${count}) into ${relative(result.dist)}.\nPublish it with npm publish; apps that install it discover it automatically.\nList it on the marketplace with npx bitakit publish.\n`,
     );
+  });
+
+/** Questions for a terminal; each one opens the terminal only while it is asked. */
+async function terminalPrompt() {
+  const { createInterface } = await import('node:readline/promises');
+  const ask = async (question) => {
+    const terminal = createInterface({ input: process.stdin, output: process.stdout });
+    try {
+      return (await terminal.question(question)).trim();
+    } finally {
+      terminal.close();
+    }
+  };
+  return {
+    text: async (question, fallback) => (await ask(`${question} (${fallback}): `)) || fallback,
+    confirm: async (question) => /^y(es)?$/i.test(await ask(`${question} (y/N) `)),
+  };
+}
+
+program
+  .command('publish')
+  .argument(
+    '[folder]',
+    'a plugin package, an app (a starter), or a folder that holds one version with its complete listing.json',
+  )
+  .option('--submit', 'hand the draft in for review at once')
+  .option(
+    '--starter',
+    'hand an app in as a Starter: its Git-tracked files, packed (marketplace/listing.json then remembers it)',
+  )
+  .option('--dry-run', 'print the listing and the files; send nothing to the marketplace')
+  .option('--json', 'machine-readable output; asks nothing')
+  .option('-y, --yes', 'ask nothing: take the proposed item id, submit only with --submit')
+  .option(
+    '--page <folder|site>',
+    "when the item's page was edited on the website and the folder's changed too: which one stays",
+  )
+  .option(
+    '--marketplace <url>',
+    'another marketplace (default: BITAKIT_MARKETPLACE_URL, else marketplace.bitakit.app)',
+  )
+  .description(
+    "Hand a plugin package in to the BitaKit marketplace as a draft: its marketplace/ folder, package.json and npm say what it is. An app is handed in as a Starter, a complete app people create with create-app --starter. A version that is published already hands in only the item's changed page. Uses the key from bitakit login, or BITAKIT_MARKETPLACE_TOKEN.",
+  )
+  .action(async (folder, options) => {
+    const { formatPublish, publish } = await import('./publish.mjs');
+    const interactive =
+      !options.yes && !options.json && process.stdin.isTTY && process.stdout.isTTY;
+    let result;
+    try {
+      result = await publish({
+        folder,
+        submit: options.submit,
+        dryRun: options.dryRun,
+        starter: options.starter,
+        page: options.page,
+        marketplace: options.marketplace,
+        prompt: interactive ? await terminalPrompt() : undefined,
+        log: options.json ? undefined : (line) => console.log(styleText('dim', line)),
+      });
+    } catch (error) {
+      if (!options.json) throw error;
+      // Setup problems (no key, no package, the marketplace unreachable) in the same shape.
+      console.log(
+        JSON.stringify({ version: 1, ok: false, error: { message: error.message } }, null, 2),
+      );
+      process.exitCode = 1;
+      return;
+    }
+    if (options.json) console.log(JSON.stringify(result, null, 2));
+    else console.log(`\n${formatPublish(result).join('\n')}\n`);
+    if (!result.ok) process.exitCode = 1;
+  });
+
+const marketplaceOption = [
+  '--marketplace <url>',
+  'another marketplace (default: BITAKIT_MARKETPLACE_URL, else marketplace.bitakit.app)',
+];
+
+/** Runs a marketplace command; with `--json` a failure is printed in the result's shape. */
+async function answered(options, run, format) {
+  let result;
+  try {
+    result = await run();
+  } catch (error) {
+    if (!options.json) throw error;
+    console.log(
+      JSON.stringify({ version: 1, ok: false, error: { message: error.message } }, null, 2),
+    );
+    process.exitCode = 1;
+    return;
+  }
+  if (options.json) console.log(JSON.stringify(result, null, 2));
+  else console.log(`\n${format(result).join('\n')}\n`);
+}
+
+program
+  .command('login')
+  .option(...marketplaceOption)
+  .option('--no-browser', 'only print the address; do not open the browser')
+  .description(
+    'Sign this computer in to the BitaKit marketplace: confirm a code in the browser and it receives a publisher key of its own. CI jobs and servers use BITAKIT_MARKETPLACE_TOKEN instead.',
+  )
+  .action(async (options) => {
+    const { formatLogin, login } = await import('./login.mjs');
+    const opens = options.browser && process.stdout.isTTY;
+    const result = await login({
+      marketplace: options.marketplace,
+      log: (line) => console.log(line),
+      open: opens
+        ? async (address) => void (await (await import('open')).default(address))
+        : undefined,
+    });
+    console.log(`\n${formatLogin(result).join('\n')}\n`);
+  });
+
+program
+  .command('logout')
+  .option(...marketplaceOption)
+  .option('--publisher <slug>', 'only the key of this publisher')
+  .option('--json', 'machine-readable output')
+  .description(
+    'Sign this computer out of the BitaKit marketplace: its keys are deleted here and revoked there.',
+  )
+  .action(async (options) => {
+    const { formatLogout, logout } = await import('./login.mjs');
+    await answered(
+      options,
+      () => logout({ marketplace: options.marketplace, publisher: options.publisher }),
+      formatLogout,
+    );
+  });
+
+program
+  .command('whoami')
+  .option(...marketplaceOption)
+  .option('--json', 'machine-readable output; never contains a key')
+  .description(
+    'The publishers this computer can publish for on the BitaKit marketplace, and when each key ends.',
+  )
+  .action(async (options) => {
+    const { formatWhoami, whoami } = await import('./login.mjs');
+    await answered(options, () => whoami({ marketplace: options.marketplace }), formatWhoami);
+  });
+
+const marketplace = program
+  .command('marketplace')
+  .description('What you have handed in to the BitaKit marketplace.');
+
+marketplace
+  .command('status')
+  .option(...marketplaceOption)
+  .option('--publisher <slug>', 'the publisher to ask about, when this computer has several keys')
+  .option('--json', 'machine-readable output')
+  .description(
+    "Your publisher's versions handed in (draft, submitted, approved, rejected with the reviewer's note) and its items in the marketplace.",
+  )
+  .action(async (options) => {
+    const { formatStatus, marketplaceStatus } = await import('./login.mjs');
+    await answered(
+      options,
+      () => marketplaceStatus({ marketplace: options.marketplace, publisher: options.publisher }),
+      formatStatus,
+    );
+  });
+
+marketplace
+  .command('open')
+  .option(...marketplaceOption)
+  .option('--no-browser', 'only print the address; do not open the browser')
+  .option('--json', 'machine-readable output; opens nothing')
+  .description(
+    "Open this folder's item on your desk on the marketplace's website: its page editor and its versions. Without an item id in marketplace/listing.json it opens the desk itself.",
+  )
+  .action(async (options) => {
+    const { formatOpen, openDesk } = await import('./login.mjs');
+    const opens = options.browser && !options.json && process.stdout.isTTY;
+    await answered(
+      options,
+      () =>
+        openDesk({
+          marketplace: options.marketplace,
+          open: opens
+            ? async (address) => void (await (await import('open')).default(address))
+            : undefined,
+        }),
+      formatOpen,
+    );
+  });
+
+marketplace
+  .command('pull')
+  .option(...marketplaceOption)
+  .option('--dry-run', 'print what would be written and removed; change nothing')
+  .option('-y, --yes', 'ask nothing: also remove files that are no longer on the page')
+  .option('--json', 'machine-readable output; asks nothing')
+  .description(
+    "Write the item's page as the marketplace shows it into this package's marketplace/ folder: the text, pictures, videos, title and summary, for example after the page was edited on the website.",
+  )
+  .action(async (options) => {
+    const { formatPull, pullPage } = await import('./marketplace-pull.mjs');
+    const interactive =
+      !options.yes && !options.json && process.stdin.isTTY && process.stdout.isTTY;
+    let failed = false;
+    await answered(
+      options,
+      async () => {
+        const result = await pullPage({
+          marketplace: options.marketplace,
+          yes: options.yes,
+          dryRun: options.dryRun,
+          prompt: interactive ? await terminalPrompt() : undefined,
+          log: options.json ? undefined : (line) => console.log(styleText('dim', line)),
+        });
+        failed = !result.ok;
+        return result;
+      },
+      formatPull,
+    );
+    if (failed) process.exitCode = 1;
   });
 
 program
@@ -466,9 +689,13 @@ const partOption = ['--part <id>', 'another replaceable part, for example layout
 const shellState = async (part) => {
   const project = await findProject();
   if (project.kind !== 'app') throw new Error('Run "bitakit shell" inside an app.');
-  const slots = await describeSlots(await describeBitaKit(project.root));
-  return { project, state: describeShell(slots, part) };
+  const description = await describeBitaKit(project.root);
+  const slots = await describeSlots(description);
+  return { project, description, slots, state: describeShell(slots, part) };
 };
+/** The further variants a plugin offers in a part, with the command that picks one. */
+const variantsLine = (part, others) =>
+  `  Its other variants: ${others.join(', ')}. Pick one with: npx bitakit shell use <name>${part === framePart ? '' : ` --part ${part}`}`;
 /** The generated wiring follows the choice at once; a failure there leaves the written choice in place. */
 const regenerate = async (root) => {
   try {
@@ -497,20 +724,67 @@ shell
 
 shell
   .command('use')
-  .argument('<name>', 'a candidate: "plugin:variant", a plugin or a variant')
+  .argument(
+    '<name>',
+    'a candidate ("plugin:variant", a plugin or a variant) or an installed package\'s name',
+  )
   .description(
     "Choose the frame: writes choose: { 'layout.app': '<name>' } into bitakit.config.ts.",
   )
   .option(...partOption)
-  .action(async (name, options) => {
-    const { project, state } = await shellState(options.part);
+  .option(
+    '--all',
+    'every replaceable part the named plugin or package fills (a set: frame, sign-in, screens)',
+  )
+  .action(async (given, options, command) => {
+    const { project, description, slots, state } = await shellState(options.part);
+    const name = candidateName(description, given);
+    if (options.all) {
+      if (command.getOptionValueSource('part') === 'cli')
+        throw new Error('Use --all or --part, not both.');
+      const parts = plannedParts(slots, name);
+      if (!parts.length)
+        throw new Error(
+          `"${given}" fills no replaceable part of this app. npx bitakit slots lists the parts and their candidates.`,
+        );
+      let written = false;
+      console.log('');
+      for (const { part, candidate, others } of parts.filter((entry) => entry.candidate)) {
+        const { changed } = await chooseCandidate(project.root, part, candidate);
+        written ||= changed;
+        console.log(
+          changed
+            ? `${part} now uses ${candidate} (bitakit.config.ts).`
+            : `${part} already uses ${candidate}.`,
+        );
+        if (others) console.log(variantsLine(part, others));
+      }
+      const open = parts.filter((entry) => entry.candidates);
+      if (open.length) {
+        console.log('\nStill to choose, because it offers several there:');
+        for (const { part, candidates } of open)
+          console.log(
+            `  ${part}: ${candidates.join(', ')}\n    npx bitakit shell use <name>${part === framePart ? '' : ` --part ${part}`}`,
+          );
+      }
+      console.log('');
+      if (written) await regenerate(project.root);
+      return;
+    }
     if (!state.exists) throw new Error(formatShell(state).join(' '));
-    const candidate = resolveCandidate(state.candidates, name);
+    // A package's name can only mean its own plugin, never another plugin's variant.
+    const candidate = resolveCandidate(state.candidates, name, {
+      plugin: name !== given && !name.includes(':'),
+    });
     const { changed } = await chooseCandidate(project.root, options.part, candidate);
+    // A plugin's name chose its default variant: say which others it offers.
+    const others = candidate === name ? [] : otherVariants(state.candidates, candidate);
     console.log(
-      changed
+      (changed
         ? `\n${options.part} now uses ${candidate} (bitakit.config.ts).`
-        : `\n${options.part} already uses ${candidate}.\n`,
+        : `\n${options.part} already uses ${candidate}.`) +
+        (others.length ? `\n${variantsLine(options.part, others)}` : '') +
+        (changed ? '' : '\n'),
     );
     if (changed) await regenerate(project.root);
   });

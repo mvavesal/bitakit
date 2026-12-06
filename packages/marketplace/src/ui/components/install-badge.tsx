@@ -15,10 +15,11 @@ const labels: Record<InstallState['state'], string | undefined> = {
 
 /**
  * The install state worth showing for an item. An app never installs a package while it runs, and
- * the item's type already says it needs a build, so a package's `unavailable` shows nothing.
+ * the item's type already says it needs a build, so a package's `unavailable` shows nothing. The
+ * same holds for a starter, which is a new app and never part of this one.
  */
 export function shownInstall(item: Pick<ItemCard, 'kind' | 'install'>): InstallState | undefined {
-  return item.kind.installWay === 'build' && item.install?.state === 'unavailable'
+  return item.kind.installWay !== 'in-app' && item.install?.state === 'unavailable'
     ? undefined
     : item.install;
 }

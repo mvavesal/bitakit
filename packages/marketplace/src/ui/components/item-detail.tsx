@@ -29,7 +29,8 @@ import {
   DropdownMenuTrigger,
 } from '@bitakit/ui/components';
 import type { ItemDetail as ItemDetailData, RequiredPlugin } from '../../catalog-views.js';
-import { installWays } from '../../install-ways.js';
+import { installWays, starterCommand, type InstallWay } from '../../install-ways.js';
+import { chooseCommand } from '../../listing-contains.js';
 import { rangeText } from '../../range-text.js';
 import { shownInstall } from './install-badge.js';
 import { ItemTypeIcon } from './item-type.js';
@@ -50,12 +51,13 @@ export type ItemPageData = ItemDetailData & { readonly readme: string | null };
  * Update to the newer version, or Uninstall once the item is installed and current. A package's
  * button opens the steps (the npm command, then a build). An Instant item uses `install`, the
  * app's own button for all three states, when given (an app that serves the marketplace's
- * operations); otherwise Install explains how to install it from the product's app. The rarer
- * actions sit in a "…" menu at the button's left, shown only when it has an entry: `download`
- * (the file), a package's npm command and page, and Uninstall while the main button reads Update
- * (for an Instant item the app's `uninstall` entry, a `DropdownMenuItem`). Versions link to
- * `<basePath>/<publisher>/<slug>?version=`; `filesBase` is where its files live (`''` on the
- * marketplace site, its address in an app); `listHref` is the list the item belongs to, so its
+ * operations); otherwise Install explains how to install it from the product's app. A Starter's
+ * Install shows the command that creates the app (`starterCommand`). The rarer actions sit in a
+ * "…" menu at the button's left, shown only when it has an entry: `download` (the file), a
+ * package's npm command and page, a starter's create command, and Uninstall while the main button
+ * reads Update (for an Instant item the app's `uninstall` entry, a `DropdownMenuItem`). Versions
+ * link to `<basePath>/<publisher>/<slug>?version=`; `filesBase` is where its files live (`''` on
+ * the marketplace site, its address in an app); `listHref` is the list the item belongs to, so its
  * categories link there, filtered. All props but `install` and `uninstall` are plain data, so a
  * server page can render it.
  */
@@ -87,6 +89,7 @@ export function ItemDetail({
     pictures && (pictures === 1 ? '1 picture' : `${pictures} pictures`),
   ].filter(Boolean);
   const general = item.product.id === '*';
+  const starter = item.kind.installWay === 'create';
   return (
     <article className="flex flex-col gap-10">
       <div className="flex flex-col gap-6">
@@ -110,8 +113,11 @@ export function ItemDetail({
             </p>
             <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground sm:col-span-2">
               <span>
-                {item.publisher} · {item.kind.label} for{' '}
-                {general ? 'every BitaKit app' : item.product.name}
+                {item.publisher} · {item.kind.label}
+                {/* A starter that connects to no product is an app of its own. */}
+                {general && starter
+                  ? ''
+                  : ` for ${general ? 'every BitaKit app' : item.product.name}`}
               </span>
               <InstalledMark item={item} />
             </p>
@@ -234,6 +240,7 @@ function InstallControl({
   });
   const show = (kind: StepsKind) => setSteps({ kind, open: true });
   const npm = item.artifact.type === 'npm' ? item.artifact : undefined;
+  const create = item.kind.installWay === 'create' ? starterCommand(item) : undefined;
   const state = shownInstall(item);
   // Uninstall is the main button of an installed item; beside Update it moves into the menu.
   const removal =
@@ -274,7 +281,7 @@ function InstallControl({
       onClose={() => setSteps((current) => ({ ...current, open: false }))}
     />
   );
-  if (!download && !npm && !removal)
+  if (!download && !npm && !create && !removal)
     return (
       <>
         {main}
@@ -300,6 +307,7 @@ function InstallControl({
               </DropdownMenuItem>
             )}
             {npm && <CopyCommandItem command={npmCommand(npm)} />}
+            {create && <CopyCommandItem command={create} label="Copy create command" />}
             {npm && (
               <DropdownMenuItem asChild>
                 <a href={npmPage(npm)} target="_blank" rel="noopener noreferrer">
@@ -309,7 +317,7 @@ function InstallControl({
                 </a>
               </DropdownMenuItem>
             )}
-            {removal && (download || npm) && <DropdownMenuSeparator />}
+            {removal && (download || npm || create) && <DropdownMenuSeparator />}
             {removal}
           </DropdownMenuContent>
         </DropdownMenu>
@@ -342,7 +350,13 @@ function useCopy() {
 }
 
 /** The menu's copy entry; it stays open and says "Copied" once the command is copied. */
-function CopyCommandItem({ command }: { command: string }) {
+function CopyCommandItem({
+  command,
+  label = 'Copy install command',
+}: {
+  command: string;
+  label?: string;
+}) {
   const { copied, copy } = useCopy();
   return (
     <DropdownMenuItem
@@ -352,16 +366,36 @@ function CopyCommandItem({ command }: { command: string }) {
       }}
     >
       {copied ? <TickCircle aria-hidden="true" /> : <Copy aria-hidden="true" />}
-      <span aria-live="polite">{copied ? 'Copied' : 'Copy install command'}</span>
+      <span aria-live="polite">{copied ? 'Copied' : label}</span>
     </DropdownMenuItem>
+  );
+}
+
+/** A command to read and copy: it wraps inside the dialog and has its own copy button. */
+function CommandLine({ command, label = 'Copy the command' }: { command: string; label?: string }) {
+  const { copied, copy } = useCopy();
+  return (
+    <span className="mt-2 flex items-center gap-2 rounded-lg bg-muted py-1 ps-3 pe-1">
+      <code className="min-w-0 flex-1 py-1 font-mono text-xs wrap-anywhere">{command}</code>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        aria-label={copied ? 'Copied' : label}
+        onClick={() => void copy(command)}
+      >
+        {copied ? <TickCircle aria-hidden="true" /> : <Copy aria-hidden="true" />}
+      </Button>
+    </span>
   );
 }
 
 /**
  * The steps where this page cannot act by itself, as a dialog. A package is added to the app's
  * code, updated or removed, then the app is built; its added permissions are granted to (or taken
- * from) the app's roles. An Instant item installs from the Marketplace page of the product's app,
- * without a build.
+ * from) the app's roles, and one that fills replaceable parts of the app (a frame, a sign-in
+ * frame, screens) is chosen for them with `chooseCommand`. An Instant item installs from the
+ * Marketplace page of the product's app, without a build. A starter is created on a developer's
+ * computer with one command.
  */
 function StepsDialog({
   item,
@@ -374,11 +408,16 @@ function StepsDialog({
   open: boolean;
   onClose: () => void;
 }) {
-  const { copied, copy } = useCopy();
   const npm = item.artifact.type === 'npm' ? item.artifact : undefined;
   const product = item.product.id === '*' ? 'your BitaKit app' : item.product.name;
   const permissions = addedPermissions(item);
-  const command = npm && (kind === 'uninstall' ? `npm uninstall ${npm.name}` : npmCommand(npm));
+  // A shell, a sign-in style or a set: the parts of the app it fills are chosen with one command.
+  const choose = chooseCommand(item);
+  const variants = choose !== undefined && item.contains.some((entry) => entry.count > 1);
+  const create = item.kind.installWay === 'create' ? starterCommand(item) : undefined;
+  const command = create
+    ? create
+    : npm && (kind === 'uninstall' ? `npm uninstall ${npm.name}` : npmCommand(npm));
   const texts = {
     install: {
       title: `Install ${item.title}`,
@@ -403,36 +442,57 @@ function StepsDialog({
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{npm ? texts.title : `Install ${item.title}`}</DialogTitle>
+          <DialogTitle>
+            {create ? `Start from ${item.title}` : npm ? texts.title : `Install ${item.title}`}
+          </DialogTitle>
           <DialogDescription>
-            {npm
-              ? texts.description
-              : `An Instant item installs while ${product} runs, no build needed.`}
+            {create
+              ? 'A starter is a complete app. One command creates it on your computer, and you continue in your own code.'
+              : npm
+                ? texts.description
+                : `An Instant item installs while ${product} runs, no build needed.`}
           </DialogDescription>
         </DialogHeader>
-        {npm && command ? (
-          <ol className="flex list-decimal flex-col gap-3 ps-5 text-sm">
-            {/* A flex list item would lose its number, so the command sits in a block of its own. */}
-            <li>
-              {texts.command}
-              <span className="mt-2 flex items-center gap-2 rounded-lg bg-muted py-1 ps-3 pe-1">
-                <code className="min-w-0 flex-1 truncate font-mono text-xs">{command}</code>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label={copied ? 'Copied' : 'Copy the command'}
-                  onClick={() => void copy(command)}
-                >
-                  {copied ? <TickCircle aria-hidden="true" /> : <Copy aria-hidden="true" />}
-                </Button>
-              </span>
+        {command ? (
+          <ol className="flex min-w-0 list-decimal flex-col gap-3 ps-5 text-sm">
+            {/* A flex list item would lose its number, so the command sits in a block of its own.
+                A long command wraps inside the dialog: it is read before it is copied. */}
+            <li className="min-w-0">
+              {create ? 'Create your app in a terminal:' : texts.command}
+              <CommandLine command={command} />
             </li>
-            {permissions.length > 0 && (
-              <li>
-                {texts.permissions} <code>roles.ts</code>: {permissions.join('; ')}.
-              </li>
+            {create ? (
+              <>
+                <li>Answer its questions: they fill in the settings the app needs.</li>
+                <li>Start the app with the command it prints.</li>
+              </>
+            ) : (
+              <>
+                {permissions.length > 0 && (
+                  <li>
+                    {texts.permissions} <code>roles.ts</code>: {permissions.join('; ')}.
+                  </li>
+                )}
+                {choose && kind === 'install' && (
+                  <li className="min-w-0">
+                    Choose it for your app:
+                    <CommandLine command={choose} label="Copy the command that chooses it" />
+                    {variants && (
+                      <span className="mt-2 block text-muted-foreground">
+                        Where it offers several variants, the command names them.
+                      </span>
+                    )}
+                  </li>
+                )}
+                {choose && kind === 'uninstall' && (
+                  <li>
+                    Remove its entries from <code>choose</code> in your app&apos;s{' '}
+                    <code>bitakit.config.ts</code>.
+                  </li>
+                )}
+                <li>Build and deploy your app.</li>
+              </>
             )}
-            <li>Build and deploy your app.</li>
           </ol>
         ) : (
           <ol className="flex list-decimal flex-col gap-2 ps-5 text-sm">
@@ -452,19 +512,27 @@ function StepsDialog({
 
 type Fact = { label: string; value: ReactNode; caption: ReactNode; icon?: ReactNode };
 
+/** What an item's type means for getting it, in three words. */
+const typeCaptions: Record<InstallWay, string> = {
+  build: 'Needs a build',
+  'in-app': 'No build needed',
+  create: 'A new app',
+};
+
 /**
  * The key facts as one row of six from xl, two rows of three below it. Lines run only between
  * facts and between the two rows, never around the outside.
  */
 function Facts({ item, page }: { item: ItemPageData; page: string }) {
   const general = item.product.id === '*';
+  const starter = item.kind.installWay === 'create';
   const parts = item.contains.reduce((total, entry) => total + entry.count, 0);
   const facts: Fact[] = [
     {
       label: 'Type',
       value: installWays[item.kind.installWay].label,
       icon: <ItemTypeIcon installWay={item.kind.installWay} className="size-4 sm:size-5" />,
-      caption: item.kind.installWay === 'build' ? 'Needs a build' : 'No build needed',
+      caption: typeCaptions[item.kind.installWay],
     },
     { label: 'Kind', value: item.kind.label, caption: kindOwner(item) },
     {
@@ -481,9 +549,13 @@ function Facts({ item, page }: { item: ItemPageData; page: string }) {
     },
     {
       label: 'Works with',
-      value: general ? 'Any app' : item.product.name,
+      value: general ? (starter ? 'On its own' : 'Any app') : item.product.name,
       caption: general ? (
-        'Every BitaKit app'
+        starter ? (
+          'A complete app'
+        ) : (
+          'Every BitaKit app'
+        )
       ) : (
         <span title={item.product.range}>{rangeText(item.product.range)}</span>
       ),
@@ -558,7 +630,11 @@ function Information({
       </Pair>
       <Pair label="Kind">{item.kind.label}</Pair>
       <Pair label="Works with">
-        {general ? 'Every BitaKit app' : item.product.name}
+        {general
+          ? item.kind.installWay === 'create'
+            ? 'On its own: a complete app'
+            : 'Every BitaKit app'
+          : item.product.name}
         {range && (
           <span className="text-muted-foreground" title={item.product.range}>
             {' '}

@@ -1,5 +1,46 @@
 # @bitakit/marketplace
 
+## 0.3.4
+
+### Patch Changes
+
+- d447fc4: New record `bitakit.page@1` (`pageSchema`, `pageFields`, `listingPage`, `pageFiles`): an item's page (title,
+  summary, text, icon, cover, pictures, videos, documentation link), which its publisher can change without a
+  new version. A listing keeps the same fields as the page its version came with. `checkCatalog` takes an
+  optional `page` per item and checks it; cards and `itemDetail` show an item's own page at every version, and
+  the newest listing's page for an item without one. `jsonSchemas()` includes `page`. Stored listings and the
+  `/v1` answers keep their shape.
+- a820393: A plugin package's listing says which replaceable parts of an app it fills. The kind `bitakit.plugin` lists
+  the parts as its `contains` ids (`pluginParts`: `layout.app`, `layout.auth`, the screens of `@bitakit/shell`
+  and the sign-in screens of `@bitakit/better-auth-ui`), and `packageContains` reads a package's
+  `dist/plugin.slots.json` (`slotManifestSchema`) into a listing's `contains`; `sameContains` compares two.
+  Nobody writes it by hand: a marketplace reads it from the published package.
+
+  The Install dialog of such an item gains the step "Choose it for your app" with the command
+  (`chooseCommand(item)`: `npx bitakit shell use <package>`, with `--all` when the package fills more than
+  the app's frame), and the Uninstall dialog asks to remove its entries from `choose`.
+
+- 92bbac4: The README and the agent guide say how a plugin package gets its listing: `npx bitakit publish` writes it
+  from the package and its `marketplace/` folder. No code change.
+- f6d9400: New item type **Starter**: a complete app people create with one command and continue in their own code.
+  It is a third install way, `create`, beside `build` (Package) and `in-app` (Instant), with BitaKit's own
+  kind `bitakit.starter` and the artifact format `bitakit.starter@1` (`starterFormat`): one gzipped tar
+  archive of the app's files. A product profile cannot declare a `create` kind; an app made for a product is
+  a `bitakit.starter` that names the product.
+  - `starterCheck()`, `starterLimits`, `starterRefusal` and `starterSetupFile` are the rules about what such
+    an archive may hold (only files and folders inside the project, no environment file but `.env.example`,
+    no `node_modules` or `.git`, a root `package.json`, at most 20,000 files and 200 MB unpacked), for every
+    program that reads one.
+  - `starterCommand(item)` writes the command that creates the app
+    (`npm create @bitakit/app@latest <slug> -- --starter <id>`). `ItemDetail` shows it as the Install of a
+    starter, with "Copy create command" in its menu; cards and the Type facet show the Starter badge.
+  - Lists hold starters only for the new filter `starters: true` (`/v1/items?starters=true`), which a
+    marketplace's own pages send. The in-app plugin never asks for them, so an app's marketplace and
+    clients released before starters list none; a starter's page opened in an app says that it is a new app.
+  - A long command in the Install dialog now wraps inside the dialog instead of being cut off.
+
+- af4076b: Marketplace: a featured item's mark on its card is gold with a star (the `warning` Badge) instead of the grey one. Uninstall and the other delete controls use the simple bin icon (`Trash2`) instead of the patterned basket.
+
 ## 0.3.3
 
 ### Patch Changes

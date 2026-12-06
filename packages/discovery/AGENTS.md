@@ -95,6 +95,12 @@ no static ID remain supported. `describeBitaKit(root, { packageMetadataOnly: tru
 package discovery hooks and stylesheet auditing; `auditPackageStyles: true` retains the audit.
 No package entry is executed. Upgrade Core and Discovery together.
 
+`describeBitaKit` also returns `slotContributions`: the components selected packages put into
+slots (`{ slot, key?, plugin, file }`), read from the `contributions` their build records in
+`dist/plugin.slots.json`. A package's layout file is a candidate for `layout.<family>` there,
+with its variant as `key`, so `bitakit slots`, `bitakit shell` and Doctor name an installed
+frame without running the package. Sidecars of older builds have no list.
+
 Physical copies stay in inspection; `packagePlugins[entry].selected` identifies build selection.
 Selection preserves the first lowercase package name reached from sorted root dependencies,
 then breadth-first dependencies of selected packages. Unselected copies and dependencies only

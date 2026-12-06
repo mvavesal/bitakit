@@ -73,6 +73,9 @@ In a discovered app, pass the configured `appPreferencesPlugin` through the prov
 - Declare preferences with `defineSettings` only; no own settings store, form or page registry.
 - Read settings when you use them (`.get()` in methods), not in a service factory body.
 - Settings are UI preferences, not permissions; a server storage service decides writability.
+- Hide a page from people who should not see it with `visible` in `defineSettings` options
+  (`false` or `({ services }) => boolean`); it is a UI rule, so the storage or server still
+  refuses them. A custom settings UI lists `useSettingsSections()`, not the raw catalog.
 
 ## More
 

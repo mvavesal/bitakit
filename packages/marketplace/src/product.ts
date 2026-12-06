@@ -39,6 +39,15 @@ export const productSchema = z
           path: ['kinds', index, 'id'],
           message: `A product declares only its own kinds: "${product.id}.<name>".`,
         });
+      // A starter is created by BitaKit's generator from BitaKit's own format; an app made for a
+      // product is a "bitakit.starter" that names the product.
+      if (kind.installWay === 'create')
+        context.addIssue({
+          code: 'custom',
+          path: ['kinds', index, 'installWay'],
+          message:
+            'A product declares "in-app" and "build" kinds. A starter is always a "bitakit.starter"; one made for this product names it as its product.',
+        });
     });
     product.plugins.forEach((plugin, index) => {
       if (product.plugins.findIndex((entry) => entry.id === plugin.id) !== index)

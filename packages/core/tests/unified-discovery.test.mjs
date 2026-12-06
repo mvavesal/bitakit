@@ -1099,6 +1099,7 @@ test('describeBitaKit and describeModule summarize modules, packages and warning
       'packageServers',
       'styles',
       'slotDeclarations',
+      'slotContributions',
       'unresolvedSlots',
       'slots',
       'choose',
@@ -1106,6 +1107,8 @@ test('describeBitaKit and describeModule summarize modules, packages and warning
       'metadataWarnings',
       'packageWarnings',
     ]);
+    // The fixture's package ships no build record, so it names no candidates.
+    assert.deepEqual(description.slotContributions, []);
     assert.equal(description.root, root);
     assert.deepEqual(description.choose, {});
     assert.equal(description.framework, 'none');
@@ -2044,6 +2047,86 @@ test('layout files become layout.<family> candidates; undeclared families become
       generateBitaKit(root, { quiet: true }),
       /choose\["layout.auth"\] in bitakit.config.ts must name a candidate/,
     );
+  }));
+
+test("an installed package's layout files are candidates the tools see, and a family only it names is declared", async () =>
+  fixture(async (root, put) => {
+    await put(
+      'package.json',
+      JSON.stringify({ name: 'packaged-layouts', dependencies: { '@acme/rail': '1.0.0' } }),
+    );
+    await put(
+      'node_modules/@acme/rail/package.json',
+      JSON.stringify({
+        name: '@acme/rail',
+        version: '1.0.0',
+        exports: { './package.json': './package.json', './plugin': './plugin.js' },
+        bitakit: { plugin: './plugin', id: 'rail' },
+      }),
+    );
+    const view = (slot, key) => `{ slot: '${slot}', key: '${key}', component: () => null }`;
+    await put(
+      'node_modules/@acme/rail/plugin.js',
+      `export default () => ({ id: 'rail', ui: { slots: [${view('layout.app', 'default')}, ${view('layout.onboarding', 'default')}] } });`,
+    );
+    await put(
+      'node_modules/@acme/rail/plugin.d.ts',
+      `declare const plugin: () => { id: 'rail' };\nexport default plugin;`,
+    );
+    // What `bitakit build` records: the package's layout files and its ui/slots components.
+    await put(
+      'node_modules/@acme/rail/plugin.slots.json',
+      JSON.stringify({
+        version: 1,
+        pluginId: 'rail',
+        definitions: [],
+        unresolved: [],
+        contributions: [
+          { slot: 'layout.app', key: 'default', file: 'ui/layouts/app.tsx' },
+          { slot: 'layout.onboarding', key: 'default', file: 'ui/layouts/onboarding.tsx' },
+          { slot: 'screen.not-found', file: 'ui/slots/screen.not-found.tsx' },
+          { slot: 7, file: 'ignored: not a slot name' },
+        ],
+      }),
+    );
+    await put(
+      'src/plugins/tour/ui/pages/index.tsx',
+      `export const layout = 'onboarding';\nexport default () => null;`,
+    );
+    const result = await generateBitaKit(root, { quiet: true });
+    const { createBitaKitConfig } = await loadGenerated(result.generated);
+    const runtime = createRuntime(createBitaKitConfig());
+    // Nobody declares these families, so the app does: the package's frames have a slot to fill.
+    assert.deepEqual(
+      runtime.modules.find((module) => module.id === 'app').slots.map((slot) => slot.id),
+      ['layout.app', 'layout.onboarding'],
+    );
+    assert.deepEqual(
+      runtime.modules
+        .find((module) => module.id === 'rail')
+        .views.map(({ slot, key }) => `${slot}:${key}`),
+      ['layout.app:default', 'layout.onboarding:default'],
+    );
+    const description = await describeBitaKit(root);
+    assert.deepEqual(description.slotContributions, [
+      {
+        slot: 'layout.app',
+        key: 'default',
+        plugin: 'rail',
+        file: '@acme/rail/ui/layouts/app.tsx',
+      },
+      {
+        slot: 'layout.onboarding',
+        key: 'default',
+        plugin: 'rail',
+        file: '@acme/rail/ui/layouts/onboarding.tsx',
+      },
+      {
+        slot: 'screen.not-found',
+        plugin: 'rail',
+        file: '@acme/rail/ui/slots/screen.not-found.tsx',
+      },
+    ]);
   }));
 
 test('migrate moves a kind that moved to the server by discovery rules and never loses a file', () =>

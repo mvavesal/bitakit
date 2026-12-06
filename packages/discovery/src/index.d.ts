@@ -263,6 +263,12 @@ export type BitaKitDescription = {
     accepts?: string;
     policy?: string;
   }[];
+  /**
+   * Components installed packages put into slots, from their build sidecars: `ui/slots` files and
+   * layout files (candidates for `layout.<family>`, `key` is the variant). Packages built before
+   * the sidecar listed them are missing; they attach at runtime only.
+   */
+  slotContributions: { slot: string; key?: string; plugin: string; file: string }[];
   unresolvedSlots: string[];
   /** `choose` of bitakit.config.ts: the occupant the app picks for each `single` slot. */
   choose: Readonly<Record<string, string>>;

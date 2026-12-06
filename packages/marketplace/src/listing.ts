@@ -2,7 +2,6 @@ import { z } from 'zod';
 import {
   containsId,
   formatId,
-  httpsUrl,
   itemId,
   kindId,
   productRef,
@@ -11,17 +10,12 @@ import {
   version,
 } from './ids.js';
 import { listingPermissionsSchema } from './listing-permissions.js';
+import { pageFields } from './page.js';
 
 const npmName = z
   .string()
   .max(214)
   .regex(/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/, 'Use an npm package name.');
-
-/** A video file next to the listing: MP4 only, since H.264 MP4 plays in every browser. */
-const videoPath = relativePath.refine(
-  (value) => value.toLowerCase().endsWith('.mp4'),
-  'Use an MP4 video (.mp4).',
-);
 
 /** Where an item version's content is: a file next to the listing, or a published npm package. */
 export const artifactSchema = z.discriminatedUnion('type', [
@@ -42,7 +36,9 @@ export type Artifact = z.output<typeof artifactSchema>;
 
 /**
  * One version of an item (`bitakit.listing@1`). It holds facts and description only and never changes
- * once published. Categories, featured and hidden belong to the marketplace's item record.
+ * once published. Its page fields (`pageFields`) are the page the version came with; the item's
+ * own page record (`pageSchema`), when it has one, is what a marketplace shows instead.
+ * Categories, featured and hidden belong to the marketplace's item record.
  */
 export const listingSchema = z.strictObject({
   format: z.literal('bitakit.listing@1'),
@@ -52,28 +48,17 @@ export const listingSchema = z.strictObject({
   kind: kindId,
   /** The product and the versions it works with; `*` as id means every BitaKit app. */
   product: z.strictObject({ id: productRef, range: range.default('*') }),
-  title: z.string().min(1),
-  summary: z.string().min(1),
-  icon: relativePath.optional(),
-  cover: relativePath.optional(),
-  images: z.array(relativePath).default([]),
-  /**
-   * Up to three MP4 videos, shown before the pictures; `poster` is the picture shown until one
-   * plays (its first frame otherwise). The marketplace limits each file's size.
-   */
-  videos: z
-    .array(z.strictObject({ path: videoPath, poster: relativePath.optional() }))
-    .max(3, 'Show at most 3 videos.')
-    .default([]),
-  readme: relativePath.optional(),
-  /** Where its documentation lives; the item page links to it. */
-  docs: httpsUrl.optional(),
+  ...pageFields,
   /**
    * A package's permissions (`adds`, `checks`), as its build records them; only for npm
    * artifacts. The marketplace fills it from the package and refuses one that differs.
    */
   permissions: listingPermissionsSchema.optional(),
-  /** What is inside, by the kind's contains ids, with counts. */
+  /**
+   * What is inside, by the kind's contains ids, with counts. For a package these are the
+   * replaceable parts it fills (`pluginParts`), as its build records them: the marketplace fills
+   * the field from the package (`packageContains`) and refuses one that differs.
+   */
   contains: z.array(z.strictObject({ id: containsId, count: z.int().positive() })).default([]),
   /** What must be there first: plugins (by id, optionally a range) and setup steps in words. */
   needs: z

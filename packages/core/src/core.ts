@@ -53,6 +53,7 @@ export type {
   SettingOption,
   SettingsDefinition,
   SettingsSectionOptions,
+  SettingsSectionContext,
   SettingsMap,
   SettingKey,
   SettingValue,
@@ -191,6 +192,7 @@ export * from './contracts.js';
 export { resolveText, createTranslationPlugin } from './translation.js';
 export {
   findPluginPage,
+  pageLayout,
   validatePluginPages,
   pluginPage,
   pluginSlot,
@@ -199,6 +201,7 @@ export {
   pluginLayout,
   layoutSlots,
   layoutFamilies,
+  type FoundPluginPage,
   type LayoutSlot,
 } from './pages.js';
 export { destinationMetadata, type Destination, type DestinationKind } from './destinations.js';

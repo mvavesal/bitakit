@@ -26,6 +26,12 @@ that shows the catalog in an app and installs items through installers of other 
   optional `poster`; the marketplace accepts each up to 100 MB). Every file path is relative to
   the listing, and only files the listing names are served (`listingFiles`). Listings never carry
   categories, featured or hidden; those are the marketplace's item record (`itemRecordSchema`).
+- **Page** (`bitakit.page@1`, `pageSchema`): what an item's page says and shows, apart from its
+  versions: `id`, `title`, `summary`, `icon`, `cover`, `images`, `videos`, `readme` and `docs`,
+  exactly the fields a listing has for them (`pageFields`). A publisher changes it without a new
+  version; a listing still carries the page its version came with (`listingPage(listing)`).
+  `pageFiles(page)` lists the files it names. A page never carries a version, artifact, kind,
+  permissions or compatibility: those stay sealed in the listing.
 - **Permissions** (`listingPermissionsSchema`): a package's `permissions`, `adds` (what its
   `permissions.ts` declares; apps grant it to roles) and `checks` (what its server operations ask
   of the caller), each `{ resource: [operations] }`; only for npm artifacts. `bitakit build`
@@ -33,22 +39,56 @@ that shows the catalog in an app and installs items through installers of other 
   `packagePermissions(manifest)` turns that into the field and refuses a record with `unresolved`
   files; `samePermissions(a, b)` compares two. The marketplace fills the field from the package
   and refuses a listing that differs; never write it by hand.
+- **Contents of a package** (`contains` of a `bitakit.plugin` listing): the replaceable parts of
+  an app the package fills, counted. The ids are `pluginParts`, each a part's slot name: the
+  frames `layout.app`, `layout.auth`, `layout.error`, `layout.full-page` and the screens
+  (`screen.sign-in`, `screen.sign-up`, `screen.not-found`, `screen.error`, ...). `bitakit build`
+  records a package's candidates in `dist/plugin.slots.json` (`slotManifestSchema`, the
+  `contributions` list); `packageContains(manifest)` turns that into the field (`{ id, count }`
+  per part, in the parts' order; a record without the list fills nothing) and
+  `sameContains(a, b)` compares two. A package that fills `layout.app` is a shell without saying
+  so: the marketplace fills the field from the package, suggests categories from it and refuses
+  a listing that differs. Never write it by hand.
+- `chooseCommand(item)` is the command that chooses such a package in an app
+  (`npx bitakit shell use <package>`, with `--all` unless the app's frame is all it fills), or
+  `undefined` for an item that fills no part.
 - **Product profile** (`bitakit.product@1`, `productSchema`): `id` (= `bitakit.bundle`), name,
   summary, optional homepage and logo, the kinds the product owns, each `<product>.<name>`, and
   optionally its own `plugins` (`productPluginSchema`: `id` as listings name it in `needs.plugins`,
   `name`, optional `summary` and https `docs`; each id once). Item pages show a required plugin by
   that name with its summary and docs link (`RequiredPlugin` in `itemDetail`), else by its id.
 - **Kind** (`kindSchema`): `installWay` `in-app` (data the product installs itself, also on a
-  shared cloud) or `build` (code), the file `formats` it owns and the `contains` ids a listing may
-  count. BitaKit's own kinds are `bitakitKinds` (`bitakit.plugin`, build, npm packages).
+  shared cloud), `build` (code) or `create` (a whole app to start from), the file `formats` it
+  owns and the `contains` ids a listing may count. BitaKit's own kinds are `bitakitKinds`:
+  `bitakit.plugin` (build, npm packages; its `contains` ids are `pluginParts`) and
+  `bitakit.starter` (create, one archive in `starterFormat`). A product's profile declares only `in-app` and `build` kinds; an app made
+  for a product is a `bitakit.starter` that names the product.
 - **Item type**: what people see for a kind's install way (`installWays`, ids `installWayIds`):
   `build` is a **Package** (needs installation: code added to the app and built), `in-app` an
-  **Instant** (installs while the app runs). It is not a field of its own; never store or set it
+  **Instant** (installs while the app runs), `create` a **Starter** (a complete app, created on
+  a developer's computer with one command). It is not a field of its own; never store or set it
   apart from the kind.
+- **Starter archive** (`starterFormat`, `bitakit.starter@1`): one gzipped tar archive of an app's
+  files, paths relative to the project root, as a listing's file artifact. `bitakit publish`
+  packs it from the files Git tracks and `create-app --starter <id>` unpacks it. What it may hold
+  is one set of rules for everyone who reads one: `starterCheck()` (`add(entry)` per archive
+  entry, then `end()`; each answers why the archive is no starter, or nothing) refuses anything
+  but files and folders, a path outside the project, what `starterRefusal(path)` names (an
+  environment file other than `starterSetupFile`, `.env.example`; `node_modules`; `.git`), more
+  than `starterLimits` (20,000 files, 200 MB unpacked) and an archive without a root
+  `package.json`. Reading the archive is the caller's part (the module has no Node APIs); a
+  marketplace applies the check to every archive handed in and never unpacks or runs one.
+  `starterCommand(item)` is the command that creates the app
+  (`npm create @bitakit/app@latest <slug> -- --starter <id>`, with `@<version>` for an older one).
 - **Curation**: `kindDecisionsSchema` (`approved` / `rejected`; no entry = proposed),
   `categorySchema` (`archived` keeps old references resolvable), `suggestionsSchema`
   (`contains id → category id`), `suggestCategories(contains, map)`, `publisherTrustSchema`
   (`publisher id → official / community`; no entry = community).
+
+A plugin package's listing is not written by hand: `npx bitakit publish` (from `@bitakit/cli`)
+writes it from `package.json`, npm and the package's `marketplace/` folder and hands the version
+in as a draft; `--dry-run` only prints it. For a version that is published already it hands in
+only the folder's changed page. That CLI's `AGENTS.md` has the conventions.
 
 ## Check a catalog
 
@@ -57,16 +97,21 @@ records as `{ source, value }` (the source names the record in issues, for examp
 and returns `{ catalog, issues }`. It never throws for bad data. It rejects, per record:
 
 - unknown fields and malformed ids, versions, ranges and paths (no `..`, no absolute paths);
-- a product declaring another product's kind, a kind or product declared twice, a format owned
-  by two kinds;
+- a product declaring another product's kind or a `create` kind, a kind or product declared
+  twice, a format owned by two kinds;
 - a listing whose kind is unknown or not approved, whose artifact does not match its kind (npm
   only for `build` kinds; a file's format must be one of the kind's formats), whose contents the
   kind does not list, or whose product is unknown, or that names `permissions` for a file
   artifact; a product's kind works only with that product;
 - item records naming unknown or archived categories; suggestions with unknown contents or
-  inactive categories; duplicate item versions.
+  inactive categories; duplicate item versions;
+- an item's page (`items[].page`, optional) that belongs to another item or uses a path the
+  item's versions use for their artifact.
 
 Listings with problems are left out of the resolved catalog; versions are sorted newest first.
+An item with a page shows it at every version (`title`, `summary`, `docs` and `files` of cards
+and `itemDetail`); an item without one shows the page of the listing. The facts (kind, product,
+artifact, needs, permissions) always come from the version's listing.
 `jsonSchemas()` returns the record schemas as JSON Schema for tools outside TypeScript.
 
 ## The `/v1` API
@@ -74,10 +119,12 @@ Listings with problems are left out of the resolved catalog; versions are sorted
 The marketplace (`defaultMarketplaceUrl`, `https://marketplace.bitakit.app`) serves GET-only JSON
 open to every origin: `/v1/products`, `/v1/items` (filters `scope`, `installWay`, `kind`,
 `category`, `contains`, `q`, lists comma-separated; from the calling app `product` and
-`packages=false`, which leaves packages out of the list and every count) and
+`packages=false`, which leaves packages out of the list and every count; `starters=true`, which
+only a marketplace's own pages send, adds starters: an app has no use for another app, so lists
+hold none without it) and
 `/v1/items/<publisher>/<slug>`
 (`?version=`). `apiPaths` builds these paths and `/files/<id>/<version>/<file>` for the files a
-listing names. `createCatalogClient({ url, fetch? })` reads them without cookies; a failed answer
+listing or the item's page names. `createCatalogClient({ url, fetch? })` reads them without cookies; a failed answer
 is a `CatalogRequestError` with `status` and `code` (`NOT_FOUND`, `BAD_REQUEST`, `UNAVAILABLE`,
 `INTEGRITY`). `artifact(listing)` returns a file artifact's bytes only when they match its sha256.
 
@@ -118,7 +165,10 @@ rarer actions in a "…" menu at its left (an outline icon button, shown only wi
 package's button opens its steps (npm command, granting or taking the permissions it adds in the
 app's `roles.ts`, then a build) and its menu copies the command or opens npm; an Instant item's
 button is `install`, the app's own button for all three states, when given, else a dialog with
-the steps in the product's app, and its menu offers `download`. While the button reads Update, a
+the steps in the product's app, and its menu offers `download`. A Starter's button is Install: it
+opens the command that creates the app (`starterCommand`) with what follows (its questions, the
+start command), and its menu copies the command or offers the archive (`download`); its facts
+read "A new app" and, without a product, "On its own". While the button reads Update, a
 `removable` item's menu ends with Uninstall (a package's opens the steps, an Instant item's is
 `uninstall`, the app's own menu entry). An installed item says so beside its publisher line
 (`InstalledMark`). Never put a second primary button beside the main one. An item without a
@@ -182,6 +232,8 @@ export default defineBitaKit({
 - **Browse-only** (nothing published): pages read the public API from the browser; Install
   explains the steps and the "…" menu offers the file. `install` and `uninstall` reject and Instant
   items have no install state.
+- **Starters** are in no list of an app (`marketplace.items` and the browse-only list never ask
+  for them); a starter's page opened by address says that it is a new app and shows its command.
 - **Packages** are recognized in both modes where the app runs: the pages match the runtime
   inventory's package names and versions (`useRuntimeInventory`, `inventoryPackages`) against the
   items' npm artifacts (`withPackageState`; cards carry `package`), and `installedView` adds the
@@ -227,8 +279,9 @@ export default defineMarketplaceInstaller({
   reports (`{ id, version }`), also one the catalog no longer lists, and makes its items
   `removable`. Check the person's permission here and throw an `OperationError` to refuse. Return
   `{ href?, message? }`. Without it the page offers no Uninstall for that kind.
-- Items of a kind without an installer, and `build` kinds (packages), are `unavailable`; the
-  shared UI shows a package's type and npm command instead of that state.
+- Items of a kind without an installer, `build` kinds (packages) and `create` kinds (starters)
+  are `unavailable`; the shared UI shows a package's or starter's type and command instead of
+  that state.
 
 ## Rules
 

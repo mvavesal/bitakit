@@ -1,5 +1,14 @@
 # @bitakit/ui
 
+## 0.3.5
+
+### Patch Changes
+
+- 6b6e77b: `useCurrentPage()` is typed as Core's `FoundPluginPage`: its `layout` is the one family the page renders in,
+  also for a page whose `layout` lists several (the first one the app has).
+- Updated dependencies [6b6e77b]
+  - @bitakit/core@0.3.8
+
 ## 0.3.4
 
 ### Patch Changes

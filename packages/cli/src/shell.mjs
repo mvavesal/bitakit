@@ -46,23 +46,89 @@ export function formatShell(shell) {
 }
 
 /**
- * The candidate a name means: `plugin:variant` exactly, a plugin with one candidate, or a variant
- * that only one plugin offers. Throws with the candidates when the name fits none or several.
+ * The candidate a name means: `plugin:variant` exactly, a plugin with one candidate, a plugin's
+ * variant `default` when it offers several, or a variant that only one plugin offers. With
+ * `plugin: true` the name is a plugin's ID and never a variant (an installed package's name, which
+ * `candidateName` turned into its plugin's ID). Throws with the candidates when the name fits none
+ * or several.
  */
-export function resolveCandidate(candidates, name) {
+export function resolveCandidate(candidates, name, { plugin: only = false } = {}) {
   const matches = candidates.includes(name)
     ? [name]
     : candidates.filter((candidate) => {
         const [plugin, variant] = candidate.split(':');
-        return plugin === name || variant === name;
+        return plugin === name || (!only && variant === name);
       });
   if (matches.length === 1) return matches[0];
+  // A plugin with several variants: its name alone means the one called `default`, which is what
+  // the file `layouts/<family>.tsx` is. Without such a variant the name stays undecided.
+  const usual = `${name}:default`;
+  if (matches.includes(usual) && matches.every((candidate) => candidate.split(':')[0] === name))
+    return usual;
   const list = candidates.length ? candidates.join(', ') : 'none';
   throw new Error(
     matches.length
       ? `"${name}" fits several candidates: ${matches.join(', ')}. Name one exactly.`
       : `No candidate "${name}". Candidates: ${list}.`,
   );
+}
+
+/**
+ * A name as `resolveCandidate` takes it, with an installed package's name replaced by its plugin's
+ * id: `@acme/bitakit-rail` is `rail`, `@acme/bitakit-rail:compact` is `rail:compact`. People copy
+ * the package name from a marketplace's Install dialog. Any other name is returned as it is.
+ */
+export function candidateName(description, name) {
+  const at = name.lastIndexOf(':');
+  // A scope's "@" never follows a colon, so a colon splits off a variant only after the name.
+  const [head, variant] = at > 0 ? [name.slice(0, at), name.slice(at + 1)] : [name, undefined];
+  const wanted = head.toLowerCase();
+  const found = Object.values(description.packagePlugins ?? {}).find(
+    (entry) =>
+      entry.selected !== false &&
+      entry.pluginId &&
+      (entry.name === wanted || entry.dependencyName === wanted),
+  );
+  if (!found) return name;
+  return variant === undefined ? found.pluginId : `${found.pluginId}:${variant}`;
+}
+
+/** The other candidates of the plugin that offers `candidate`: its further variants in a part. */
+export function otherVariants(candidates, candidate) {
+  const plugin = candidate.split(':')[0];
+  return candidates.filter((other) => other !== candidate && other.split(':')[0] === plugin);
+}
+
+/**
+ * What choosing a plugin everywhere means (`shell use <name> --all`): for every replaceable part
+ * it has a candidate for, the candidate to choose, or `candidates` when it offers several there
+ * and neither the name nor a variant `default` picks one. `name` is a plugin or `plugin:variant`;
+ * the variant decides in the parts that have it, `default` in the others. A choice made among
+ * several lists the rest as `others`. Empty when the plugin fills no part.
+ */
+export function plannedParts(slots, name) {
+  const [plugin, variant] = name.split(':');
+  const parts = [];
+  for (const slot of slots.slots) {
+    const own = (slot.selection?.candidates ?? []).filter(
+      (candidate) => candidate.split(':')[0] === plugin,
+    );
+    if (!own.length) continue;
+    const picked =
+      own.length === 1
+        ? own[0]
+        : ((variant === undefined
+            ? undefined
+            : own.find((candidate) => candidate === `${plugin}:${variant}`)) ??
+          own.find((candidate) => candidate === `${plugin}:default`));
+    const others = picked ? own.filter((candidate) => candidate !== picked) : [];
+    parts.push(
+      picked
+        ? { part: slot.id, candidate: picked, ...(others.length ? { others } : {}) }
+        : { part: slot.id, candidates: own },
+    );
+  }
+  return parts;
 }
 
 const named = (node, name) =>

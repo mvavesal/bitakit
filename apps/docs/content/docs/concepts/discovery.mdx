@@ -135,7 +135,8 @@ describes the lifecycle rules.
 An `entries` path stays inside the plugin directory; symlinks are rejected. `false`
 disables that kind. The app module uses the same conventions directly under `src/`;
 its native framework routes remain app-owned. Page files may export `layout` (`app` by
-default, `blank` for a bare page). UI providers may export `requires` to declare ordering.
+default, `blank` for a bare page, or a list such as `['auth', 'app']`: the first family the
+app has). UI providers may export `requires` to declare ordering.
 
 Plugin messages live in `locales/<lang>.json` under their own namespace. Discovery rejects
 out-of-namespace keys and merges the catalogs into `bitakit.gen.messages.json`; the host's

@@ -1,10 +1,8 @@
 'use client';
 import { Suspense, useId } from 'react';
-import { useSettingsCatalog } from '@bitakit/ui';
 import { Button } from '@bitakit/ui/components';
 import ChevronRightIcon from 'reicon-react/icons/ChevronRight';
 import SearchIcon from 'reicon-react/icons/Search';
-import { visibleSections } from '../catalog.js';
 import { groupByCategory } from '../categories.js';
 import { sectionHref } from '../paths.js';
 import { searchSettings } from '../search.js';
@@ -21,6 +19,7 @@ import {
 } from './ui/empty.js';
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from './ui/item.js';
 import { useCategoryTitle, useMessages } from './use-messages.js';
+import { useSettingsSections } from './use-settings-sections.js';
 
 export type SettingsOverviewProps = {
   basePath?: string;
@@ -48,7 +47,7 @@ function Overview({
   const messages = useMessages();
   const categoryTitle = useCategoryTitle();
   const id = useId();
-  const results = searchSettings(visibleSections(useSettingsCatalog()), query);
+  const results = searchSettings(useSettingsSections(), query);
   const groups = groupByCategory(results, (result) => result.section.category, categoryTitle);
   const { Link } = location;
   return (

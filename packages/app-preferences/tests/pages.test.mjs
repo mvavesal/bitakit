@@ -1,8 +1,8 @@
-import { click, controlledStorage, renderApp, setMobile, text, tick } from './support.mjs';
+import { click, controlledStorage, renderApp, setMobile, testUI, text, tick } from './support.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { act, createElement as h } from 'react';
-import { definePlugin, defineSettings, setting } from '@bitakit/core';
+import { definePlugin, defineService, defineSettings, setting } from '@bitakit/core';
 import {
   SettingsNavigation,
   SettingsOverview,
@@ -394,4 +394,158 @@ test('navigation groups collapse independently and keep the active page mounted'
   } finally {
     await view.unmount();
   }
+});
+
+/**
+ * A config with "Marketplace" (plugin `admin`, category general, before General) behind a rule
+ * that reads a store, and "Quiet" hidden for good. `handle.gate` is the store of the runtime made
+ * last.
+ */
+function gated(open = false) {
+  const handle = {};
+  const admin = definePlugin({
+    id: 'admin',
+    services: {
+      gate: defineService(({ store }) => {
+        handle.gate = store({ open });
+        return { state: handle.gate };
+      }),
+    },
+    settings: defineSettings(
+      { paused: setting({ default: false, label: 'Pause publishing' }) },
+      {
+        title: 'Marketplace',
+        category: 'general',
+        order: -20,
+        visible: ({ services }) => services.admin.gate.state.get().open,
+      },
+    ),
+  });
+  const quiet = definePlugin({
+    id: 'quiet',
+    settings: defineSettings(
+      { hush: setting({ default: true, label: 'Hush mode' }) },
+      { title: 'Quiet', visible: false },
+    ),
+  });
+  return { handle, config: { ...config, plugins: [...config.plugins, admin, quiet] } };
+}
+const unavailable = 'This settings page is not available.';
+
+test('a section hidden by its visible rule leaves the navigation, the search and its URL', async () => {
+  const { handle, config: guarded } = gated();
+  const view = await renderApp(h(SettingsRoute, { pathname: '/settings/admin' }), {
+    config: guarded,
+    storage: controlledStorage(),
+  });
+  try {
+    const { container } = view;
+    assert.equal(text(container.querySelector('main [role=status]')), unavailable);
+    assert.equal(
+      entries(container).find(([title]) => title === 'Marketplace'),
+      undefined,
+      'no navigation entry',
+    );
+    await act(async () => handle.gate.set({ open: true }));
+    await tick();
+    assert.deepEqual(headings(container), ['Marketplace'], 'shown once the rule allows it');
+    assert.ok(container.querySelector('[data-setting="admin.paused"]'));
+    assert.deepEqual(
+      entries(container).find(([title]) => title === 'Marketplace'),
+      ['Marketplace', '/settings/admin', 'page'],
+    );
+    await act(async () => handle.gate.set({ open: false }));
+    await tick();
+    assert.equal(
+      text(container.querySelector('main [role=status]')),
+      unavailable,
+      'and gone again when it no longer does',
+    );
+  } finally {
+    await view.unmount();
+  }
+
+  const base = await renderApp(h(SettingsRoute), {
+    config: guarded,
+    storage: controlledStorage(),
+    pathname: '/settings',
+  });
+  try {
+    assert.deepEqual(headings(base.container), ['General'], 'the first page the person sees');
+    await act(async () => handle.gate.set({ open: true }));
+    await tick();
+    assert.deepEqual(headings(base.container), ['Marketplace'], 'it comes first once allowed');
+  } finally {
+    await base.unmount();
+  }
+
+  const search = await renderApp(h(SettingsOverview), {
+    config: guarded,
+    storage: controlledStorage(),
+    search: '?q=pause',
+  });
+  try {
+    assert.match(text(search.container), /No settings found/, 'the search skips it');
+  } finally {
+    await search.unmount();
+  }
+});
+
+test('a section with visible: false has no entry, no search result and no page', async () => {
+  const { config: guarded } = gated(true);
+  const view = await renderApp(h(SettingsRoute, { pathname: '/settings/quiet' }), {
+    config: guarded,
+    storage: controlledStorage(),
+  });
+  try {
+    assert.equal(text(view.container.querySelector('main [role=status]')), unavailable);
+    assert.equal(
+      entries(view.container).find(([title]) => title === 'Quiet'),
+      undefined,
+    );
+    assert.ok(
+      entries(view.container).find(([title]) => title === 'Marketplace'),
+      'a rule that answers true shows its section',
+    );
+  } finally {
+    await view.unmount();
+  }
+  const search = await renderApp(h(SettingsOverview), {
+    config: guarded,
+    storage: controlledStorage(),
+    search: '?q=hush',
+  });
+  try {
+    assert.match(text(search.container), /No settings found/);
+  } finally {
+    await search.unmount();
+  }
+});
+
+test('before the runtime starts, an undecided rule renders nothing instead of unavailable', async () => {
+  const { renderToString } = await import('react-dom/server');
+  const { NuqsTestingAdapter } = await import('nuqs/adapters/testing');
+  const { BitaKitRuntimeProvider } = await import('@bitakit/ui');
+  // The server never mounts the runtime: no navigation Action exists to answer the rule.
+  const render = (pathname) =>
+    renderToString(
+      h(
+        NuqsTestingAdapter,
+        { searchParams: '' },
+        h(
+          BitaKitRuntimeProvider,
+          {
+            config: gated(true).config,
+            ui: testUI,
+            services: { 'settings.storage': controlledStorage() },
+            actionOptions: { pathname },
+          },
+          h(SettingsRoute, { pathname }),
+        ),
+      ),
+    );
+  assert.doesNotMatch(render('/settings/admin'), /not available/, 'its page waits');
+  assert.doesNotMatch(render('/settings'), /not available/, 'the base path waits for it too');
+  assert.match(render('/settings/nope'), /not available/, 'an unknown page is still unknown');
+  assert.match(render('/settings/quiet'), /not available/, 'a static false needs no answer');
 });
