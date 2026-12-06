@@ -643,10 +643,10 @@ test('a package counts the replaceable parts it fills, read from its build', () 
 test('a shell is a package that fills the frame: it is listed, suggested and chosen by command', () => {
   const shell = {
     ...plugin,
-    id: 'bitakit/shell-rail',
+    id: 'bitakit/icon-rail-layout',
     title: 'Rail',
     contains: [{ id: 'layout.app', count: 2 }],
-    artifact: { ...plugin.artifact, name: '@bitakit/shell-rail' },
+    artifact: { ...plugin.artifact, name: '@bitakit/icon-rail-layout' },
   };
   const input = catalog({
     categories: entry('categories.json', [
@@ -658,22 +658,22 @@ test('a shell is a package that fills the frame: it is listed, suggested and cho
       'layout.app': 'shells',
     }),
   });
-  input.items.push({ id: 'bitakit/shell-rail', listings: [entry('0.3.1', shell)] });
+  input.items.push({ id: 'bitakit/icon-rail-layout', listings: [entry('0.3.1', shell)] });
   const { catalog: resolved, issues } = checkCatalog(input);
   assert.deepEqual(issues, []);
-  assert.deepEqual(itemDetail(resolved, 'bitakit/shell-rail').contains, [
+  assert.deepEqual(itemDetail(resolved, 'bitakit/icon-rail-layout').contains, [
     { id: 'layout.app', label: 'App frames', count: 2 },
   ]);
   assert.deepEqual(suggestCategories(shell.contains, resolved.suggestions), ['shells']);
   assert.deepEqual(
     findItems(resolved, { contains: ['layout.app'] }).items.map((item) => item.id),
-    ['bitakit/shell-rail'],
+    ['bitakit/icon-rail-layout'],
   );
 
   // A slot that is no replaceable part is not something a plugin listing counts.
   const other = catalog();
   other.items.push({
-    id: 'bitakit/shell-rail',
+    id: 'bitakit/icon-rail-layout',
     listings: [entry('0.3.1', { ...shell, contains: [{ id: 'shell.header.end', count: 1 }] })],
   });
   assert.match(
@@ -681,10 +681,10 @@ test('a shell is a package that fills the frame: it is listed, suggested and cho
     /A "bitakit\.plugin" does not list the contents "shell\.header\.end"/,
   );
 
-  assert.equal(chooseCommand(shell), 'npx bitakit shell use @bitakit/shell-rail');
+  assert.equal(chooseCommand(shell), 'npx bitakit shell use @bitakit/icon-rail-layout');
   assert.equal(
     chooseCommand({ ...shell, contains: [{ id: 'layout.auth', count: 3 }] }),
-    'npx bitakit shell use @bitakit/shell-rail --all',
+    'npx bitakit shell use @bitakit/icon-rail-layout --all',
   );
   assert.equal(
     chooseCommand({
@@ -694,7 +694,7 @@ test('a shell is a package that fills the frame: it is listed, suggested and cho
         { id: 'screen.not-found', count: 1 },
       ],
     }),
-    'npx bitakit shell use @bitakit/shell-rail --all',
+    'npx bitakit shell use @bitakit/icon-rail-layout --all',
   );
   assert.equal(
     chooseCommand({ ...plugin, contains: [] }),

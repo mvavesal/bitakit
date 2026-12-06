@@ -21,7 +21,7 @@ import { ItemDetail } from '../dist/ui/components/index.js';
 const entry = (source, value) => ({ source, value });
 const listing = (contains) => ({
   format: 'bitakit.listing@1',
-  id: 'bitakit/shell-rail',
+  id: 'bitakit/icon-rail-layout',
   version: '0.3.1',
   kind: 'bitakit.plugin',
   product: { id: '*' },
@@ -30,7 +30,7 @@ const listing = (contains) => ({
   contains,
   artifact: {
     type: 'npm',
-    name: '@bitakit/shell-rail',
+    name: '@bitakit/icon-rail-layout',
     version: '0.3.1',
     integrity: 'sha512-abc=',
   },
@@ -41,10 +41,10 @@ const pageData = (contains, install) => {
     kindDecisions: entry('kinds.json', {}),
     categories: entry('categories.json', []),
     suggestions: entry('suggestions.json', {}),
-    items: [{ id: 'bitakit/shell-rail', listings: [entry('0.3.1', listing(contains))] }],
+    items: [{ id: 'bitakit/icon-rail-layout', listings: [entry('0.3.1', listing(contains))] }],
   });
   assert.deepEqual(issues, []);
-  return { ...itemDetail(catalog, 'bitakit/shell-rail'), readme: null, install };
+  return { ...itemDetail(catalog, 'bitakit/icon-rail-layout'), readme: null, install };
 };
 
 async function mount(t, item) {
@@ -76,8 +76,8 @@ test("a shell's Install dialog adds the command that chooses it, between install
   const page = await mount(t, pageData([{ id: 'layout.app', count: 1 }]));
   await press(button(page, 'Install'));
   assert.deepEqual(steps(), [
-    'Add it to your app:npm install @bitakit/shell-rail@0.3.1',
-    'Choose it for your app:npx bitakit shell use @bitakit/shell-rail',
+    'Add it to your app:npm install @bitakit/icon-rail-layout@0.3.1',
+    'Choose it for your app:npx bitakit shell use @bitakit/icon-rail-layout',
     'Build and deploy your app.',
   ]);
   const copies = [...document.querySelectorAll('[role="dialog"] ol button')].map((entry) =>
@@ -96,8 +96,8 @@ test('a set is chosen in every part it fills, and variants are named by the comm
   );
   await press(button(page, 'Install'));
   assert.deepEqual(steps(), [
-    'Add it to your app:npm install @bitakit/shell-rail@0.3.1',
-    'Choose it for your app:npx bitakit shell use @bitakit/shell-rail --allWhere it offers several variants, the command names them.',
+    'Add it to your app:npm install @bitakit/icon-rail-layout@0.3.1',
+    'Choose it for your app:npx bitakit shell use @bitakit/icon-rail-layout --allWhere it offers several variants, the command names them.',
     'Build and deploy your app.',
   ]);
 });
@@ -106,7 +106,7 @@ test('a package that fills no part keeps its two steps', async (t) => {
   const page = await mount(t, pageData([]));
   await press(button(page, 'Install'));
   assert.deepEqual(steps(), [
-    'Add it to your app:npm install @bitakit/shell-rail@0.3.1',
+    'Add it to your app:npm install @bitakit/icon-rail-layout@0.3.1',
     'Build and deploy your app.',
   ]);
 });
