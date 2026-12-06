@@ -34,7 +34,7 @@ export async function writeProjectFiles(root, files) {
  * minimumReleaseAge) or an older lockfile installs a version missing an API the files use.
  * Raise an entry when a template starts using a newer API; drop entries at a new release line.
  */
-export const minimumVersions = {};
+export const minimumVersions = { cli: '0.3.8' };
 
 /** The dependency range for a generated project: the release line, from its minimum if any. */
 export function packageRange(name) {

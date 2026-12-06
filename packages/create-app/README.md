@@ -59,6 +59,8 @@ the minimal app above needs no additional options.
 | `--features <list>`          | Comma-separated `preferences`, `shell`, `quick-search`, or `none`. Default: `shell,quick-search`.                             |
 | `--sample` / `--no-sample`   | Add the Todo sample: `src/plugins/todos` and `src/plugins/activity`, which extends it. Asked interactively; off with `--yes`. |
 | `--template <directory>`     | Start from a template: a folder with `bitakit.template.json` and the files it adds. See [Templates](#templates).              |
+| `--starter <id>`             | Start from a complete app of the BitaKit marketplace, such as `acme/storefront`. See [Starters](#starters).                   |
+| `--marketplace <url>`        | Another marketplace for `--starter`. Default: `BITAKIT_MARKETPLACE_URL`, else `marketplace.bitakit.app`.                      |
 | `--plugin`                   | Create a standalone plugin package with a playground app instead of an app.                                                   |
 | `-y, --yes`                  | Use the defaults without prompts.                                                                                             |
 | `--no-install`               | Write the files without installing dependencies.                                                                              |
@@ -86,6 +88,36 @@ The project is generated in a temporary folder (next to it, or inside it when th
 - `README.md`, `AGENTS.md` and a `CLAUDE.md` that imports it, plus the `bitakit-app-development` skill in `.agents/skills/` for Codex and `.claude/skills/` for Claude Code. The generated `AGENTS.md` points assistants to the skill for version-aware project inspection, layout/slot selection and focused verification. The `bitakit` command (`@bitakit/cli`, with `@bitakit/discovery` for `bitakit.config.ts`) is a dev dependency. In an existing app, `npx @bitakit/cli init` writes the same guidance and skill. See the [skill README](../cli/skills/bitakit-app-development/README.md) for how to use it.
 
 The generator does not create a backend, authentication, a database or email; those are separate integrations.
+
+## Starters
+
+A starter is a complete app from the BitaKit marketplace that you create with one command and
+continue in your own code. Its page on the marketplace shows the command:
+
+```sh
+npx @bitakit/create-app my-shop --starter acme/storefront
+```
+
+1. The generator reads the item from the marketplace and shows what it is about to create: its
+   title and version, the publisher and whether it is official, what it works with and its page.
+   `acme/storefront@1.2.0` takes one version instead of the newest.
+2. Installing an app runs its packages' scripts on your computer. For a community publisher's
+   starter the generator asks first; outside a terminal it stops until you pass `--yes`.
+3. It downloads the archive, checks it against the SHA-256 of the listing and against what a
+   starter may hold (only files and folders inside the project, no environment file but
+   `.env.example`, no `node_modules` or Git repository), and only then unpacks it.
+4. It asks the app's own questions: each variable of its `.env.example`, with the comment above
+   it as the question. The answers are written to `.env.local`, a file only you can read, and
+   go nowhere else. Enter keeps the example; a setting you leave empty is named at the end.
+5. It names the package after the folder, removes the lockfiles of other package managers,
+   installs, and prints the starter's setup steps with the command that starts the app.
+
+Nothing in a starter needs BitaKit. One that is a BitaKit app gets this release's `AGENTS.md`
+rules, `CLAUDE.md` import and agent skill, so it never starts with old copies; any other stack is
+left as it is. `--starter` cannot be combined with `--framework`, `--features`, `--sample`,
+`--template` or `--plugin`; `--dry-run` shows the plan and downloads nothing. To publish your own
+app as a starter, run `npx bitakit publish --starter` in its folder (see
+[`@bitakit/cli`](https://www.npmjs.com/package/@bitakit/cli)).
 
 ## Templates
 
@@ -135,6 +167,8 @@ npx @bitakit/create-app my-plugin --plugin
 ```
 
 This creates a package with the same folders as a plugin inside an app (`src/services`, `src/actions`, `src/events.ts`, `src/ui/pages`), a headless test with `mountPlugin`, and a `playground/` app that discovers the plugin source with hot reload and shows the Inspector. `npm run dev` starts the playground, `npm test` runs the tests, `npm run typecheck` checks the types, and `npm run build` runs `bitakit build` to produce `dist/plugin.js`, the entry apps discover through `bitakit.plugin` in `package.json`. `--plugin` accepts `.` under the same rules as an app.
+
+The package also has a `marketplace/` folder for its page on the BitaKit marketplace: an icon, a cover, `screenshots/`, `videos/` and, when needed, a `README.md` and a `listing.json` with only the fields you set yourself. `npx bitakit publish --dry-run` shows the listing the package gives, and `npx bitakit publish` hands the version in as a draft; the package's own README lists the conventions. `files` in `package.json` keeps the folder out of the npm package.
 
 ## Contributing
 

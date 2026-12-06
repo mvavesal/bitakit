@@ -8,10 +8,15 @@ import {
   jsonSchemas,
   kindSchema,
   listingFiles,
+  listingPage,
   listingSchema,
   packagePermissions,
+  pageFiles,
+  pageSchema,
   productSchema,
   samePermissions,
+  starterCommand,
+  starterFormat,
   suggestCategories,
 } from '../dist/index.js';
 
@@ -92,6 +97,7 @@ test('a consistent catalog resolves without issues', () => {
     result.kinds.map((kind) => [kind.id, kind.owner, kind.status]),
     [
       ['bitakit.plugin', 'bitakit', 'approved'],
+      ['bitakit.starter', 'bitakit', 'approved'],
       ['knightcms.template', 'knightcms', 'approved'],
     ],
   );
@@ -118,6 +124,12 @@ test('schemas reject unknown fields, bad ids and paths leaving the folder', () =
     }).success,
     false,
   );
+  // Starters are BitaKit's own kind; a product cannot declare one.
+  const ownStarter = productSchema.safeParse({
+    ...knightcms,
+    kinds: [{ id: 'knightcms.site', label: 'Site', installWay: 'create' }],
+  });
+  assert.match(ownStarter.error.issues[0].message, /always a "bitakit.starter"/);
 });
 
 test('a kind needs the super admin before its items are listed', () => {
@@ -265,6 +277,98 @@ test('an app that cannot build leaves packages out of the list and every count',
   );
   // A person's filter cannot bring them back.
   assert.deepEqual(findItems(resolved, { packages: false, installWay: ['build'] }).items, []);
+});
+
+test('a starter is a third type: a whole app as an archive, listed only when asked for', () => {
+  const starter = {
+    format: 'bitakit.listing@1',
+    id: 'acme/storefront',
+    version: '1.2.0',
+    kind: 'bitakit.starter',
+    product: { id: 'knightcms', range: '>=0.3 <1' },
+    title: 'Storefront',
+    summary: 'A shop front for KnightCMS in Next.js.',
+    needs: { setup: ['Create a read key in KnightCMS.'] },
+    artifact: {
+      type: 'file',
+      path: 'storefront-1.2.0.tgz',
+      format: starterFormat,
+      sha256: 'b'.repeat(64),
+    },
+  };
+  const withStarter = (listing = starter, overrides = {}) =>
+    catalog({
+      items: [...catalog().items, { id: 'acme/storefront', listings: [entry('1.2.0', listing)] }],
+      ...overrides,
+    });
+  const { catalog: resolved, issues } = checkCatalog(withStarter());
+  assert.deepEqual(issues, []);
+  assert.equal(installWays.create.label, 'Starter');
+  const ids = (filters) => findItems(resolved, filters).items.map((card) => card.id);
+
+  // An app's list and its counts stay as they were: an app has no use for another app, and a
+  // client released before starters cannot show one. A person's filter cannot bring them in.
+  const plain = findItems(resolved, { product: 'knightcms' });
+  assert.ok(!plain.items.some((card) => card.id === 'acme/storefront'));
+  assert.deepEqual(
+    plain.facets.installWays.map((facet) => facet.id),
+    ['in-app', 'build'],
+  );
+  assert.deepEqual(ids({ installWay: ['create'] }), []);
+  assert.deepEqual(ids({ q: 'storefront' }), []);
+
+  // The marketplace's own pages ask for them.
+  assert.deepEqual(
+    findItems(resolved, { starters: true }).facets.installWays.find(
+      (facet) => facet.id === 'create',
+    ),
+    { id: 'create', label: 'Starter', count: 1 },
+  );
+  assert.deepEqual(
+    findItems(resolved, { starters: true, installWay: ['create'] }).items.map((card) => [
+      card.id,
+      card.kind.id,
+      card.kind.installWay,
+    ]),
+    [['acme/storefront', 'bitakit.starter', 'create']],
+  );
+  assert.deepEqual(ids({ starters: true, q: 'starter' }), ['acme/storefront']);
+
+  // The item itself is reachable by its id, and its page shows the command that creates it.
+  const detail = itemDetail(resolved, 'acme/storefront');
+  assert.equal(detail.artifact.format, 'bitakit.starter@1');
+  assert.deepEqual(detail.needs.setup, ['Create a read key in KnightCMS.']);
+  assert.equal(
+    starterCommand(detail),
+    'npm create @bitakit/app@latest storefront -- --starter acme/storefront',
+  );
+  assert.equal(
+    starterCommand({ ...detail, version: '1.0.0' }),
+    'npm create @bitakit/app@latest storefront -- --starter acme/storefront@1.0.0',
+  );
+
+  // Its artifact is the archive: never an npm package, never a file of another format.
+  assert.deepEqual(messages(withStarter({ ...starter, artifact: plugin.artifact })), [
+    'A "bitakit.starter" is a whole app in an archive; it cannot be an npm package.',
+  ]);
+  assert.deepEqual(
+    messages(
+      withStarter({
+        ...starter,
+        artifact: { ...starter.artifact, format: 'knightcms.template@1' },
+      }),
+    ),
+    ['Format "knightcms.template@1" is not a "bitakit.starter" format.'],
+  );
+  // No product can claim the starter format for a kind of its own.
+  const claims = {
+    ...knightcms,
+    kinds: [{ ...knightcms.kinds[0], formats: ['knightcms.template@1', starterFormat] }],
+  };
+  assert.deepEqual(
+    messages(catalog({ products: [entry('products/knightcms/product.json', claims)] })),
+    ['Format "bitakit.starter@1" already belongs to kind "bitakit.starter".'],
+  );
 });
 
 test('JSON Schemas are exported for tools outside TypeScript', () => {
@@ -471,4 +575,106 @@ test('only a package lists permissions, and its item page shows them', () => {
     listings: [entry('1.0.0', { ...template, permissions })],
   };
   assert.match(messages(onFile).join('\n'), /a file artifact has none/);
+});
+
+const page = {
+  format: 'bitakit.page@1',
+  id: 'knightcms/shop-returns',
+  title: 'Returns for shops',
+  summary: 'Return requests, rewritten on the website.',
+  icon: 'icon.svg',
+  images: ['screenshots/01-list.png'],
+  videos: [{ path: 'videos/tour.mp4', poster: 'videos/tour.png' }],
+  readme: 'README.md',
+  docs: 'https://docs.example.com/returns',
+};
+const withPage = (value = page) => {
+  const input = catalog();
+  input.items[0] = { ...input.items[0], page: entry('page.json', value) };
+  return input;
+};
+
+test('an item page record has the page fields of a listing and nothing else', () => {
+  assert.equal(pageSchema.safeParse(page).success, true);
+  for (const value of [
+    { ...page, format: 'bitakit.page@2' },
+    { ...page, version: '1.0.0' },
+    { ...page, artifact: template.artifact },
+    { ...page, title: '' },
+    { ...page, docs: 'http://docs.example.com' },
+    { ...page, videos: [{ path: 'videos/tour.webm' }] },
+    { ...page, images: ['../outside.png'] },
+  ])
+    assert.equal(pageSchema.safeParse(value).success, false);
+  assert.equal(typeof jsonSchemas().page, 'object');
+  assert.deepEqual(pageFiles(pageSchema.parse(page)), [
+    'README.md',
+    'icon.svg',
+    'screenshots/01-list.png',
+    'videos/tour.mp4',
+    'videos/tour.png',
+  ]);
+  // The page a version came with: its listing's page fields, without its facts.
+  const listing = listingSchema.parse({ ...template, cover: 'cover.png', images: ['a.png'] });
+  assert.deepEqual(listingPage(listing), {
+    format: 'bitakit.page@1',
+    id: 'knightcms/shop-returns',
+    title: 'Shop returns',
+    summary: 'Return requests with emails and a workflow.',
+    cover: 'cover.png',
+    images: ['a.png'],
+    videos: [],
+  });
+  assert.equal(pageSchema.safeParse(listingPage(listing)).success, true);
+});
+
+test("an item's own page is what lists and item pages show, at every version", () => {
+  const { catalog: resolved, issues } = checkCatalog(withPage());
+  assert.deepEqual(issues, []);
+  const [card] = findItems(resolved, { q: 'rewritten' }).items;
+  assert.equal(card.title, 'Returns for shops');
+  assert.equal(card.summary, 'Return requests, rewritten on the website.');
+  assert.deepEqual(card.media, { icon: 'icon.svg', cover: 'screenshots/01-list.png' });
+  // The words of the version's own page no longer find it.
+  assert.deepEqual(findItems(resolved, { q: 'emails and a workflow' }).items, []);
+  for (const version of [undefined, '1.0.0']) {
+    const detail = itemDetail(resolved, 'knightcms/shop-returns', version);
+    assert.equal(detail.title, 'Returns for shops');
+    assert.equal(detail.docs, 'https://docs.example.com/returns');
+    assert.deepEqual(detail.files, {
+      readme: 'README.md',
+      icon: 'icon.svg',
+      images: ['screenshots/01-list.png'],
+      videos: [{ path: 'videos/tour.mp4', poster: 'videos/tour.png' }],
+    });
+    // The facts stay the version's.
+    assert.equal(detail.version, version ?? '1.2.0');
+    assert.equal(detail.artifact.path, 'shop-returns.json');
+    assert.deepEqual(detail.contains, [
+      { id: 'email-templates.emails', label: 'Emails', count: 2 },
+    ]);
+  }
+  // An item without a page shows its newest version's page fields, as before.
+  assert.equal(itemDetail(resolved, 'bitakit/quick-search').title, 'Quick Search');
+  assert.equal(
+    itemDetail(checkCatalog(catalog()).catalog, 'knightcms/shop-returns').title,
+    'Shop returns',
+  );
+});
+
+test('a page with problems is left out, and the item shows its version', () => {
+  const shown = (input) => itemDetail(checkCatalog(input).catalog, 'knightcms/shop-returns').title;
+  const other = withPage({ ...page, id: 'knightcms/other' });
+  assert.match(messages(other).join('\n'), /The page belongs to "knightcms\/other"/);
+  assert.equal(shown(other), 'Shop returns');
+  // One address serves a version's files and the page's, so a page cannot take the artifact's.
+  const taken = withPage({ ...page, images: ['shop-returns.json'] });
+  assert.match(
+    messages(taken).join('\n'),
+    /"shop-returns\.json" is the file of version 1\.2\.0; a page cannot use its path/,
+  );
+  assert.equal(shown(taken), 'Shop returns');
+  const broken = withPage({ ...page, summary: '' });
+  assert.equal(checkCatalog(broken).issues[0].source, 'page.json');
+  assert.equal(shown(broken), 'Shop returns');
 });

@@ -6,6 +6,7 @@ import * as prompts from '@clack/prompts';
 import { createProject, planProject, adapters } from './create-app.mjs';
 import { features, defaultFeatures } from './features.mjs';
 import { packageManagers, runScript } from './package-manager.mjs';
+import { downloadStarter, readStarterItem } from './starter.mjs';
 import { bitakitIdentity } from '@bitakit/cli';
 
 const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
@@ -30,6 +31,14 @@ const program = new Command()
     '--template <directory>',
     'start from a template: a folder with bitakit.template.json and the files it adds',
   )
+  .option(
+    '--starter <id>',
+    'start from a complete app of the BitaKit marketplace, such as acme/storefront (or acme/storefront@1.2.0)',
+  )
+  .option(
+    '--marketplace <url>',
+    'another marketplace for --starter (default: BITAKIT_MARKETPLACE_URL, else marketplace.bitakit.app)',
+  )
   .option('--sample', 'add the Todo sample (two plugins that work together)')
   .option('--no-sample', 'do not add the Todo sample')
   .option('-y, --yes', 'use defaults without prompts')
@@ -50,6 +59,7 @@ Examples:
   npx @bitakit/create-app . --yes
   npx @bitakit/create-app my-app --framework tanstack --sample --yes
   npx @bitakit/create-app my-app --template ./my-template --yes
+  npx @bitakit/create-app my-shop --starter acme/storefront
   npx @bitakit/create-app my-plugin --plugin`,
   )
   .action(async (directory, options) => {
@@ -63,6 +73,7 @@ Examples:
       return value;
     };
     if (interactive) prompts.intro(`BitaKit ${manifest.version}`);
+    if (options.starter) return fromStarter(directory, options, { interactive, answer });
     const type = options.plugin
       ? 'plugin'
       : interactive && !directory
@@ -215,6 +226,135 @@ Examples:
     if (interactive) prompts.outro(`${done}\n\n${steps}`);
     else console.log(`\n${done}\n\n${steps}\n`);
   });
+
+/**
+ * `--starter <id>`: the project is a complete app from the marketplace. Shows what it is and who
+ * published it before anything is written, asks before a community publisher's app is created
+ * (its packages run code on this computer when they install), then asks the questions of the
+ * app's `.env.example` and writes the answers to `.env.local`.
+ */
+async function fromStarter(directory, options, { interactive, answer }) {
+  for (const [flag, set] of [
+    ['--plugin', options.plugin],
+    ['--template', options.template],
+    ['--framework', options.framework],
+    ['--features', options.features],
+    ['--sample', options.sample === true],
+  ])
+    if (set) throw new Error(`A starter is a complete app; it cannot be combined with ${flag}.`);
+  const starter = await readStarterItem(options.starter, { marketplace: options.marketplace });
+  if (!directory) {
+    if (!interactive) throw new Error('Provide a project directory. Use --help for examples.');
+    const fallback = starter.id.split('/')[1];
+    directory = await answer(
+      prompts.text({ message: 'Project directory', placeholder: fallback, defaultValue: fallback }),
+    );
+  }
+  const plan = await planProject(directory, { ...options, type: 'app', starter });
+  const trust = starter.official ? 'Official' : 'Community';
+  const nextTo = plan.existing?.length ? `, next to ${plan.existing.join(', ')}` : '';
+  const summary = [
+    `Project:    ${plan.target}`,
+    ...(plan.existing ? [`Folder:     existing; the app is created in it${nextTo}`] : []),
+    `Starter:    ${starter.title} ${starter.version} (${starter.id})`,
+    `Publisher:  ${starter.publisher} · ${trust}`,
+    ...(starter.product
+      ? [
+          `Works with: ${starter.product.name}${starter.product.range === '*' ? '' : ` ${starter.product.range}`}`,
+        ]
+      : []),
+    `From:       ${starter.page}`,
+    `Install:    ${plan.install ? `yes, with ${plan.packageManager}` : 'no'}`,
+  ].join('\n');
+  if (interactive) prompts.note(summary, 'Creating');
+  else console.log(`\n${summary}\n`);
+  if (options.dryRun) return;
+
+  // Installing an app runs its packages' scripts: a person agrees to that for a community one.
+  if (!starter.official) {
+    const warning = `${starter.publisher} is a community publisher. Creating this app runs its code and its packages' install scripts on your computer.`;
+    if (interactive) {
+      if (
+        !(await answer(prompts.confirm({ message: `${warning} Create it?`, initialValue: false })))
+      ) {
+        prompts.cancel('Cancelled. Nothing was created.');
+        return;
+      }
+    } else if (!options.yes)
+      throw new Error(
+        `${warning} Look at ${starter.page}, then run again with --yes.\nNothing was created.`,
+      );
+  }
+
+  const download = await downloadStarter(starter);
+  let kept;
+  const answers = {};
+  try {
+    if (interactive && download.questions.length) {
+      prompts.log.info(
+        "The app's settings, from its .env.example. They are written to .env.local on this computer; Enter keeps the example.",
+      );
+      for (const { name, question, example, secret } of download.questions) {
+        const message = question === name ? name : `${question} (${name})`;
+        answers[name] = await answer(
+          secret
+            ? prompts.password({ message })
+            : prompts.text({ message, placeholder: example, defaultValue: example }),
+        );
+      }
+    }
+    try {
+      ({ kept } = await createProject({ ...plan, starter: { ...starter, download, answers } }));
+    } catch (error) {
+      throw new Error(
+        error.targetUnchanged
+          ? `${error.message}\nNothing in ${plan.target} was changed.`
+          : plan.existing
+            ? `${error.message}\nYour existing files were kept. Files that were already moved into ${plan.target} remain there for inspection.`
+            : `${error.message}\nNo existing project was overwritten. Any created files remain at ${plan.target} for inspection.`,
+        { cause: error },
+      );
+    }
+  } finally {
+    await download.remove();
+  }
+
+  const scripts = JSON.parse(
+    await readFile(path.join(plan.target, 'package.json'), 'utf8'),
+  ).scripts;
+  const where = path.relative(process.cwd(), plan.target) || '.';
+  const open = download.questions.filter(({ name, example }) => !answers[name] && !example);
+  const steps = [
+    ...(where === '.' ? [] : [`cd ${where}`]),
+    ...(plan.install ? [] : [`${plan.packageManager} install`]),
+    ...(scripts?.dev ? [runScript(plan.packageManager, 'dev')] : []),
+    // Asked, a person left these empty on purpose (a setting may be optional); unasked, nobody
+    // has seen them yet.
+    ...(open.length
+      ? [
+          '',
+          `${interactive ? 'Left empty in .env.local' : 'Fill in .env.local first'}: ${open.map(({ name }) => name).join(', ')}.`,
+        ]
+      : []),
+    // What the starter's page says must be there before it works.
+    ...(starter.setup.length
+      ? ['', 'Before it works:', ...starter.setup.map((step) => `- ${step}`)]
+      : []),
+    ...(plan.existing
+      ? ['', 'Coding agent open here? Start a new session so it loads the new AGENTS.md and skill.']
+      : []),
+  ].join('\n');
+  const notes = [
+    `Created ${starter.title} ${starter.version}.`,
+    ...(plan.existing ? [`The app is in ${plan.target}.`] : []),
+    ...(kept.length
+      ? [`Kept your own ${kept.join(', ')}; the starter's versions were not applied.`]
+      : []),
+  ];
+  const done = ['Done!', ...notes, 'Next steps:'].join(' ');
+  if (interactive) prompts.outro(`${done}\n\n${steps}`);
+  else console.log(`\n${done}\n\n${steps}\n`);
+}
 
 try {
   await program.parseAsync();

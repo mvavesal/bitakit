@@ -23,6 +23,10 @@ checks a project. It also ships the `bitakit-app-development` skill, which `crea
 | `npx bitakit shell [use <name>\|reset] [--part <id>]`           | The app's frame (`layout.app`): candidates, what renders; `use` and `reset` write `choose`            |
 | `npx bitakit doctor [--json]`                                   | Wiring, versions, routes, links, slots, replaceable parts, server boundary, agent files               |
 | `npx bitakit check-page /<path> --json`                         | Opens the page headlessly and reports headings and errors (Playwright)                                |
+| `npx bitakit publish --dry-run [--json]`                        | In a plugin package: the marketplace listing and files it would hand in; sends nothing                |
+| `npx bitakit publish --starter --dry-run [--json]`              | In an app: the listing and every file of the Starter archive it would hand in; sends nothing          |
+| `npx bitakit whoami --json`, `marketplace status --json`        | Which publishers this computer publishes for; what was handed in and the reviewer's notes             |
+| `npx bitakit marketplace pull --dry-run --json`                 | What pulling the item's page from the marketplace would write and remove in `marketplace/`            |
 | `npx bitakit init --update-agent-files`                         | Refreshes AGENTS.md's BitaKit block and unedited skill copies                                         |
 
 `add` never overwrites a file. Run `npm run typecheck` and `npx bitakit doctor` after changes;
@@ -50,6 +54,89 @@ discovery does not read `server/` folders.
 `add plugin` (including `--example` and `--minimal`) writes an `AGENTS.md` inside that plugin
 and a `CLAUDE.md` importing it. Read the local guide before editing the plugin. Keep its purpose,
 contracts and checks there and update them with the code; shared rules stay in the app guide.
+
+## Publishing a plugin package to the marketplace
+
+`npx bitakit publish` hands one version of a plugin package in to a BitaKit marketplace as a
+draft and prints its preview link; `--submit` also hands it in for review. It uploads with the
+user's publisher key: `BITAKIT_MARKETPLACE_TOKEN` when set (CI jobs and servers), else the key
+`npx bitakit login` stored on this computer. Run it without `--dry-run` only when the user asks,
+and never write a key into a file, an argument or a log.
+
+- `npx bitakit login` prints a code and opens the marketplace; the user confirms it in their
+  browser and the computer receives a key for one publisher (90 days, revocable on the
+  marketplace). Run it only when the user asks to sign in or to publish, tell them the code, and
+  wait: you cannot confirm it for them. Never open, print or copy the keys file
+  (`bitakit/marketplace.json` in the user's config folder).
+- "No publisher key" means the user has to run `npx bitakit login` (their own computer) or set
+  `BITAKIT_MARKETPLACE_TOKEN` (CI). A refused stored key means signing in again.
+- `npx bitakit whoami --json` and `npx bitakit marketplace status --json` are read-only:
+  publishers, key end dates and states; versions handed in with `status`, the reviewer's `note`
+  and an `address`. Use the note to fix a rejected version. `npx bitakit logout` only on request.
+- `npx bitakit marketplace open --json` answers the address of the folder's item on the
+  publisher's desk (its page editor and versions; the desk itself without an item id). It needs
+  no key and opens nothing with `--json`: give the user the address, they are signed in there.
+
+- The listing is written for you: `id` from `marketplace/listing.json`, `version` and the npm
+  `artifact` from `package.json` and npm, `title` from `bitakit.title`, `summary` from
+  `description`, `docs` from an https `homepage`, `product` from `bitakit.memberOf` (`*` without
+  it), `needs.plugins` from `bitakit.dependencies`, `kind` always `bitakit.plugin`.
+- The package's `marketplace/` folder is its page: `icon.*`, `cover.*`, `screenshots/` (pictures in
+  file-name order), `videos/` (MP4; a picture with the same name is the poster), an optional
+  `README.md` (else the package's own) and `listing.json` with only the fields set by hand.
+  `npx bitakit check-page /<path> --screenshot marketplace/screenshots/01-<name>.png` takes a
+  picture of the running playground.
+- In `listing.json` a typed description wins; `format`, `version`, `kind` and `artifact` are
+  never typed. Leave `permissions` out. Do not invent categories, a kind or a hash.
+- Prepare a page with `--dry-run --json` (`version: 1`): `listing`, `files`, `hints`, `issues`,
+  `ignored`. Fix every issue and consider every hint before the user publishes. Exit code 1
+  means issues; a setup problem prints `{ ok: false, error }`.
+- The version must be on npm first; outside a terminal the command stops and says so. Do not run
+  `npm publish` unless the user asked for it.
+- `npx bitakit publish <folder>` hands in a folder that holds one complete version (a
+  `listing.json` with its `artifact`) as it is.
+- An item has one page beside its versions, and `marketplace/` is that page. For a version
+  that is published already, `publish` hands in only the folder's changed page (`change: 'page'`
+  in the JSON) or nothing (`change: 'none'`, exit 0). When the page was also edited on the
+  marketplace's website and the folder's changed too, the command stops with an issue: the user
+  decides between `--page folder` (the folder's page replaces the website's) and `--page site`
+  (the website's stays). Never choose for them.
+- `npx bitakit marketplace pull` writes the page as the marketplace shows it into
+  `marketplace/` (text, pictures, videos; `title`, `summary`, `docs` in `listing.json`) and
+  removes files that are no longer on the page. Show the user `--dry-run --json` (`write`,
+  `remove`) first and run it with `--yes` only when they agree to the removals.
+
+## Publishing an app as a Starter
+
+A Starter is a complete app people create with
+`npm create @bitakit/app@latest <folder> -- --starter <publisher>/<slug>` and continue in their
+own code. `npx bitakit publish` in an app's folder hands it in: the app as it is, nothing is
+converted. The rules above about keys, `--dry-run`, `--submit`, the item's page, `pull` and
+asking the user first apply unchanged; the app does not have to be on npm.
+
+- The command treats an app as a starter with `--starter`, or once `marketplace/listing.json`
+  says `"kind": "bitakit.starter"` (the first hand-in the marketplace takes writes the kind and
+  the item id there). Without either, outside a terminal, it stops and says so. Never add the
+  kind to a plugin package or pass `--starter` there.
+- The archive holds the files Git tracks or would track (not ignored); the folder must be in a
+  Git repository (`git init` is enough, no commit needed). Never part of it: environment files
+  (`.env`, `.env.local`, ...), `node_modules`, `.git`, build output (`.next`, `.output`,
+  `.vercel`, `.turbo`), symbolic links and the `marketplace/` folder, which is the item's page.
+  `--dry-run` lists every file with its size and what was left out and why: read that list with
+  the user before a real hand-in, and remove anything private from Git first. At most 20,000
+  files and 200 MB unpacked.
+- `.env.example` is always packed when the app has one, and it is the setup form: the comment
+  lines above a variable are the question a new app's creator is asked, the value its example.
+  Write a comment for every variable and never put a real secret there. A variable whose name
+  holds `SECRET`, `TOKEN`, `PASSWORD`, `PRIVATE` or `KEY` (and no public prefix) is typed hidden.
+- `package.json` gives `version` (semver, required) and `description` (the summary, required
+  unless `listing.json` sets `summary`); `title` is `bitakit.title` or the package name. Set
+  `product` in `listing.json` only when the app connects to a product
+  (`{ "id": "knightcms", "range": ">=0.3.0" }`); without it the starter is an app of its own.
+  `needs.setup` lists in words what must exist before the app works. `kind` and `artifact` are
+  never typed otherwise: the archive's name and hash are written for you.
+- The JSON result has `type: "starter"` and `archive` (`path`, `size`, `sha256`, `files`,
+  `leftOut`).
 
 ## Explicit updates
 

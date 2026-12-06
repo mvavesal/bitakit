@@ -13,6 +13,7 @@ import {
 } from './curation.js';
 import { bitakitKinds, type Kind, type KindStatus } from './kind.js';
 import { listingSchema, type Listing } from './listing.js';
+import { pageFiles, pageSchema, type Page } from './page.js';
 import { productSchema, type Product } from './product.js';
 
 /** A record as read from somewhere; `source` names it in issues, for example a file path. */
@@ -24,11 +25,23 @@ export type CatalogInput = {
   kindDecisions?: CatalogEntry;
   /** The marketplace's trust in publishers (`publisherTrustSchema`); without it all are community. */
   publisherTrust?: CatalogEntry;
-  items?: readonly { id: string; record?: CatalogEntry; listings: readonly CatalogEntry[] }[];
+  items?: readonly {
+    id: string;
+    record?: CatalogEntry;
+    /** The item's own page (`pageSchema`), if its publisher changed it apart from a version. */
+    page?: CatalogEntry;
+    listings: readonly CatalogEntry[];
+  }[];
 };
 export type CatalogIssue = { source: string; path: readonly PropertyKey[]; message: string };
 export type CatalogKind = Kind & { owner: string; status: KindStatus };
-export type CatalogItem = { id: string; record: ItemRecord; listings: Listing[] };
+export type CatalogItem = {
+  id: string;
+  record: ItemRecord;
+  /** The item's own page; without one the newest listing's page fields are its page. */
+  page?: Page;
+  listings: Listing[];
+};
 export type Catalog = {
   products: Product[];
   kinds: CatalogKind[];
@@ -159,10 +172,43 @@ export function checkCatalog(input: CatalogInput): { catalog: Catalog; issues: C
       else if (!problems.length) listings.push(listing);
     }
     listings.sort((a, b) => semver.rcompare(a.version, b.version));
-    items.push({ id: item.id, record, listings });
+    const page = item.page ? itemPage(item.id, item.page, listings, parse, report) : undefined;
+    items.push({ id: item.id, record, ...(page ? { page } : {}), listings });
   }
 
   return { catalog: { products, kinds, categories, suggestions, publisherTrust, items }, issues };
+}
+
+/**
+ * An item's own page, or undefined when it has problems (the item then shows its newest version's
+ * page). A page file cannot have the path of a version's file artifact: one address serves both
+ * (`apiPaths.file`), and the artifact always wins.
+ */
+function itemPage(
+  item: string,
+  entry: CatalogEntry,
+  listings: readonly Listing[],
+  parse: (schema: typeof pageSchema, entry: CatalogEntry) => Page | undefined,
+  report: (source: string, path: readonly PropertyKey[], message: string) => void,
+): Page | undefined {
+  const page = parse(pageSchema, entry);
+  if (!page) return undefined;
+  let sound = true;
+  if (page.id !== item) {
+    report(entry.source, ['id'], `The page belongs to "${page.id}", not "${item}".`);
+    sound = false;
+  }
+  const files = new Set(pageFiles(page));
+  for (const listing of listings)
+    if (listing.artifact.type === 'file' && files.has(listing.artifact.path)) {
+      report(
+        entry.source,
+        [],
+        `"${listing.artifact.path}" is the file of version ${listing.version}; a page cannot use its path.`,
+      );
+      sound = false;
+    }
+  return sound ? page : undefined;
 }
 
 /** References a listing makes: its item, kind, product, artifact and contents. */
@@ -186,7 +232,9 @@ function listingProblems(
   if (listing.artifact.type === 'npm' && kind.installWay !== 'build')
     problems.push([
       ['artifact'],
-      `A "${kind.id}" installs in the app; it cannot be an npm package.`,
+      kind.installWay === 'create'
+        ? `A "${kind.id}" is a whole app in an archive; it cannot be an npm package.`
+        : `A "${kind.id}" installs in the app; it cannot be an npm package.`,
     ]);
   if (listing.permissions && listing.artifact.type !== 'npm')
     problems.push([

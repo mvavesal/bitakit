@@ -4,7 +4,7 @@
 
 The `bitakit` command for BitaKit projects: wire an existing app, add plugins and their files
 from templates, generate the wiring, migrate a 0.1 project, check a project for common problems,
-and build plugin packages. New in 0.2.
+build plugin packages and hand them in to the marketplace. New in 0.2.
 
 Apps created with `@bitakit/create-app` 0.2 already include it as a dev dependency. Elsewhere:
 
@@ -313,6 +313,195 @@ augmentations. The build also writes `dist/plugin.permissions.json` (version 1):
 files whose permissions or `access` are not literals. Tools such as the marketplace read it
 instead of the publisher writing permissions by hand. A `permissions.ts` without a default
 export fails the build: the name is reserved for `definePermissions`.
+
+## Publish to the marketplace
+
+`bitakit publish` hands one version of a plugin package in to a BitaKit marketplace as a draft.
+It writes the listing (`bitakit.listing@1`) itself, so nobody copies a version or a hash by hand:
+
+```sh
+npx bitakit login              # once per computer: confirm a code in the browser
+npx bitakit publish --dry-run  # the listing and the files; sends nothing and needs no key
+npx bitakit publish            # uploads a draft and prints its preview link
+npx bitakit publish --submit   # also hands the draft in for review
+```
+
+| Listing field              | Read from                                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `id`                       | `marketplace/listing.json`; the first publish proposes `<publisher>/<package name>` and writes it there |
+| `version`, `artifact`      | `name` and `version` in `package.json`, and npm's integrity of that version                             |
+| `title`, `summary`, `docs` | `bitakit.title` (else the plugin ID in words), `description`, an https `homepage`                       |
+| `product`                  | The one entry of `bitakit.memberOf`; `*` (every BitaKit app) without it                                 |
+| `needs.plugins`            | `bitakit.dependencies`                                                                                  |
+| `kind`                     | Always `bitakit.plugin`                                                                                 |
+| `permissions`              | Left out: the marketplace reads them from the published package                                         |
+
+The package's `marketplace/` folder is its page. Nothing in it is required, and the command says
+what a good page still lacks:
+
+```text
+marketplace/
+├─ listing.json   only what you set yourself (title, summary, product, needs, docs ...)
+├─ README.md      the page's text; the package's own README without it
+├─ icon.svg       square; svg, png, webp or jpg
+├─ cover.png      the picture on the item's card
+├─ screenshots/   pictures, shown in file-name order: 01-list.png, 02-editor.png
+└─ videos/        MP4 files; tour.png beside tour.mp4 is its poster
+```
+
+- A description typed in `listing.json` wins over the one read from the package. `format`,
+  `version`, `kind` and `artifact` come from the package alone; a typed one that differs is
+  reported, and nothing is sent.
+- The marketplace checks the listing with the format's own schema before a file is sent and
+  again when all have arrived. Its issues are printed with the file they concern; the exit code
+  is then 1.
+- The version must be on npm. In a terminal the command offers to run `npm publish` (or
+  `pnpm publish`, `bun publish`) first; elsewhere it stops and says so.
+- The command publishes with a publisher key: the one in `BITAKIT_MARKETPLACE_TOKEN` when that
+  is set, else the one `bitakit login` stored on this computer (see below). The key goes only to
+  the marketplace, in the `Authorization` header; the files go straight to the addresses the
+  marketplace answers, without it.
+- `--marketplace <url>` or `BITAKIT_MARKETPLACE_URL` names another marketplace (https, or http on
+  this machine); the default is `https://marketplace.bitakit.app`.
+- `--yes` asks nothing: the proposed item id is taken, and a draft is submitted only with
+  `--submit`. `--json` prints one object (`version: 1`): `ok`, `item`, `itemVersion`, `listing`,
+  `files`, `hints`, `issues`, `change` (`version`, `page` or `none`, see the item's page below),
+  `draft: { id, preview }` and `status` (`draft`, `submitted` or `approved`); a setup problem is
+  `{ ok: false, error: { message } }`.
+- `npx bitakit publish <folder>` hands in a folder that already holds one complete version (a
+  `listing.json` with its `artifact`, and the files it names) exactly as it is.
+
+### Publish an app as a Starter
+
+A Starter is a complete app people create with one command and continue in their own code. Your
+working app is the starter; nothing is converted:
+
+```sh
+npx bitakit publish --starter --dry-run  # the listing and every file of the archive
+npx bitakit publish --starter            # uploads a draft and prints its preview link
+```
+
+The first hand-in the marketplace takes writes `"kind": "bitakit.starter"` and the item id into
+`marketplace/listing.json`; from then on plain `npx bitakit publish` is enough (in a terminal
+the command also asks instead of needing `--starter`). The app does not have to be on npm.
+
+| In the listing                      | Read from                                                                                 |
+| ----------------------------------- | ----------------------------------------------------------------------------------------- |
+| `id`                                | `marketplace/listing.json`; the first publish proposes `<publisher>/<package name>`       |
+| `version`                           | `package.json` (required; each version of a starter is published under its own)           |
+| `kind`, `artifact`                  | Always `bitakit.starter` and the archive this command packs, with its SHA-256             |
+| `title`, `summary`, `docs`          | `bitakit.title` or the name, `description`, an https `homepage`; a typed field wins       |
+| `product`                           | `listing.json` when the app connects to a product (`id`, `range`); else an app of its own |
+| `needs.setup`                       | `listing.json`: in words, what must exist before the app works                            |
+| icon, cover, pictures, videos, text | The `marketplace/` folder, as for a plugin package                                        |
+
+- **What is packed.** The files Git tracks or would track (not ignored), so the folder must be
+  in a Git repository; `git init` is enough. Never packed: environment files (`.env`,
+  `.env.local`, ...), `node_modules`, `.git`, build output (`.next`, `.output`, `.vercel`,
+  `.turbo`), symbolic links and the `marketplace/` folder, which is the item's page. `--dry-run`
+  lists every file with its size, and what was left out with the reason. A starter holds at most
+  20,000 files and 200 MB unpacked.
+- **`.env.example` is the setup form.** It is always packed when the app has one, and the
+  comment above a variable is the question a new app's creator is asked:
+
+  ```dotenv
+  # The address of your KnightCMS site
+  KNIGHTCMS_URL=
+  # A read key from KnightCMS › Settings › API keys
+  KNIGHTCMS_API_KEY=
+  ```
+
+  The value is the example an Enter keeps. A name with `SECRET`, `TOKEN`, `PASSWORD`, `PRIVATE`
+  or `KEY` (without a public prefix such as `NEXT_PUBLIC_`) is typed hidden. The answers are
+  written to `.env.local` on the creator's computer and go nowhere else.
+
+- **Getting it.** `npm create @bitakit/app@latest <folder> -- --starter <publisher>/<slug>`
+  (see [`@bitakit/create-app`](https://www.npmjs.com/package/@bitakit/create-app)). The
+  marketplace reads every archive again when it arrives and shows your reviewer its files.
+- The item's page, `--submit`, `--json` and the publisher key work as for a plugin package. The
+  JSON result has `type: "starter"` and `archive` (`path`, `size`, `sha256`, `files`,
+  `leftOut`).
+
+### The item's page
+
+An item has one page that everyone sees (title, summary, text, pictures, videos, documentation
+link) beside its versions, which never change. The `marketplace/` folder is that page:
+
+- **Change the page without a new version.** Edit the folder and run `npx bitakit publish`
+  again. A version that is published already is not handed in again: the command hands in only
+  the page, as a draft with its own preview link (`--submit` hands it in for review; an official
+  publisher's page is shown at once). When the page is the folder's already, it says that
+  nothing needs handing in and exits with 0.
+- **The page can also be edited on the marketplace**, on the publisher's desk. The command
+  never overwrites such an edit silently:
+
+  | The folder's page | The website's page | `bitakit publish`                                        |
+  | ----------------- | ------------------ | -------------------------------------------------------- |
+  | Unchanged         | Unchanged          | Hands in the version; nothing else to do                 |
+  | Changed           | Unchanged          | Hands in the folder's page                               |
+  | Unchanged         | Edited             | Keeps the website's page and suggests `marketplace pull` |
+  | Changed           | Edited             | Asks which one stays; outside a terminal it stops        |
+
+  `--page folder` (the folder's page replaces the website's) or `--page site` (the website's
+  page stays) answers the question in a script or CI job.
+
+- **`npx bitakit marketplace pull`** writes the page as the marketplace shows it into
+  `marketplace/`: the text to `README.md`, `icon.*`, `cover.*`, pictures to `screenshots/`
+  (named so that file-name order is the page's order), videos and posters to `videos/`, and
+  `title`, `summary` and `docs` to `listing.json` where they differ from what the package says.
+  Files of those roles that are no longer on the page are removed, after a yes in a terminal or
+  with `--yes`; without one nothing is written. `--dry-run` prints what would change. Commit
+  the result: the next `bitakit publish` takes the folder as unchanged. A `listing.json` that
+  sets `icon`, `cover`, `images`, `videos` or `readme` itself is not rewritten: remove those
+  fields first.
+
+### Sign in
+
+```sh
+npx bitakit login                # prints a code and opens the marketplace
+npx bitakit whoami               # the publishers this computer publishes for
+npx bitakit marketplace status   # what you handed in, and what the reviewer said
+npx bitakit marketplace open     # this folder's item on your desk, in the browser
+npx bitakit marketplace pull     # the page as the marketplace shows it, into marketplace/
+npx bitakit logout               # deletes the key here and on the marketplace
+```
+
+`bitakit login` shows a code and opens the marketplace's page for it. You sign in there as
+always, compare the code and confirm. The terminal then receives a **publisher key of its own**,
+for the publisher that is active in the marketplace's organization menu:
+
+- It is a key, not your sign-in. It can hand in, submit and withdraw versions, page changes
+  and product profiles for that one publisher and read their status. It cannot change members or settings,
+  review anything or act for another publisher.
+- It lasts 90 days and is listed on the marketplace under Settings › Organization › API keys,
+  named after you and the computer, where an owner or admin can revoke it. Only owners and admins
+  can confirm a sign-in.
+- It is stored in your user config folder (`bitakit/marketplace.json`), readable only by you, one
+  key per marketplace and publisher. Signing in again with another active publisher adds that
+  publisher; a command then uses the key whose publisher starts the item id (`acme/…`), else
+  the publisher signed in last. `bitakit whoami` lists them with their end dates and never
+  prints a key.
+- `bitakit logout` revokes the keys on the marketplace and deletes them here
+  (`--publisher <slug>` for one).
+- `--no-browser` only prints the address, for a terminal on another machine.
+
+`bitakit marketplace status` lists your publisher's versions handed in, newest first: draft,
+submitted, approved or rejected with the reviewer's note, each with its address. `whoami`,
+`logout`, `marketplace status` and `marketplace pull` take `--json`.
+
+### In CI
+
+A CI job or a server does not sign in. An owner or admin creates a key on the marketplace under
+Settings › Organization › API keys and stores it as a secret; `BITAKIT_MARKETPLACE_TOKEN` always
+wins over a key from `bitakit login`. Publish to npm first, then hand the version in:
+
+```yaml
+- run: npm ci && npm run build
+- run: npm publish
+- run: npx bitakit publish --submit --yes
+  env:
+    BITAKIT_MARKETPLACE_TOKEN: ${{ secrets.BITAKIT_MARKETPLACE_TOKEN }}
+```
 
 ## Inspection and explicit placement migration
 

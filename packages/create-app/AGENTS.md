@@ -18,9 +18,21 @@ npx @bitakit/create-app@latest <directory> --framework next --features <list|non
   `--template <directory>` starts from a template: a folder with `bitakit.template.json` (name,
   frameworks, features, dependencies, env, next) whose other files are copied into the app and win
   over the starter files; see the README's Templates section.
+- `--starter <publisher>/<slug>` (or `...@<version>`) starts from a complete app of the BitaKit
+  marketplace instead: the generator shows what it is and who published it, downloads the
+  archive, checks its SHA-256 and what it holds, unpacks it, names the package after the folder,
+  writes `.env.local` from the app's `.env.example` and installs. It cannot be combined with
+  `--framework`, `--features`, `--sample`, `--template` or `--plugin`. Outside a terminal a
+  community publisher's starter is created only with `--yes`, because installing runs its code:
+  pass it only when the user asked for that starter, and tell them who published it. Nothing is
+  asked there, so `.env.local` holds the example values: tell the user which variables are still
+  empty and never type their secrets into a command. `--marketplace <url>` names another
+  marketplace; `--dry-run` shows the plan.
 - `--yes` skips prompts. Use `.` as the directory when the folder holds only `.git` and agent
   files; existing agent files are kept and merged.
-- `--plugin` creates a plugin package with a playground app; it always installs with npm.
+- `--plugin` creates a plugin package with a playground app; it always installs with npm. Its
+  `marketplace/` folder holds the package's marketplace page for `npx bitakit publish` (see the
+  package's own `AGENTS.md`); publish only when the user asks.
 - The app installs with the package manager that started the generator:
   `pnpm create @bitakit/app <directory> ...`, `yarn create @bitakit/app ...`,
   `bunx @bitakit/create-app@latest ...`, or `--package-manager <npm|pnpm|yarn|bun>`. Keep using

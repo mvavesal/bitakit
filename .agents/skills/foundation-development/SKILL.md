@@ -601,6 +601,66 @@ notes are in `.private/bitakit-enhancement/proposals/phase-26-build-spec.md`.
   lives in a separate private repository; none of its code belongs in this public repository. A
   product's own formats stay with the product; never parse them in the marketplace package, and
   never put categories or curation into a listing.
+- `bitakit publish` (`packages/cli/src/publish.mjs`, `publish-listing.mjs`,
+  `marketplace-client.mjs`) is a client of a marketplace site's publishing operations
+  (`publish.overview`, `publish.uploads.start` and `finish`, `publish.submit` under `/api/rpc`,
+  with a publisher key as Bearer token) and a producer of `bitakit.listing@1`. The CLI must not
+  depend on `@bitakit/marketplace`: that package needs `@bitakit/ui` and React as peers, which a
+  CLI install may never pull in. So the CLI writes the listing from the package
+  (`completeListing`, `readMarketplaceFolder`) and validates nothing itself; the marketplace
+  judges it with `listingSchema`, and `packages/marketplace/tests/publish-listing.test.mjs`
+  proves here that what the CLI writes passes that schema. Change the folder conventions and the
+  derivation table together with the places that list them: the CLI README and guide, `cli.mdx`
+  and create-app's plugin README template. The key is
+  `BITAKIT_MARKETPLACE_TOKEN` when set, else the one `bitakit login` stored
+  (`marketplace-keys.mjs`: the user's config folder through `env-paths`, mode 0600, one key per
+  marketplace address and publisher; the item id's publisher picks among several). A key is sent
+  only to the marketplace's operations, never to an upload address, and never printed or put in
+  a result object. `--dry-run` never calls the marketplace.
+- An item has one page beside its sealed versions (`bitakit.page@1`, `pageSchema`,
+  `packages/marketplace/src/page.ts`; a listing spreads the same `pageFields`, and the views
+  show `item.page ?? listing`). The CLI's half is `publish-page.mjs` and `marketplace-pull.mjs`:
+  before a hand-in it asks `publish.pages.state` (`undefined` from a marketplace without item
+  pages, which then gets the version as before), and `pagePlan` decides: a new version carries
+  `page: { mode: 'folder', digest }` or `{ mode: 'keep' }` in `publish.uploads.start`; a
+  published version hands in only the page (`publish.pages.start`, `finish`, `submit`); a page
+  edited on the website while the folder's changed too is never decided by the command
+  (`--page folder|site`, a question in a terminal, an issue elsewhere). The digest is the CLI's
+  own mark of a page's content (texts and file bytes in order, not paths); the site stores and
+  returns it and reads no meaning into it. `bitakit marketplace pull` reads `publish.items.get`
+  and the public file route, writes the folder by its conventions, removes role files only
+  with consent, and calls `publish.pages.synced` only when the folder then says the same page.
+  `packages/marketplace/tests/publish-listing.test.mjs` proves that the CLI's page is the
+  format's `listingPage`.
+- A starter (decision D22, proposed) is a complete app as one item: install way `create`, kind
+  `bitakit.starter`, a file artifact in `starterFormat` (`bitakit.starter@1`, a gzipped tar of
+  the app's files). Three places read such an archive and all apply the same rules:
+  `packages/marketplace/src/starter.ts` (`starterCheck`, no Node APIs; a marketplace site calls
+  it for every archive handed in), `packages/cli/src/starter-archive.mjs` (packing from Git's
+  file list, `readStarter`, `unpackStarter`; the CLI keeps its own copy because it must not
+  depend on the marketplace package) and `packages/create-app/src/starter.mjs`, which uses the
+  CLI's functions. `packages/marketplace/tests/publish-listing.test.mjs` proves that the CLI's
+  copy and the package agree; change both together. Packing never includes environment files
+  but `.env.example`, `node_modules`, `.git`, build output, links or `marketplace/`; unpacking
+  refuses an archive that holds one and never writes outside the target. `bitakit publish`
+  hands an app in as a starter only with `--starter`, a `"kind": "bitakit.starter"` in
+  `marketplace/listing.json` or a yes in a terminal (`publish-starter.mjs`); `create-app
+  --starter` shows the publisher and trust first and asks before a community starter, since
+  installing runs code. Lists hold starters only for `starters: true`, which only a
+  marketplace's own pages send, so an in-app marketplace and a client released before starters
+  list none. A product profile cannot declare a `create` kind. The folder conventions and
+  option tables are listed in the CLI and create-app READMEs and guides, `cli.mdx` and the
+  app-development skill's `references/create-app.md`: change them together.
+- `bitakit login` is OAuth's device authorization (RFC 8628) against the marketplace site's
+  `POST /api/auth/device/code` and `POST /api/auth/device/publisher-key` with the client id
+  `bitakit-cli`. The site answers with a **publisher key** for one publisher, never a person's
+  session; do not add a session, a bearer session token or a personal token to the CLI. The
+  browser opens only an address on the marketplace's own origin (`open`). `logout` calls
+  `api-keys.current.revoke` with the key itself; `whoami` and `marketplace status` read
+  `publish.overview`. `marketplace open` (`openDesk`) only builds the address of the folder's
+  item on the publisher's desk (`/publish/items/<id>`, else `/publish`) and opens it: no key, no
+  request, since the browser has the person's own sign-in. Tests set `BITAKIT_CONFIG_DIR` so a
+  developer's own keys are never read.
 - Vendor integrations (`@bitakit/better-auth`, `@bitakit/better-auth-ui`, `@bitakit/query`,
   `@bitakit/strapi`, future CMS and auth providers) live in https://github.com/mvavesal/bitakit-integrations and use only published
   `@bitakit/*` APIs. A gap they hit is fixed and released here first; this repository's apps
