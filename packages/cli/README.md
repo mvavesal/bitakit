@@ -177,6 +177,33 @@ npx bitakit shell           # the app's frame: what renders, the candidates, the
 npx bitakit shell use <name>  # pick a frame: writes choose in bitakit.config.ts (reset removes it)
 ```
 
+### Pick a frame
+
+`bitakit shell` shows what renders a replaceable part of the app and its candidates: the frame
+of normal pages (`layout.app`) by default, another part with `--part <id>` (`layout.auth`,
+`screen.not-found`, ...). `--json` prints the part's state: `part`, `exists`, `owner`,
+`candidates`, `renders` (`null` while the owner's default renders), `reason` and `choice`.
+
+```sh
+npx bitakit shell use rail:compact            # a candidate: "plugin:variant", a plugin or a variant
+npx bitakit shell use @acme/rail              # an installed package's name: its plugin, its default variant
+npx bitakit shell use @acme/studio --all      # every part the package fills: frame, sign-in frame, screens
+npx bitakit shell use cover --part layout.auth
+npx bitakit shell reset                       # back to the only candidate or the owner's default
+```
+
+`use` writes `choose: { '<part>': '<candidate>' }` into `bitakit.config.ts` (creating the file
+when missing) and generates the wiring again. A plugin's name alone means its variant `default`
+when it offers several, and the command lists the others; `--all` prints one line per part and
+lists a part as still to choose where the package offers several candidates and none is
+`default`. `--all` and `--part` exclude each other.
+
+The candidates are the app's own layout and `ui/slots` files and what installed packages record
+in their build (`dist/plugin.slots.json`), so a package's frame is listed without running the
+package. The only candidate of a part renders without a choice; with several, the owner's
+default stays until one is chosen, and Doctor reports the part under "Replaceable parts are
+decided".
+
 ### Explicit update checks
 
 ```sh
@@ -302,6 +329,13 @@ In a plugin package, omit the plugin prefix. `bitakit build` compiles definition
 Keep it with the published entry. Doctor reports duplicate contracts, component/contract
 mismatches and unresolved computed records without executing plugin source. It does not prove
 that a UI outlet is mounted or that a plugin is ready.
+
+A package's layout files are candidates for the replaceable parts `layout.<family>`, as in an
+app's own plugin: `ui/layouts/app.tsx` is `<plugin>:default` for `layout.app`,
+`ui/layouts/app/<variant>.tsx` is `<plugin>:<variant>`, `ui/layouts/auth.tsx` frames the sign-in
+pages. The inventory lists them and the package's `ui/slots` files as `contributions` (`slot`,
+the variant as `key`, the source `file`), so `bitakit slots`, `bitakit shell` and Doctor name an
+installed package's candidates, and a marketplace counts the parts a package fills.
 
 `bitakit build` preserves `settings.ts` and `ui/settings/page.tsx` in the package factory and
 emits SettingsMap augmentations. Custom/extra page descriptors, named page boundaries and
@@ -551,8 +585,10 @@ owner, one line per slot with what it accepts and its contribution count. `--jso
 
 `owner` is the plugin ID of a local slot or the package name of an installed one; name hints
 have `contract: false`. `payloadKeys` are read from a literal `z.object({ ... })` (or another
-`.object({ ... })` schema). Contributions come from the app's own files: `ui/slots` components and
-Actions whose literal `slots` list names the slot; packages and `setup()` attach theirs at runtime.
+`.object({ ... })` schema). Contributions come from the app's own files (`ui/slots` components,
+layout files and Actions whose literal `slots` list names the slot) and from the components
+installed packages list in their `*.slots.json`; a package's Actions and whatever `setup()`
+attaches join at runtime.
 Nothing is executed. A value the files do not state literally is `null` (package payloads, for
 example), and files that could not be read are listed in `unresolved`. `unknownTargets` lists
 contributions to a slot nobody declares (`{ slot, kind, id, plugin, source }`), such as a misspelled

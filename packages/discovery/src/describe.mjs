@@ -294,6 +294,12 @@ export async function describeBitaKit(
       path.isAbsolute(value) ? relative(value) : value,
     ),
     slotDeclarations,
+    /**
+     * Components installed packages put into slots, read from their build sidecars (`slot`, the
+     * candidate `key` of a layout variant, the runtime `plugin` ID and the source `file`).
+     * Packages built before the sidecar listed them are missing here and attach at runtime only.
+     */
+    slotContributions: installed.slotContributions ?? [],
     unresolvedSlots,
     /** Slot names layouts render: `@bitakit/ui`'s app bar, package manifests and `bitakit.config.ts`. */
     slots: [

@@ -5,6 +5,46 @@ pages), a different frame for the whole app, their own 404 or error screen, or a
 feature that other plugins may replace. One mechanism covers all of them: a **single slot** is a
 replaceable part. Its owner renders a default; a file in your app or plugin replaces it.
 
+## Start with Shell's options
+
+The usual frames need no file. A sidebar on the other side, a floating sidebar that collapses to
+icons, a navigation bar with centered links, a sign-in page beside a picture: these are options
+of `@bitakit/shell` in `src/configs/shell.ts`.
+
+```ts
+// src/configs/shell.ts
+import { defineConfig } from '@bitakit/core';
+import type { ShellOptions } from '@bitakit/shell';
+
+export default defineConfig({
+  defaults: {
+    frame: { navigation: 'sidebar', sidebar: 'floating', sidebarCollapse: 'icons' },
+    auth: { layout: 'split', form: 'end' },
+  } satisfies ShellOptions,
+});
+```
+
+| Option                  | Values, default first           |
+| ----------------------- | ------------------------------- |
+| `frame.navigation`      | `sidebar`, `navbar`             |
+| `frame.sidebar`         | `inset`, `floating`, `classic`  |
+| `frame.sidebarSide`     | `left`, `right`                 |
+| `frame.sidebarCollapse` | `hidden`, `icons`               |
+| `frame.navbar`          | `inline`, `stacked`, `centered` |
+| `frame.userChoice`      | `true`, `false`                 |
+| `auth.layout`           | `centered`, `split`             |
+| `auth.form`             | `start`, `end`                  |
+
+- Each `frame` value is where the app starts; people change it under Settings → Layout. Set
+  `frame.userChoice: false` when the user wants one fixed frame: the settings are then not
+  offered.
+- A split sign-in frame shows the page in one half and the `shell.auth.aside` slot in the
+  other (from 1024 px). Fill it with a file: `src/ui/slots/shell.auth.aside.tsx`.
+- Keep any option the file already has (`navigationSlot`, `presets`). Unknown keys stop startup
+  with their name.
+
+Replace a part only when the options cannot describe what the user wants.
+
 ## Which part to replace
 
 | The user wants                                 | Part (single slot)                   | File                                                          |
@@ -37,8 +77,9 @@ export default function LoginPage() {
 }
 ```
 
-- Shell ships defaults for `auth` (a centered column with the brand), `error` and
-  `full-page`; `app` (or no export) is the normal frame and `blank` renders the page bare.
+- Shell ships defaults for `auth` (a centered column with the brand, or the split frame of the
+  `auth` option), `error` and `full-page`; `app` (or no export) is the normal frame and `blank`
+  renders the page bare.
 - Any other name is a new family: add `src/layouts/<family>.tsx`, and discovery declares it.
   A page that names a family nobody provides stops startup with the files to add.
 
@@ -79,57 +120,119 @@ export default function AuthSplitLayout({ children }: { children?: ReactNode }) 
 
 ## Replace the whole frame
 
-`src/layouts/app.tsx` replaces Shell's sidebar or navbar frame for every normal page. Compose
-Shell's parts so navigation, slots and the page spacing keep working:
+`src/layouts/app.tsx` replaces Shell's frame for every normal page. It receives the page alone
+and arranges Shell's parts, so navigation, slots and the page spacing keep working:
 
 ```tsx
-// src/layouts/app.tsx
+// src/layouts/app.tsx (in a plugin or a package: ui/layouts/app.tsx)
 'use client';
 import type { ReactNode } from 'react';
-import { AppShell } from '@bitakit/shell';
+import { PluginSlot } from '@bitakit/ui';
+import {
+  AppBar,
+  NavigationMenu,
+  NavigationMenuItem,
+  NavigationMenuList,
+} from '@bitakit/ui/components';
+import { AppShell, useShellNavigation } from '@bitakit/shell';
 
-// The frame of every normal page: the sidebar and the page, without the header bar.
-export default function AppFrame({ children }: { children?: ReactNode }) {
+// The frame of every normal page: one bar, the navigation in a row under it, then the page.
+export default function TopBarFrame({ children }: { children?: ReactNode }) {
+  const { items, isActive } = useShellNavigation();
   return (
-    <>
-      <AppShell.Sidebar />
-      <AppShell.Content>{children}</AppShell.Content>
-    </>
+    <div className="flex min-h-svh w-full min-w-0 flex-col">
+      {/* AppBar renders the app-bar.end slot itself. */}
+      <AppBar
+        left={
+          // One wrapping row: the start of the bar never makes the page wider than a phone.
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+            <AppShell.Brand />
+            <PluginSlot name="shell.brand" />
+            <PluginSlot name="shell.header.start" />
+            <AppShell.Header />
+          </div>
+        }
+        center={<PluginSlot name="shell.header.center" />}
+        right={
+          <>
+            <AppShell.Toolbar />
+            <PluginSlot name="shell.header.end" />
+            <AppShell.Account />
+          </>
+        }
+        bottom={<PluginSlot name="shell.header.rows" />}
+      />
+      <NavigationMenu
+        viewport={false}
+        aria-label="Main navigation"
+        className="max-w-full justify-start px-4 py-1"
+      >
+        <NavigationMenuList className="flex-wrap justify-start gap-1">
+          {items.map((item) => (
+            <NavigationMenuItem key={item.key}>
+              <AppShell.NavigationItem item={item} active={isActive(item.href)} layout="navbar" />
+            </NavigationMenuItem>
+          ))}
+        </NavigationMenuList>
+      </NavigationMenu>
+      <AppShell.Surface>{children}</AppShell.Surface>
+      <AppShell.Footer />
+    </div>
   );
 }
 ```
 
-Parts: `AppShell.Sidebar`, `AppShell.TopBar`, `AppShell.Content` (takes `topBar`),
-`AppShell.Surface`, `AppShell.Footer`, `AppShell.AuthLayout`, `AppShell.ErrorLayout`. A header
-widget of another plugin keeps working as long as the frame renders its slot (`TopBar` renders
-`shell.header.end` and `shell.toolbar`); check the pages that use header slots after replacing
-the frame.
+| Part or hook                                      | What it gives the frame                                                         |
+| ------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `AppShell.Sidebar`, `.TopBar`, `.Content`         | Shell's own parts; props name their look (`variant`, `side`, `collapse`)        |
+| `AppShell.Surface`, `AppShell.Footer`             | The page's spacing with `shell.content.before/after`, and `shell.footer`        |
+| `AppShell.Brand`, `.Account`, `.Header`           | What `src/app/(app)/layout.tsx` hands to `<AppShell brand account header>`      |
+| `AppShell.Toolbar`                                | The `shell.toolbar` Actions                                                     |
+| `AppShell.NavigationItem`, `useShellNavigation()` | One entry as Shell draws it; the app's navigation entries (`items`, `isActive`) |
+| `AppShell.Drawer`                                 | A panel behind a control (`id`, `title`, `trigger`), for navigation kept there  |
+| `useShellParts()`                                 | Which of `brand`, `account`, `header` the app handed in                         |
+
+A frame has to show what Shell's own shows, because features never name a frame. Leaving a
+place out hides what a feature put there, without an error.
+
+- Every place of `shellPlaces.app` (exported by `@bitakit/shell`): the slots
+  `shell.navigation`, `shell.toolbar`, `shell.brand`, `shell.header.start`, `.center`, `.end`,
+  `.rows`, `app-bar.end`, `shell.content.before`, `.after`, `shell.footer`, and the app's
+  `brand` and `account`.
+- Each once: `AppShell.Brand`, `.Account` and `.Header` are one node each, so render each in one
+  place and never in two that CSS switches between.
+- Every navigation entry and toolbar Action reachable with the Tab key; the page inside
+  `AppShell.Surface`; no link of the frame's own; nothing wider than the screen on a phone
+  (let the bar wrap) and right-to-left.
+- A frame may keep its navigation behind a control (`AppShell.Drawer`), on a phone or always.
+- While a file replaces `layout.app`, Settings → Layout offers no frame settings.
 
 ## Offer a frame as a shell, and switch shells
 
 A shell is a plugin whose only job is the frame. Put the frame into the plugin instead of the app:
 `src/plugins/<shell>/ui/layouts/app.tsx` is the candidate `<shell>:default`, and
 `ui/layouts/app/<variant>.tsx` is `<shell>:<variant>`. A shell may offer the sign-in frame too
-(`ui/layouts/auth.tsx`). A plugin package ships the same folders, so a shell can be installed.
-
-- Render the common places, so every feature works in every shell: the navigation
-  (`shell.navigation`), the toolbar (`shell.toolbar`), the header regions (`shell.header.start`,
-  `.center`, `.end`), the brand (`shell.brand`) and the regions around the page
-  (`shell.content.before`, `.after`, `shell.footer`). Shell's parts render them for you.
-- Features never name a shell: they put Actions and components into those places.
+(`ui/layouts/auth.tsx`) and screens (`ui/slots/screen.<name>.tsx`). A plugin package ships the
+same folders, so a shell can be installed from npm or a marketplace.
 
 Look at the frames an app has and pick one:
 
 ```sh
-npx bitakit shell                  # what renders, the candidates, the choice
-npx bitakit shell use <name>       # "plugin:variant", a plugin or a variant
-npx bitakit shell reset            # back to the default
-npx bitakit shell --part layout.auth   # the same for another replaceable part
+npx bitakit shell                        # what renders, the candidates, the choice
+npx bitakit shell use <name>             # "plugin:variant", a plugin, a variant or a package's name
+npx bitakit shell use <name> --all       # every part the plugin or package fills
+npx bitakit shell reset                  # back to the only candidate or the default
+npx bitakit shell --part layout.auth     # the same for another replaceable part
 ```
 
-`shell use` writes `choose: { 'layout.app': '<name>' }` into `bitakit.config.ts` and generates the
-wiring again. Without a choice the app's own `src/layouts/app.tsx` wins; with several plugin
-candidates and no choice the default renders and Doctor asks for one.
+- `shell use` writes `choose: { 'layout.app': '<name>' }` into `bitakit.config.ts` and generates
+  the wiring again. A plugin's name alone means its variant `default` when it offers several.
+- A package that is the only candidate of a part renders as soon as it is installed. With
+  several candidates and no choice the default renders and Doctor asks for one; the app's own
+  `src/layouts/app.tsx` wins over every plugin and package.
+- After installing a frame package, run `npx bitakit shell` and tell the user what renders. Use
+  `--all` for a package that brings more than the app's frame (a set with a sign-in frame and
+  screens).
 
 ## Replace a screen
 

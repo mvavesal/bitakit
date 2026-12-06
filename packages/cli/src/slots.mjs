@@ -64,8 +64,10 @@ const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
  * Every slot the app knows, answering "where can I put this?": the owned contracts of the app,
  * its enabled plugins and installed packages (their derived `*.slots.json`), plus name hints from
  * package manifests and `bitakit.config.ts`; the same set doctor counts. Contributions come from
- * the app's own files only: `ui/slots` components and Actions whose literal `slots` place them.
- * Packages and `setup()` attach more at runtime. Nothing is executed; a field a file does not
+ * the app's own files (`ui/slots` components, layout files and Actions whose literal `slots`
+ * place them) and from the components installed packages list in their sidecar, so a package's
+ * frame is a candidate here as it is at runtime. A package's Actions and whatever `setup()`
+ * attaches are known at runtime only. Nothing is executed; a field a file does not
  * state literally is `null` (unknown), and files that could not be read are listed in `unresolved`.
  * Contributions to IDs that are neither declared nor hinted are listed in `unknownTargets`.
  */
@@ -129,6 +131,15 @@ export async function describeSlots(description) {
         });
     }
   }
+
+  for (const entry of description.slotContributions ?? [])
+    contribute(entry.slot, {
+      kind: 'component',
+      id: null,
+      plugin: entry.plugin,
+      ...(entry.key === undefined ? {} : { key: entry.key }),
+      source: entry.file,
+    });
 
   const slots = (description.slotDeclarations ?? []).map((declaration) => {
     const local = owners.get(declaration.file);
@@ -258,7 +269,7 @@ export function formatSlots(result, { dim = (text) => text } = {}) {
     lines.push(
       '',
       dim(
-        "Contributions count this app's ui/slots files and Action slots; packages add theirs at runtime.",
+        "Contributions count this app's ui/slots files, layout files and Action slots, and the components installed packages list; a package's Actions join at runtime.",
       ),
       dim('Payload keys, sources and contributors: npx bitakit slots --json'),
     );
