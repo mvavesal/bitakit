@@ -57,6 +57,37 @@ test('Shell defaults: auth and error families center the page without navigation
   }
 });
 
+test('a page that lists layouts joins the first family the app has', async () => {
+  // A package's sign-in page, as Better Auth UI declares it: Shell's sign-in frame where it
+  // exists, the normal frame elsewhere.
+  const signIn = definePlugin({
+    id: 'sign-in',
+    ui: {
+      pages: [
+        { path: '/auth/sign-in', component: () => null, layout: ['auth', 'app'] },
+        { path: '/auth/kiosk', component: () => null, layout: ['kiosk', 'app'] },
+      ],
+    },
+  });
+  const tree = setup({ plugins: [signIn] });
+  const view = await mount(tree('/auth/sign-in', h(AppShell, null, page)));
+  try {
+    await settle();
+    const c = view.container;
+    assert.ok(c.querySelector('[data-shell-layout="auth"] [data-page]'));
+    assert.equal(c.querySelector('[data-slot="sidebar"]'), null);
+
+    // No `kiosk` family in this app: the page keeps the normal frame.
+    await view.render(tree('/auth/kiosk', h(AppShell, null, page)));
+    await settle();
+    assert.equal(c.querySelector('[data-shell-layout="auth"]'), null);
+    assert.ok(c.querySelector('[data-slot="sidebar"]'));
+    assert.ok(c.querySelector('[data-page]'));
+  } finally {
+    await view.unmount();
+  }
+});
+
 test('a layout file replaces the default; the app’s own file wins over a plugin', async () => {
   const brand = definePlugin({
     id: 'brand',

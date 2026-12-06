@@ -116,8 +116,9 @@ whose `href` matches the current pathname carries `aria-current="page"`.
 
 ### Page layouts
 
-Plugin pages choose a layout family with `export const layout = '<family>'`. `AppShell` reads
-it through `useCurrentPage()` (or its `layout` prop):
+Plugin pages choose a layout family with `export const layout = '<family>'`, or with a list
+such as `['auth', 'app']`: the first family the app has. `AppShell` reads the resolved family
+through `useCurrentPage()` (or its `layout` prop):
 
 - `blank` renders the page without a frame; no export or `app` renders the frame.
 - Every other family is the replaceable part `layout.<family>`, a single slot. Shell declares

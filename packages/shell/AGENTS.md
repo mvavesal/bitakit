@@ -110,7 +110,9 @@ chosen in `bitakit.config.ts` (`choose: { 'layout.auth': 'split' }`), which
 | `screen.loading`   | `ui/slots/screen.loading.tsx`                                        | "Loading"                         |
 
 - Pages pick a family with `export const layout = 'auth'` (also `'error'`, `'full-page'`,
-  `'blank'` for a bare page, or any family the app adds under `src/layouts/<family>/`).
+  `'blank'` for a bare page, or any family the app adds under `src/layouts/<family>/`). A list
+  such as `['auth', 'app']` uses the first family the app has; Shell receives the resolved
+  family from `useCurrentPage()`.
 - A layout receives `{ children }`, the page; it can compose `AppShell.Sidebar`,
   `AppShell.TopBar`, `AppShell.Content`, `AppShell.AuthLayout` and `AppShell.ErrorLayout`.
 - Framework files pass the family directly: `<AppShell layout="error"><NotFoundPage /></AppShell>`.

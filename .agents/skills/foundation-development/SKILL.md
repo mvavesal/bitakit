@@ -1405,7 +1405,11 @@ One mechanism replaces UI parts; there is no layout, screen or override registry
 - Layout files become `pluginLayout(module, family, variant, source)` views; discovery declares
   app-owned `layout.<family>` slots (`layoutSlots`) for families no package metadata, plugin or
   app slot file declares; `validatePluginPages` accepts declared `layout.*` families (plus legacy
-  `ui.layouts`). Shell declares `layout.app/auth/error/full-page` and
+  `ui.layouts`). A page's `layout` may be a list in order of preference (`PageLayout`):
+  `pageLayout` picks the first of `app`, `blank` or a declared family, `findPluginPage` answers
+  that family (`FoundPluginPage.layout` is always one name), and startup stops only when no entry
+  exists. Packages use it for pages that join a family only where an app has one (Better Auth
+  UI's `['auth', 'app']`); never resolve a list a second way in a renderer. Shell declares `layout.app/auth/error/full-page` and
   `screen.not-found/error/forbidden/loading`; `AppShell` resolves families (and its `layout`
   prop), and the page-state components render screen occupants, falling back to their defaults
   without a runtime. CLI: `add layout <family>[/<variant>] [--plugin]`, `slots` selection,

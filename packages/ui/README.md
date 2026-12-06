@@ -97,7 +97,8 @@ confirmed value, `disabled` covers not loaded, read-only and saving. Layout and 
 hosts use `useSettingsCatalog()` (sections derived from every plugin's `settings.ts` and
 `ui/settings/page.tsx`), `useNavigation(slotName)` (bound navigation items plus the router's
 pathname, link and `isActive`), `useSlot(name, { payload })` (typed action/component/data items, payload, pending and error) and
-`useCurrentPage()` (the current plugin page with its `layout` name). Dialog actions name a
+`useCurrentPage()` (the current plugin page with the name of the layout family it renders in;
+a page that lists families gets the first one the app has). Dialog actions name a
 frame kind (`dialog: { component, kind: 'sheet' }`); register frames on `BitaKitRuntimeProvider`
 through `dialogs={{ sheet: SheetFrame }}`. Two kinds work without a registered frame: `dialog`
 (the default, with a visible header) and `command`, shadcn's CommandDialog composition for a

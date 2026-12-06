@@ -152,10 +152,14 @@ file replaces it.
 | Error pages                               | `export const layout = 'error'`                                      |
 | Completely bare plugin page               | `export const layout = 'blank'`                                      |
 | A family of your own                      | `src/layouts/<family>.tsx` and `export const layout = '<family>'`    |
+| A family only where the app has it        | `export const layout = ['auth', 'app']`: the first that exists       |
 
-The sign-in pages of `@bitakit/better-auth-ui` (`/auth/*`) join the `auth` family when
-`src/configs/better-auth-ui.ts` sets `authLayout: 'auth'`. Without it they render in the app
-frame, and neither Shell's sign-in options nor an installed sign-in frame applies to them.
+A list names families in order of preference, and the page renders in the first one the app
+has (`app` and `blank` always exist). Packages use it for pages that belong in a family only
+some apps provide: the sign-in pages of `@bitakit/better-auth-ui` (`/auth/*`) name
+`['auth', 'app']`, so they use Shell's sign-in frame, or an installed one, wherever Shell is
+installed. `authLayout` in `src/configs/better-auth-ui.ts` overrides it (`'app'` keeps them in
+the normal frame). Releases of that package before this default need `authLayout: 'auth'`.
 
 Replace a family's look with a layout file; the page arrives as `children`:
 
