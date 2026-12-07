@@ -176,7 +176,8 @@ filtered. A picture of the row or the README opens at the size of the screen (`P
 shared `Dialog` at `size="full"`); never add a second lightbox. `report` is a control at the end
 of the Information section (the marketplace's Report a problem) and `related` (`RelatedItems`:
 `title`, `items` as cards, optional `href` for "See all") a last section of items like this one,
-the first ten in the shared `Carousel`; none renders without items. Once the head has scrolled
+the first ten in the shared `Carousel`, as many at a time as the row's own width fits (the steps of
+`ItemGrid`); none renders without items. Once the head has scrolled
 away, a sticky bar of frosted glass (theme colors, inert while hidden) repeats the way back, the
 name and the main button, never the "…" menu. READMEs render GitHub's Markdown additions (`remark-gfm`: tables,
 task lists, strikethrough); a wide table scrolls sideways. Every item has one main button that follows the install state – Install, Update to the
