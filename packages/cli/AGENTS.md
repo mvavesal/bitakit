@@ -24,6 +24,9 @@ checks a project. It also ships the `bitakit-app-development` skill, which `crea
 | `npx bitakit doctor [--json]`                                   | Wiring, versions, routes, links, slots, replaceable parts, server boundary, agent files               |
 | `npx bitakit check-page /<path> --json`                         | Opens the page headlessly and reports headings and errors (Playwright)                                |
 | `npx bitakit publish --dry-run [--json]`                        | In a plugin package: the marketplace listing and files it would hand in; sends nothing                |
+| `npx bitakit marketplace init [--json]`                         | Starts the package's marketplace page: listing, text outline, scene list, skills, MCP config          |
+| `npx bitakit marketplace shots [--sheet] [--json]`              | The page's pictures at the standard sizes, light and dark, from `marketplace/shots.json`              |
+| `npx bitakit marketplace check [--json]`                        | What the page still lacks, each finding with its fix; exit 0 when the page is ready                   |
 | `npx bitakit publish --starter --dry-run [--json]`              | In an app: the listing and every file of the Starter archive it would hand in; sends nothing          |
 | `npx bitakit whoami --json`, `marketplace status --json`        | Which publishers this computer publishes for; what was handed in and the reviewer's notes             |
 | `npx bitakit marketplace pull --dry-run --json`                 | What pulling the item's page from the marketplace would write and remove in `marketplace/`            |
@@ -113,13 +116,20 @@ and never write a key into a file, an argument or a log.
 - The package's `marketplace/` folder is its page: `icon.*`, `cover.*`, `screenshots/` (pictures in
   file-name order), `videos/` (MP4; a picture with the same name is the poster), an optional
   `README.md` (else the package's own) and `listing.json` with only the fields set by hand.
-  `npx bitakit check-page /<path> --screenshot marketplace/screenshots/01-<name>.png` takes a
-  picture of the running playground.
+- Build the page with the three page commands and the `bitakit-plugin-publishing` skill, which
+  `marketplace init` installs beside the app skill (follow it; it holds the picture standard, the
+  text outline and every finding's fix): `npx bitakit marketplace init` once,
+  `npx bitakit marketplace shots --sheet` for the pictures (edit `marketplace/shots.json` and the
+  playground's sample data, never write a screenshot script; look at `.bitakit/shots-sheet.png`),
+  `npx bitakit marketplace check --json` until `ready` is true. They send nothing and need no key.
+  The "What you get" and "Configuration" tables between the `bitakit-provides` and
+  `bitakit-configuration` markers of `marketplace/README.md` are generated: never edit them.
 - In `listing.json` a typed description wins; `format`, `version`, `kind` and `artifact` are
   never typed. Leave `permissions` out. Do not invent categories, a kind or a hash.
-- Prepare a page with `--dry-run --json` (`version: 1`): `listing`, `files`, `hints`, `issues`,
-  `ignored`. Fix every issue and consider every hint before the user publishes. Exit code 1
-  means issues; a setup problem prints `{ ok: false, error }`.
+- `--dry-run --json` (`version: 1`) shows what would be handed in: `listing`, `files`, `hints`,
+  `issues`, `ignored` and `check` (the page check's `ready` and `findings`). Fix every issue and
+  every `error` and `standard` finding before the user publishes. Exit code 1 means issues; a
+  setup problem prints `{ ok: false, error }`.
 - The version must be on npm first; outside a terminal the command stops and says so. Do not run
   `npm publish` unless the user asked for it.
 - `npx bitakit publish <folder>` hands in a folder that holds one complete version (a
@@ -215,3 +225,7 @@ the `unresolved` files whose values are not literals. Keep it in the published `
 edit it; the marketplace reads it from the npm tarball. Write permissions and `access` as
 literals (a local `const` is fine). Name other code anything but `permissions.ts`: a
 `permissions.ts` without a default export fails the build.
+
+`bitakit build` also records `dist/plugin.provides.json`: the package's pages, Actions,
+services, settings with defaults, configs, slots defined and filled, events and server
+operations, read from its files. Keep it in the published `dist` and never edit it.

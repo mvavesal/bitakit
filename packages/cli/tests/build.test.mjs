@@ -600,3 +600,121 @@ test('a numeric-leading historical build ID remains discoverable and metadata.na
   const { resolveBitaKitConfig } = await import('@bitakit/core');
   assert.doesNotThrow(() => resolveBitaKitConfig({ plugins: [plugin] }));
 });
+
+test('build records what the package offers in dist/plugin.provides.json', async (t) => {
+  const root = await project(
+    {
+      'package.json': {
+        name: '@acme/bitakit-notes',
+        version: '0.1.0',
+        type: 'module',
+        exports: {
+          './package.json': './package.json',
+          './plugin': { types: './dist/plugin.d.ts', default: './dist/plugin.js' },
+          './server': { types: './dist/server.d.ts', default: './dist/server.js' },
+        },
+        bitakit: { plugin: './plugin', server: './server', id: 'notes' },
+        peerDependencies: { '@bitakit/core': '^0.3.0' },
+      },
+      'tsconfig.json': tsconfig,
+      ...under('src', pluginFiles('notes', { minimal: true })),
+      'src/settings.ts': `import { defineSettings, setting } from '@bitakit/core';
+export default defineSettings({ pageSize: setting({ default: 20 }), compact: setting({ default: false, scope: 'organization' }) });
+`,
+      'src/configs/limits.ts': `import { defineConfig } from '@bitakit/core';
+export default defineConfig({ defaults: { max: 100 } });
+`,
+      'src/slots/footer.ts': `import { defineSlot } from '@bitakit/core';
+export default defineSlot({ accepts: 'component' });
+`,
+      'src/ui/pages/index.ts': 'export default () => null;\n',
+      'src/ui/pages/archive.ts': 'export default () => null;\n',
+      'src/ui/slots/shell.header.end.ts': 'export default () => null;\n',
+      'src/server/actions/feed.ts': `import { defineAction } from '@bitakit/core/server';
+export default defineAction({ access: 'user', expose: true, execute: () => [] });
+`,
+      'src/server/actions/archive.ts': `import { defineAction } from '@bitakit/core/server';
+const level = (): 'user' => 'user';
+export default defineAction({ access: level(), execute: () => 'archived' });
+`,
+    },
+    t,
+  );
+  await toolchain(root);
+
+  // A type check writes no record, like the two beside it.
+  await buildPlugin({ cwd: root, check: true });
+  await assert.rejects(access(path.join(root, 'dist/plugin.provides.json')));
+
+  await buildPlugin({ cwd: root });
+  const text = await readFile(path.join(root, 'dist/plugin.provides.json'), 'utf8');
+  assert.match(text, /\n$/);
+  const record = JSON.parse(text);
+  assert.deepEqual(record, {
+    version: 1,
+    pluginId: 'notes',
+    pages: [{ path: '/notes' }, { path: '/notes/archive' }],
+    settingsPage: true,
+    actions: [{ id: 'notes.add', title: 'Add entry' }],
+    services: [{ id: 'notes.list' }],
+    settings: [
+      { key: 'notes.pageSize', default: '20', scope: 'user' },
+      { key: 'notes.compact', default: 'false', scope: 'organization' },
+    ],
+    configs: [{ id: 'notes.limits' }],
+    slots: {
+      defines: [{ id: 'notes.footer', accepts: 'component', policy: 'list' }],
+      fills: [{ slot: 'shell.header.end' }],
+    },
+    events: [{ id: 'notes.changed' }],
+    operations: [
+      { id: 'notes.archive', exposed: false },
+      { id: 'notes.feed', access: 'user', exposed: true },
+    ],
+    // A computed access cannot be read statically: the record says which file it lacks.
+    unresolved: ['server/actions/archive.ts'],
+  });
+  // The file is a record of the format, so the marketplace's readers accept it as written.
+  const { packageProvides, providesSchema } = await import('@bitakit/marketplace-format');
+  assert.deepEqual(providesSchema.parse(record), record);
+  assert.deepEqual(packageProvides(record), { provides: record });
+  // It sits next to the two existing records of the same build.
+  for (const file of ['plugin.slots.json', 'plugin.permissions.json'])
+    assert.equal(JSON.parse(await readFile(path.join(root, 'dist', file), 'utf8')).version, 1);
+});
+
+test('build writes a provides record for a package that offers nothing but its setup', async (t) => {
+  const root = await project(
+    {
+      'package.json': {
+        name: 'bitakit-quiet',
+        version: '0.1.0',
+        type: 'module',
+        bitakit: { plugin: './plugin' },
+        peerDependencies: { '@bitakit/core': '^0.3.0' },
+      },
+      'tsconfig.json': tsconfig,
+      'src/setup.ts': 'export default () => {};\n',
+    },
+    t,
+  );
+  await toolchain(root);
+  await buildPlugin({ cwd: root });
+  assert.deepEqual(
+    JSON.parse(await readFile(path.join(root, 'dist/plugin.provides.json'), 'utf8')),
+    {
+      version: 1,
+      pluginId: 'quiet',
+      pages: [],
+      settingsPage: false,
+      actions: [],
+      services: [],
+      settings: [],
+      configs: [],
+      slots: { defines: [], fills: [] },
+      events: [],
+      operations: [],
+      unresolved: [],
+    },
+  );
+});

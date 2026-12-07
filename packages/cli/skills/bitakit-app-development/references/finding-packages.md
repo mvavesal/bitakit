@@ -9,8 +9,10 @@ package replaces a new plugin; build your own only when nothing fits.
 The BitaKit marketplace (`https://marketplace.bitakit.app`) lists BitaKit's packages and those of
 other publishers, with what each needs and adds. Ask it in either way; both answer the same.
 
-**Its MCP server**, `https://marketplace.bitakit.app/mcp`, when the session has it (add it with
-`claude mcp add --transport http bitakit-marketplace https://marketplace.bitakit.app/mcp`):
+**Its MCP server**, `https://marketplace.bitakit.app/mcp`, when the session has it. A plugin
+package has it in its `.mcp.json`, and `npx bitakit marketplace init` writes that file into any
+project; elsewhere add it with
+`claude mcp add --transport http bitakit-marketplace https://marketplace.bitakit.app/mcp`:
 
 | Tool              | Answers                                                                             |
 | ----------------- | ----------------------------------------------------------------------------------- |

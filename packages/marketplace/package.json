@@ -42,11 +42,12 @@
     "prepack": "npm run build"
   },
   "dependencies": {
+    "@bitakit/marketplace-format": "^0.3.0",
     "@tailwindcss/typography": "^0.5.20",
     "nuqs": "^2.10.1",
     "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1",
     "reicon-react": "1.2.5",
+    "remark-gfm": "^4.0.1",
     "semver": "^7.7.0",
     "zod": "^4.6.5"
   },

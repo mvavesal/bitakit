@@ -614,10 +614,11 @@ options?)` and `preview({ operation: 'replace', ids, plugins })` use the same ex
   (`publish.overview`, `publish.uploads.start` and `finish`, `publish.submit` under `/api/rpc`,
   with a publisher key as Bearer token) and a producer of `bitakit.listing@1`. The CLI must not
   depend on `@bitakit/marketplace`: that package needs `@bitakit/ui` and React as peers, which a
-  CLI install may never pull in. So the CLI writes the listing from the package
-  (`completeListing`, `readMarketplaceFolder`) and validates nothing itself; the marketplace
-  judges it with `listingSchema`, and `packages/marketplace/tests/publish-listing.test.mjs`
-  proves here that what the CLI writes passes that schema. Change the folder conventions and the
+  CLI install may never pull in. The rules both sides share are in `@bitakit/marketplace-format`
+  (no React, no Node APIs), which the CLI does depend on. The CLI writes the listing from the
+  package (`completeListing`, `readMarketplaceFolder`); the marketplace judges it with
+  `listingSchema`, and `packages/marketplace/tests/publish-listing.test.mjs` proves here that
+  what the CLI writes passes that schema. Change the folder conventions and the
   derivation table together with the places that list them: the CLI README and guide, `cli.mdx`
   and create-app's plugin README template. The key is
   `BITAKIT_MARKETPLACE_TOKEN` when set, else the one `bitakit login` stored
@@ -625,8 +626,40 @@ options?)` and `preview({ operation: 'replace', ids, plugins })` use the same ex
   marketplace address and publisher; the item id's publisher picks among several). A key is sent
   only to the marketplace's operations, never to an upload address, and never printed or put in
   a result object. `--dry-run` never calls the marketplace.
+- `@bitakit/marketplace-format` (`packages/marketplace-format`) is the one home of what a
+  marketplace page must be: the listing and page formats (moved from `@bitakit/marketplace`,
+  which re-exports them unchanged), the page standard (`standard.ts`: `pageStandardVersion`,
+  the picture sizes, the set each sort of item needs, the fixed `pictureClock`), the scene list
+  (`shots.ts`: `shotsFileSchema`, `planShots`, the file names), the provides record
+  (`provides.ts`: `providesSchema`, and `fillGeneratedBlocks`, which rewrites only the tables
+  between the `BEGIN:bitakit-…` markers), the page text reading and outlines (`page-text.ts`,
+  `outline.ts`), the check (`check.ts`:
+  `checkItemPage`, pure, and `findingCatalog`, the only list of finding names, levels and fixes)
+  and the guide texts (`skill/**`, embedded into `dist` by `scripts/embed-guide.mjs`;
+  `skill/references/checks.md` is generated from the catalog). Add or change a rule there and
+  nowhere else: the CLI, a marketplace's website and its MCP server all call the same functions.
+  A new finding is one catalog entry plus the code that raises it; never a second list in the
+  CLI or a text. The package has no React, no Node API and no browser; whatever needs a file
+  system or a browser stays in the CLI and hands plain facts to `checkItemPage`.
+- The page commands are thin callers of that package. `bitakit marketplace init`
+  (`marketplace-init.mjs`) writes the skeleton and never overwrites a person's text;
+  `bitakit marketplace shots` (`marketplace-shots.mjs`) starts the project's own dev server
+  with the framework's binary, opens the project's own Playwright (`loadChromium`) with the
+  fixed context of the standard and writes `marketplace/screenshots/NN-<scene>-<size>[-dark].png`;
+  a picture with a problem is not written; `bitakit marketplace check` (`marketplace-check.mjs`)
+  gathers the folder's facts (picture sizes through `image-size`, the build's records through
+  `plugin-provides.mjs`) and prints `checkItemPage`'s findings; `bitakit publish --dry-run`
+  carries the same result as `check`. `bitakit build` writes `dist/plugin.provides.json`
+  (`providesSchema`). A finding never blocks a draft; the commands only report.
+  The second agent skill, `bitakit-plugin-publishing`, is installed from the format package's
+  guide texts by `writePublishingSkills` (`agent-skill.mjs`) and `.mcp.json` by `writeMcpConfig`
+  (`mcp-config.mjs`, which adds members with `jsonc-parser` and never writes a key); `create-app
+--plugin` calls both and `initMarketplacePage`. `scripts/verify-generated.mjs` walks the whole
+  path for both frameworks (`scripts/fixtures/generated-marketplace-page.mjs`). Change a
+  command, a file name or a size together with the texts that state it: the guide texts, the
+  CLI README and guide, `cli.mdx` and the create-app README and guide.
 - An item has one page beside its sealed versions (`bitakit.page@1`, `pageSchema`,
-  `packages/marketplace/src/page.ts`; a listing spreads the same `pageFields`, and the views
+  `packages/marketplace-format/src/page.ts`; a listing spreads the same `pageFields`, and the views
   show `item.page ?? listing`). The CLI's half is `publish-page.mjs` and `marketplace-pull.mjs`:
   before a hand-in it asks `publish.pages.state` (`undefined` from a marketplace without item
   pages, which then gets the version as before), and `pagePlan` decides: a new version carries
@@ -643,12 +676,11 @@ options?)` and `preview({ operation: 'replace', ids, plugins })` use the same ex
 - A starter (decision D22, proposed) is a complete app as one item: install way `create`, kind
   `bitakit.starter`, a file artifact in `starterFormat` (`bitakit.starter@1`, a gzipped tar of
   the app's files). Three places read such an archive and all apply the same rules:
-  `packages/marketplace/src/starter.ts` (`starterCheck`, no Node APIs; a marketplace site calls
-  it for every archive handed in), `packages/cli/src/starter-archive.mjs` (packing from Git's
-  file list, `readStarter`, `unpackStarter`; the CLI keeps its own copy because it must not
-  depend on the marketplace package) and `packages/create-app/src/starter.mjs`, which uses the
-  CLI's functions. `packages/marketplace/tests/publish-listing.test.mjs` proves that the CLI's
-  copy and the package agree; change both together. Packing never includes environment files
+  `packages/marketplace-format/src/starter.ts` (`starterCheck`, no Node APIs; a marketplace site
+  calls it for every archive handed in), `packages/cli/src/starter-archive.mjs` (packing from
+  Git's file list, `readStarter`, `unpackStarter`; it applies `starterCheck` and re-exports the
+  rules, it has no copy of them) and `packages/create-app/src/starter.mjs`, which uses the
+  CLI's functions. Packing never includes environment files
   but `.env.example`, `node_modules`, `.git`, build output, links or `marketplace/`; unpacking
   refuses an archive that holds one and never writes outside the target. `bitakit publish`
   hands an app in as a starter only with `--starter`, a `"kind": "bitakit.starter"` in
@@ -659,7 +691,7 @@ options?)` and `preview({ operation: 'replace', ids, plugins })` use the same ex
   list none. A product profile cannot declare a `create` kind. The folder conventions and
   option tables are listed in the CLI and create-app READMEs and guides, `cli.mdx` and the
   app-development skill's `references/create-app.md`: change them together.
-- What a package fills is read, never declared. `packages/marketplace/src/listing-contains.ts`
+- What a package fills is read, never declared. `packages/marketplace-format/src/listing-contains.ts`
   holds `pluginParts` (the replaceable parts a `bitakit.plugin` listing counts in `contains`:
   Shell's `layout.*` and `screen.*`, the sign-in screens of `@bitakit/better-auth-ui`),
   `slotManifestSchema` (the build record as far as a marketplace reads it), `packageContains`

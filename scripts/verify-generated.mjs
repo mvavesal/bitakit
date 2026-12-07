@@ -14,6 +14,12 @@ import {
   verifyPluginGrouping,
   verifyPluginGroupingUpdates,
 } from './fixtures/generated-plugin-grouping.mjs';
+import {
+  completePage,
+  verifyReady,
+  verifyShots,
+  verifySkeletonCheck,
+} from './fixtures/generated-marketplace-page.mjs';
 import { configureSearchFixture, verifySearch } from './fixtures/generated-search.mjs';
 import { configureThemeFixture, verifyDeveloperTheme } from './fixtures/generated-theme.mjs';
 import {
@@ -123,9 +129,24 @@ async function verify(name, scenario) {
       throw new Error('AGENTS.md has no BitaKit rules block.');
     if (!/^@AGENTS\.md$/m.test(await read('CLAUDE.md')))
       throw new Error('CLAUDE.md does not import AGENTS.md.');
-    // Plugin packages get package rules; the app-authoring skill is for apps.
-    if (scenario.plugin) return;
-    if (!rules.includes('bitakit-app-development` skill'))
+    // A plugin package also carries the publishing skill, the marketplace's MCP address and the
+    // start of its marketplace page.
+    if (scenario.plugin) {
+      for (const skill of ['bitakit-app-development', 'bitakit-plugin-publishing'])
+        if (!rules.includes(`\`${skill}\``))
+          throw new Error(`AGENTS.md does not name the ${skill} skill.`);
+      const publishing = await read('.agents/skills/bitakit-plugin-publishing/SKILL.md');
+      if (!/^name: bitakit-plugin-publishing$/m.test(publishing))
+        throw new Error('The package is missing the bitakit-plugin-publishing skill.');
+      if ((await read('.claude/skills/bitakit-plugin-publishing/SKILL.md')) !== publishing)
+        throw new Error('Codex and Claude Code do not have the same publishing skill.');
+      if (!(await read('.agents/skills/bitakit-plugin-publishing/references/checks.md')))
+        throw new Error('The publishing skill has no list of checks.');
+      if (!JSON.parse(await read('.mcp.json')).mcpServers['bitakit-marketplace'])
+        throw new Error('.mcp.json does not name the marketplace.');
+      for (const file of ['listing.json', 'README.md', 'shots.json'])
+        await read(`marketplace/${file}`);
+    } else if (!rules.includes('bitakit-app-development` skill'))
       throw new Error('AGENTS.md does not name the app-authoring skill.');
     const skill = await read('.agents/skills/bitakit-app-development/SKILL.md');
     if (!/^name: bitakit-app-development$/m.test(skill))
@@ -176,6 +197,14 @@ async function verify(name, scenario) {
     await step('doctor', () => run('npx', ['bitakit', 'doctor'], target));
     await step('build package', () => run('npm', ['run', 'build'], target));
     await step('pack package', () => run('npm', ['pack', '--silent'], target));
+    // The path to a marketplace page, with the commands a developer or an agent runs: pictures,
+    // the check on the fresh skeleton, then a completed page that must meet the standard.
+    await step('marketplace shots', () => verifyShots(target));
+    await step('marketplace check (fresh)', () => verifySkeletonCheck(target));
+    await step('marketplace check (complete)', async () => {
+      await completePage(target);
+      await verifyReady(target);
+    });
     const playground = path.join(target, 'playground');
     await step('build playground', () => run('npm', ['run', 'build'], playground));
     const server = await step('start playground', () => serve(scenario.framework, playground));

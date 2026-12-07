@@ -13,8 +13,8 @@ export const playwrightInstall = [
   'npm install --save-dev playwright',
   'npx playwright install chromium',
 ];
-// Linux hosts (containers, CI) also need Chromium's system libraries.
-const browserInstall =
+/** The command that downloads Chromium; Linux hosts (containers, CI) also need its libraries. */
+export const browserInstall =
   process.platform === 'linux'
     ? 'npx playwright install --with-deps chromium'
     : playwrightInstall[1];

@@ -7,7 +7,7 @@ import {
   parseAsStringLiteral,
   type inferParserType,
 } from 'nuqs/server';
-import { installWayIds } from './install-ways.js';
+import { installWayIds } from '@bitakit/marketplace-format';
 
 export const scopes = ['all', 'product', 'general'] as const;
 

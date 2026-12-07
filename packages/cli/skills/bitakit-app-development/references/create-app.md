@@ -72,8 +72,12 @@ and `npm run build`, and try it with `npm run dev`. Do not run `bitakit add plug
 the package. App-specific paths in other recipes must be adapted to this package layout.
 
 The package's `marketplace/` folder is its page on the BitaKit marketplace (icon, cover,
-`screenshots/`, `videos/`, optional `README.md` and `listing.json`). `npx bitakit publish
---dry-run` shows the listing and what the page still lacks. Run `npx bitakit publish` without
-`--dry-run` only when the user asks: it uploads with their publisher key, the one from
-`npx bitakit login` (the user confirms a code in their browser) or `BITAKIT_MARKETPLACE_TOKEN` in
-CI. A key never goes into a project file.
+`screenshots/`, `videos/`, `README.md`, `listing.json` and the scene list `shots.json`). The
+package carries a second skill for it, `bitakit-plugin-publishing`: load that skill when the user
+wants the page, its pictures or texts, or a hand-in. In short: `npx bitakit marketplace shots`
+takes the pictures at the standard sizes, `npx bitakit marketplace check` lists what the page
+still lacks with the fix for each finding, and `npx bitakit publish --dry-run` shows the listing.
+An existing package or app gets the same start with `npx bitakit marketplace init`. Run
+`npx bitakit publish` without `--dry-run` only when the user asks: it uploads with their
+publisher key, the one from `npx bitakit login` (the user confirms a code in their browser) or
+`BITAKIT_MARKETPLACE_TOKEN` in CI. A key never goes into a project file.

@@ -1,0 +1,59 @@
+{
+  "name": "@bitakit/marketplace-format",
+  "version": "0.3.0",
+  "description": "The BitaKit marketplace format without React: listings, item pages, install steps, the page standard (picture sizes, text outlines), the page check and the publishing guide.",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "skill",
+    "README.md",
+    "AGENTS.md",
+    "CLAUDE.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./standard": {
+      "types": "./dist/standard.d.ts",
+      "default": "./dist/standard.js"
+    },
+    "./guide": {
+      "types": "./dist/guide.d.ts",
+      "default": "./dist/guide.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/embed-guide.mjs",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "mdast-util-from-markdown": "^2.0.3",
+    "mdast-util-to-string": "^4.0.0",
+    "semver": "^7.7.0",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@types/semver": "^7.7.0",
+    "typescript": "^5.9.3"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mvavesal/bitakit.git",
+    "directory": "packages/marketplace-format"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "bitakit",
+    "marketplace",
+    "format",
+    "schema"
+  ]
+}

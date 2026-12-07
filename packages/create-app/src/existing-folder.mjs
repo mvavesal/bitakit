@@ -10,7 +10,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import path from 'node:path';
-import { claudeFileFor } from '@bitakit/cli';
+import { addJsonMembers, claudeFileFor, mcpConfigFile } from '@bitakit/cli';
 
 /**
  * Entries a folder may already hold when a project is created in it: version control, editor
@@ -32,6 +32,7 @@ export const keptEntries = new Set([
   '.cursor',
   'AGENTS.md',
   'CLAUDE.md',
+  mcpConfigFile,
   'LICENSE',
   'skills-lock.json',
 ]);
@@ -112,6 +113,7 @@ const textMerges = {
   'AGENTS.md': mergeAgentRules,
   'CLAUDE.md': (existing) => claudeFileFor(existing),
   '.gitignore': mergeIgnoreLines,
+  [mcpConfigFile]: mergeMcpServers,
 };
 
 /**
@@ -162,6 +164,15 @@ async function fileInside(root, file) {
   const relative = real && path.relative(root, real);
   if (!relative || relative.split(path.sep)[0] === '..' || path.isAbsolute(relative)) return;
   return (await stat(real)).isFile() ? real : undefined;
+}
+
+/**
+ * Adds the generated MCP servers the user's `.mcp.json` lacks. Their own servers, also one of the
+ * same name, keep their values; a file that is no JSON object with `mcpServers` stays as it is.
+ */
+function mergeMcpServers(existing, generated) {
+  const servers = JSON.parse(generated).mcpServers ?? {};
+  return addJsonMembers(existing, ['mcpServers'], servers) ?? existing;
 }
 
 /** Blocks that tools manage in AGENTS.md, such as Next.js's and BitaKit's rules. */

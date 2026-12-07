@@ -22,6 +22,7 @@ import {
   bitakitRange,
   minimumVersions,
   packageRange,
+  playwrightVersion,
   releaseLineRange,
 } from '../src/project-files.mjs';
 import { detectPackageManager } from '../src/package-manager.mjs';
@@ -32,7 +33,14 @@ import {
   setupQuestions,
   setupText,
 } from '../src/starter.mjs';
-import { bundledSkillFiles, packStarter, readSkillFiles } from '@bitakit/cli';
+import {
+  bundledSkillFiles,
+  contributionKinds,
+  initMarketplacePage,
+  packStarter,
+  readSkillFiles,
+  reservedPluginNames,
+} from '@bitakit/cli';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 
@@ -795,12 +803,13 @@ test('a plugin package has the same folders as an app plugin, a headless test an
   await createProject(plan, { run: scaffoldNext });
   const manifest = JSON.parse(await read(plan.target, 'package.json'));
   assert.equal(manifest.name, 'my-notes');
-  assert.deepEqual(manifest.bitakit, { plugin: './plugin', id: 'my-notes' });
+  assert.deepEqual(manifest.bitakit, { plugin: './plugin', id: 'my-notes', title: 'My notes' });
   assert.deepEqual(manifest.exports, {
     './package.json': './package.json',
     './plugin': { types: './dist/plugin.d.ts', default: './dist/plugin.js' },
   });
-  assert.deepEqual(manifest.files, ['dist']);
+  // The guide ships with the package: an agent building an app reads it in node_modules.
+  assert.deepEqual(manifest.files, ['dist', 'README.md', 'AGENTS.md', 'CLAUDE.md']);
   assert.deepEqual(manifest.workspaces, ['playground']);
   assert.equal(manifest.dependencies, undefined);
   for (const name of ['@bitakit/core', '@bitakit/ui'])
@@ -846,20 +855,23 @@ test('a plugin package has the same folders as an app plugin, a headless test an
   assert.match(await read(plan.target, '.gitignore'), /^node_modules\/\ndist\/\n\.bitakit\/\n/);
   assert.match(
     await read(plan.target, 'AGENTS.md'),
-    /# BitaKit plugin package[\s\S]*the ID "my-notes"[\s\S]*`src\/ui\/pages\/<path>\.tsx`/,
+    /^# My notes \(`my-notes`\)\n[\s\S]*the ID "my-notes"[\s\S]*`src\/ui\/pages\/<path>\.tsx`/,
   );
   assert.equal(await read(plan.target, 'CLAUDE.md'), '@AGENTS.md\n');
   const readme = await read(plan.target, 'README.md');
   assert.match(readme, /npm install my-notes/);
   // The marketplace page has its folder from the start; `files` keeps it out of the npm package.
   await exists(plan.target, 'marketplace/screenshots/.gitkeep');
+  assert.match(readme, /npm run shots +# the pictures/);
+  assert.match(readme, /npm run page:check +# what the page still lacks/);
+  assert.match(readme, /\| `shots\.json` \| The scenes to photograph/);
   assert.match(readme, /npx bitakit publish --dry-run/);
   assert.match(readme, /\| `screenshots\/` \| Pictures, shown in file-name order/);
   assert.match(readme, /BITAKIT_MARKETPLACE_TOKEN/);
   assert.match(readme, /npx bitakit login/);
   assert.match(
     await read(plan.target, 'AGENTS.md'),
-    /`marketplace\/` holds this plugin's marketplace page[\s\S]*check-page \/my-notes --screenshot marketplace\/screenshots\/01-<name>\.png[\s\S]*only\s+when the user asks/,
+    /`marketplace\/` is this plugin's marketplace page[\s\S]*`npm run shots` takes the pictures[\s\S]*Never write a screenshot script[\s\S]*without `--dry-run` only\s+when the user asks/,
   );
 
   const playground = path.join(plan.target, 'playground');
@@ -900,9 +912,430 @@ test('a TanStack playground opens the Inspector on its index route', async (t) =
     "import { createFileRoute } from '@tanstack/react-router';\nimport { Inspector } from '@bitakit/devtools';\n\nexport const Route = createFileRoute('/_app/')({ component: () => <Inspector plugin=\"start-notes\" /> });\n",
   );
   assert.match(await read(playground, 'bitakit.config.ts'), /"start-notes": '\.\.\/src'/);
+  // The sample data is the playground's, whatever framework it runs on.
+  assert.match(
+    await read(playground, 'src/setup.ts'),
+    /actionId: 'start-notes\.open'[\s\S]*const list = services\["start-notes"\]\.list;/,
+  );
   assert.match(await read(playground, 'vite.config.ts'), /bitakit\(\)/);
   assert.match(await read(plan.target, 'README.md'), /A TanStack Start app to try the plugin in/);
   assert.equal(JSON.parse(await read(plan.target, 'package.json')).devDependencies.react, '19.2.0');
+});
+
+test("a plugin package's manifest has what npm and the marketplace show, and nothing made up", async (t) => {
+  const root = await workspace(t);
+  const plan = await planProject(path.join(root, 'my-notes'), { type: 'plugin', install: false });
+  assert.equal(plan.name, 'my-notes');
+  assert.equal(plan.pluginId, 'my-notes');
+  assert.equal(plan.summary, undefined);
+  await createProject(plan, { run: scaffoldNext });
+  const manifest = JSON.parse(await read(plan.target, 'package.json'));
+  // Without --summary the placeholder stays, and the page check names it (`summary-default`).
+  assert.equal(manifest.description, 'My notes plugin for BitaKit apps.');
+  assert.deepEqual(manifest.keywords, ['bitakit', 'bitakit-plugin', 'my-notes']);
+  for (const key of ['repository', 'homepage', 'publishConfig', 'author', 'bugs'])
+    assert.equal(manifest[key], undefined, key);
+  assert.deepEqual(manifest.scripts, {
+    dev: 'npm run dev --workspace playground',
+    build: 'bitakit build',
+    typecheck: 'bitakit build --check',
+    test: 'node --test tests/*.test.ts',
+    prepublishOnly: 'bitakit build',
+    shots: 'bitakit marketplace shots',
+    'page:check': 'bitakit marketplace check',
+  });
+  // The browser `bitakit marketplace shots` photographs the playground with.
+  assert.equal(manifest.devDependencies.playwright, playwrightVersion);
+  // The marketplace commands the scripts name need the CLI that has them.
+  assert.equal(minimumVersions.cli, '0.3.12');
+  assert.equal(manifest.devDependencies['@bitakit/cli'], '^0.3.12');
+});
+
+test("the generator's Playwright is the release this repository runs its browser checks with", () => {
+  const preview = JSON.parse(
+    readFileSync(new URL('../../../apps/todo-preview/package.json', import.meta.url), 'utf8'),
+  );
+  assert.equal(playwrightVersion, preview.devDependencies['@playwright/test']);
+});
+
+test('a plugin package starts its marketplace page with the files `bitakit marketplace init` writes', async (t) => {
+  const root = await workspace(t);
+  const plan = await planProject(path.join(root, 'my-notes'), { type: 'plugin', install: false });
+  await createProject(plan, { run: scaffoldNext });
+  assert.deepEqual(JSON.parse(await read(plan.target, 'marketplace/listing.json')), {
+    title: 'My notes',
+    summary: 'My notes plugin for BitaKit apps.',
+  });
+  assert.deepEqual(JSON.parse(await read(plan.target, 'marketplace/shots.json')), {
+    scenes: [{ name: 'overview', path: '/my-notes' }],
+  });
+  assert.equal(await read(plan.target, 'marketplace/screenshots/.gitkeep'), '');
+  const page = await read(plan.target, 'marketplace/README.md');
+  assert.match(page, /^# My notes\n/);
+  assert.match(page, /!\[[^\]]+\]\(screenshots\/01-overview-laptop\.png\)/);
+  for (const section of ['What you get', 'How to use it', 'Good to know', 'Support'])
+    assert.match(page, new RegExp(`^## ${section}$`, 'm'));
+  // The generated table is filled from the package's own source.
+  assert.match(
+    page,
+    /<!-- BEGIN:bitakit-provides -->[\s\S]*\| Pages \| `\/my-notes` \|[\s\S]*`my-notes\.add` \(Add entry\)[\s\S]*\| Services \| `my-notes\.list` \|[\s\S]*\| Events \| `my-notes\.changed` \|[\s\S]*<!-- END:bitakit-provides -->/,
+  );
+
+  // Both skills, for every agent that reads one of the two folders.
+  for (const folder of ['.agents/skills', '.claude/skills']) {
+    assert.match(
+      await read(plan.target, `${folder}/bitakit-app-development/SKILL.md`),
+      /^---\nname: bitakit-app-development\n/,
+    );
+    assert.match(
+      await read(plan.target, `${folder}/bitakit-plugin-publishing/SKILL.md`),
+      /^---\nname: bitakit-plugin-publishing\n/,
+    );
+  }
+  // The marketplace's MCP server; the publisher key comes from the environment, never a file.
+  assert.deepEqual(JSON.parse(await read(plan.target, '.mcp.json')), {
+    mcpServers: {
+      'bitakit-marketplace': {
+        type: 'http',
+        url: 'https://marketplace.bitakit.app/mcp',
+        headers: { Authorization: 'Bearer ${BITAKIT_MARKETPLACE_TOKEN:-}' },
+      },
+    },
+  });
+
+  // One function writes the page for a new package and for one that joins later: it finds
+  // nothing to add to a package the generator made.
+  const again = await initMarketplacePage({ cwd: plan.target });
+  assert.equal(again.ok, true);
+  assert.equal(again.sort, 'feature');
+  assert.deepEqual(again.created, []);
+  assert.deepEqual(again.updated, []);
+  for (const file of [
+    'marketplace/listing.json',
+    'marketplace/README.md',
+    'marketplace/shots.json',
+    'marketplace/screenshots/.gitkeep',
+    '.mcp.json',
+    'package.json',
+  ])
+    assert.ok(again.kept.includes(file), file);
+});
+
+test("the package's AGENTS.md serves the apps that install it and names both skills and every add kind", async (t) => {
+  const root = await workspace(t);
+  const plan = await planProject(path.join(root, 'my-notes'), { type: 'plugin', install: false });
+  await createProject(plan, { run: scaffoldNext });
+  const guide = await read(plan.target, 'AGENTS.md');
+  // The part for an app that installs the package comes first and lists what it adds, by ID.
+  const [forApps, forPackage] = guide.split('<!-- BEGIN:bitakit-agent-rules -->');
+  assert.match(forApps, /node_modules\/my-notes\/AGENTS\.md/);
+  assert.match(forApps, /^## In an app that installs this package$/m);
+  assert.match(forApps, /^- Pages: `\/my-notes`$/m);
+  assert.match(
+    forApps,
+    /^- Actions: `my-notes\.add` \(Add entry\), `my-notes\.clear` \(Clear all\), `my-notes\.open` \(My notes\), `my-notes\.remove` \(Remove\)$/m,
+  );
+  assert.match(forApps, /^- Services: `my-notes\.list`$/m);
+  assert.match(forApps, /^- Events: `my-notes\.changed`$/m);
+  assert.doesNotMatch(forApps, /^- Settings:/m);
+  assert.match(forApps, /<Action id="my-notes\.add">/);
+  assert.match(forApps, /useServiceState\('my-notes\.list', \.\.\.\)/);
+  assert.match(forApps, /useEvent\('my-notes\.changed', \.\.\.\)/);
+  assert.match(forApps, /actionId: 'my-notes\.open'/);
+
+  // The part for work on the package is the managed block.
+  assert.match(forPackage, /^\n\n## Working on this package\n/);
+  assert.match(forPackage, /<!-- END:bitakit-agent-rules -->\n$/);
+  assert.equal(guide.match(/BEGIN:bitakit-agent-rules/g).length, 1);
+  // Every kind the CLI adds, read from the CLI, so a new kind reaches the guide by itself.
+  assert.ok(contributionKinds.length > 10);
+  const kinds = /npx bitakit add <kind> <name>`\. The kinds: (.+)\.$/m.exec(forPackage)[1];
+  assert.equal(kinds, contributionKinds.map((kind) => `\`${kind}\``).join(', '));
+  for (const skill of ['bitakit-app-development', 'bitakit-plugin-publishing'])
+    assert.match(forPackage, new RegExp(`\`${skill}\``));
+  assert.match(forPackage, /`playground\/src\/setup\.ts` seeds sample data/);
+  assert.match(forPackage, /`npm run page:check` lists what the page still lacks/);
+  assert.match(forPackage, /`npx bitakit publish --dry-run`\s+shows the listing/);
+  assert.match(forPackage, /A key never\s+goes into a file\./);
+  // Commands that do not exist yet are not named anywhere in the package.
+  for (const file of ['AGENTS.md', 'README.md', 'playground/src/setup.ts'])
+    assert.doesNotMatch(await read(plan.target, file), /marketplace (cover|icon)\b/, file);
+});
+
+test('the playground starts with invented sample data, so no page is photographed empty', async (t) => {
+  const root = await workspace(t);
+  const plan = await planProject(path.join(root, 'my-notes'), { type: 'plugin', install: false });
+  await createProject(plan, { run: scaffoldNext });
+  const setup = await read(plan.target, 'playground/src/setup.ts');
+  assert.match(setup, /^import type \{ Setup \} from '@bitakit\/core';\n/);
+  assert.match(
+    setup,
+    /const sampleEntries = \['Plan the first release', 'Write the page text', 'Take the pictures'\];/,
+  );
+  // The navigation placement stays; the data is added once, at start, to an empty list only.
+  assert.match(setup, /slot: 'shell\.navigation', actionId: 'my-notes\.open'/);
+  assert.match(
+    setup,
+    /const list = services\["my-notes"\]\.list;\n  if \(list\.state\.get\(\)\.entries\.length === 0\)\n    list\.state\.set\(\{ entries: sampleEntries\.map\(\(title, index\) => \(\{ id: index \+ 1, title \}\)\) \}\);/,
+  );
+  // The seeded entries have the shape the package's own service keeps.
+  assert.match(
+    await read(plan.target, 'src/services/list.ts'),
+    /export type Entry = \{ id: number; title: string \};[\s\S]*store<\{ entries: Entry\[\] \}>\(\{ entries: \[\] \}\)/,
+  );
+  // No mail address, link or key in the sample data.
+  assert.doesNotMatch(setup, /[\w.]+@[\w-]+\.\w+|https?:\/\/|token|secret|password/i);
+  assert.match(
+    await read(plan.target, 'README.md'),
+    /`playground\/src\/setup\.ts` holds its sample data/,
+  );
+});
+
+test('--name, --summary, --repository and --homepage describe the package; the folder keeps its name', async (t) => {
+  const root = await workspace(t);
+  const plan = await planProject(path.join(root, 'badge'), {
+    type: 'plugin',
+    install: false,
+    name: '@acme/price-badge',
+    summary: '  Show a price in the currency each visitor chose.  ',
+    repository: 'github:acme/price-badge',
+    homepage: 'https://example.com/price-badge',
+  });
+  assert.equal(plan.target, path.join(root, 'badge'));
+  assert.equal(plan.name, '@acme/price-badge');
+  assert.equal(plan.pluginId, 'price-badge');
+  assert.equal(plan.summary, 'Show a price in the currency each visitor chose.');
+  // The plan is planned again right before writing and stays the same.
+  assert.deepEqual(await planProject(plan.target, plan), plan);
+  await createProject(plan, { run: scaffoldNext });
+
+  const manifest = JSON.parse(await read(plan.target, 'package.json'));
+  assert.equal(manifest.name, '@acme/price-badge');
+  assert.equal(manifest.description, 'Show a price in the currency each visitor chose.');
+  assert.deepEqual(manifest.keywords, ['bitakit', 'bitakit-plugin', 'price-badge']);
+  assert.equal(manifest.repository, 'github:acme/price-badge');
+  assert.equal(manifest.homepage, 'https://example.com/price-badge');
+  assert.deepEqual(manifest.bitakit, {
+    plugin: './plugin',
+    id: 'price-badge',
+    title: 'Price badge',
+  });
+  // npm publishes a scoped package privately unless the package says otherwise.
+  assert.deepEqual(manifest.publishConfig, { access: 'public' });
+  // The summary is the listing's too, so the page does not start with the placeholder.
+  assert.deepEqual(JSON.parse(await read(plan.target, 'marketplace/listing.json')), {
+    title: 'Price badge',
+    summary: 'Show a price in the currency each visitor chose.',
+  });
+  assert.deepEqual(JSON.parse(await read(plan.target, 'marketplace/shots.json')), {
+    scenes: [{ name: 'overview', path: '/price-badge' }],
+  });
+  await exists(plan.target, 'tests/price-badge.test.ts');
+  assert.match(
+    await read(plan.target, 'src/actions/add.ts'),
+    /services\["price-badge"\]\.list\.add\(input\)/,
+  );
+  assert.match(await read(plan.target, 'README.md'), /^# @acme\/price-badge\n/);
+  assert.match(await read(plan.target, 'README.md'), /npm install @acme\/price-badge`/);
+  const guide = await read(plan.target, 'AGENTS.md');
+  assert.match(guide, /^# Price badge \(`@acme\/price-badge`\)\n/);
+  assert.match(guide, /node_modules\/@acme\/price-badge\/AGENTS\.md/);
+  const playground = path.join(plan.target, 'playground');
+  assert.equal(
+    JSON.parse(await read(playground, 'package.json')).name,
+    '@acme/price-badge-playground',
+  );
+  assert.match(await read(playground, 'bitakit.config.ts'), /"price-badge": '\.\.\/src'/);
+  assert.match(await read(playground, 'src/setup.ts'), /services\["price-badge"\]\.list/);
+});
+
+test('package options are refused for an app, and a name whose plugin ID an app could not use', async (t) => {
+  const root = await workspace(t);
+  const at = (folder) => path.join(root, folder);
+  // An app is named by its folder and described in its own files.
+  await assert.rejects(
+    planProject(at('app'), { name: '@acme/app' }),
+    /^Error: --name describes a plugin package; use it with --plugin\. An app takes its name from its folder\.$/,
+  );
+  for (const option of ['summary', 'repository', 'homepage'])
+    await assert.rejects(
+      planProject(at('app'), { [option]: 'https://example.com' }),
+      new RegExp(`^Error: --${option} describes a plugin package; use it with --plugin\\.$`),
+    );
+  // An app's plan carries its folder name; planning it again is not a rename.
+  const app = await planProject(at('app'), { install: false });
+  assert.equal(app.pluginId, undefined);
+  assert.deepEqual(await planProject(app.target, app), app);
+
+  await assert.rejects(
+    planProject(at('widget'), { type: 'plugin', name: 'Price Badge' }),
+    /^Error: Invalid package name "Price Badge": /,
+  );
+  for (const homepage of ['example.com/docs', 'ftp://example.com', 'mailto:someone'])
+    await assert.rejects(
+      planProject(at('widget'), { type: 'plugin', homepage }),
+      /^Error: --homepage takes a web address such as https:\/\/example\.com\/docs\.$/,
+    );
+  // Nothing given is nothing written, also for blank text.
+  const blank = await planProject(at('widget'), {
+    type: 'plugin',
+    summary: '  ',
+    repository: '',
+    homepage: ' ',
+  });
+  for (const key of ['summary', 'repository', 'homepage']) assert.equal(blank[key], undefined);
+
+  // The paths apps own: the same list `bitakit add plugin` refuses.
+  assert.deepEqual([...reservedPluginNames].sort(), ['api', 'login', 'register', 'settings']);
+  for (const id of reservedPluginNames)
+    await assert.rejects(
+      planProject(at(id), { type: 'plugin' }),
+      new RegExp(
+        `^Error: The plugin ID "${id}" is reserved for app routes \\(.*\\)\\. The plugin ID comes from the package name "${id}"; choose another name\\.$`,
+      ),
+    );
+  await assert.rejects(
+    planProject(at('widget'), { type: 'plugin', name: '@acme/bitakit-plugin-settings' }),
+    /The plugin ID "settings" is reserved for app routes .* from the package name "@acme\/bitakit-plugin-settings"/,
+  );
+  // A valid npm name that is no plugin name.
+  await assert.rejects(
+    planProject(at('9lives'), { type: 'plugin' }),
+    /^Error: Invalid plugin ID "9lives"\. Use lowercase letters and digits.* The plugin ID comes from the package name "9lives"; choose another name\.$/,
+  );
+  // The same folder is fine once the package is named apart from it.
+  assert.equal(
+    (await planProject(at('settings'), { type: 'plugin', name: '@acme/site-settings' })).pluginId,
+    'site-settings',
+  );
+  // An app may be called what a plugin may not.
+  assert.equal((await planProject(at('settings'), {})).name, 'settings');
+  assert.deepEqual(await readdir(root), []);
+});
+
+test('CLI --plugin takes the package options, shows them and names the next commands', async (t) => {
+  const root = await workspace(t);
+  const cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
+  const options = [
+    '--plugin',
+    '--yes',
+    '--name',
+    '@acme/price-badge',
+    '--summary',
+    'Show a price in the currency each visitor chose.',
+    '--repository',
+    'github:acme/price-badge',
+    '--homepage',
+    'https://example.com/price-badge',
+  ];
+  const planned = await execa(process.execPath, [cli, 'badge', ...options, '--dry-run'], {
+    cwd: root,
+  });
+  assert.match(planned.stdout, /Type: +plugin package with a Next\.js playground/);
+  assert.match(planned.stdout, /Package: +@acme\/price-badge \(plugin ID "price-badge"\)/);
+  assert.match(planned.stdout, /Summary: +Show a price in the currency each visitor chose\./);
+  await missing(root, 'badge');
+
+  // An app refuses them, and a reserved plugin ID stops before anything is written.
+  const forApp = await execa(process.execPath, [cli, 'app', '--yes', '--summary', 'Words'], {
+    cwd: root,
+    reject: false,
+  });
+  assert.notEqual(forApp.exitCode, 0);
+  assert.match(forApp.stderr, /--summary describes a plugin package; use it with --plugin\./);
+  const reserved = await execa(process.execPath, [cli, 'settings', '--plugin', '--yes'], {
+    cwd: root,
+    reject: false,
+  });
+  assert.notEqual(reserved.exitCode, 0);
+  assert.match(reserved.stderr, /The plugin ID "settings" is reserved for app routes/);
+  const starter = await execa(
+    process.execPath,
+    [cli, 'app', '--yes', '--starter', 'acme/blog', '--name', '@acme/blog'],
+    { cwd: root, reject: false },
+  );
+  assert.notEqual(starter.exitCode, 0);
+  assert.match(starter.stderr, /--name/);
+  assert.deepEqual(await readdir(root), []);
+
+  // Runs the real create-next-app for the playground; it needs no network without installing.
+  const { stdout } = await execa(process.execPath, [cli, 'badge', ...options, '--no-install'], {
+    cwd: root,
+  });
+  assert.match(
+    stdout,
+    /Its marketplace page is started in marketplace\/\. When the feature works:\nnpx bitakit marketplace shots +take the pictures at the standard sizes\nnpx bitakit marketplace check +see what the page still lacks\nnpx bitakit publish --dry-run +see the listing; sends nothing\n/,
+  );
+  assert.doesNotMatch(stdout, /marketplace (cover|icon)\b/);
+  const target = path.join(root, 'badge');
+  const manifest = JSON.parse(await read(target, 'package.json'));
+  assert.equal(manifest.name, '@acme/price-badge');
+  assert.equal(manifest.description, 'Show a price in the currency each visitor chose.');
+  assert.equal(manifest.repository, 'github:acme/price-badge');
+  assert.equal(manifest.homepage, 'https://example.com/price-badge');
+  assert.deepEqual(manifest.publishConfig, { access: 'public' });
+  assert.equal(
+    JSON.parse(await read(target, 'marketplace/listing.json')).summary,
+    'Show a price in the currency each visitor chose.',
+  );
+  await exists(target, '.mcp.json');
+  await exists(target, '.claude/skills/bitakit-plugin-publishing/SKILL.md');
+  await exists(target, 'playground/src/setup.ts');
+});
+
+test('a plugin package created in an existing folder brings its page, skills and MCP address along', async (t) => {
+  const root = await workspace(t);
+  const target = path.join(root, 'my-notes');
+  await seed(target, { '.git/HEAD': 'ref: refs/heads/main\n', 'AGENTS.md': '# Team rules\n' });
+  const plan = await planProject(target, { type: 'plugin', install: false });
+  assert.deepEqual(plan.existing, ['.git', 'AGENTS.md']);
+  await createProject(plan, { run: scaffoldNext });
+  // The team's text stays first; both parts of the generated guide follow, the block once.
+  const guide = await read(target, 'AGENTS.md');
+  assert.ok(guide.startsWith('# Team rules\n\n# My notes (`my-notes`)\n'), guide.slice(0, 80));
+  assert.match(guide, /^## In an app that installs this package$/m);
+  assert.equal(guide.match(/BEGIN:bitakit-agent-rules/g).length, 1);
+  assert.equal(await read(target, '.git/HEAD'), 'ref: refs/heads/main\n');
+  for (const file of [
+    'marketplace/listing.json',
+    'marketplace/README.md',
+    'marketplace/shots.json',
+    'marketplace/screenshots/.gitkeep',
+    '.mcp.json',
+    '.agents/skills/bitakit-app-development/SKILL.md',
+    '.agents/skills/bitakit-plugin-publishing/SKILL.md',
+    '.claude/skills/bitakit-app-development/SKILL.md',
+    '.claude/skills/bitakit-plugin-publishing/SKILL.md',
+    'playground/src/setup.ts',
+  ])
+    await exists(target, file);
+  assert.equal(
+    JSON.parse(await read(target, 'package.json')).scripts.shots,
+    'bitakit marketplace shots',
+  );
+  assert.deepEqual(await readdir(root), ['my-notes']);
+});
+
+test("a folder's own .mcp.json keeps its servers and gains the marketplace's", async (t) => {
+  const root = await workspace(t);
+  const target = path.join(root, 'my-notes');
+  const own = { mcpServers: { docs: { command: 'npx', args: ['-y', 'docs-mcp'] } } };
+  await seed(target, { '.mcp.json': `${JSON.stringify(own, null, 2)}\n` });
+  const plan = await planProject(target, { type: 'plugin', install: false });
+  assert.deepEqual(plan.existing, ['.mcp.json']);
+  await createProject(plan, { run: scaffoldNext });
+  const servers = JSON.parse(await read(target, '.mcp.json')).mcpServers;
+  assert.deepEqual(Object.keys(servers), ['docs', 'bitakit-marketplace']);
+  assert.deepEqual(servers.docs, own.mcpServers.docs);
+  assert.equal(servers['bitakit-marketplace'].url, 'https://marketplace.bitakit.app/mcp');
+
+  // A file that is no JSON object stays as it is, and the result says so.
+  const other = path.join(root, 'other-notes');
+  await seed(other, { '.mcp.json': '[]' });
+  await createProject(await planProject(other, { type: 'plugin', install: false }), {
+    run: scaffoldNext,
+  });
+  assert.equal(await read(other, '.mcp.json'), '[]');
 });
 
 test('local tarballs replace every @bitakit dependency, including dev tools', async (t) => {

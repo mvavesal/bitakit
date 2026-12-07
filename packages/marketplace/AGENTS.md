@@ -7,6 +7,12 @@ The BitaKit marketplace, one catalog for every BitaKit product: its format and c
 read-only `/v1` API with a client, the shared marketplace UI and the in-app plugin `marketplace`
 that shows the catalog in an app and installs items through installers of other plugins.
 
+The format itself (`listingSchema`, `pageSchema`, the kinds, install ways and install steps, the
+starter rules) lives in `@bitakit/marketplace-format`, a package without React that also holds
+the page standard and the page check. This package depends on it and re-exports every name it
+exported before, so imports from `@bitakit/marketplace` keep working; code that needs only the
+format, such as a server or a tool, can import the smaller package directly.
+
 ## Three layers
 
 | Layer    | What it says                                   | Who sets it                                                                 |

@@ -37,6 +37,10 @@ The generator asks which framework and extras you want, creates `my-app` and ins
 | `--package-manager`  | `npm`, `pnpm`, `yarn` or `bun`: install with this one instead of the one that started the generator                         |
 | `--dry-run`          | Print what would be created, and whether in an existing folder, and change nothing                                          |
 | `--plugin`           | Create a standalone plugin package with a playground app instead of an app                                                  |
+| `--name <name>`      | With `--plugin`: the npm package name, such as `@acme/price-badge` (default: the folder name)                               |
+| `--summary <text>`   | With `--plugin`: one sentence that says what a person can do with it; the package description and the marketplace summary   |
+| `--repository <url>` | With `--plugin`: `repository` in `package.json`                                                                             |
+| `--homepage <url>`   | With `--plugin`: `homepage` in `package.json`, the documentation link of the marketplace page                               |
 | `--starter <id>`     | Start from a complete app of the BitaKit marketplace, such as `acme/storefront` (see below)                                 |
 
 A minimal Next.js app, created without any questions:
@@ -350,6 +354,110 @@ export default {
 
 Only published operations that declare `expose: true` are served and known to `remote`.
 
+## Make the marketplace page
+
+A package's `marketplace/` folder is its page on a BitaKit marketplace: the text, the icon, the cover and the pictures. Three commands build it. None of them sends anything, and none needs a key:
+
+```sh
+npx bitakit marketplace init
+npx bitakit marketplace shots
+npx bitakit marketplace check
+```
+
+A package made with `npm create @bitakit/app@latest <dir> -- --plugin` starts with the result of `init`; run `init` yourself in a package or app that has no page yet. All three take `--json` (`version: 1`).
+
+### Start the page
+
+`bitakit marketplace init` writes what is missing and never overwrites a file you may have edited:
+
+| It writes                            | What it is                                                                                   |
+| ------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `marketplace/listing.json`           | `title` and `summary`, the fields you write yourself                                         |
+| `marketplace/README.md`              | The page's text as an outline: what it does, what you get, set it up, how to use it          |
+| `marketplace/shots.json`             | The scene list for the pictures: the package's page and its settings page                    |
+| `.agents/skills/`, `.claude/skills/` | The skills `bitakit-app-development` and `bitakit-plugin-publishing` for coding agents       |
+| `.mcp.json`                          | The marketplace's MCP server, so an agent can search it; other servers in the file stay      |
+| The scripts `shots` and `page:check` | `bitakit marketplace shots` and `bitakit marketplace check`, when `package.json` has neither |
+
+The "What you get" and "Configuration" tables of the text are generated from the package's own files (pages, Actions, settings, slots, events, server operations) between `<!-- BEGIN:bitakit-provides -->` and `<!-- BEGIN:bitakit-configuration -->` markers. `init` and `check` refresh them; write your own words outside the markers. `--update` also replaces skill copies that nobody edited with the current ones.
+
+### Take the pictures
+
+`bitakit marketplace shots` takes every scene of `marketplace/shots.json` and writes the files to `marketplace/screenshots/`. It needs Playwright in the project (`npm install --save-dev playwright`, then `npx playwright install chromium`); a package from `--plugin` has the dependency already.
+
+```json title="marketplace/shots.json"
+{
+  "scenes": [
+    { "name": "overview", "path": "/price-badge", "caption": "A price in the chosen currency" },
+    {
+      "name": "discount",
+      "path": "/price-badge",
+      "steps": [
+        { "click": { "role": "button", "name": "Apply 10% discount" } },
+        { "waitFor": { "text": "Discounted by 10%." } }
+      ],
+      "shots": ["laptop-dark", "phone"]
+    },
+    { "name": "settings", "path": "/settings/price-badge", "shots": ["laptop"] }
+  ]
+}
+```
+
+| In a scene   | Means                                                                                                                                                     |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`       | The word in the file name: lowercase letters, digits and hyphens                                                                                          |
+| `path`       | The page to open                                                                                                                                          |
+| `steps`      | What to do first: `click`, `fill` (with `value`), `press` (a key) and `waitFor`, each naming its target by `role` and `name`, `text`, `label` or `testId` |
+| `shots`      | Which pictures to take (`phone`, `tablet`, `laptop`, `large`, each also with `-dark`). Without it the scene gets the standard set                         |
+| `caption`    | What the picture shows, for the overview sheet                                                                                                            |
+| `fullPage`   | The whole page instead of the window                                                                                                                      |
+| `keepToasts` | Do not wait for notifications to leave                                                                                                                    |
+
+The sizes are the same for every item, so pages look alike:
+
+| Size     | Window      | File        |
+| -------- | ----------- | ----------- |
+| `phone`  | 390 × 844   | 780 × 1688  |
+| `tablet` | 820 × 1180  | 1640 × 2360 |
+| `laptop` | 1440 × 900  | 2880 × 1800 |
+| `large`  | 1920 × 1080 | 1920 × 1080 |
+
+Without `shots`, the first scene of a feature or an app layout is taken as laptop, laptop dark, tablet and phone, and every further scene as laptop; a sign-in look and a Starter get laptop, laptop dark and phone. Files are named `NN-<scene>-<size>[-dark].png` (`01-overview-laptop.png`, `02-overview-laptop-dark.png`) and a page shows at most 10.
+
+Every picture is taken the same way: the window in English with the time zone UTC, after the app's runtime is ready and the fonts have loaded, with motion reduced, the framework's development badge, the text cursor and scrollbars hidden, and notifications gone. A dark picture whose page stayed light is reported and not saved. Show sample data only: the playground of a `--plugin` package fills the plugin's service at start (`playground/src/setup.ts`).
+
+| Option            | Does                                                                                                                                    |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `--url <url>`     | Uses an app that runs already. Without it the command starts the playground (in an app, the app) on a free port and stops it afterwards |
+| `--scene <names>` | Only these scenes, comma-separated; file names and numbers stay the same                                                                |
+| `--only <shots>`  | Only these pictures, such as `phone,laptop-dark`                                                                                        |
+| `--sheet`         | Also writes `.bitakit/shots-sheet.png`, one overview of all pictures. Look at it: a cut-off text passes every check                     |
+| `--scale <1\|2>`  | The device scale of the files; 2 unless set                                                                                             |
+| `--timeout <ms>`  | The time for one picture (60000)                                                                                                        |
+| `--json`          | `ok`, `sort`, `url`, `shots` (file, scene, size, dark, pixels, bytes, problems), `removed`, `sheet` and `problems`                      |
+
+A full run removes pictures with standard names that no scene produces any more; files with other names are never touched. The exit code is 1 when a picture has a problem and 2 when Playwright or its browser is missing (the commands to install them are printed).
+
+### Check the page
+
+`bitakit marketplace check` reads the folder the way `bitakit publish` does and lists what the page still lacks, each finding with its name and the fix:
+
+```sh
+npx bitakit marketplace check
+npx bitakit marketplace check --json
+```
+
+| Level      | Means                                    | Examples                                                                           |
+| ---------- | ---------------------------------------- | ---------------------------------------------------------------------------------- |
+| `error`    | The marketplace would refuse the version | `listing-invalid`, `version-differs`, `not-a-plugin`                               |
+| `standard` | The bar of a good page                   | `icon-missing`, `cover-ratio`, `pictures-no-dark`, `summary-default`, `text-short` |
+| `tip`      | Worth doing                              | `keywords-missing`, `repository-missing`, `docs-missing`                           |
+| `note`     | Good to know                             | `not-on-npm`                                                                       |
+
+The page is ready, and the exit code 0, when no `error` and no `standard` finding is left. The standard asks for a square `icon.svg`, a cover of 2:1 that is at least 1280 × 640, the pictures of the item's sort with a phone and a dark one, a title of up to 30 characters, a summary of 40 to 120 characters that is not the generator's default, and a text of 800 to 6,000 characters with the sections "What you get" and "How to use it". The text names only pictures of the page, holds no raw HTML and repeats no install command: the marketplace generates the install steps from the listing.
+
+`--json` answers `item`, `itemVersion`, `sort`, `standard`, `ready`, `findings` (`name`, `level`, `message`, `fix`, `files`) and `wrote` (the text, when its generated tables changed). `--offline` skips the question to npm whether the version is published. `bitakit publish --dry-run` carries the same list as `check`. A draft is never refused for a `standard` finding: the list says what a reviewer will see.
+
 ## Publish a plugin package to the marketplace
 
 Inside a plugin package, `bitakit publish` hands one version in to a BitaKit marketplace as a draft and prints its preview link. It writes the listing itself from `package.json`, npm and the package's `marketplace/` folder:
@@ -373,7 +481,7 @@ npx bitakit publish --submit
 | `kind`                     | Always `bitakit.plugin`                                                                                 |
 | `permissions`              | Left out: the marketplace reads them from the published package                                         |
 
-The `marketplace/` folder is the item's page. Nothing in it is required; the command lists what a good page still lacks.
+The `marketplace/` folder is the item's page ([Make the marketplace page](#make-the-marketplace-page) builds it). Nothing in it is required for a draft; `--dry-run` lists what a good page still lacks.
 
 | In `marketplace/`       | What it is                                                                                                             |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |

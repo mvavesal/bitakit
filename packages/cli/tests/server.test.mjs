@@ -797,17 +797,20 @@ export const describeBitaKit = async (...args) => {
     'package-manager-detector',
     'env-paths',
     'tar',
+    'image-size',
+    'jsonc-parser',
   ])
     await symlink(
       path.join(repo, 'node_modules', name),
       path.join(copy, 'cli/node_modules', name),
       'dir',
     );
-  await symlink(
-    path.join(repo, 'packages/core'),
-    path.join(copy, 'cli/node_modules/@bitakit/core'),
-    'dir',
-  );
+  for (const name of ['core', 'marketplace-format'])
+    await symlink(
+      path.join(repo, 'packages', name),
+      path.join(copy, 'cli/node_modules/@bitakit', name),
+      'dir',
+    );
   const old = await import(path.join(copy, 'cli/src/index.mjs'));
   const root = await project(nextApp({ ...catchAll }), t);
   // Core's stub has no /server entry either: both packages.

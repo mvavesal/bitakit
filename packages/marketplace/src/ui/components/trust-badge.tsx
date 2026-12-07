@@ -2,7 +2,7 @@
 import People from 'reicon-react/icons/People';
 import Verify from 'reicon-react/icons/Verify';
 import { Badge } from '@bitakit/ui/components';
-import type { Trust } from '../../curation.js';
+import type { Trust } from '@bitakit/marketplace-format';
 
 /**
  * Whether the marketplace vouches for an item's publisher: Official in the app's colour, or

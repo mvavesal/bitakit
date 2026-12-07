@@ -13,6 +13,8 @@ export const pluginKind = 'bitakit.plugin';
 /** The folder of a package that holds its marketplace page. */
 export const marketplaceFolder = 'marketplace';
 export const listingFile = 'listing.json';
+/** The scene list `bitakit marketplace shots` reads: a tool's input, never part of the page. */
+export const shotsFile = 'shots.json';
 /** `<publisher>/<slug>`, as the format's item ids. */
 export const itemIdPattern = /^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*$/;
 
@@ -95,7 +97,8 @@ export async function readMarketplaceFolder(root) {
   else if (packageReadme) media.readme = place('README.md', path.join(root, packageReadme));
 
   for (const name of top)
-    if (name !== listingFile && name !== ownReadme && !files.has(name)) ignored.push(name);
+    if (name !== listingFile && name !== shotsFile && name !== ownReadme && !files.has(name))
+      ignored.push(name);
 
   for (const name of await filesOf(path.join(directory, 'screenshots'))) {
     const listingPath = `screenshots/${name}`;

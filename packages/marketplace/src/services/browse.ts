@@ -1,7 +1,7 @@
 import { defineService } from '@bitakit/core';
 import { apiPaths, createCatalogClient, defaultMarketplaceUrl } from '../api.js';
 import type { ItemsView } from '../catalog-views.js';
-import type { InstallWay } from '../install-ways.js';
+import type { InstallWay } from '@bitakit/marketplace-format';
 import { withPackageState, type InstalledPackage } from '../installed.js';
 import type { ItemPageData } from '../ui/components/item-detail.js';
 

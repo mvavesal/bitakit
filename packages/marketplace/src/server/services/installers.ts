@@ -6,7 +6,7 @@ import type {
   InstallState,
   MarketplaceInstallerDefinition,
 } from '../../installer.js';
-import type { Listing } from '../../listing.js';
+import type { Listing } from '@bitakit/marketplace-format';
 import type { ItemCard } from '../../catalog-views.js';
 
 /**

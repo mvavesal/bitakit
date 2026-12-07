@@ -2,7 +2,12 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { execa } from 'execa';
 import validateName from 'validate-npm-package-name';
-import { sampleFiles } from '@bitakit/cli';
+import {
+  packagePluginId,
+  reservedPluginNames,
+  sampleFiles,
+  validateName as validatePluginId,
+} from '@bitakit/cli';
 import { resolveFeatures, defaultFeatures } from './features.mjs';
 import { next } from './adapters/next.mjs';
 import { tanstack } from './adapters/tanstack.mjs';
@@ -15,29 +20,51 @@ import { createStarterApp } from './starter.mjs';
 
 export const adapters = { next, tanstack };
 
+/** What only a plugin package takes: its npm name and the words of its `package.json`. */
+const packageOptions = ['name', 'summary', 'repository', 'homepage'];
+
 /**
  * Resolves the options into a plan. The destination is a new directory, or an existing folder
  * that holds only version control, editor and agent files (`existing` lists them); anything else,
  * including a symbolic link, is refused, so the generator never edits an existing project.
  * `options.starter` is a marketplace starter as `readStarterItem` answers it: the project is
  * then that complete app, and the framework, features, sample and template do not apply.
+ *
+ * A plugin package may be named apart from its folder (`options.name`, such as
+ * `@acme/price-badge`) and described (`summary`, `repository`, `homepage`; nothing is written
+ * for one that is not given). Its plugin ID follows from the name (`pluginId`) and is refused
+ * where `bitakit add plugin` refuses it: a name that is no plugin name, or one of the paths
+ * apps own.
  */
 export async function planProject(directory, options = {}) {
   const target = path.resolve(directory);
-  const name = path.basename(target);
+  const folder = path.basename(target);
   const existing = await existingFolder(target);
+  const type = options.type ?? 'app';
+  if (!['app', 'plugin'].includes(type))
+    throw new Error(`Unknown project type: ${type}. Use app or plugin.`);
+  // A plan is planned again right before writing; an app's own name is its folder's.
+  const given = packageOptions.filter(
+    (option) => options[option] !== undefined && !(option === 'name' && options.name === folder),
+  );
+  if (type !== 'plugin' && given.length)
+    throw new Error(
+      `--${given[0]} describes a plugin package; use it with --plugin.${given[0] === 'name' ? ' An app takes its name from its folder.' : ''}`,
+    );
+  const named = type === 'plugin' && options.name !== undefined && options.name !== folder;
+  const name = named ? options.name : folder;
   const validation = validateName(name);
   if (!validation.validForNewPackages) {
     const reasons = [...(validation.errors ?? []), ...(validation.warnings ?? [])];
     throw new Error(
-      existing
-        ? `Invalid project name "${name}": ${reasons.join('; ')}. The package name comes from the folder name; rename the folder or choose a new directory.`
-        : `Invalid project name: ${reasons.join('; ')}.`,
+      named
+        ? `Invalid package name "${name}": ${reasons.join('; ')}.`
+        : existing
+          ? `Invalid project name "${name}": ${reasons.join('; ')}. The package name comes from the folder name; rename the folder or choose a new directory.`
+          : `Invalid project name: ${reasons.join('; ')}.`,
     );
   }
-  const type = options.type ?? 'app';
-  if (!['app', 'plugin'].includes(type))
-    throw new Error(`Unknown project type: ${type}. Use app or plugin.`);
+  const pluginId = type === 'plugin' ? pluginIdOf(name) : undefined;
   const framework = options.framework ?? 'next';
   if (!Object.hasOwn(adapters, framework))
     throw new Error(
@@ -73,6 +100,14 @@ export async function planProject(directory, options = {}) {
     type,
     target,
     name,
+    ...(type === 'plugin'
+      ? {
+          pluginId,
+          summary: words(options.summary),
+          repository: words(options.repository),
+          homepage: address(options.homepage, '--homepage'),
+        }
+      : {}),
     framework,
     features,
     packageManager: type === 'plugin' ? 'npm' : packageManager,
@@ -82,6 +117,43 @@ export async function planProject(directory, options = {}) {
     install: options.install !== false,
     existing,
   };
+}
+
+/** A given text without the space around it; undefined when nothing was given. */
+const words = (value) => (typeof value === 'string' && value.trim() ? value.trim() : undefined);
+
+/** An option that is a web address, as given; anything else is refused before a file is written. */
+function address(value, option) {
+  const text = words(value);
+  if (text === undefined) return undefined;
+  let url;
+  try {
+    url = new URL(text);
+  } catch {
+    url = undefined;
+  }
+  if (!url || !['https:', 'http:'].includes(url.protocol))
+    throw new Error(`${option} takes a web address such as https://example.com/docs.`);
+  return text;
+}
+
+/**
+ * The plugin ID a package name gives, checked the way `bitakit add plugin` checks a plugin's
+ * name: the same name rule, and the same list of paths apps own (a page there is never reached).
+ */
+function pluginIdOf(name) {
+  const id = packagePluginId(name);
+  const from = `The plugin ID comes from the package name "${name}"; choose another name.`;
+  try {
+    validatePluginId(id, 'plugin ID');
+  } catch (error) {
+    throw new Error(`${error.message} ${from}`);
+  }
+  if (reservedPluginNames.has(id))
+    throw new Error(
+      `The plugin ID "${id}" is reserved for app routes (${[...reservedPluginNames].join(', ')}). ${from}`,
+    );
+  return id;
 }
 
 /**

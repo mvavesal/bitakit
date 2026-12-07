@@ -29,6 +29,7 @@ const order = [
   'shell',
   'quick-search',
   'devtools',
+  'marketplace-format',
   'cli',
   'create-app',
 ];

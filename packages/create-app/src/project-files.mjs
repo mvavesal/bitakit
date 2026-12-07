@@ -34,7 +34,14 @@ export async function writeProjectFiles(root, files) {
  * minimumReleaseAge) or an older lockfile installs a version missing an API the files use.
  * Raise an entry when a template starts using a newer API; drop entries at a new release line.
  */
-export const minimumVersions = { cli: '0.3.8' };
+export const minimumVersions = { cli: '0.3.12' };
+
+/**
+ * The Playwright release a generated plugin package installs for `bitakit marketplace shots`:
+ * the one this repository runs its own browser checks with, so every package photographs its
+ * page with a browser the CLI was verified against. A test keeps the two equal.
+ */
+export const playwrightVersion = '1.63.0';
 
 /** The dependency range for a generated project: the release line, from its minimum if any. */
 export function packageRange(name) {

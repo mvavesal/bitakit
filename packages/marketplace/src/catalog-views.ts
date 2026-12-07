@@ -2,13 +2,16 @@
 // records: no files, no requests. The marketplace app serves them as its API (`api.ts`), and the
 // shared components render them.
 import type { Catalog, CatalogItem, CatalogKind } from './catalog.js';
-import type { Trust } from './curation.js';
+import {
+  installWays,
+  type InstallWay,
+  type Listing,
+  type ListingPermissions,
+  type PageContent,
+  type ProductPlugin,
+  type Trust,
+} from '@bitakit/marketplace-format';
 import type { InstallState } from './installer.js';
-import { installWays, type InstallWay } from './install-ways.js';
-import type { ListingPermissions } from './listing-permissions.js';
-import type { Listing } from './listing.js';
-import type { PageContent } from './page.js';
-import type { ProductPlugin } from './product.js';
 
 /** Which items a list shows: those for the product, those for every BitaKit app, or both. */
 export type Scope = 'all' | 'product' | 'general';

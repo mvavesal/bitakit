@@ -3,7 +3,7 @@ import Flash from 'reicon-react/icons/Flash';
 import Package from 'reicon-react/icons/Package';
 import Rocket from 'reicon-react/icons/Rocket';
 import { Badge } from '@bitakit/ui/components';
-import { installWays, type InstallWay } from '../../install-ways.js';
+import { installWays, type InstallWay } from '@bitakit/marketplace-format';
 import { chipTones } from './chip-tones.js';
 
 const icons = {

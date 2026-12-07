@@ -3,42 +3,29 @@ import { lstat, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { create, entries, extract, list } from 'tar';
+import {
+  starterCheck,
+  starterFormat,
+  starterLimits,
+  starterRefusal,
+  starterSetupFile,
+} from '@bitakit/marketplace-format';
 import { fileHash } from './publish-page.mjs';
 
-// A starter (`bitakit.starter@1`, the format `@bitakit/marketplace` defines): a complete app as
-// one gzipped tar archive, its paths relative to the project root. `bitakit publish` packs it
-// from an app's folder; `create-app --starter` unpacks it into a new one. Both sides apply the
-// same rules about what a starter never holds.
+// A starter (`bitakit.starter@1`): a complete app as one gzipped tar archive, its paths relative
+// to the project root. `bitakit publish` packs it from an app's folder; `create-app --starter`
+// unpacks it into a new one. What a starter never holds is decided once, by the rules of
+// `@bitakit/marketplace-format` (a marketplace applies the same ones); this module reads and
+// writes the archive.
 
 /** The kind of every starter: it follows from the archive's format and is never chosen. */
 export const starterKind = 'bitakit.starter';
-export const starterFormat = 'bitakit.starter@1';
 /** The file whose variables a new app's creator is asked for; always part of a starter. */
-export const setupFile = '.env.example';
-
-/**
- * What an unpacked starter may hold at most. An archive is small when it is compressed, so the
- * limits count what it would write.
- */
-export const starterLimits = { files: 20_000, bytes: 200 * 1024 * 1024 };
+export const setupFile = starterSetupFile;
+export { starterFormat, starterLimits, starterRefusal };
 
 /** Folders a starter never needs: what a build writes. Left out when packing. */
 const buildOutput = new Set(['.next', '.output', '.vercel', '.turbo']);
-
-/**
- * Why a path is never part of a starter, or undefined: environment files (all but
- * `.env.example`), installed dependencies and the Git repository. Packing leaves these out and
- * unpacking refuses an archive that holds one.
- */
-export function starterRefusal(file) {
-  const parts = file.split('/');
-  const name = parts.at(-1);
-  if (parts.includes('node_modules')) return 'installed dependencies';
-  if (parts.includes('.git')) return 'a Git repository';
-  if ((name === '.env' || name.startsWith('.env.')) && name !== setupFile)
-    return 'an environment file';
-  return undefined;
-}
 
 /** Why packing leaves a path out: the rules above, build output and the item's own page. */
 function leftOutReason(file, pageFolder) {
@@ -127,8 +114,7 @@ const entryPath = (value) => value.replace(/^(?:\.\/)+/, '').replace(/\/+$/, '')
  * `starterLimits`, or no `package.json` at its root.
  */
 export async function readStarter(file) {
-  const files = [];
-  let bytes = 0;
+  const check = starterCheck();
   const refuse = (message) => {
     throw new Error(`This is not a starter archive: ${message}`);
   };
@@ -136,24 +122,8 @@ export async function readStarter(file) {
     await list({
       file,
       onEntry(entry) {
-        const name = entryPath(entry.path);
-        if (entry.type !== 'File' && entry.type !== 'Directory')
-          refuse(`${name} is a ${entry.type}; a starter holds only files and folders.`);
-        if (
-          entry.path.startsWith('/') ||
-          entry.path.includes('\\') ||
-          /^[a-zA-Z]:/.test(entry.path) ||
-          name.split('/').some((part) => part === '..' || (part === '' && name !== ''))
-        )
-          refuse(`${entry.path} is not a path inside the project.`);
-        const reason = starterRefusal(name);
-        if (reason) refuse(`it holds ${name} (${reason}).`);
-        if (entry.type !== 'File') return;
-        bytes += entry.size ?? 0;
-        if (files.push({ path: name, size: entry.size ?? 0 }) > starterLimits.files)
-          refuse(`it holds more than ${starterLimits.files} files.`);
-        if (bytes > starterLimits.bytes)
-          refuse(`it unpacks to more than ${starterLimits.bytes / (1024 * 1024)} MB.`);
+        const problem = check.add({ path: entry.path, type: entry.type, size: entry.size });
+        if (problem) refuse(problem);
       },
     });
   } catch (error) {
@@ -162,9 +132,9 @@ export async function readStarter(file) {
       cause: error,
     });
   }
-  if (!files.some((entry) => entry.path === 'package.json'))
-    refuse('it has no package.json at its root.');
-  return files;
+  const problem = check.end();
+  if (problem) refuse(problem);
+  return [...check.files];
 }
 
 /**
