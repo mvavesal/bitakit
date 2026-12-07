@@ -47,7 +47,9 @@ Without a key they say so: the user signs in, you do not.
 
 An item has one page beside its versions, and the `marketplace/` folder is that page. For a
 version that is on the marketplace already, `npx bitakit publish` hands in only the folder's
-changed page, or nothing when nothing changed. `npx bitakit publish --dry-run` shows which.
+changed page, or nothing when nothing changed. Only that command knows which: it says so, and
+with `--json` it answers `change` as `page` or `none`. A dry run never asks the marketplace, so
+it lists every file of the folder whatever is published already.
 
 The page can also be edited on the marketplace's website. When both the website's page and the
 folder's changed, the command stops and names the choice:

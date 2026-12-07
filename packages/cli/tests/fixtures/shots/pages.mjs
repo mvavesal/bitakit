@@ -30,7 +30,8 @@ const facts = {
   language: navigator.language,
   zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduce' : 'full',
-  date: new Date().toISOString(),
+  // To the minute: the clock starts at the standard's instant and runs from there.
+  date: new Date().toISOString().slice(0, 16),
   window: innerWidth + 'x' + innerHeight,
 };
 for (const [name, value] of Object.entries(facts)) {
@@ -44,6 +45,43 @@ for (const [name, value] of Object.entries(facts)) {
     page('<h1>Always light</h1>', { style: 'body { background: #fff; color: #111; }' }),
   // Paints nothing itself: the browser's canvas follows the colour scheme.
   '/scheme': () => page('<h1>Scheme</h1>', { style: ':root { color-scheme: light dark; }' }),
+  // Dark through a wrapper that fills the window and follows the browser's scheme. Body and html
+  // paint nothing, so their own background colour says nothing about the picture.
+  '/dark-wrapper': () =>
+    page('<main><h1>Wrapper</h1></main>', {
+      style: `body { padding: 0; }
+main { box-sizing: border-box; min-height: 100vh; padding: 24px; background: #fff; color: #111; }
+@media (prefers-color-scheme: dark) { main { background: #0b0b0f; color: #eee; } }`,
+    }),
+  // Carries the Shell's `dark` class on <html>, yet a white panel fills the window.
+  '/light-panel': () =>
+    page('<main><h1>White panel</h1></main>', {
+      style: `body { padding: 0; }
+main { box-sizing: border-box; min-height: 100vh; padding: 24px; background: #fff; color: #111; }`,
+      script: `root.classList.add('dark');`,
+    }),
+  // A search field that waits for a pause in typing the way lodash's and use-debounce's trailing
+  // debounce do: its timer asks Date.now() whether the pause is over and waits again when it is
+  // not. On a clock that stands still the pause is never over.
+  '/debounce': () =>
+    page('<label>Search <input id="search"></label><p id="result">Type to search.</p>', {
+      script: `
+const pause = 200;
+let last, value, timer;
+const expired = () => {
+  const passed = Date.now() - last;
+  if (passed >= pause || passed < 0) { timer = undefined; document.getElementById('result').textContent = 'Results for ' + value; }
+  else timer = setTimeout(expired, pause - passed);
+};
+document.getElementById('search').addEventListener('input', (event) => {
+  value = event.target.value;
+  last = Date.now();
+  timer ??= setTimeout(expired, pause);
+});`,
+    }),
+  // A link that leaves the app for the address in `?to=`.
+  '/leave': (query) =>
+    page(`<h1>Leave</h1><a href="${encodeURI(query.get('to') ?? '/')}">Leave</a>`),
   // A button, a labelled field and a test id for the steps.
   '/steps': () =>
     page(
@@ -123,10 +161,19 @@ context.putImageData(image, 0, 0);`,
   '/never': () => page('<h1>Starting</h1>', { ready: false }),
 };
 
-/** Serves the pages on a port (0: any free one). Resolves with the server once it listens. */
+/**
+ * Serves the pages on a port (0: any free one). Resolves with the server once it listens. Any
+ * other path answers 404 with a page that is ready, as an app's own not-found page is, and
+ * `/go?to=<address>` redirects there.
+ */
 export function servePages(port = 0, host = '127.0.0.1') {
   const server = createServer((request, response) => {
     const { pathname, searchParams } = new URL(request.url, 'http://localhost');
+    if (pathname === '/go') {
+      response.writeHead(302, { location: searchParams.get('to') ?? '/' });
+      response.end();
+      return;
+    }
     const render = pages[pathname];
     response.writeHead(render ? 200 : 404, { 'content-type': 'text/html' });
     response.end(render ? render(searchParams) : page('<h1>Not found</h1>'));

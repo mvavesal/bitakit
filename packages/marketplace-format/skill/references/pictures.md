@@ -63,16 +63,25 @@ listing and the page text name a picture without the folder: `screenshots/01-ove
 The command does this for every picture, so two runs give the same pixels:
 
 1. The window, not the whole page (a scene may ask for the whole page with `fullPage`).
-2. It waits until the app's runtime is ready, the network is quiet and the fonts are loaded.
-3. Hidden: the framework's development badge, Devtools, the text cursor, scrollbars.
-4. Toasts have left. One that stays is a problem: close it with a step, or keep it on purpose
+2. The page is the app's own. A page that answers with an error status (404, 500) is a problem,
+   not a picture: correct the scene's `path`. So is a page that ends on another site, after a
+   redirect or a link a step followed. Error pages as an item (`error-pages`) are the one
+   exception for the status: those screens are what they show.
+3. It waits until the app's runtime is ready, the network is quiet and the fonts are loaded.
+4. Hidden: the framework's development badge, Devtools, the text cursor, scrollbars.
+5. Toasts have left. One that stays is a problem: close it with a step, or keep it on purpose
    with `keepToasts`.
-5. Motion is reduced and animations have finished.
-6. Language `en-US`, time zone UTC, a fixed clock.
-7. Dark is checked: a dark picture whose page stayed light is reported, not saved.
-8. Sample data only: no real names, mail addresses or keys.
+6. Motion is reduced and animations have finished.
+7. Language `en-US`, time zone UTC, and a clock that starts at the same instant for every
+   picture (15 January 2026, 10:00 UTC) and runs from there. A date on the page is the same on
+   every run; a page that shows seconds is not.
+8. Dark is checked on the picture itself: a dark picture that came out light (the mean luminance
+   of its pixels is 0.5 or more, white being 1) is reported, not saved.
+9. Sample data only: no real names, mail addresses or keys.
 
-A picture with a problem is not written; the answer names the problem.
+A picture with a problem is not written; the answer names the problem. An earlier file of that
+name is not removed: it stays as it is, and the problem ends by saying that it was kept. It may
+be older than the page, so take the picture again once the problem is fixed.
 
 ## The scene list: `marketplace/shots.json`
 
@@ -103,7 +112,7 @@ For a feature this list gives seven pictures: `01-overview-laptop.png`,
 | Field        | Meaning                                                                             |
 | ------------ | ----------------------------------------------------------------------------------- |
 | `name`       | The scene's part of the file names: lowercase words joined by `-`, each name once   |
-| `path`       | The page's path in the app, starting with one `/`                                   |
+| `path`       | The page's path in the app, starting with one `/`; never another site               |
 | `caption`    | What the pictures show, in a few words: the alt text and the overview sheet's label |
 | `steps`      | What to do before the picture, in order                                             |
 | `shots`      | The shots of this scene; without it the scene gets its sort's set                   |
@@ -148,9 +157,15 @@ npx bitakit marketplace shots --json                       # the answer as data
 - Without `--url` the command starts the package's playground (for a starter, the app itself) on
   a free port, takes the pictures and stops it again.
 - `--scale 1` writes files at scale 1; `--timeout <ms>` is the time budget for one picture.
-- A run of every scene also removes pictures with standard names that the scene list no longer
-  gives, and names them. With `--scene` or `--only` nothing is removed, and a file with any other
-  name is never touched.
+- A run of every scene (neither `--scene` nor `--only` given) also removes the files this command
+  wrote earlier and no scene gives any more, and names them in `removed`. Those are only names
+  spelled exactly `NN-<scene>-<size>[-dark].png`. Every other file stays, also one that looks
+  like a picture of the page: another extension (`.webp`, `.jpg`, `.PNG`), the older `-wide`, a
+  number without its leading zero. With `--scene` or `--only` nothing is removed.
+- `--scene` or `--only` without a name (an empty variable) is a problem and takes no picture; it
+  is not a run of every scene.
+- `marketplace/screenshots/` has to be a folder of the project. A symbolic link in its place, or
+  in place of a picture's name, is a problem: nothing is written or removed through a link.
 - It needs Playwright in the project; a package from the generator has it. When Playwright or its
   browser is missing, the command exits with code 2 and prints the commands that install it: run
   them, then run it again.

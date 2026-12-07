@@ -1326,11 +1326,14 @@ test('publish --dry-run carries the page check: the list of marketplace check, a
   assert.deepEqual(Object.keys(result.check), ['standard', 'ready', 'findings']);
   assert.equal(result.check.standard, 1);
   assert.equal(result.check.ready, false);
+  // "What you get" holds only its empty generated block: a dry run reads the page as it is on
+  // disk, where that section has no text yet.
   assert.deepEqual(findingNames(result.check), [
     'pictures-no-phone',
     'pictures-no-dark',
     'summary-short',
     'text-short',
+    'text-section-missing:what-you-get',
     'text-section-missing:how-to-use',
     'agents-guide-not-shipped',
     'keywords-missing',
@@ -1350,7 +1353,7 @@ test('publish --dry-run carries the page check: the list of marketplace check, a
   assert.equal(shown.code, 0, shown.stderr);
   assert.match(
     shown.stdout,
-    /\n\nPage check \(standard 1\): 5 findings below the standard \(a draft is accepted with them\)\.\n {2}pictures-no-phone {2}No picture shows the item on a phone\.\n/,
+    /\n\nPage check \(standard 1\): 6 findings below the standard \(a draft is accepted with them\)\.\n {2}pictures-no-phone {2}No picture shows the item on a phone\.\n/,
   );
   assert.match(
     shown.stdout,
@@ -1361,11 +1364,58 @@ test('publish --dry-run carries the page check: the list of marketplace check, a
   assert.match(shown.stdout, /\n\nHints:\n {2}- The first publish asks for the item id/);
   assert.match(shown.stdout, /Nothing was sent \(--dry-run\)/);
 
-  // The command itself lists the same findings (and fills the table it found empty).
+  // The command itself fills the table it found empty, so "What you get" has its text there;
+  // everything else is the same list.
   const { checkMarketplacePage } = await import('../src/marketplace-check.mjs');
   const checked = await checkMarketplacePage({ cwd: root, env: market.env });
-  assert.deepEqual(findingNames(checked), findingNames(result.check));
   assert.deepEqual(checked.wrote, ['marketplace/README.md']);
+  assert.deepEqual(
+    findingNames(checked),
+    findingNames(result.check).filter((name) => name !== 'text-section-missing:what-you-get'),
+  );
+  // For the page as it now is on disk, a dry run lists exactly what the command lists.
+  const again = await publish({ cwd: root, dryRun: true, env: market.env });
+  assert.deepEqual(again.check.findings, checked.findings);
+});
+
+test('a dry run and marketplace check list the same errors when package.json is refused and a named file is missing', async (t) => {
+  const market = await stub(t, { onNpm: [published] });
+  const { root } = await packageWithPage(t, {
+    'package.json': manifest({ private: true }),
+    'marketplace/listing.json': { id: 'acme/price-field', cover: 'banner.png' },
+  });
+  // The command first: it fills the generated table, and both then read the same page.
+  const { checkMarketplacePage } = await import('../src/marketplace-check.mjs');
+  const checked = await checkMarketplacePage({ cwd: root, env: market.env });
+  const dry = await publish({ cwd: root, dryRun: true, env: market.env });
+  const issues = [
+    {
+      source: 'package.json',
+      message:
+        '"private": true keeps the package off npm; the marketplace lists packages published there.',
+    },
+    {
+      source: 'marketplace/listing.json',
+      message: 'listing.json names banner.png, but the folder has no such file.',
+    },
+  ];
+  // One run says everything there is to fix, not the missing file only after package.json is right.
+  assert.equal(dry.ok, false);
+  assert.deepEqual(dry.issues, issues);
+  assert.deepEqual(
+    dry.check.findings.filter((finding) => finding.level === 'error').map(({ message }) => message),
+    issues.map(({ source, message }) => `${source}: ${message}`),
+  );
+  assert.deepEqual(dry.check.findings, checked.findings);
+  // The terminal says each once, under "To fix", and does not repeat them in the page check.
+  const text = formatPublish(dry).join('\n');
+  assert.equal(text.split('names banner.png').length, 2);
+  assert.match(
+    text,
+    /To fix:\n {2}- package\.json: "private": true[^\n]*\n {2}- marketplace\/listing\.json: listing\.json names banner\.png/,
+  );
+  // npm is not asked while the package itself is refused.
+  assert.ok(market.calls.length === 0);
 });
 
 test('the dry run says what npm said, and does not repeat an issue as a finding', async (t) => {
@@ -1411,7 +1461,7 @@ test('the dry run says what npm said, and does not repeat an issue as a finding'
   const text = formatPublish(refused).join('\n');
   assert.equal(text.split('version is "9.9.9"').length, 2);
   assert.match(text, /To fix:\n {2}- marketplace\/listing\.json: version is "9\.9\.9"/);
-  assert.match(text, /Page check \(standard 1\): 5 findings below the standard/);
+  assert.match(text, /Page check \(standard 1\): 6 findings below the standard/);
 });
 
 test('a page that meets the standard, an app and a version folder in a dry run', async (t) => {

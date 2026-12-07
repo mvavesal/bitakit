@@ -86,21 +86,23 @@ The outline already shows the first picture the scene list will make. Until
 | `## Support`       | When there is a place to ask       | Where to ask and report problems; the documentation link                                                             |
 
 Remove an optional section that has nothing to say rather than writing "None". "What you get"
-and "How to use it" always stay.
+and "How to use it" always stay, and each needs text of its own: a heading with nothing under it
+but a note or an empty generated block counts as missing (`text-section-missing:how-to-use`).
 
 ## Rules
 
 - 800 to 6000 characters. HTML comments (the outline's notes, the markers) do not count.
 - No install commands (`npm install …`, `pnpm add …`): the marketplace generates the install
   steps from the listing. The check answers `text-repeats-install`.
-- Only pictures the listing names, written as `screenshots/<file>`: the pictures of
-  `marketplace/screenshots/`, the cover and the icon. The marketplace shows no other picture
-  (`text-picture-not-listed`).
+- Only the pictures of `marketplace/screenshots/`, written as `screenshots/<file>`, and the
+  cover. The marketplace shows no other picture in a page text (`text-picture-not-listed`), also
+  not the icon: cards and the page's head show that one. A picture written by reference
+  (`![alt][name]`) counts like an inline one.
 - No raw HTML; the marketplace drops it (`text-raw-html`). Markdown tables, lists and links
   render.
 - "Set it up" and the listing's setup steps go together: steps in the listing need the section
-  (`text-section-missing:set-it-up`), and the section needs steps in the listing
-  (`setup-undeclared`). See [listing.md](listing.md).
+  with its explanation under the heading (`text-section-missing:set-it-up`), and the section
+  needs steps in the listing (`setup-undeclared`). See [listing.md](listing.md).
 - Longer reference material goes to the documentation; link it with `docs`.
 
 ## The intro
@@ -128,6 +130,10 @@ services, slots, events and server operations, read from the source):
 
 - `npx bitakit marketplace init` and `npx bitakit marketplace check` fill them. Run the check
   again after you add an Action or a setting and the tables follow.
+- The tables are made from declarations written as literals. While a source file is not (a
+  settings record kept in a constant and handed to `defineSettings`, for example), the check
+  leaves the tables as they are and names the file in the tip `tables-not-refreshed`. Write the
+  declaration as a literal, or take the markers out and keep the tables by hand.
 - Never write between the markers: that text is replaced. Everything outside stays as you wrote
   it.
 - A text without a pair of markers keeps that part as it is. Put the markers back to get the

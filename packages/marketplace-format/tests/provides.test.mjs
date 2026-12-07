@@ -110,6 +110,23 @@ test('"What you get": one row per kind of thing, only the kinds the package has'
   );
 });
 
+test('the settings page is named by its own URL segment when the package sets one', () => {
+  // `defineSettings({ ... }, { path: 'prices' })`: Core serves the page at /settings/prices.
+  const moved = providesSchema.parse({ ...full, settingsPath: 'prices' });
+  assert.equal(moved.settingsPath, 'prices');
+  assert.match(
+    whatYouGetTable(moved),
+    /^\| Pages \| `\/price-badge`, `\/price-badge\/history`, `\/settings\/prices` \|$/m,
+  );
+  assert.doesNotMatch(whatYouGetTable(moved), /\/settings\/price-badge/);
+  // Unset, the field is absent (not an empty string) and the plugin ID names the page.
+  assert.equal('settingsPath' in record, false);
+  assert.equal(providesSchema.safeParse({ ...full, settingsPath: '' }).success, false);
+  // A segment without a settings page names nothing.
+  const none = providesSchema.parse({ version: 1, pluginId: 'theme', settingsPath: 'look' });
+  assert.equal(whatYouGetTable(none), undefined);
+});
+
 test('"Configuration": every setting with its default and scope', () => {
   assert.equal(
     configurationTable(record),
@@ -234,5 +251,62 @@ test('an empty record empties the blocks; a text without markers is left alone',
   const result = fillGeneratedBlocks(half, record);
   assert.ok(result.text.includes(configurationTable(record)));
   assert.ok(result.text.endsWith(`${provides.begin}\nno end\n`));
+  assert.equal(result.text.includes(whatYouGetTable(record)), false);
+});
+
+test('a doubled or stray marker leaves the block alone: author text is never removed', () => {
+  const { provides, configuration } = generatedBlocks;
+  const cases = {
+    // A second BEGIN: the sentence between the two is the author's.
+    'doubled begin': [
+      '## What you get',
+      '',
+      provides.begin,
+      'Author wrote here by mistake.',
+      provides.begin,
+      provides.end,
+      '',
+    ],
+    // The block's END was removed; the END of a pasted second copy follows a whole section.
+    'stray end': [
+      '## What you get',
+      '',
+      provides.begin,
+      '',
+      '## How to use it',
+      '',
+      'Open the page and add a price.',
+      '',
+      provides.begin,
+      provides.end,
+      '',
+    ],
+    'doubled end': ['## What you get', '', provides.begin, provides.end, 'Mine.', provides.end, ''],
+    'end before begin, then a pair': [provides.end, 'Mine.', provides.begin, provides.end, ''],
+    'end before begin': [provides.end, 'Mine.', provides.begin, ''],
+  };
+  for (const [name, lines] of Object.entries(cases)) {
+    const text = lines.join('\n');
+    assert.deepEqual(fillGeneratedBlocks(text, record), { text, changed: false }, name);
+  }
+  // The other block of the same text is still filled: each block is judged by its own markers.
+  const mixed = [
+    provides.begin,
+    'Author wrote here by mistake.',
+    provides.begin,
+    provides.end,
+    '',
+    configuration.begin,
+    configuration.end,
+    '',
+  ].join('\n');
+  const result = fillGeneratedBlocks(mixed, record);
+  assert.equal(result.changed, true);
+  assert.ok(result.text.includes(configurationTable(record)));
+  assert.ok(
+    result.text.startsWith(
+      `${provides.begin}\nAuthor wrote here by mistake.\n${provides.begin}\n${provides.end}\n`,
+    ),
+  );
   assert.equal(result.text.includes(whatYouGetTable(record)), false);
 });

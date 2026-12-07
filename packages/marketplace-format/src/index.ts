@@ -3,7 +3,7 @@
 // curation), the install steps, and the page standard with its tools: picture sizes and names,
 // the scene list of the pictures command, what a package's build says it offers, the page check,
 // the text outlines and the publishing guide. `@bitakit/marketplace` re-exports the format; the
-// CLI, a marketplace's server and its MCP server use this package directly.
+// CLI uses this package directly, and a marketplace's server and its MCP server can.
 export {
   categoryId,
   containsId,

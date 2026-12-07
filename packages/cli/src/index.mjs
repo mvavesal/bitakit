@@ -59,6 +59,7 @@ export {
 export {
   describePermissionRecord,
   describeProvides,
+  isStarterProject,
   projectProvides,
   projectRecords,
   projectSort,

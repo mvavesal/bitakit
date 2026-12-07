@@ -21,7 +21,7 @@ website and its MCP server agree on them:
 | ---------------------- | ----------------------------------------------------------------------------------- |
 | `@bitakit/marketplace` | Re-exports the format, beside its catalog check, API client and UI                  |
 | `@bitakit/cli`         | Runs the page check, plans the pictures, writes the outlines and installs the skill |
-| A marketplace's server | Applies the same check and answers the guide by topic over MCP                      |
+| A marketplace's server | Can apply the same check and serve the guide by topic, for example over MCP         |
 | Your own tool          | Anything that reads or writes a listing, a scene list or a page text outside an app |
 
 Building a plugin package's page needs no import: run `npx bitakit marketplace init`,

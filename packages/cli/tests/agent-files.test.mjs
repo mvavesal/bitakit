@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lstat, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   agentRulesBegin,
@@ -125,7 +125,7 @@ test('updating classifies each copy: stale ones are replaced, edited and newer o
       ['newer', undefined, '99.0.0'],
     ],
   );
-  // The whole folder was replaced: the dropped recipe is gone.
+  // Every file the old copy shipped was replaced: the dropped recipe is gone.
   assert.deepEqual(await readSkillFiles(path.join(root, agentsSkill)), await bundledSkillFiles());
   assert.equal(readSkillStamp(await read(root, `${agentsSkill}/SKILL.md`)).version, cliVersion);
 
@@ -156,6 +156,40 @@ test('updating classifies each copy: stale ones are replaced, edited and newer o
     ],
   );
   assert.equal(await read(root, `${claudeSkill}/SKILL.md`), '# Team skill\n');
+});
+
+test("updating removes only the files the old copy shipped: a person's dot-named files stay", async (t) => {
+  const root = await project({ 'package.json': { name: 'app' } }, t);
+  const copy = path.join(root, agentsSkill);
+  // An older release also shipped a folder this one no longer has.
+  await writeCopy(copy, [...(await olderSkill()), ['recipes/old.md', '# Old\n']], '0.1.0');
+  // What a person keeps in the skill folder: dot-named files do not count as an edit.
+  const own = {
+    '.team-notes.md': '# Ours\n',
+    'references/.draft.md': 'draft\n',
+    '.cache/index.md': 'cached\n',
+  };
+  await write(copy, own);
+  assert.equal((await inspectSkillCopy(copy)).state, 'outdated');
+  const [result] = await writeAppDevelopmentSkills(root, { update: true });
+  assert.deepEqual([result.state, result.change], ['outdated', 'updated']);
+  // The copy is the current skill: the dropped recipe and its folder are gone.
+  assert.deepEqual(await readSkillFiles(copy), await bundledSkillFiles());
+  assert.equal(readSkillStamp(await read(root, `${agentsSkill}/SKILL.md`)).version, cliVersion);
+  const left = await readdir(copy, { recursive: true });
+  assert.ok(!left.includes('recipes') && !left.includes(path.join('references', 'retired.md')));
+  // Every file of the person is where it was, with its content.
+  for (const [file, content] of Object.entries(own))
+    assert.equal(await read(copy, file), content, file);
+  assert.equal((await inspectSkillCopy(copy)).state, 'current');
+
+  // A folder only the old release used stays when a person keeps something in it.
+  const other = path.join(root, claudeSkill);
+  await rm(other, { recursive: true });
+  await writeCopy(other, [...(await olderSkill()), ['recipes/old.md', '# Old\n']], '0.1.0');
+  await write(other, { 'recipes/.mine.md': 'mine\n' });
+  await writeAppDevelopmentSkills(root, { update: true });
+  assert.deepEqual(await readdir(path.join(other, 'recipes')), ['.mine.md']);
 });
 
 test('updating a copy that links to the other refreshes the shared folder and keeps the link', async (t) => {

@@ -16,6 +16,11 @@ export const providesSchema = z.object({
   pages: z.array(z.object({ path: z.string().min(1) })).default([]),
   /** Whether it has a page under `/settings` (settings or a custom settings page). */
   settingsPage: z.boolean().default(false),
+  /**
+   * The URL segment of that page when the package sets one (the literal `path` of
+   * `defineSettings`' second argument). Absent when unset: the page is then `/settings/<pluginId>`.
+   */
+  settingsPath: z.string().min(1).optional(),
   actions: z.array(z.object({ id, title: z.string().optional() })).default([]),
   /** Services by the name apps reach them under (`services.<id>`). */
   services: z.array(z.object({ id })).default([]),
@@ -105,7 +110,8 @@ const accessText = (access: ProvidesRecord['operations'][number]['access']) =>
 
 /**
  * The "What you get" table of a page text: one row per kind of thing the package offers, only
- * the kinds it has. Undefined when the record is empty.
+ * the kinds it has. The settings page is named by its own URL segment (`settingsPath`), else by
+ * the plugin ID, as Core serves it. Undefined when the record is empty.
  */
 export function whatYouGetTable(record: ProvidesRecord): string | undefined {
   const rows: string[][] = [];
@@ -114,7 +120,7 @@ export function whatYouGetTable(record: ProvidesRecord): string | undefined {
   };
   row('Pages', [
     ...record.pages.map((page) => code(page.path)),
-    ...(record.settingsPage ? [code(`/settings/${record.pluginId}`)] : []),
+    ...(record.settingsPage ? [code(`/settings/${record.settingsPath ?? record.pluginId}`)] : []),
   ]);
   row(
     'Actions',
@@ -164,8 +170,10 @@ export function configurationTable(record: ProvidesRecord): string | undefined {
 
 /**
  * A page text with its generated blocks filled from the record: the text between a block's
- * markers is replaced, everything else stays as written. A text without a block's markers is
- * left alone for that block. `changed` says whether anything differs.
+ * markers is replaced, everything else stays as written. A block is filled only when the text
+ * holds exactly one BEGIN and one END of it, in that order; a text without the markers, with one
+ * of them missing, doubled or out of order is left alone for that block. `changed` says whether
+ * anything differs.
  */
 export function fillGeneratedBlocks(
   text: string,
@@ -179,8 +187,16 @@ export function fillGeneratedBlocks(
   for (const name of Object.keys(generatedBlocks) as GeneratedBlock[]) {
     const { begin, end } = generatedBlocks[name];
     const from = result.indexOf(begin);
-    const to = from < 0 ? -1 : result.indexOf(end, from + begin.length);
-    if (to < 0) continue;
+    const to = result.indexOf(end);
+    // With a doubled or stray marker nobody can say which part is the generated one: taking the
+    // first BEGIN and the next END would remove whatever an author wrote between them.
+    if (
+      from < 0 ||
+      to < from ||
+      from !== result.lastIndexOf(begin) ||
+      to !== result.lastIndexOf(end)
+    )
+      continue;
     const content = tables[name];
     // Blank lines around the table, so every Markdown reader sees it as a block of its own.
     result = `${result.slice(0, from + begin.length)}\n${content ? `\n${content}\n\n` : ''}${result.slice(to)}`;

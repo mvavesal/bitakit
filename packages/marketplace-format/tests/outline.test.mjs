@@ -109,18 +109,61 @@ const check = (content, extra) =>
     (finding) => finding.name,
   );
 
-test('the bare outline has every section the check asks for and is only too short', () => {
-  assert.deepEqual(check(pageOutline({ title: 'Price badge' })), ['text-short']);
+test('the bare outline has every heading, and the check still asks for the words under them', () => {
+  // A heading alone is no section: the required ones are named until they hold text.
+  assert.deepEqual(check(pageOutline({ title: 'Price badge' })), [
+    'text-short',
+    'text-section-missing:what-you-get',
+    'text-section-missing:how-to-use',
+  ]);
   assert.deepEqual(
     check(pageOutline(everything), {
       needs: { plugins: [], setup: ['Add `PRICE_API_URL` to the environment.'] },
       permissions: { adds: { prices: ['update'] }, checks: {} },
     }),
-    ['text-short', 'permissions-unexplained'],
-    "the sections are there; the words are the writer's",
+    [
+      'text-short',
+      'text-section-missing:what-you-get',
+      'text-section-missing:set-it-up',
+      'text-section-missing:how-to-use',
+      'permissions-unexplained',
+    ],
+    "the headings are there; the words are the writer's",
   );
-  // An outline with a setup section the listing does not back is quiet while the section is empty.
-  assert.deepEqual(check(pageOutline({ title: 'Price badge', setup: true })), ['text-short']);
+  // An outline with a setup section the listing does not back is quiet about it while it is empty.
+  assert.deepEqual(check(pageOutline({ title: 'Price badge', setup: true })), [
+    'text-short',
+    'text-section-missing:what-you-get',
+    'text-section-missing:how-to-use',
+  ]);
+});
+
+test('an untouched skeleton is not ready, however long its generated tables are', () => {
+  // What `marketplace init` leaves: the outline with its tables filled, and no word of the writer.
+  const skeleton = (record) =>
+    fillGeneratedBlocks(pageOutline({ title: 'Price badge', settings: true }), record).text;
+  const small = providesSchema.parse({
+    version: 1,
+    pluginId: 'price-badge',
+    pages: [{ path: '/price-badge' }],
+    actions: [{ id: 'price-badge.open', title: 'Open price badge' }],
+    settings: [{ key: 'price-badge.currency', default: '"EUR"', scope: 'user' }],
+  });
+  assert.deepEqual(check(skeleton(small)), ['text-short', 'text-section-missing:how-to-use']);
+  // Eight Actions and eight settings make tables longer than the shortest page text: the length
+  // alone would pass, and "How to use it" is still a bare heading.
+  const many = Array.from({ length: 8 }, (_, index) => `item${index + 1}`);
+  const large = providesSchema.parse({
+    ...small,
+    actions: many.map((name) => ({ id: `price-badge.${name}`, title: `Apply the ${name} rule` })),
+    settings: many.map((name) => ({
+      key: `price-badge.${name}`,
+      default: '"EUR"',
+      scope: 'user',
+    })),
+  });
+  assert.ok(readPageText(skeleton(large)).length >= wordLimits.text.min, 'long enough');
+  assert.deepEqual(check(skeleton(large)), ['text-section-missing:how-to-use']);
 });
 
 test('the outline, filled, passes the check', () => {

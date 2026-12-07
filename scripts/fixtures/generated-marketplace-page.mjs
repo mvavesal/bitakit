@@ -69,7 +69,15 @@ const blocking = (result) =>
  */
 export async function verifySkeletonCheck(target) {
   const { code, result } = await bitakit(target, 'marketplace', 'check', '--offline');
-  const expected = new Set(['icon-missing', 'cover-missing', 'summary-default', 'text-short']);
+  // The outline's "How to use it" holds only a note until a person writes it, so it counts as
+  // missing; "What you get" already has its generated table.
+  const expected = new Set([
+    'icon-missing',
+    'cover-missing',
+    'summary-default',
+    'text-short',
+    'text-section-missing:how-to-use',
+  ]);
   const names = blocking(result).map((finding) => finding.name);
   const unexpected = names.filter((name) => !expected.has(name));
   const missing = [...expected].filter((name) => !names.includes(name));

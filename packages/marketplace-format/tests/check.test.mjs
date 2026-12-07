@@ -4,6 +4,7 @@ import {
   checkItemPage,
   coverStandard,
   findingCatalog,
+  generatedBlocks,
   itemSorts,
   parsePictureName,
   pictureFileName,
@@ -40,6 +41,9 @@ const pageText = (sections = ['What you get', 'How to use it'], extra = '') =>
     ...sections.flatMap((title) => [`## ${title}`, '', `${title}: ${paragraph} `.repeat(3), '']),
     extra,
   ].join('\n');
+
+/** The generated block of "What you get" as the outline writes it: its two markers, no table. */
+const emptyBlock = `${generatedBlocks.provides.begin}\n${generatedBlocks.provides.end}`;
 
 /** A page that meets the standard: the listing as handed in, measured files, text, package. */
 const complete = () => ({
@@ -191,6 +195,10 @@ const cases = {
   'setup-undeclared': withListing((_, input) => {
     input.text = { content: pageText(['What you get', 'Set it up', 'How to use it']) };
   }),
+  'tables-not-refreshed': withListing((_, input) => {
+    input.text = { content: pageText(undefined, emptyBlock) };
+    input.unresolved = ['src/settings.ts'];
+  }),
   'agents-guide-not-shipped': withListing((_, input) => {
     input.package.agentsGuide = false;
   }),
@@ -245,6 +253,12 @@ test('the catalog: stable names, four levels, a sentence and a fix each', () => 
   assert.match(findingCatalog['text-long'].about, new RegExp(` ${wordLimits.text.max} `));
   assert.match(findingCatalog['title-long'].about, new RegExp(` ${wordLimits.title.max} `));
   assert.match(findingCatalog['setup-undeclared'].fix, /up to 6 lines/);
+  // A fix names the one place that always works: a typed listing field wins over package.json,
+  // so a changed package.json would leave these two findings standing.
+  for (const name of ['summary-default', 'title-long']) {
+    assert.match(findingCatalog[name].fix, /in marketplace\/listing\.json\.$/, name);
+    assert.doesNotMatch(findingCatalog[name].fix, /package\.json/, name);
+  }
   for (const size of Object.keys(pictureSizes))
     assert.ok(findingCatalog['picture-size-unknown'].fix.includes(size), size);
 });
@@ -276,6 +290,23 @@ test('messages say what is wrong here; files name what a finding is about', () =
   assert.match(message('text-long'), /^The page text has \d+ characters; at most 6000\.$/);
   assert.match(message('text-picture-not-listed'), /^The page text shows docs\/diagram\.png,/);
   assert.deepEqual(files('text-picture-not-listed'), ['docs/diagram.png']);
+  assert.equal(
+    message('tables-not-refreshed'),
+    'The tables of what the package offers were not refreshed: src/settings.ts is not written as literals.',
+  );
+  assert.equal(files('tables-not-refreshed'), undefined, 'a source file is no file of the page');
+  assert.equal(
+    message('text-section-missing:what-you-get'),
+    'The page text has no "What you get" section.',
+  );
+  assert.equal(
+    message('text-section-missing:how-to-use'),
+    'The page text has no "How to use it" section.',
+  );
+  assert.equal(
+    message('text-section-missing:set-it-up'),
+    'The listing names setup steps, and the page text has no "Set it up" section.',
+  );
   assert.match(
     message('permissions-unexplained'),
     /\(prices\), and the page text does not say what it is for\.$/,
@@ -470,13 +501,30 @@ test('the text rules: sections, setup, pictures, install commands, permissions',
   assert.deepEqual(text(pageText(), setup), ['text-section-missing:set-it-up']);
   // An empty "Set it up" heading promises nothing.
   assert.deepEqual(text(`${pageText()}\n## Set it up\n`), []);
-  // A picture of the listing is fine; so are the cover and the icon; "./" is the same folder.
+  // A picture of the listing is fine; so is the cover; "./" is the same folder.
   assert.deepEqual(
     text(pageText(undefined, `![A price in the chosen currency](${images[0]})`)),
     [],
   );
-  assert.deepEqual(text(pageText(undefined, '![Cover](cover.png) ![Icon](./icon.svg)')), []);
+  assert.deepEqual(text(pageText(undefined, '![Cover](./cover.png)')), []);
   assert.deepEqual(text(pageText(undefined, `![Again](./${images[1]})`)), []);
+  // The icon is no picture of a page text: a marketplace shows it on cards and in the page's head.
+  const logo = checkItemPage(
+    withListing((_, input) => {
+      input.text = { content: pageText(undefined, '![Cover](cover.png) ![Logo](./icon.svg)') };
+    }),
+  );
+  assert.deepEqual(names(logo), ['text-picture-not-listed']);
+  assert.equal(
+    logo.findings[0].message,
+    "The page text shows the icon (./icon.svg); a marketplace's page text shows only the cover and the listing's pictures.",
+  );
+  assert.deepEqual(logo.findings[0].files, ['./icon.svg']);
+  // A picture written by reference is the picture its definition names.
+  assert.deepEqual(text(pageText(undefined, '![A diagram][d]\n\n[d]: docs/diagram.png')), [
+    'text-picture-not-listed',
+  ]);
+  assert.deepEqual(text(pageText(undefined, `![Overview][shot]\n\n[shot]: ${images[0]}`)), []);
   assert.deepEqual(
     text(
       pageText(
@@ -539,6 +587,113 @@ test('the text rules: sections, setup, pictures, install commands, permissions',
     }),
   );
   assert.deepEqual(names(readme), ['text-is-package-readme']);
+});
+
+test('a required section with a heading and no text of its own counts as missing', () => {
+  const check = (content, change = () => {}) =>
+    checkItemPage(
+      withListing((listing, input) => {
+        input.text = { content };
+        change(listing, input);
+      }),
+    );
+  const message = (result) => result.findings.map((entry) => entry.message);
+  // The outline's heading with nothing but its note: the steps are not written.
+  const noSteps = check(
+    `${pageText(['What you get', 'Good to know'])}\n## How to use it\n\n<!-- Two to five steps a person does. -->\n`,
+  );
+  assert.deepEqual(names(noSteps), ['text-section-missing:how-to-use']);
+  assert.deepEqual(message(noSteps), ['The "How to use it" section of the page text is empty.']);
+  assert.equal(noSteps.findings[0].fix, findingCatalog['text-section-missing:how-to-use'].fix);
+  assert.equal(noSteps.ready, false);
+  // "What you get" with its generated block still empty says nothing either; a table does.
+  const noTable = check(
+    `${pageText(['How to use it', 'Good to know'])}\n## What you get\n\n${emptyBlock}\n`,
+  );
+  assert.deepEqual(names(noTable), ['text-section-missing:what-you-get']);
+  assert.deepEqual(message(noTable), ['The "What you get" section of the page text is empty.']);
+  const { begin, end } = generatedBlocks.provides;
+  const table = '| What | Details |\n| --- | --- |\n| Pages | `/price-badge` |';
+  assert.deepEqual(
+    names(
+      check(
+        `${pageText(['How to use it', 'Good to know'])}\n## What you get\n\n${begin}\n\n${table}\n\n${end}\n`,
+      ),
+    ),
+    [],
+  );
+  // "Set it up" is required once the listing names setup steps.
+  const setup = (listing) => {
+    listing.needs = { plugins: [], setup: ['Add `PRICE_API_URL` to the environment.'] };
+  };
+  const noSetup = check(`${pageText()}\n## Set it up\n\n<!-- Explain each step. -->\n`, setup);
+  assert.deepEqual(names(noSetup), ['text-section-missing:set-it-up']);
+  assert.deepEqual(message(noSetup), [
+    'The listing names setup steps, and the "Set it up" section of the page text is empty.',
+  ]);
+  // Whitespace is no text; a picture or a code block is.
+  assert.deepEqual(
+    names(check(`${pageText(['What you get', 'Good to know'])}\n## How to use it\n\n&nbsp;\n`)),
+    ['text-section-missing:how-to-use'],
+  );
+  assert.deepEqual(
+    names(
+      check(
+        `${pageText(['What you get', 'Good to know'])}\n## How to use it\n\n![The steps](${images[0]})\n`,
+      ),
+    ),
+    [],
+  );
+  // The catalog says both cases, for the list of checks.
+  for (const id of ['what-you-get', 'set-it-up', 'how-to-use'])
+    assert.match(findingCatalog[`text-section-missing:${id}`].about, /empty/, id);
+  // An empty "What you get" has a way out also where no table can be generated.
+  assert.match(
+    findingCatalog['text-section-missing:what-you-get'].fix,
+    /npx bitakit marketplace check fills it.*, or say there what the package brings\.$/,
+  );
+});
+
+test('tables that cannot be generated are a tip, raised only where the text has such tables', () => {
+  const check = (unresolved, content = pageText(undefined, emptyBlock), packageReadme = false) =>
+    checkItemPage(
+      withListing((_, input) => {
+        input.text = { content, packageReadme };
+        if (unresolved) input.unresolved = unresolved;
+      }),
+    );
+  const several = check(['src/events.ts', 'src/settings.ts']);
+  assert.deepEqual(names(several), ['tables-not-refreshed']);
+  assert.equal(several.findings[0].level, 'tip');
+  assert.equal(several.ready, true, 'a tip never stands in the way');
+  assert.equal(
+    several.findings[0].message,
+    'The tables of what the package offers were not refreshed: src/events.ts, src/settings.ts are not written as literals.',
+  );
+  // Nothing unresolved, or a caller that does not say: no finding.
+  assert.deepEqual(names(check([])), []);
+  assert.deepEqual(names(check(undefined)), []);
+  // A text that keeps its tables by hand (no markers) has nothing to refresh.
+  assert.deepEqual(names(check(['src/settings.ts'], pageText())), []);
+  // The configuration block alone counts as well.
+  const { begin, end } = generatedBlocks.configuration;
+  assert.deepEqual(names(check(['src/settings.ts'], pageText(undefined, `${begin}\n${end}`))), [
+    'tables-not-refreshed',
+  ]);
+  // The package's own README is not the page's text: one finding says so, no other.
+  assert.deepEqual(names(check(['src/settings.ts'], pageText(undefined, emptyBlock), true)), [
+    'text-is-package-readme',
+  ]);
+  // Among the tips it comes first: it is about the text, which stands before package.json.
+  const tips = checkItemPage(
+    withListing((listing, input) => {
+      delete listing.docs;
+      input.text = { content: pageText(undefined, emptyBlock) };
+      input.unresolved = ['src/settings.ts'];
+      input.package.keywords = [];
+    }),
+  );
+  assert.deepEqual(names(tips), ['tables-not-refreshed', 'keywords-missing', 'docs-missing']);
 });
 
 test('the summary and the title are measured without the space around them', () => {

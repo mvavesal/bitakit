@@ -7,12 +7,13 @@ import {
   pageOutline,
   pictureSets,
   planShots,
+  providesSchema,
   shotsFileSchema,
   shotsSkeleton,
 } from '@bitakit/marketplace-format';
 import { writeAppDevelopmentSkills, writePublishingSkills } from './agent-skill.mjs';
 import { addJsonMembers, writeMcpConfig } from './mcp-config.mjs';
-import { projectProvides, projectSort } from './plugin-provides.mjs';
+import { isStarterProject, projectProvides, projectSort } from './plugin-provides.mjs';
 import { exists, findProject } from './project.mjs';
 import {
   listingFile,
@@ -21,6 +22,7 @@ import {
   shotsFile,
   slugOf,
 } from './publish-listing.mjs';
+import { starterKind } from './starter-archive.mjs';
 import { titleOf } from './templates.mjs';
 
 // `bitakit marketplace init`: the start of an item's marketplace page. It writes the skeleton the
@@ -43,7 +45,9 @@ const missing = (error) => {
 
 /**
  * Starts the marketplace page of the project around `cwd`: a plugin package, or an app (handed
- * in as a starter). It writes only what is missing:
+ * in as a starter; `isStarterProject` is the rule this command shares with the page check). A
+ * folder that is neither gets nothing: the answer is `ok: false` with `sort: null`, empty lists
+ * and one problem that says what the folder lacks. Otherwise it writes only what is missing:
  *
  * - `marketplace/listing.json` with the title and the summary (`title` and `summary` override
  *   what `bitakit.title`, the package name and the package's `description` say);
@@ -54,15 +58,22 @@ const missing = (error) => {
  *   `.mcp.json` (other servers and an existing entry stay);
  * - the scripts `shots` and `page:check` in `package.json` (a script of that name stays).
  *
- * A file that exists is never replaced. Two things are refreshed in place: the generated tables
- * between the markers of an existing page text, and, with `update`, skill copies nobody edited
- * (as `bitakit init --update-agent-files` does for the app skill).
+ * A file that exists is never replaced, and a new file is written only where no name exists at
+ * all: a symbolic link named like one of the page's files (also one that leads nowhere) is the
+ * person's and is reported as kept, so nothing is ever written through a link. Two things are
+ * refreshed in place: the generated tables between the markers of an existing page text, and,
+ * with `update`, skill copies nobody edited (as `bitakit init --update-agent-files` does for the
+ * app skill). The tables of an existing text stay as they are while the source has files that
+ * cannot be read statically (the record's `unresolved`): an incomplete record would take rows
+ * away. A new page text is filled with what was read; `bitakit marketplace check` reports the
+ * files. A plugin package without a `src` folder yet offers nothing: its page starts empty.
  *
  * Returns `{ version: 1, ok, sort, created, updated, kept, next, problems }`: paths relative to
  * the project root, `next` the commands to run now, `problems` what could not be added (a
- * `.mcp.json` or `scripts` that is not a JSON object); `ok` is false when there is one. Everything
- * is read before anything is written, so an unreadable `marketplace/listing.json` rejects with
- * nothing changed. Never prints; `log` receives one line per file.
+ * `.mcp.json` or `scripts` that is not a JSON object) or why nothing was started; `ok` is false
+ * when there is one. Everything is read before anything is written, so an unreadable
+ * `marketplace/listing.json` rejects with nothing changed. Never prints; `log` receives one line
+ * per file.
  */
 export async function initMarketplacePage({
   cwd = process.cwd(),
@@ -74,10 +85,28 @@ export async function initMarketplacePage({
   const project = await findProject(cwd);
   const { root, manifest } = project;
   const plugin = project.kind === 'plugin';
-  const provides = plugin ? await projectProvides(project) : undefined;
-  const sort = await projectSort(project, provides);
   const folder = await readMarketplaceFolder(root);
   const at = (file) => `${marketplaceFolder}/${file}`;
+  if (!plugin && !isStarterProject(project, folder.typed))
+    return {
+      version: 1,
+      ok: false,
+      sort: null,
+      created: [],
+      updated: [],
+      kept: [],
+      next: [],
+      problems: [
+        `${root} is neither a plugin package nor an app, so no page was started and nothing was written: its package.json has no "bitakit.plugin" entry and no app framework (Next.js or TanStack) among its dependencies. For a plugin package, add "bitakit": { "plugin": "./plugin" } and the matching "exports" entry to package.json. For an app that is handed in as a Starter, write { "kind": "${starterKind}" } into ${at(listingFile)}. Then run this command again.`,
+      ],
+    };
+  // A package that has no source folder yet offers nothing; its record is the format's empty one.
+  const provides = !plugin
+    ? undefined
+    : (await exists(project.moduleRoot))
+      ? await projectProvides(project)
+      : providesSchema.parse({ version: 1, pluginId: project.pluginId });
+  const sort = await projectSort(project, provides);
 
   const metadata = manifest.bitakit ?? manifest.foundation ?? {};
   // The title a listing shows: what its file says, else what `bitakit publish` would read.
@@ -95,11 +124,17 @@ export async function initMarketplacePage({
           pluginId: project.pluginId,
           pages: provides.pages.map((page) => page.path),
           settings: provides.settingsPage,
+          settingsPath: provides.settingsPath,
         }
       : { pluginId: '', pages: ['/'] },
   );
   const scenes = sceneList(shotsText === undefined ? skeleton : shotsText);
   const firstShot = scenes && planShots(scenes, { sort }).shots[0];
+  // Any entry of the folder named like the page text, whatever it is: `readMarketplaceFolder`
+  // counts regular files only, and a symbolic link of that name is still somebody's page text.
+  const linkedReadme = ((await readdir(folder.directory).catch(missing)) ?? []).find(
+    (name) => name.toLowerCase() === 'readme.md',
+  );
 
   const created = [];
   const updated = [];
@@ -110,27 +145,40 @@ export async function initMarketplacePage({
     lists[state].push(file);
     log?.(`${state} ${file}`);
   };
+  /** Replaces a file this command may refresh: a regular file it read before. */
   const write = async (state, file, content) => {
-    const target = path.join(root, file);
-    await mkdir(path.dirname(target), { recursive: true });
-    await writeFile(target, content);
+    await writeFile(path.join(root, file), content);
     note(state, file);
   };
-
-  if (await exists(path.join(folder.directory, listingFile))) note('kept', at(listingFile));
-  else
-    await write(
-      'created',
-      at(listingFile),
-      `${JSON.stringify(
-        listingSkeleton({
-          title: itemTitle,
-          summary: text(summary) ?? text(manifest.description),
-        }),
-        null,
-        2,
-      )}\n`,
+  /**
+   * Writes a new file only where no name exists at all. The exclusive flag refuses a file, a
+   * folder and a symbolic link (also one whose target is missing) in one step, so a text a person
+   * linked in is never written through; the name is then reported as kept.
+   */
+  const create = async (file, content) => {
+    const target = path.join(root, file);
+    await mkdir(path.dirname(target), { recursive: true });
+    const made = await writeFile(target, content, { flag: 'wx' }).then(
+      () => true,
+      (error) => {
+        if (error.code !== 'EEXIST') throw error;
+        return false;
+      },
     );
+    note(made ? 'created' : 'kept', file);
+  };
+
+  await create(
+    at(listingFile),
+    `${JSON.stringify(
+      listingSkeleton({
+        title: itemTitle,
+        summary: text(summary) ?? text(manifest.description),
+      }),
+      null,
+      2,
+    )}\n`,
+  );
 
   // The page text: only the folder's own counts; the package's README is another document.
   const readme = folder.media.readme;
@@ -138,9 +186,18 @@ export async function initMarketplacePage({
     readme && path.dirname(folder.files.get(readme)) === folder.directory ? readme : undefined;
   if (ownReadme) {
     const current = await readFile(folder.files.get(ownReadme), 'utf8');
-    const filled = provides ? fillGeneratedBlocks(current, provides) : { changed: false };
+    // With unread source files the record lacks what they declare: filling from it would remove
+    // rows the package still has, so the tables wait until the source reads whole again.
+    const filled =
+      provides && !provides.unresolved.length
+        ? fillGeneratedBlocks(current, provides)
+        : { changed: false };
     if (filled.changed) await write('updated', at(ownReadme), filled.text);
     else note('kept', at(ownReadme));
+  } else if (linkedReadme) {
+    // Named like the page text but no regular file (a link to a text kept elsewhere): the
+    // person's, whatever it leads to.
+    note('kept', at(linkedReadme));
   } else {
     const outline = pageOutline({
       title: itemTitle,
@@ -151,21 +208,16 @@ export async function initMarketplacePage({
       settings: Boolean(provides && (provides.settings.length || provides.configs.length)),
       permissions: plugin && (await declaresPermissions(project)),
     });
-    await write(
-      'created',
-      at('README.md'),
-      provides ? fillGeneratedBlocks(outline, provides).text : outline,
-    );
+    await create(at('README.md'), provides ? fillGeneratedBlocks(outline, provides).text : outline);
   }
 
-  if (shotsText === undefined)
-    await write('created', at(shotsFile), `${JSON.stringify(skeleton, null, 2)}\n`);
-  else note('kept', at(shotsFile));
+  // An existing scene list answers "kept" here, also one this command could not read.
+  await create(at(shotsFile), `${JSON.stringify(skeleton, null, 2)}\n`);
 
   // Keeps the pictures' folder in Git until the first picture is there.
   const pictures = (await readdir(path.join(folder.directory, 'screenshots')).catch(missing)) ?? [];
   if (pictures.includes('.gitkeep')) note('kept', at('screenshots/.gitkeep'));
-  else if (!pictures.length) await write('created', at('screenshots/.gitkeep'), '');
+  else if (!pictures.length) await create(at('screenshots/.gitkeep'), '');
 
   const skills = [
     ...(await writeAppDevelopmentSkills(root, { update })),
@@ -248,7 +300,10 @@ async function declaresPermissions(project) {
 
 /** The result of `initMarketplacePage` as lines for a terminal. */
 export function formatInit(result) {
-  const lines = [`Marketplace page · ${pictureSets[result.sort].label}`];
+  // A folder that is neither a plugin package nor an app has no sort: only what to fix follows.
+  const lines = [
+    result.sort ? `Marketplace page · ${pictureSets[result.sort].label}` : 'Marketplace page',
+  ];
   const list = (heading, values) => {
     if (values.length) lines.push('', heading, ...values.map((value) => `  - ${value}`));
   };

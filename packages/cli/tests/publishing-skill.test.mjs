@@ -663,14 +663,9 @@ test('a dry run answers what listing.md says and asks only npm', async (t) => {
   assert.ok(npm.asked.length >= 1);
   for (const url of npm.asked) assert.match(url, /^https:\/\/registry\.npmjs\.org\/price-badge\//);
   assert.deepEqual(dry.wrote, []);
-  // The scene list is a tool file: a dry run may name it as no part of the page, and nothing else.
-  assert.ok(
-    guide.includes('A dry run may name it among the files that are not part of the page; keep it.'),
-  );
-  assert.deepEqual(
-    dry.ignored.filter((file) => file !== 'marketplace/shots.json'),
-    [],
-  );
+  // The scene list is a tool file: never part of the page and never listed as a file without a role.
+  assert.ok(guide.includes('It is never listed as a file without a role; keep it.'));
+  assert.deepEqual(dry.ignored, []);
   assert.equal(
     dry.files.some((entry) => entry.path.endsWith('shots.json')),
     false,

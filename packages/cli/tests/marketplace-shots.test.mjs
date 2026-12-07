@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, realpath, symlink } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -21,6 +22,7 @@ import {
 } from '../src/marketplace-shots.mjs';
 
 const devServer = fileURLToPath(new URL('./fixtures/shots/dev-server.mjs', import.meta.url));
+const holder = fileURLToPath(new URL('./fixtures/shots/holder.mjs', import.meta.url));
 
 // The repository's @playwright/test drives the browser tests, as in check-page.test.mjs. Where
 // its Chromium is not installed, BITAKIT_TEST_PLAYWRIGHT may name the folder of another
@@ -99,6 +101,11 @@ const alive = (pid) => {
     return false;
   }
 };
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Waits until none of the processes is left, for at most two seconds. */
+async function gone(pids) {
+  for (let waited = 0; pids.some(alive) && waited < 2000; waited += 20) await sleep(20);
+}
 /** Sets environment variables for one test. */
 function environment(t, variables) {
   Object.assign(process.env, variables);
@@ -129,7 +136,20 @@ test('selectShots narrows what is taken and keeps the numbers and names of the w
     'screenshots/07-settings-laptop.png',
   ]);
   assert.deepEqual(selectShots(plan), { shots: plan, problems: [] });
-  assert.deepEqual(selectShots(plan, { scenes: [], only: [] }), { shots: plan, problems: [] });
+  assert.deepEqual(selectShots(plan, { scenes: undefined, only: undefined }), {
+    shots: plan,
+    problems: [],
+  });
+  // An option that was given without a name (an empty shell variable) is not "everything".
+  assert.deepEqual(selectShots(plan, { scenes: [], only: [] }), {
+    shots: [],
+    problems: [
+      '--scene names no scene. The scenes of marketplace/shots.json: overview, discount, settings. Leave the option out to take every scene.',
+      '--only names no shot. The shots: phone, phone-dark, tablet, tablet-dark, laptop, laptop-dark, large, large-dark. Leave the option out to take every shot.',
+    ],
+  });
+  assert.deepEqual(selectShots(plan, { scenes: ['overview'], only: [] }).shots, []);
+  assert.match(selectShots(plan, { only: [] }).problems[0], /^--only names no shot\./);
   assert.deepEqual(names(selectShots(plan, { scenes: ['discount'] }).shots), [
     'screenshots/05-discount-laptop-dark.png',
     'screenshots/06-discount-phone.png',
@@ -159,26 +179,41 @@ test('selectShots narrows what is taken and keeps the numbers and names of the w
   ]);
 });
 
-test('stalePictures lists standard names the plan no longer holds, and no other file', () => {
+test('stalePictures lists only names this command writes itself and the plan no longer holds', () => {
+  const planned = ['screenshots/01-overview-laptop.png', 'screenshots/02-overview-laptop-dark.png'];
   assert.deepEqual(
     stalePictures(
       [
         '01-overview-laptop.png',
         '02-overview-laptop-dark.png',
         '05-old-laptop.png',
-        // The same picture under the looks' older word for a laptop, and in another format.
+        '11-old-phone-dark.png',
+        // Not what this command writes, so a publisher made them: the older word for a laptop,
+        // another format or none, a number without its zero, a hand-made dark picture as WebP.
         '01-overview-wide.png',
         '03-overview-phone.webp',
+        '06-team-wide.jpg',
+        '08-demo-phone',
+        '09-source-tablet.psd',
+        '4-list-phone.png',
+        '05-dialog-laptop-dark.webp',
+        '07-export-large.PNG',
         'cover-draft.png',
         'team photo.png',
         'notes.txt',
         '.gitkeep',
       ],
-      ['screenshots/01-overview-laptop.png', 'screenshots/02-overview-laptop-dark.png'],
+      planned,
     ),
-    ['01-overview-wide.png', '03-overview-phone.webp', '05-old-laptop.png'],
+    ['05-old-laptop.png', '11-old-phone-dark.png'],
   );
-  assert.deepEqual(stalePictures([], ['screenshots/01-overview-laptop.png']), []);
+  // On a disk that ignores case these are the planned files themselves, under the spelling they
+  // had before: never stale.
+  assert.deepEqual(
+    stalePictures(['01-overview-laptop.PNG', '02-Overview-Laptop-Dark.png'], planned),
+    [],
+  );
+  assert.deepEqual(stalePictures([], planned), []);
 });
 
 test('formatShots lists every picture with size and weight, problems with their fix, and what comes next', () => {
@@ -411,6 +446,81 @@ test(
   },
 );
 
+test(
+  'a signal that ends the command ends the dev server it started, also while that server is being stopped',
+  { skip: process.platform === 'win32' && 'process groups are a POSIX matter' },
+  async (t) => {
+    const root = await project({}, t);
+    const started = [];
+    t.after(() => {
+      for (const pid of started)
+        try {
+          process.kill(pid, 'SIGKILL');
+        } catch {
+          // Gone, as it should be.
+        }
+    });
+    /** Runs the holder (a stand-in for the command) until it has printed `word`. */
+    const hold = async (name, word, { mode = [], variables = {} } = {}) => {
+      const files = ['worker', 'server'].map((part) => path.join(root, `${name}-${part}.pid`));
+      const child = spawn(process.execPath, [holder, String(await freePort()), ...mode], {
+        cwd: root,
+        env: {
+          ...process.env,
+          SHOTS_WORKER_PID: files[0],
+          SHOTS_SERVER_PID: files[1],
+          ...variables,
+        },
+        stdio: ['ignore', 'pipe', 'inherit'],
+      });
+      started.push(child.pid);
+      let output = '';
+      child.stdout.on('data', (chunk) => {
+        output += chunk;
+      });
+      const ended = new Promise((resolve) =>
+        child.once('exit', (code, signal) => resolve({ code, signal })),
+      );
+      while (!output.includes(`${word}\n`)) {
+        assert.equal(child.exitCode ?? child.signalCode, null, `ended before "${word}"`);
+        await sleep(20);
+      }
+      const pids = await Promise.all(
+        files.map(async (file) => Number(await readFile(file, 'utf8'))),
+      );
+      started.push(...pids);
+      return { child, ended, pids };
+    };
+
+    // A closed terminal (SIGHUP) and Ctrl-\ (SIGQUIT) do not reach the server by themselves: it
+    // has a session of its own. The command ends it and exits with the shell's code.
+    for (const [signal, code] of [
+      ['SIGHUP', 129],
+      ['SIGQUIT', 131],
+    ]) {
+      const { child, ended, pids } = await hold(signal, 'ready');
+      assert.deepEqual(pids.map(alive), [true, true], signal);
+      child.kill(signal);
+      assert.deepEqual(await ended, { code, signal: null }, signal);
+      await gone(pids);
+      assert.deepEqual(pids.map(alive), [false, false], `${signal}: worker and server`);
+    }
+
+    // Ctrl-C while the command waits for a server that takes its time to end: the server is
+    // killed all the same, not left behind by a command that has let go of it too early.
+    const { child, ended, pids } = await hold('slow', 'stopping', {
+      mode: ['stop'],
+      variables: { SHOTS_DEV_SERVER_SLOW_END: '1' },
+    });
+    await sleep(300);
+    assert.equal(alive(pids[1]), true, 'the server does not end when asked to');
+    child.kill('SIGINT');
+    assert.deepEqual(await ended, { code: 130, signal: null });
+    await gone(pids);
+    assert.deepEqual(pids.map(alive), [false, false], 'worker and server');
+  },
+);
+
 test('takeShots reports a missing or refused scene list as problems, before any browser', async (t) => {
   const root = await project(pluginPackage(), t);
   const missing = await takeShots({ cwd: root });
@@ -467,6 +577,19 @@ test('takeShots reports a missing or refused scene list as problems, before any 
       'marketplace/shots.json, scenes[0].name: Use lowercase words joined by "-", such as "overview".',
     ),
   );
+  // A path that would open another site: a URL parser drops the tab, and "//example.com" is left.
+  await write(root, {
+    'marketplace/shots.json': {
+      scenes: [
+        { name: 'overview', path: '/\t/example.com/price-badge' },
+        { name: 'archive', path: '/price-badge\n' },
+      ],
+    },
+  });
+  assert.deepEqual((await takeShots({ cwd: root, url: 'http://127.0.0.1:9' })).problems, [
+    'marketplace/shots.json, scenes[0].path: Use a path inside the app, without a tab, a line break or another control character.',
+    'marketplace/shots.json, scenes[1].path: Use a path inside the app, without a tab, a line break or another control character.',
+  ]);
   await write(root, {
     'marketplace/shots.json': {
       scenes: [
@@ -501,6 +624,18 @@ test('takeShots reports a missing or refused scene list as problems, before any 
   assert.deepEqual(unknown.problems, [
     'marketplace/shots.json has no scene "settings". Its scenes: overview.',
   ]);
+  // An option without a name takes nothing; it is not a run of every scene.
+  const unnamed = await takeShots({ cwd: root, scenes: [] });
+  assert.deepEqual(
+    [unnamed.ok, unnamed.shots, unnamed.problems],
+    [
+      false,
+      [],
+      [
+        '--scene names no scene. The scenes of marketplace/shots.json: overview. Leave the option out to take every scene.',
+      ],
+    ],
+  );
 
   // An item without a screen has nothing to take, and that is no problem.
   await write(root, { 'marketplace/shots.json': { scenes: [] } });
@@ -617,7 +752,7 @@ test(
               { waitFor: { text: 'language en-US', exact: true } },
               { waitFor: { text: 'zone UTC', exact: true } },
               { waitFor: { text: 'motion reduce', exact: true } },
-              { waitFor: { text: 'date 2026-01-15T10:00:00.000Z', exact: true } },
+              { waitFor: { text: 'date 2026-01-15T10:00', exact: true } },
             ],
           },
           {
@@ -696,8 +831,8 @@ test(
       await picture(root, '02-overview-laptop-dark.png'),
     );
 
-    // Dark is checked: the page that stayed light is reported and not on disk, an earlier file
-    // of that name included.
+    // Dark is checked on the picture itself: the page that stayed light is reported and not
+    // written. The earlier file of that name is not removed either, and the problem says so.
     assert.equal(result.ok, false);
     assert.deepEqual(
       [stayedLight.width, stayedLight.height, stayedLight.bytes],
@@ -706,21 +841,25 @@ test(
     assert.equal(stayedLight.problems.length, 1);
     assert.match(
       stayedLight.problems[0],
-      /^\/stays-light stayed light in dark mode \(its background is rgb\(255, 255, 255\)\), so the dark picture was not saved\./,
+      /^\/stays-light stayed light in dark mode \(the picture's mean luminance is (0\.9\d|1\.00) of 1; a dark picture stays below 0\.5\), so the dark picture was not saved\. .+ The earlier file of that name was kept\.$/,
+    );
+    assert.equal(
+      String(await picture(root, '07-stays-light-laptop-dark.png')),
+      'an earlier, wrong picture',
     );
 
-    // A full run removes standard names the plan no longer holds; other files are not its own.
-    assert.deepEqual(result.removed, [
-      'marketplace/screenshots/01-overview-wide.png',
-      'marketplace/screenshots/09-old-laptop.png',
-    ]);
+    // A full run removes what this command wrote earlier and no scene produces any more; other
+    // files are not its own, the older `-wide` name included.
+    assert.deepEqual(result.removed, ['marketplace/screenshots/09-old-laptop.png']);
     assert.deepEqual(await pictures(root), [
       '01-overview-laptop.png',
+      '01-overview-wide.png',
       '02-overview-laptop-dark.png',
       '03-overview-phone.png',
       '04-appearance-tablet-dark.png',
       '05-scheme-phone-dark.png',
       '06-stays-light-laptop.png',
+      '07-stays-light-laptop-dark.png',
       '08-tall-phone.png',
       'cover-draft.png',
       'notes.txt',
@@ -856,6 +995,34 @@ test(
 );
 
 test(
+  "time runs on the page from the standard's instant: a field that waits for a pause in typing gets it",
+  { skip: browserMissing },
+  async (t) => {
+    const url = await serve(t);
+    const root = await project(
+      pluginPackage([
+        {
+          name: 'search',
+          path: '/debounce',
+          shots: ['phone'],
+          steps: [
+            { fill: { label: 'Search', value: 'price' } },
+            { waitFor: { text: 'Results for price', exact: true } },
+          ],
+        },
+      ]),
+      t,
+    );
+    await usePlaywright(root);
+    // On a clock that stood still the pause never ended and the second step ran out of time.
+    const result = await takeShots({ cwd: root, url, scale: 1, timeout: 5000 });
+    assert.deepEqual(result.shots[0].problems, []);
+    assert.equal(result.ok, true);
+    assert.deepEqual(await pictures(root), ['01-search-phone.png']);
+  },
+);
+
+test(
   'takeShots reports a step that cannot be done, a page that never gets ready, a toast that stays and a heavy picture',
   { skip: browserMissing },
   async (t) => {
@@ -876,6 +1043,7 @@ test(
           { name: 'sticky', path: '/toast?stay', shots: ['phone'] },
           { name: 'noise', path: '/noise', shots: ['laptop'] },
         ],
+        // One of the four has a picture from an earlier run.
         { 'marketplace/screenshots/01-step-phone.png': 'an earlier picture' },
       ),
       t,
@@ -887,7 +1055,7 @@ test(
     assert.equal(step.length, 1);
     assert.match(
       step[0],
-      /^Step 2 of scene "step" \(click button "No such button"\) did not work: Timeout \d+ms exceeded\.$/,
+      /^Step 2 of scene "step" \(click button "No such button"\) did not work: Timeout \d+ms exceeded\. The earlier file of that name was kept\.$/,
     );
     assert.deepEqual(never, [
       '/never was still starting after 3 s (<html data-bitakit-runtime="starting">). npx bitakit check-page ' +
@@ -901,11 +1069,14 @@ test(
       noise[0],
       /^The picture has \d+\.\d MB; a picture holds at most 2\.0 MB, so it was not saved\. Take it again with npx bitakit marketplace shots, or show less on the page/,
     );
-    // The heavy picture was measured, and none of the four is on disk.
+    // The heavy picture was measured. None of the four was written, and a picture that fails
+    // removes nothing: the earlier file is there as it was.
     const heavy = result.shots[3];
     assert.deepEqual([heavy.width, heavy.height], [1440, 900]);
     assert.ok(heavy.bytes > 2 * 1024 * 1024);
-    assert.deepEqual(await pictures(root), []);
+    assert.deepEqual(await pictures(root), ['01-step-phone.png']);
+    assert.equal(String(await picture(root, '01-step-phone.png')), 'an earlier picture');
+    assert.deepEqual(result.removed, []);
   },
 );
 
@@ -937,5 +1108,322 @@ test(
     // Stopped: the server's worker is gone and nothing answers.
     assert.equal(alive(Number(await readFile(pidFile, 'utf8'))), false);
     await assert.rejects(fetch(`${result.url}/follows`));
+  },
+);
+
+test(
+  'a picture that fails writes nothing and removes nothing: the earlier file of its name stays',
+  { skip: browserMissing },
+  async (t) => {
+    // Nothing answers here: a mistyped --url, or an app that died meanwhile.
+    const url = `http://127.0.0.1:${await freePort()}`;
+    const earlier = [
+      '01-overview-laptop.png',
+      '02-overview-laptop-dark.png',
+      '03-overview-tablet.png',
+      '04-overview-phone.png',
+      '05-settings-laptop.png',
+    ];
+    const root = await project(
+      pluginPackage(
+        [
+          { name: 'overview', path: '/follows' },
+          { name: 'settings', path: '/steps' },
+          { name: 'added', path: '/tall' },
+        ],
+        Object.fromEntries(
+          [...earlier, '09-old-laptop.png'].map((name) => [
+            `marketplace/screenshots/${name}`,
+            `earlier ${name}`,
+          ]),
+        ),
+      ),
+      t,
+    );
+    await usePlaywright(root);
+    const unchanged = async () => {
+      for (const name of earlier)
+        assert.equal(String(await picture(root, name)), `earlier ${name}`, name);
+    };
+    const refused =
+      /^\/\w+ did not load: .+ Is the app running at http:\/\/127\.0\.0\.1:\d+\?( The earlier file of that name was kept\.)?$/;
+
+    const part = await takeShots({ cwd: root, url, only: ['phone'], timeout: 5000 });
+    assert.equal(part.ok, false);
+    assert.deepEqual(
+      part.shots.map((shot) => shot.listing),
+      ['screenshots/04-overview-phone.png'],
+    );
+    assert.match(part.shots[0].problems[0], refused);
+    assert.match(part.shots[0].problems[0], /The earlier file of that name was kept\.$/);
+    assert.deepEqual(part.removed, []);
+    assert.deepEqual(await pictures(root), [...earlier, '09-old-laptop.png']);
+    await unchanged();
+
+    // A full run: every picture fails and every earlier one is still there. `removed` names
+    // only the file no scene produces any more, never a picture that could not be taken.
+    const full = await takeShots({ cwd: root, url, timeout: 5000 });
+    assert.equal(full.ok, false);
+    assert.equal(full.shots.length, 6);
+    for (const shot of full.shots) {
+      assert.equal(shot.problems.length, 1, shot.file);
+      assert.match(shot.problems[0], refused);
+      // Only a shot that has an earlier file says that it was kept.
+      assert.equal(
+        shot.problems[0].endsWith(' The earlier file of that name was kept.'),
+        shot.listing !== 'screenshots/06-added-laptop.png',
+        shot.file,
+      );
+    }
+    assert.deepEqual(full.removed, ['marketplace/screenshots/09-old-laptop.png']);
+    assert.deepEqual(await pictures(root), earlier);
+    await unchanged();
+  },
+);
+
+test(
+  'a full run removes only what this command wrote; --scene or --only without a name takes and removes nothing',
+  { skip: browserMissing },
+  async (t) => {
+    const url = await serve(t);
+    const others = [
+      // Hand-made, with standard-looking names: a dark picture as WebP answers the page
+      // check's wish for one, so it must survive `npm run shots`.
+      '02-dialog-laptop-dark.webp',
+      '03-team-wide.png',
+      '4-list-phone.png',
+      '06-source-tablet.psd',
+      '07-export-large',
+    ];
+    const root = await project(
+      pluginPackage(
+        [{ name: 'overview', path: '/follows', shots: ['laptop'] }],
+        Object.fromEntries(
+          // The first is the planned picture under an older spelling of its extension.
+          ['01-overview-laptop.PNG', ...others, '09-old-laptop.png'].map((name) => [
+            `marketplace/screenshots/${name}`,
+            `earlier ${name}`,
+          ]),
+        ),
+      ),
+      t,
+    );
+    await usePlaywright(root);
+    const before = await pictures(root);
+
+    // An empty shell variable: `--scene "$SCENE"`. Not a run of every scene.
+    for (const [option, value, problem] of [
+      [
+        '--scene',
+        '',
+        /^--scene names no scene\. The scenes of marketplace\/shots\.json: overview\./,
+      ],
+      ['--only', ' , ', /^--only names no shot\. The shots: phone, phone-dark, /],
+    ]) {
+      const empty = await bitakit(
+        root,
+        'marketplace',
+        'shots',
+        '--url',
+        url,
+        option,
+        value,
+        '--json',
+      );
+      assert.equal(empty.code, 1, empty.stderr);
+      const answer = JSON.parse(empty.stdout);
+      assert.deepEqual([answer.ok, answer.shots, answer.removed], [false, [], []], option);
+      assert.equal(answer.problems.length, 1, option);
+      assert.match(answer.problems[0], problem);
+      assert.deepEqual(await pictures(root), before, option);
+    }
+
+    const result = await takeShots({ cwd: root, url, scale: 1 });
+    assert.equal(result.ok, true, JSON.stringify(result, null, 2));
+    assert.deepEqual(result.removed, ['marketplace/screenshots/09-old-laptop.png']);
+    // The picture is there under its name, whatever the disk makes of letter case: it was not
+    // removed as "stale" right after it was written.
+    assert.equal((await picture(root, '01-overview-laptop.png')).subarray(1, 4).toString(), 'PNG');
+    const after = await pictures(root);
+    for (const name of others) {
+      assert.ok(after.includes(name), name);
+      assert.equal(String(await picture(root, name)), `earlier ${name}`, name);
+    }
+    assert.equal(after.includes('09-old-laptop.png'), false);
+    assert.ok(after.some((name) => name.toLowerCase() === '01-overview-laptop.png'));
+  },
+);
+
+test(
+  'dark is judged by the picture: a dark wrapper over an unpainted body passes, a white panel under html.dark does not',
+  { skip: browserMissing },
+  async (t) => {
+    const url = await serve(t);
+    const root = await project(
+      pluginPackage(
+        ['dark-wrapper', 'light-panel'].map((name) => ({
+          name,
+          path: `/${name}`,
+          shots: ['phone-dark'],
+        })),
+      ),
+      t,
+    );
+    await usePlaywright(root);
+    const result = await takeShots({ cwd: root, url, scale: 1 });
+    const [wrapper, panel] = result.shots;
+    assert.deepEqual(wrapper.problems, []);
+    assert.deepEqual([wrapper.width, wrapper.height], [390, 844]);
+    assert.equal(panel.problems.length, 1);
+    assert.match(
+      panel.problems[0],
+      /^\/light-panel stayed light in dark mode \(the picture's mean luminance is 0\.9\d of 1; a dark picture stays below 0\.5\), so the dark picture was not saved\. The browser asked for dark \(prefers-color-scheme\) and the Shell's appearance was set to dark; make the page follow one of them\.$/,
+    );
+    assert.deepEqual(await pictures(root), ['01-dark-wrapper-phone-dark.png']);
+  },
+);
+
+test(
+  'a page that ends on another site or answers with an error status is no picture, unless error pages are the item',
+  { skip: browserMissing },
+  async (t) => {
+    const url = await serve(t);
+    // Another site: it answers every page of the fixture, ready, on an origin of its own.
+    const other = await serve(t);
+    const scenes = [
+      // The app redirects away, as to a hosted sign-in.
+      { name: 'redirect', path: `/go?to=${other}/follows` },
+      // A step follows a link out of the app.
+      {
+        name: 'leave',
+        path: `/leave?to=${other}/follows`,
+        steps: [{ click: { role: 'link', name: 'Leave' } }, { waitFor: { text: 'Overview' } }],
+      },
+      // A redirect inside the app is a page of the app.
+      { name: 'inside', path: `/go?to=/follows` },
+      // A mistyped path: the app answers 404 with its own page, ready like any other.
+      { name: 'typo', path: '/typo-of-the-page' },
+    ].map((scene) => ({ ...scene, shots: ['phone'] }));
+    const root = await project(pluginPackage(scenes), t);
+    await usePlaywright(root);
+    const result = await takeShots({ cwd: root, url, scale: 1 });
+    assert.equal(result.sort, 'feature');
+    assert.equal(result.ok, false);
+    assert.deepEqual(
+      result.shots.map((shot) => [shot.scene, shot.problems]),
+      [
+        [
+          'redirect',
+          [
+            `/go?to=${other}/follows ended on another site (${other}), so no picture was taken. A scene shows a page of the app at ${url}.`,
+          ],
+        ],
+        [
+          'leave',
+          [
+            `/leave?to=${other}/follows ended on another site (${other}), so no picture was taken. A scene shows a page of the app at ${url}.`,
+          ],
+        ],
+        ['inside', []],
+        [
+          'typo',
+          [
+            '/typo-of-the-page answered with status 404, so no picture was taken. Correct "path" of scene "typo" in marketplace/shots.json, or the page itself when the address is right.',
+          ],
+        ],
+      ],
+    );
+    assert.deepEqual(await pictures(root), ['03-inside-phone.png']);
+
+    // Error pages as an item: the not-found screen is the picture.
+    const screens = await project(
+      pluginPackage([{ name: 'not-found', path: '/no-such-page', shots: ['phone'] }], {
+        'src/ui/slots/screen.not-found.tsx': 'export default () => null;\n',
+      }),
+      t,
+    );
+    await usePlaywright(screens);
+    const shown = await takeShots({ cwd: screens, url, scale: 1 });
+    assert.equal(shown.sort, 'error-pages');
+    assert.equal(shown.ok, true, JSON.stringify(shown.shots, null, 2));
+    assert.deepEqual(await pictures(screens), ['01-not-found-phone.png']);
+  },
+);
+
+test(
+  'nothing is written or removed through a symbolic link in the pictures folder',
+  { skip: browserMissing },
+  async (t) => {
+    const url = await serve(t);
+    const scenes = [
+      { name: 'overview', path: '/follows', shots: ['phone'] },
+      { name: 'steps', path: '/steps', shots: ['phone'] },
+    ];
+    // A picture's name that is a link to a file elsewhere in the project.
+    const root = await project(
+      pluginPackage(scenes, {
+        'notes.txt': 'not a picture',
+        'marketplace/screenshots/.gitkeep': '',
+      }),
+      t,
+    );
+    await usePlaywright(root);
+    await symlink(
+      path.join('..', '..', 'notes.txt'),
+      path.join(root, 'marketplace/screenshots/01-overview-phone.png'),
+    );
+    const result = await takeShots({ cwd: root, url, scale: 1 });
+    assert.equal(result.ok, false);
+    assert.deepEqual(
+      result.shots.map((shot) => shot.problems),
+      [
+        [
+          'marketplace/screenshots/01-overview-phone.png is a symbolic link, so no picture was written through it. Remove the link and take the picture again.',
+        ],
+        [],
+      ],
+    );
+    assert.equal(await readFile(path.join(root, 'notes.txt'), 'utf8'), 'not a picture');
+    assert.deepEqual(await pictures(root), [
+      '.gitkeep',
+      '01-overview-phone.png',
+      '02-steps-phone.png',
+    ]);
+
+    // The pictures folder itself is a link to a folder elsewhere: nothing is taken, and the
+    // files there are neither replaced nor removed as stale.
+    const linked = await project(
+      pluginPackage(scenes, {
+        'docs/images/01-overview-phone.png': 'a picture of the docs',
+        'docs/images/03-settings-large.png': 'another picture of the docs',
+      }),
+      t,
+    );
+    await usePlaywright(linked);
+    await symlink(
+      path.join('..', 'docs', 'images'),
+      path.join(linked, 'marketplace/screenshots'),
+      'dir',
+    );
+    const refused = await takeShots({ cwd: linked, url, scale: 1 });
+    assert.deepEqual(
+      [refused.ok, refused.shots, refused.removed, refused.problems],
+      [
+        false,
+        [],
+        [],
+        [
+          'marketplace/screenshots is a symbolic link, so no picture was written or removed through it. Make it a folder of the project.',
+        ],
+      ],
+    );
+    assert.deepEqual(await readdir(path.join(linked, 'docs/images')), [
+      '01-overview-phone.png',
+      '03-settings-large.png',
+    ]);
+    assert.equal(
+      await readFile(path.join(linked, 'docs/images/01-overview-phone.png'), 'utf8'),
+      'a picture of the docs',
+    );
   },
 );

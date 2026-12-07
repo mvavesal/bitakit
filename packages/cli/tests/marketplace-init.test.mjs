@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { access, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import {
+  access,
+  lstat,
+  mkdir,
+  readFile,
+  readdir,
+  readlink,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import path from 'node:path';
 import {
   generatedBlocks,
@@ -535,6 +544,243 @@ test('a listing that is not JSON stops the command before anything is written', 
     /marketplace\/listing\.json is not valid JSON/,
   );
   assert.deepEqual(await snapshot(root), before);
+});
+
+test('a symbolic link named like a page file is kept: nothing is written through it', async (t) => {
+  const mine = '# Notes\n\nThe page text a person wrote, kept under docs/ and linked in.\n';
+  const root = await project(pluginPackage({ 'docs/page.md': mine }), t);
+  await mkdir(path.join(root, 'marketplace'));
+  // The page text lives elsewhere; the listing and the scene list point at files not there yet.
+  await symlink('../docs/page.md', path.join(root, 'marketplace/README.md'));
+  await symlink('../docs/listing.json', path.join(root, 'marketplace/listing.json'));
+  await symlink('../docs/shots.json', path.join(root, 'marketplace/shots.json'));
+  const result = await initMarketplacePage({ cwd: root });
+  assert.equal(result.ok, true);
+  assert.deepEqual(
+    result.kept.filter((file) => file.startsWith('marketplace/')),
+    ['marketplace/listing.json', 'marketplace/README.md', 'marketplace/shots.json'],
+  );
+  assert.deepEqual(
+    result.created.filter((file) => file.startsWith('marketplace/')),
+    ['marketplace/screenshots/.gitkeep'],
+  );
+  // The person's text is what it was, and the links are still links to the same places.
+  assert.equal(await read(root, 'docs/page.md'), mine);
+  for (const [file, target] of [
+    ['README.md', '../docs/page.md'],
+    ['listing.json', '../docs/listing.json'],
+    ['shots.json', '../docs/shots.json'],
+  ]) {
+    const link = path.join(root, 'marketplace', file);
+    assert.ok((await lstat(link)).isSymbolicLink(), file);
+    assert.equal(await readlink(link), target);
+  }
+  // Nothing appeared where the two other links lead.
+  await missing(root, 'docs/listing.json');
+  await missing(root, 'docs/shots.json');
+  assert.doesNotMatch(formatInit(result).join('\n'), /Now write/);
+
+  // The package's own README linked in as the page text (in another spelling) stays whole too.
+  const own = '# @acme/bitakit-notes\n\nThe README a person wrote for npm.\n';
+  const second = await project(pluginPackage({ 'README.md': own }), t);
+  await mkdir(path.join(second, 'marketplace'));
+  await symlink('../README.md', path.join(second, 'marketplace/Readme.md'));
+  const again = await initMarketplacePage({ cwd: second });
+  assert.ok(again.kept.includes('marketplace/Readme.md'));
+  assert.ok(!again.created.some((file) => /readme\.md$/i.test(file)));
+  assert.equal(await read(second, 'README.md'), own);
+});
+
+test('a folder that is neither a plugin package nor an app gets nothing and is told why', async (t) => {
+  const source = under('src', pluginFiles('notes'));
+  const shapes = {
+    // Plugin source, but package.json does not say so yet.
+    'no bitakit.plugin': { 'package.json': { name: 'bitakit-notes', version: '0.1.0' }, ...source },
+    'a plain package': { 'package.json': { name: 'left-pad', scripts: { test: 'node test.js' } } },
+    // The listing says something else than a starter.
+    'another kind': {
+      'package.json': { name: 'left-pad' },
+      'marketplace/listing.json': { kind: 'bitakit.plugin', title: 'Left pad' },
+    },
+  };
+  for (const [name, files] of Object.entries(shapes)) {
+    const root = await project(files, t);
+    const before = await snapshot(root);
+    const lines = [];
+    const result = await initMarketplacePage({ cwd: root, log: (line) => lines.push(line) });
+    assert.deepEqual(
+      { ...result, problems: result.problems.length },
+      {
+        version: 1,
+        ok: false,
+        sort: null,
+        created: [],
+        updated: [],
+        kept: [],
+        next: [],
+        problems: 1,
+      },
+      name,
+    );
+    // What it lacks, and both ways out.
+    assert.match(result.problems[0], /neither a plugin package nor an app/, name);
+    assert.match(result.problems[0], /no "bitakit\.plugin" entry and no app framework/);
+    assert.match(result.problems[0], /"bitakit": \{ "plugin": "\.\/plugin" \}/);
+    assert.match(
+      result.problems[0],
+      /write \{ "kind": "bitakit\.starter" \} into marketplace\/listing\.json/,
+    );
+    assert.deepEqual(lines, [], name);
+    assert.deepEqual(await snapshot(root), before, name);
+    assert.deepEqual(formatInit(result).slice(0, 3), ['Marketplace page', '', 'To fix:']);
+  }
+
+  // From a subfolder the command climbs to the nearest package.json: still nothing is written.
+  const outer = await project({ 'package.json': { name: 'left-pad' }, 'docs/notes.md': 'x' }, t);
+  const before = await snapshot(outer);
+  const climbed = await initMarketplacePage({ cwd: path.join(outer, 'docs') });
+  assert.equal(climbed.ok, false);
+  assert.deepEqual(await snapshot(outer), before);
+  const cli = await bitakit(path.join(outer, 'docs'), 'marketplace', 'init', '--json');
+  assert.equal(cli.code, 1);
+  assert.equal(JSON.parse(cli.stdout).ok, false);
+  assert.deepEqual(await snapshot(outer), before);
+
+  // The way out the message names: an app without a framework at its root that says it is a
+  // starter is started as one, as the page check reads the same folder.
+  const marked = await project(
+    {
+      'package.json': { name: 'storefront', version: '1.0.0', description: 'A shop.' },
+      'marketplace/listing.json': { kind: 'bitakit.starter' },
+    },
+    t,
+  );
+  const started = await initMarketplacePage({ cwd: marked });
+  assert.equal(started.ok, true);
+  assert.equal(started.sort, 'starter');
+  assert.ok(started.created.includes('marketplace/README.md'));
+  assert.ok(started.kept.includes('marketplace/listing.json'));
+});
+
+test('the first scenes are addresses a browser can open: no dynamic page, the settings page where it is served', async (t) => {
+  const { 'src/ui/pages/index.tsx': page, ...withoutIndex } = pluginPackage();
+  const root = await project(
+    {
+      ...withoutIndex,
+      'src/ui/pages/[id].tsx': page,
+      'src/ui/pages/list.tsx': page,
+      'src/settings.ts': `import { defineSettings, setting } from '@bitakit/core';
+export default defineSettings(
+  { pageSize: setting({ default: 20 }) },
+  { title: 'Notes', path: 'note-taking' },
+);
+`,
+    },
+    t,
+  );
+  await initMarketplacePage({ cwd: root });
+  assert.deepEqual(await json(root, 'marketplace/shots.json'), {
+    scenes: [
+      { name: 'overview', path: '/notes/list' },
+      { name: 'settings', path: '/settings/note-taking', shots: ['laptop'] },
+    ],
+  });
+  const text = await read(root, 'marketplace/README.md');
+  // The table lists every page the package has, the settings page by its own URL segment.
+  assert.match(
+    text,
+    /\| Pages \| `\/notes\/\[id\]`, `\/notes\/list`, `\/settings\/note-taking` \|/,
+  );
+  assert.doesNotMatch(text, /\/settings\/notes`/);
+
+  // Only dynamic pages: no overview scene is guessed.
+  const { 'src/ui/pages/index.tsx': _index, ...dynamic } = pluginPackage();
+  const only = await project({ ...dynamic, 'src/ui/pages/[id].tsx': page }, t);
+  await initMarketplacePage({ cwd: only });
+  assert.deepEqual(await json(only, 'marketplace/shots.json'), { scenes: [] });
+});
+
+test('a plugin package without a src folder starts an empty page instead of failing', async (t) => {
+  const root = await project(
+    {
+      'package.json': {
+        name: 'bitakit-mailer',
+        description: 'Send mail through your own SMTP server from any server operation.',
+        bitakit: { plugin: './plugin' },
+      },
+      'dist/plugin.js': 'export default () => ({});\n',
+    },
+    t,
+  );
+  const result = await initMarketplacePage({ cwd: root });
+  assert.equal(result.ok, true);
+  assert.equal(result.sort, 'headless');
+  assert.deepEqual(result.created.slice(0, 4), pageFiles);
+  assert.deepEqual(await json(root, 'marketplace/shots.json'), { scenes: [] });
+  const text = await read(root, 'marketplace/README.md');
+  assert.match(text, /^# Mailer\n/);
+  // Nothing to list yet: the block is there, empty.
+  assert.match(
+    text,
+    new RegExp(`${generatedBlocks.provides.begin}\n${generatedBlocks.provides.end}`),
+  );
+  assert.deepEqual(result.next, ['npx bitakit marketplace check', 'npx bitakit publish --dry-run']);
+});
+
+test('an Action flagged internal is not listed in "What you get"', async (t) => {
+  const root = await project(
+    pluginPackage({
+      'src/actions/sync.ts': `import { defineAction } from '@bitakit/core';
+export default defineAction({ title: 'Sync helper', internal: true, execute: () => {} });
+`,
+    }),
+    t,
+  );
+  await initMarketplacePage({ cwd: root });
+  const text = await read(root, 'marketplace/README.md');
+  assert.match(text, /\| Actions \| `notes\.add` \(Add entry\)/);
+  assert.doesNotMatch(text, /notes\.sync|Sync helper/);
+});
+
+test('with source files that cannot be read, the tables of an existing page text stay; a new text gets what was read', async (t) => {
+  const unreadable = `import { defineSettings, setting } from '@bitakit/core';
+const all = { pageSize: setting({ default: 20 }) };
+export default defineSettings(all);
+`;
+  const root = await project(pluginPackage({ 'src/settings.ts': settings }), t);
+  await initMarketplacePage({ cwd: root });
+  const filled = await read(root, 'marketplace/README.md');
+  assert.match(filled, /\| Settings \| `notes\.pageSize` \|/);
+  assert.match(filled, /\| `notes\.pageSize` \| `20` \| user \|/);
+
+  // The settings are still there, only no longer written as a literal: the record lacks them,
+  // and filling from it would take the rows away.
+  await write(root, {
+    'src/settings.ts': unreadable,
+    'src/actions/archive.ts': `import { defineAction } from '@bitakit/core';
+export default defineAction({ title: 'Archive', execute: () => {} });
+`,
+  });
+  const result = await initMarketplacePage({ cwd: root });
+  assert.deepEqual(result.updated, []);
+  assert.ok(result.kept.includes('marketplace/README.md'));
+  assert.equal(result.ok, true);
+  assert.equal(await read(root, 'marketplace/README.md'), filled);
+
+  // Readable again: the tables follow the source, the new Action included.
+  await write(root, { 'src/settings.ts': settings });
+  const later = await initMarketplacePage({ cwd: root });
+  assert.deepEqual(later.updated, ['marketplace/README.md']);
+  assert.match(await read(root, 'marketplace/README.md'), /`notes\.archive` \(Archive\)/);
+
+  // A page text that does not exist yet is started with what could be read.
+  const fresh = await project(pluginPackage({ 'src/settings.ts': unreadable }), t);
+  const first = await initMarketplacePage({ cwd: fresh });
+  assert.ok(first.created.includes('marketplace/README.md'));
+  const text = await read(fresh, 'marketplace/README.md');
+  assert.match(text, /\| Actions \| `notes\.add` \(Add entry\)/);
+  assert.match(text, /\| Pages \| `\/notes`, `\/settings\/notes` \|/);
+  assert.doesNotMatch(text, /notes\.pageSize/);
 });
 
 test('the result as lines: what was created, what to write and what to run', async (t) => {

@@ -136,6 +136,36 @@ test('pictures are listed as written, wherever they stand', () => {
   ]);
 });
 
+test('a picture written by reference counts like an inline one', () => {
+  const page = readPageText(
+    [
+      '![Overview][shot], ![collapsed][] and ![Shot]',
+      '',
+      '![Inline](screenshots/02-overview-laptop-dark.png)',
+      '',
+      '[A link by reference][shot] is no picture.',
+      '',
+      '[shot]: screenshots/01-overview-laptop.png "A title"',
+      '[collapsed]: <./docs/diagram.png>',
+    ].join('\n'),
+  );
+  assert.deepEqual(page.images, [
+    'screenshots/01-overview-laptop.png',
+    './docs/diagram.png',
+    // A label names its definition whatever the case.
+    'screenshots/01-overview-laptop.png',
+    'screenshots/02-overview-laptop-dark.png',
+  ]);
+  // The definition may stand anywhere, also before the picture and inside a section.
+  assert.deepEqual(
+    readPageText('[d]: docs/diagram.png\n\n## How to use it\n\n1. Open it. ![A diagram][d]\n')
+      .images,
+    ['docs/diagram.png'],
+  );
+  // Without its definition a reference is plain text, as every Markdown reader shows it.
+  assert.deepEqual(readPageText('![Nothing][missing]\n').images, []);
+});
+
 test('raw HTML is found; comments are not HTML and not text', () => {
   const { begin, end } = generatedBlocks.provides;
   const withComments = [

@@ -5,8 +5,8 @@
 > repository's own AGENTS.md instead.
 
 The BitaKit marketplace format and its page standard as plain data and functions: no React, no
-Node APIs, no network. A command line, a marketplace's server and its MCP server import it so
-they apply the same rules.
+Node APIs, no network. A command line, a marketplace's server and its MCP server can import it
+so they apply the same rules.
 
 ## Which door
 
@@ -79,7 +79,10 @@ shots?, fullPage?, keepToasts? }] }`. It is strict, and a scene name is listed o
 ## What a package offers
 
 `providesSchema` is the build record `dist/plugin.provides.json` (version 1): pages, Actions,
-services, settings, configs, slots defined and filled, events, server operations. It is lenient
+services, settings (and `settingsPath`, the settings page's own URL segment when one is set),
+configs, slots defined and filled, events, server operations. Actions and operations flagged
+`internal` are left out, and `unresolved` names the source files the build could not read as
+literals. It is lenient
 on purpose: a newer build may add fields an older reader ignores.
 
 - `packageProvides(json)` answers `{ provides }` or `{ error }`; it never throws.
@@ -96,8 +99,12 @@ on purpose: a newer build may add fields an older reader ignores.
 
 - Input: `listing` (as it would be handed in) and `sort` are required. Optional: `files` (pixel
   sizes and bytes by the listing's path), `text` (`{ content, packageReadme? }`), `package`
-  (`{ name, plugin, agentsGuide, keywords, repository }`), `onNpm`, `issues` (problems another
-  reader found) and `pending`.
+  (`{ name, plugin, agentsGuide, keywords, repository }`; leave `agentsGuide` out when it is not
+  known), `onNpm`, `issues` (problems another reader found), `unresolved` (the provides record's
+  source files that are not written as literals; the finding `tables-not-refreshed`) and
+  `pending`.
+- A required section with a heading and no words of its own counts as missing. A page text may
+  show the cover and the listing's pictures, not the icon; reference-style pictures count too.
 - `pending` names fields a hand-in fills later, so they are no error yet: `id` before the first
   hand-in, `integrity` while the version is not on npm, `artifact` for a starter.
 - A finding is `{ name, level, message, fix, files? }`. `ready` is true when no `error` and no

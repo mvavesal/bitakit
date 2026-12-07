@@ -35,6 +35,8 @@ type Node = {
   depth?: number;
   url?: string;
   value?: string;
+  /** The normalized label of a reference (`![alt][label]`) and of its definition. */
+  identifier?: string;
   children?: Node[];
 };
 
@@ -44,7 +46,10 @@ export type PageText = {
   readonly length: number;
   /** The outline sections it has, with the plain text under each heading. */
   readonly sections: Readonly<Partial<Record<PageSectionId, string>>>;
-  /** The addresses of the pictures it shows, as written. */
+  /**
+   * The addresses of the pictures it shows, as written: inline ones, and those written by
+   * reference with the address of their definition.
+   */
   readonly images: readonly string[];
   /** Raw HTML other than comments. */
   readonly html: readonly string[];
@@ -61,8 +66,22 @@ export function readPageText(markdown: string): PageText {
   const code: string[] = [];
   // Comments only: HTML between two comments of one block is still HTML.
   const isComment = (value: string) => value.replace(/<!--[\s\S]*?-->/g, '').trim() === '';
+  // `![alt][label]` shows the picture its definition (`[label]: address`) names. A definition
+  // may stand anywhere in the text, so they are gathered first; the first of a label counts, as
+  // Markdown has it.
+  const definitions = new Map<string, string>();
+  const define = (node: Node) => {
+    if (node.type === 'definition' && node.identifier && node.url)
+      if (!definitions.has(node.identifier)) definitions.set(node.identifier, node.url);
+    node.children?.forEach(define);
+  };
+  define(tree);
   const visit = (node: Node) => {
     if (node.type === 'image' && node.url) images.push(node.url);
+    if (node.type === 'imageReference' && node.identifier) {
+      const url = definitions.get(node.identifier);
+      if (url) images.push(url);
+    }
     if (node.type === 'html' && node.value && !isComment(node.value)) html.push(node.value);
     if ((node.type === 'code' || node.type === 'inlineCode') && node.value) code.push(node.value);
     node.children?.forEach(visit);

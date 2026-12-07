@@ -95,6 +95,9 @@ export async function buildPlugin({ cwd, check = false } = {}) {
     compile(['--noEmit']);
     return { id, module, checked: true };
   }
+  // Read before dist is emptied: the record is new beside the two older ones, and a source it
+  // cannot describe must never cost a package the build it had.
+  const provides = await providesRecord(id, module, operations);
   const dist = path.join(root, 'dist');
   await rm(dist, { recursive: true, force: true });
   compile([]);
@@ -136,7 +139,7 @@ export async function buildPlugin({ cwd, check = false } = {}) {
   );
   await writeFile(
     path.join(dist, 'plugin.provides.json'),
-    JSON.stringify(await providesRecord(id, module, operations), null, 2) + '\n',
+    JSON.stringify(provides, null, 2) + '\n',
   );
   await writeFile(
     path.join(dist, 'plugin.d.ts'),
@@ -221,9 +224,12 @@ function componentContributions(module, source) {
  * What the package offers, for tools such as the marketplace (`dist/plugin.provides.json`): its
  * pages, Actions, services, settings with their defaults, configs, slots, events and server
  * operations, read statically like the two records beside it (`describeProvides`). The same
- * record fills the generated tables of the item's page text. It is checked against the record's
- * own schema before it is written, so a reader never meets a file the format refuses; a record
- * that does not fit stops the build with the fields named.
+ * record fills the generated tables of the item's page text. What the source does not say as
+ * literals is left out and its file listed in `unresolved` (`describeProvides`), so the record
+ * never stops a build for a source that compiles. It is still checked against the record's own
+ * schema, so a reader never meets a file the format refuses: a record that does not fit (a fault
+ * of this tool, not of the package) rejects with the fields named. The caller reads it before it
+ * empties `dist`, so the previous build stays whole then.
  */
 async function providesRecord(id, module, operations) {
   const record = await describeProvides({ id, module, operations });

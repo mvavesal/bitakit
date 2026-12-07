@@ -373,20 +373,27 @@ npx bitakit marketplace check   # what the page still lacks, each finding with i
   markers), `marketplace/shots.json` (the scene list), the skills `bitakit-app-development` and
   `bitakit-plugin-publishing` under `.agents/skills` and `.claude/skills`, `.mcp.json` with the
   marketplace's MCP server, and the scripts `shots` and `page:check`. It never overwrites a file;
-  a second run refreshes the generated tables, `--update` also unedited skill copies.
+  a second run refreshes the generated tables (not while a source file is not written as
+  literals), `--update` also unedited skill copies. A folder that is neither a plugin package nor
+  an app is refused.
 - `shots` opens every scene (`name`, `path`, optional `steps` with `click`, `fill`, `press` and
   `waitFor`, optional `shots`) in the project's Playwright and writes
   `marketplace/screenshots/NN-<scene>-<size>[-dark].png`. Sizes: `phone` 390 × 844, `tablet`
   820 × 1180, `laptop` 1440 × 900 (files at scale 2) and `large` 1920 × 1080. Without `--url` it
   starts the playground (in an app, the app) and stops it again. `--scene`, `--only`, `--scale`,
-  `--sheet` (one overview picture, `.bitakit/shots-sheet.png`), `--timeout`, `--json`. Exit code
-  1 for a picture with a problem, 2 when Playwright or its browser is missing.
-- `check` reads the folder as `publish` does and answers findings by name on three levels:
+  `--sheet` (one overview picture, `.bitakit/shots-sheet.png`), `--timeout`, `--json`. A picture
+  with a problem is not written, and an earlier file of its name stays. A run without `--scene`
+  and `--only` also removes the files it wrote earlier that no scene gives any more (names
+  spelled exactly as above), and no other file. Exit code 1 for a picture with a problem, 2 when
+  Playwright or its browser is missing.
+- `check` reads the folder as `publish` does and answers findings by name on four levels:
   `error` (the marketplace would refuse the version), `standard` (the bar of a good page: icon,
-  cover, pictures with a phone and a dark one, summary, the text's sections) and `tip`. Exit code
-  0 and `"ready": true` when no error and no standard finding is left. `--offline` skips npm;
-  `--json` answers `{ ready, findings: [{ name, level, message, fix, files }], wrote }`.
-  `publish --dry-run` carries the same list as `check`.
+  cover, pictures with a phone and a dark one, summary, the text's sections, each with text
+  under its heading), `tip` and `note` (a fact to know, such as a version that is not on npm
+  yet). Exit code 0 and `"ready": true` when no error and no standard finding is left.
+  `--offline` skips npm; `--json` answers
+  `{ ready, findings: [{ name, level, message, fix, files }], wrote }`. `publish --dry-run`
+  carries the same list as `check` for the page as it is on disk.
 
 The rules (sizes, limits, finding names, outlines) live in `@bitakit/marketplace-format`; the
 [CLI reference](https://mvavesal.github.io/bitakit/docs/cli#make-the-marketplace-page) has the

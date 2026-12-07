@@ -67,6 +67,23 @@ export const shotStepSchema = z.union([
 ]);
 export type ShotStep = z.output<typeof shotStepSchema>;
 
+/** Stands in for the app's address when a scene path is resolved: no path can name it. */
+const appAddress = 'http://app.invalid';
+
+/**
+ * Whether a scene path stays a page of the app. A URL parser drops tabs and line breaks, so
+ * `/<tab>/example.com` would open another site: control characters are refused, and what is left
+ * has to resolve to the app's own origin.
+ */
+function staysInApp(path: string): boolean {
+  if (/[\u0000-\u001f\u007f]/.test(path)) return false;
+  try {
+    return new URL(path, appAddress).origin === appAddress;
+  } catch {
+    return false;
+  }
+}
+
 /** One scene: a page of the running app, optional steps, and the shots to take of it. */
 export const sceneSchema = z.strictObject({
   /** The scene's part of the file names: lowercase words joined by `-`. */
@@ -74,7 +91,13 @@ export const sceneSchema = z.strictObject({
     .string()
     .regex(sceneNamePattern, 'Use lowercase words joined by "-", such as "overview".'),
   /** The page's path in the app, such as `/notes`. */
-  path: z.string().regex(/^\/(?![/\\])/, 'Use a path that starts with one "/".'),
+  path: z
+    .string()
+    .regex(/^\/(?![/\\])/, { message: 'Use a path that starts with one "/".', abort: true })
+    .refine(
+      staysInApp,
+      'Use a path inside the app, without a tab, a line break or another control character.',
+    ),
   /** What the pictures show, in a few words: the alt text and the overview sheet's label. */
   caption: words.optional(),
   steps: z.array(shotStepSchema).default([]),
@@ -174,20 +197,28 @@ export function planShots(
 /**
  * A first scene list for a package: its main page as `overview` and, when it has settings, its
  * settings page. `pages` are the paths of its own pages (`/notes`, `/notes/archive`), the first
- * being the main one. Empty for an item without a screen.
+ * being the main one. A path with a dynamic segment (`/notes/[id]`) is a pattern, not an address
+ * a browser can open, so it is never a scene; the first page without one is the main page.
+ * `settingsPath` is the settings page's own URL segment when the package sets one (the provides
+ * record's `settingsPath`); without it the page is `/settings/<pluginId>`. Empty for an item
+ * without a screen.
  */
 export function shotsSkeleton({
   pluginId,
   pages = [],
   settings = false,
+  settingsPath,
 }: {
   pluginId: string;
   pages?: readonly string[];
   settings?: boolean;
+  settingsPath?: string;
 }): { scenes: { name: string; path: string; caption?: string; shots?: ShotId[] }[] } {
   const scenes: { name: string; path: string; caption?: string; shots?: ShotId[] }[] = [];
-  if (pages[0]) scenes.push({ name: 'overview', path: pages[0] });
-  if (settings && pluginId)
-    scenes.push({ name: 'settings', path: `/settings/${pluginId}`, shots: ['laptop'] });
+  const main = pages.find((page) => page && !page.includes('['));
+  if (main) scenes.push({ name: 'overview', path: main });
+  const segment = settingsPath || pluginId;
+  if (settings && segment)
+    scenes.push({ name: 'settings', path: `/settings/${segment}`, shots: ['laptop'] });
   return { scenes };
 }

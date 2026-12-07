@@ -108,6 +108,44 @@ test('scene names, paths and shots follow the standard', () => {
   for (const path of ['notes', '//evil.example', 'https://example.com/notes', ''])
     assert.equal(sceneSchema.safeParse({ name: 'overview', path }).success, false, path);
   assert.ok(sceneSchema.safeParse({ name: 'overview', path: '/' }).success);
+  // A URL parser drops tabs and line breaks, so these would open another site: with the app at
+  // http://localhost:3000, `/<tab>/evil.example/x` is http://evil.example/x.
+  for (const path of [
+    '/\t/evil.example/x',
+    '/\n/evil.example/x',
+    '/\r/evil.example/x',
+    '/\t\\evil.example',
+    '/notes\n',
+    '/no\ttes',
+    '/notes\u0000',
+    '/notes\u007f',
+  ]) {
+    const refused = sceneSchema.safeParse({ name: 'overview', path });
+    assert.equal(refused.success, false, JSON.stringify(path));
+    assert.deepEqual(
+      refused.error.issues.map((issue) => [issue.path.join('.'), issue.message]),
+      [
+        [
+          'path',
+          'Use a path inside the app, without a tab, a line break or another control character.',
+        ],
+      ],
+      JSON.stringify(path),
+    );
+  }
+  // One refusal per path: a path that does not start with one "/" is told only that.
+  assert.equal(
+    messages(sceneSchema.safeParse({ name: 'overview', path: '//evil.example' })),
+    'Use a path that starts with one "/".',
+  );
+  // A query, a fragment and what a URL encodes stay a page of the app.
+  for (const path of [
+    '/notes?tab=open',
+    '/notes#list',
+    '/notes/a b',
+    '/go?to=http://other.example/',
+  ])
+    assert.ok(sceneSchema.safeParse({ name: 'overview', path }).success, path);
   assert.equal(shotsFileSchema.safeParse(scene({ shots: ['desktop'] })).success, false);
   assert.equal(shotsFileSchema.safeParse(scene({ shots: [] })).success, false, 'leave it out');
   assert.ok(shotsFileSchema.safeParse(scene({ shots: [...shotIds] })).success);
@@ -272,6 +310,39 @@ test('the first scene list of a package: its main page, and its settings page wh
   assert.deepEqual(shotsSkeleton({ pluginId: 'theme', settings: true }), {
     scenes: [{ name: 'settings', path: '/settings/theme', shots: ['laptop'] }],
   });
+  // The settings page's own URL segment (`defineSettings({ ... }, { path })`) names its scene.
+  assert.deepEqual(
+    shotsSkeleton({
+      pluginId: 'notes',
+      pages: ['/notes'],
+      settings: true,
+      settingsPath: 'writing',
+    }),
+    {
+      scenes: [
+        { name: 'overview', path: '/notes' },
+        { name: 'settings', path: '/settings/writing', shots: ['laptop'] },
+      ],
+    },
+  );
+  assert.deepEqual(
+    shotsSkeleton({ pluginId: 'notes', settingsPath: 'writing' }),
+    { scenes: [] },
+    'a segment without a settings page is no scene',
+  );
+  // A page with a dynamic segment is a pattern, not an address: the first real page is the main
+  // one, and a package with only such pages gets no overview scene.
+  assert.deepEqual(shotsSkeleton({ pluginId: 'notes', pages: ['/notes/[id]', '/notes/list'] }), {
+    scenes: [{ name: 'overview', path: '/notes/list' }],
+  });
+  assert.deepEqual(
+    shotsSkeleton({
+      pluginId: 'notes',
+      pages: ['/notes/[id]', '/notes/[...rest]'],
+      settings: true,
+    }),
+    { scenes: [{ name: 'settings', path: '/settings/notes', shots: ['laptop'] }] },
+  );
   // Every skeleton is a valid scene list.
   assert.ok(shotsFileSchema.safeParse(withSettings).success);
   const plan = planShots(shotsFileSchema.parse(withSettings), { sort: 'feature' });

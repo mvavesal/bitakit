@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import {
   checkItemPage,
@@ -61,6 +62,8 @@ const blocks = (value) =>
 const withoutBlocks = (value) => value.replace(/^(`{3,})(\w*)\n([\s\S]*?)\n\1$/gm, '');
 const codeSpans = (value) => [...value.matchAll(/`([^`\n]+)`/g)].map((match) => match[1]);
 const tick = (value) => `\`${value}\``;
+/** A wrapped passage as one line, whatever its indentation. */
+const line = (value) => flat(value.replaceAll('\n', ' '));
 /** The part of a text under a second-level heading; headings inside code blocks do not count. */
 const section = (value, heading) => {
   const lines = value.split('\n');
@@ -514,6 +517,100 @@ test('page-text.md: the finished page meets the standard and shows what the tool
     ),
     ['setup-undeclared'],
   );
+});
+
+test('page-text.md: a bare heading, the pictures of a text and the tables, as the check has them', () => {
+  const pageText = text('page-text');
+  const { listing } = exampleListing();
+  const findings = (content) =>
+    checkItemPage({ sort: 'feature', listing, text: { content } }).findings.map(
+      (finding) => finding.name,
+    );
+  // The outline as the text shows it: its headings alone are not the sections the check asks for.
+  const outline = blocks(section(pageText, 'The page outline')).find(
+    (block) => block.lang === 'markdown',
+  ).body;
+  for (const name of [
+    'text-section-missing:what-you-get',
+    'text-section-missing:set-it-up',
+    'text-section-missing:how-to-use',
+  ])
+    assert.ok(findings(outline).includes(name), name);
+  const outlineRules = line(section(pageText, 'The page outline'));
+  assert.ok(
+    outlineRules.includes(
+      'each needs text of its own: a heading with nothing under it but a note or an empty generated block counts as missing (`text-section-missing:how-to-use`)',
+    ),
+  );
+  // A text shows the cover and the listing's pictures, inline or by reference; not the icon.
+  const page = blocks(section(pageText, 'A finished page')).find(
+    (block) => block.lang === 'markdown',
+  ).body;
+  const shows = (picture) => findings(`${page}\n\n${picture}\n`);
+  assert.deepEqual(shows(`![The cover](${listing.cover})`), []);
+  assert.deepEqual(shows(`![Again][shot]\n\n[shot]: ${listing.images[0]}`), []);
+  assert.deepEqual(shows(`![The icon](${listing.icon})`), ['text-picture-not-listed']);
+  assert.deepEqual(shows('![A diagram][d]\n\n[d]: docs/diagram.png'), ['text-picture-not-listed']);
+  const rules = line(section(pageText, 'Rules'));
+  assert.ok(
+    rules.includes(
+      'Only the pictures of `marketplace/screenshots/`, written as `screenshots/<file>`, and the cover.',
+    ),
+  );
+  assert.match(rules, /also not the icon/);
+  assert.doesNotMatch(rules, /the cover and the icon/);
+  assert.match(
+    rules,
+    /A picture written by reference \(`!\[alt\]\[name\]`\) counts like an inline one/,
+  );
+  // Tables are not made from a source that is not written as literals: the tip and both ways out.
+  const tables = line(section(pageText, 'Generated tables'));
+  assert.match(
+    tables,
+    /leaves the tables as they are and names the file in the tip `tables-not-refreshed`/,
+  );
+  assert.match(
+    tables,
+    /Write the declaration as a literal, or take the markers out and keep the tables by hand/,
+  );
+  const noMarkers = page.replace(/<!-- (?:BEGIN|END):[a-z-]+ -->\n/g, '');
+  const tip = (content) =>
+    checkItemPage({
+      sort: 'feature',
+      listing,
+      text: { content },
+      unresolved: ['src/settings.ts'],
+    }).findings.map((finding) => finding.name);
+  assert.deepEqual(tip(page), ['tables-not-refreshed']);
+  assert.deepEqual(tip(noMarkers), [], 'tables kept by hand have nothing to refresh');
+  assert.equal(findingCatalog['tables-not-refreshed'].level, 'tip');
+});
+
+test('the texts say of a dry run, of the reviewer and of the server only what holds today', async () => {
+  // updating.md: a dry run never asks the marketplace, so it cannot say whether a page or
+  // nothing would be handed in; the real command answers `change`.
+  const changed = line(section(text('updating'), 'A changed page, without a new version'));
+  assert.doesNotMatch(changed, /--dry-run` shows which/);
+  assert.match(changed, /with `--json` it answers `change` as `page` or `none`/);
+  assert.match(changed, /A dry run never asks the marketplace, so it lists every file/);
+  // listing.md: the scene list is a tool file and is never among the files without a role.
+  const folder = line(section(text('listing'), 'The `marketplace/` folder'));
+  assert.match(folder, /It is never listed as a file without a role; keep it\./);
+  assert.doesNotMatch(folder, /may name it/);
+  // SKILL.md: nothing shows the findings to a reviewer today.
+  const good = section(text('SKILL'), 'Good to know');
+  assert.match(
+    good,
+    /A draft is accepted whatever the check says\. The findings are the bar of a good page\./,
+  );
+  for (const [file, content] of written)
+    assert.doesNotMatch(content, /reviewer (?:sees|will see)/, file);
+  // The README: a marketplace's server has no page check and no guide tool (mcp.md says so), so
+  // the package's own page promises neither.
+  assert.match(text('mcp'), /The server also has no page check/);
+  const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
+  const [, uses] = row(readme, "A marketplace's server");
+  assert.equal(uses, 'Can apply the same check and serve the guide by topic, for example over MCP');
 });
 
 test('the stop rules stand before the path and name each thing an agent must not do', () => {

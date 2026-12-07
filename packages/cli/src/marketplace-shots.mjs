@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import path from 'node:path';
@@ -9,6 +9,7 @@ import {
   findingCatalog,
   parsePictureName,
   pictureClock,
+  pictureFileName,
   pictureLimits,
   pictureSets,
   pictureShape,
@@ -72,8 +73,25 @@ const settleLimitMs = 3_000;
 const serverStartMs = 120_000;
 /** How long a dev server gets to end by itself before it is killed. */
 const stopGraceMs = 5_000;
+/** How long a killed process group may take to be gone before `stop()` returns anyway. */
+const killedWithinMs = 1_000;
+/** Where the pages this command renders itself live (the sheet, the light meter): in memory. */
+const memoryOrigin = 'http://shots.invalid';
+/**
+ * A dark picture whose mean relative luminance reaches this is a light page: white is 1, the
+ * light grey #bcbcbc about 0.5, and a dark theme with light text stays far below.
+ */
+const darkLuminanceLimit = 0.5;
+/** The side of the reduced copy a picture's luminance is read from, in pixels. */
+const lightMeterSide = 64;
 const sheetWidth = 1_800;
 const sheetPictureHeight = 520;
+/**
+ * The signals that end this process while a dev server it started runs, with the exit code a
+ * shell reports for each (128 + the signal's number). The server has a session of its own, so
+ * none of them reaches it by itself: not Ctrl-C, not a closed terminal (SIGHUP), not Ctrl-\.
+ */
+const endingSignals = { SIGHUP: 129, SIGINT: 130, SIGQUIT: 131, SIGTERM: 143 };
 
 /** Something the developer fixes; it becomes a line of the result's `problems`, never a crash. */
 class ShotsProblem extends Error {}
@@ -133,11 +151,21 @@ async function readScenes(root) {
  * The shots of a plan that one run takes: `scenes` (scene names) and `only` (shot ids such as
  * `phone` or `laptop-dark`) narrow what is taken and nothing else. Numbers and file names stay
  * the plan's, so taking a part later keeps every other picture's name. A name that the scene
- * list or the standard does not know, or a choice that leaves nothing, is a problem.
+ * list or the standard does not know, or a choice that leaves nothing, is a problem. So is an
+ * option that was given without any name (`--scene ""`, an empty shell variable): it is not read
+ * as "everything", which would make the run a full one that removes stale pictures.
  */
 export function selectShots(plan, { scenes, only } = {}) {
   const problems = [];
   const known = [...new Set(plan.map((shot) => shot.scene))];
+  if (scenes && !scenes.length)
+    problems.push(
+      `--scene names no scene. The scenes of ${shotsFile}: ${known.join(', ') || 'none'}. Leave the option out to take every scene.`,
+    );
+  if (only && !only.length)
+    problems.push(
+      `--only names no shot. The shots: ${shotIds.join(', ')}. Leave the option out to take every shot.`,
+    );
   const unknownScenes = (scenes ?? []).filter((name) => !known.includes(name));
   if (unknownScenes.length)
     problems.push(
@@ -150,24 +178,31 @@ export function selectShots(plan, { scenes, only } = {}) {
     );
   if (problems.length) return { shots: [], problems };
   const shots = plan.filter(
-    (shot) =>
-      (!scenes?.length || scenes.includes(shot.scene)) && (!only?.length || only.includes(shot.id)),
+    (shot) => (!scenes || scenes.includes(shot.scene)) && (!only || only.includes(shot.id)),
   );
-  if (!shots.length && plan.length && (scenes?.length || only?.length))
+  if (!shots.length && plan.length && (scenes || only))
     problems.push(
-      `No picture of ${shotsFile} matches ${[scenes?.length ? `--scene ${scenes.join(',')}` : '', only?.length ? `--only ${only.join(',')}` : ''].filter(Boolean).join(' and ')}.`,
+      `No picture of ${shotsFile} matches ${[scenes ? `--scene ${scenes.join(',')}` : '', only ? `--only ${only.join(',')}` : ''].filter(Boolean).join(' and ')}.`,
     );
   return { shots, problems };
 }
 
 /**
- * The files of a pictures folder that a full run removes: names that follow the standard naming
- * (`parsePictureName`) and are not among the plan's files. Any other name is not this command's
- * and is never listed.
+ * The files of a pictures folder that a full run removes: only names this command writes itself,
+ * `NN-<scene>-<size>[-dark].png` exactly as `pictureFileName` spells them, that no scene of the
+ * plan produces any more. Everything else is the publisher's and is never listed: another
+ * extension (`.webp`), the older word `-wide`, a number without its leading zero. The exact
+ * spelling also keeps a name that equals a planned one apart from letter case (`.PNG`): on a
+ * disk that ignores case that entry is the planned file itself, written a moment ago.
  */
 export function stalePictures(names, planned) {
   const kept = new Set(planned.map((file) => file.slice(file.lastIndexOf('/') + 1)));
-  return names.filter((name) => parsePictureName(name) && !kept.has(name)).sort();
+  return names
+    .filter((name) => {
+      const parsed = parsePictureName(name);
+      return parsed && pictureFileName(parsed) === name && !kept.has(name);
+    })
+    .sort();
 }
 
 /**
@@ -234,6 +269,13 @@ export async function devServerCommand(directory, port, { installIn = directory 
   };
 }
 
+/** What is at a path, without following a link there (`lstat`), or undefined when nothing is. */
+const entryAt = (file) =>
+  lstat(file).catch((error) => {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return undefined;
+    throw error;
+  });
+
 /** A TCP port nothing listens on right now. */
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -249,9 +291,10 @@ function freePort() {
 /**
  * Starts a dev server (`command` with `args` in `directory`) in a process group of its own and
  * resolves when `probe` (a URL of it) answers with any HTTP status. The returned `stop()` ends
- * the whole group, also the framework's worker processes, and waits until it is gone; the group
- * is also ended when this process exits or is interrupted meanwhile. Throws a problem with the
- * server's last output when it ends early or does not answer within `startMs`.
+ * the whole group, also the framework's worker processes, and waits until it is gone. Until
+ * then, `stop()`'s own waiting included, the group is also ended when this process exits or is
+ * ended by a signal (`endingSignals`). Throws a problem with the server's last output when it
+ * ends early or does not answer within `startMs`.
  */
 export async function startDevServer({ directory, command, args, probe, startMs = serverStartMs }) {
   const windows = process.platform === 'win32';
@@ -302,24 +345,27 @@ export async function startDevServer({ directory, command, args, probe, startMs 
     }
   };
   const onExit = () => signal('SIGKILL');
-  const onInterrupt = (name) => {
+  const onSignal = (name) => {
     signal('SIGKILL');
-    process.exit(name === 'SIGINT' ? 130 : 143);
+    process.exit(endingSignals[name]);
   };
   process.once('exit', onExit);
-  process.once('SIGINT', onInterrupt);
-  process.once('SIGTERM', onInterrupt);
+  for (const name of Object.keys(endingSignals)) process.once(name, onSignal);
   let stopped;
   const stop = () =>
     (stopped ??= (async () => {
-      process.off('exit', onExit);
-      process.off('SIGINT', onInterrupt);
-      process.off('SIGTERM', onInterrupt);
       const deadline = Date.now() + stopGraceMs;
       if (groupAlive()) signal('SIGTERM');
       while (groupAlive() && Date.now() < deadline) await sleep(50);
       if (groupAlive()) signal('SIGKILL');
       await exit;
+      // The kill needs a moment to reach every process of the group.
+      const gone = Date.now() + killedWithinMs;
+      while (groupAlive() && Date.now() < gone) await sleep(20);
+      // Only now: a signal during the waiting above still has to end the group, not just this
+      // process (Node's default once no handler is left).
+      process.off('exit', onExit);
+      for (const name of Object.keys(endingSignals)) process.off(name, onSignal);
     })());
   const lastOutput = () => {
     const lines = output
@@ -480,58 +526,70 @@ const applyPictureStyles = (page) =>
   );
 
 /**
- * Runs in the page: whether it shows itself dark. The page's own background decides (body, then
- * html; any CSS colour is read as sRGB by painting it): dark when white text reads better on it
- * than black text (WCAG contrast). Where neither paints a colour, the browser's canvas shows,
- * which follows the root's colour scheme; a `dark` class on `<html>` also counts there, since a
- * wrapper then paints the page.
+ * Runs in the light meter's page: the mean relative luminance (WCAG's: 0 is black, 1 is white)
+ * of the picture that page is served, read from a copy of `side` × `side` pixels. Every pixel of
+ * the copy stands for the same share of the picture, whatever the picture's shape. The browser
+ * makes the copy and averages colour values, not light, so a fine black and white pattern reads
+ * darker than it is; the surfaces and text of a page do not move the mean near the limit by it.
  */
-function readAppearance() {
-  const root = document.documentElement;
+async function readMeanLuminance(side) {
+  const response = await fetch('/picture.png', { cache: 'no-store' });
+  const bitmap = await createImageBitmap(await response.blob());
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 1;
+  canvas.width = canvas.height = side;
   const context = canvas.getContext('2d', { willReadFrequently: true });
-  const unknown = '#010203';
-  const rgba = (colour) => {
-    context.clearRect(0, 0, 1, 1);
-    context.fillStyle = unknown;
-    context.fillStyle = colour;
-    if (context.fillStyle === unknown) return undefined;
-    context.fillRect(0, 0, 1, 1);
-    return [...context.getImageData(0, 0, 1, 1).data];
-  };
-  let colour = [document.body, root]
-    .filter(Boolean)
-    .map((element) => rgba(getComputedStyle(element).backgroundColor))
-    .find((value) => value && value[3] >= 128);
-  const painted = Boolean(colour);
-  if (!colour) {
-    const probe = document.createElement('div');
-    probe.style.cssText = 'position:fixed;width:0;height:0;background-color:Canvas';
-    root.append(probe);
-    colour = rgba(getComputedStyle(probe).backgroundColor) ?? [255, 255, 255, 255];
-    probe.remove();
-  }
-  const [red, green, blue] = colour;
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(bitmap, 0, 0, side, side);
+  bitmap.close();
+  const { data } = context.getImageData(0, 0, side, side);
   const linear = (value) => {
     const part = value / 255;
     return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
   };
-  const luminance = 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
-  const darkColour = 1.05 / (luminance + 0.05) > (luminance + 0.05) / 0.05;
-  return {
-    dark: darkColour || (!painted && root.classList.contains('dark')),
-    background: `rgb(${red}, ${green}, ${blue})`,
+  let sum = 0;
+  for (let index = 0; index < data.length; index += 4)
+    sum +=
+      0.2126 * linear(data[index]) +
+      0.7152 * linear(data[index + 1]) +
+      0.0722 * linear(data[index + 2]);
+  return sum / (data.length / 4);
+}
+
+/**
+ * Opens the blank page on which this run measures its dark pictures and returns `measure(png)`:
+ * the mean relative luminance of a PNG's pixels, 0 (black) to 1 (white). The picture itself is
+ * read, not the page's styles: a computed background colour says nothing about a wrapper or a
+ * panel that covers the window. The page is served from memory and closes with the browser.
+ */
+async function openLightMeter(browser) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  let picture;
+  await page.route('**/*', (route) =>
+    picture && new URL(route.request().url()).pathname === '/picture.png'
+      ? route.fulfill({ contentType: 'image/png', body: picture })
+      : route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Light</title>' }),
+  );
+  await page.goto(`${memoryOrigin}/`, { waitUntil: 'load' });
+  return async (buffer) => {
+    picture = buffer;
+    try {
+      return await page.evaluate(readMeanLuminance, lightMeterSide);
+    } finally {
+      picture = undefined;
+    }
   };
 }
 
 /**
  * Takes one picture the standard way and returns its PNG bytes; nothing is written here. A new
  * browser context per picture: the size's window and device scale, light or dark, `en-US`, UTC,
- * reduced motion and a fixed clock. Throws a problem when the page does not get ready, a step
- * cannot be done, a toast stays, or a dark picture's page stayed light.
+ * reduced motion and a clock that starts at the standard's instant. Throws a problem when the
+ * page does not load, answers with an error status (unless error pages are the item, `sort`),
+ * ends on another site than the app at `origin`, does not get ready, a step cannot be done or a
+ * toast stays.
  */
-async function takeShot(browser, shot, { origin, timeout }) {
+async function takeShot(browser, shot, { origin, sort, timeout }) {
   const deadline = Date.now() + timeout;
   // Playwright treats a timeout of 0 as "no timeout"; an exhausted budget must still end.
   const remaining = () => Math.max(1, deadline - Date.now());
@@ -556,17 +614,39 @@ async function takeShot(browser, shot, { origin, timeout }) {
       { key: appearanceKey, value: JSON.stringify(scheme) },
     );
     const page = await context.newPage();
-    // Older Playwright versions have no clock; the picture is taken with the real time then.
-    if (typeof page.clock?.setFixedTime === 'function')
-      await page.clock.setFixedTime(new Date(pictureClock));
+    // The page starts at the standard's instant and time runs from there. A clock that stood
+    // still would stop page code that measures elapsed time with Date (a debounced field, an
+    // auto-save, a countdown). Older Playwright versions have no clock; the picture is taken
+    // with the real time then.
+    if (typeof page.clock?.install === 'function')
+      await page.clock.install({ time: new Date(pictureClock) });
+    // A scene shows the app: a page that ended elsewhere (a redirect, a link a step followed)
+    // is another site's and is not photographed.
+    const stayedInApp = () => {
+      const current = new URL(page.url()).origin;
+      if (current !== origin)
+        throw new ShotsProblem(
+          `${shot.path} ended on another site (${current === 'null' ? page.url() : current}), so no picture was taken. A scene shows a page of the app at ${origin}.`,
+        );
+    };
     const address = new URL(shot.path, origin).href;
+    let response;
     try {
-      await page.goto(address, { waitUntil: 'load', timeout: remaining() });
+      response = await page.goto(address, { waitUntil: 'load', timeout: remaining() });
     } catch (error) {
       throw new ShotsProblem(
         `${shot.path} did not load: ${firstLine(error)}${/ERR_CONNECTION_REFUSED/.test(error.message) ? `. Is the app running at ${origin}?` : ''}`,
       );
     }
+    stayedInApp();
+    // The app's own not-found or error page is ready like any other page, so only the status
+    // tells a wrong path from a page; error pages as an item show exactly those. No response
+    // (a navigation inside the same document) is nothing to judge.
+    const status = response?.status() ?? 0;
+    if (status >= 400 && sort !== 'error-pages')
+      throw new ShotsProblem(
+        `${shot.path} answered with status ${status}, so no picture was taken. Correct "path" of scene "${shot.scene}" in ${shotsFile}, or the page itself when the address is right.`,
+      );
     await waitForRuntime(page, shot, remaining(), timeout);
     await page
       .waitForLoadState('networkidle', { timeout: Math.min(quietNetworkMs, remaining()) })
@@ -616,13 +696,7 @@ async function takeShot(browser, shot, { origin, timeout }) {
     await page.evaluate(
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
     );
-    if (shot.dark) {
-      const appearance = await page.evaluate(readAppearance);
-      if (!appearance.dark)
-        throw new ShotsProblem(
-          `${shot.path} stayed light in dark mode (its background is ${appearance.background}), so the dark picture was not saved. The browser asked for dark (prefers-color-scheme) and the Shell's appearance was set to dark; make the page follow one of them.`,
-        );
-    }
+    stayedInApp();
     return await page.screenshot({
       type: 'png',
       fullPage: shot.fullPage,
@@ -668,7 +742,7 @@ const escapeHtml = (text) =>
  * a small page rendered in the same browser, the pictures served from memory.
  */
 async function writeSheet(browser, pictures, { title, file }) {
-  const origin = 'http://shots.invalid';
+  const origin = memoryOrigin;
   const figures = pictures
     .map(({ shot, name }, index) => {
       const width = Math.round((shot.viewport.width * sheetPictureHeight) / shot.viewport.height);
@@ -719,14 +793,17 @@ ${figures}
  *   root.
  * - `scenes` (scene names) and `only` (shot ids) narrow what is taken; numbers and names stay
  *   those of the whole plan. `scale` is 1 or 2 (the standard's when unset).
- * - A full run also removes pictures with standard names that the plan no longer holds
- *   (`removed`); files with other names are never touched.
+ * - A full run (neither `scenes` nor `only` given) also removes the files this command wrote
+ *   earlier and no scene produces any more (`stalePictures`, listed in `removed`); any other
+ *   file is never touched.
  * - `sheet` also writes one overview picture of the pictures taken (`.bitakit/shots-sheet.png`).
  * - `timeout` is the budget of one picture in milliseconds; `log(line)` receives progress.
  *
  * Returns the result of the command's `--json`. Whatever the developer fixes (no scene list, a
- * step that cannot be done, a dark page that stayed light, a heavy file) is a problem of the
- * result, with `ok: false`; a picture with a problem is not on disk afterwards. Throws
+ * step that cannot be done, a dark picture that is light, a heavy file) is a problem of the
+ * result, with `ok: false`. A picture with a problem writes nothing and removes nothing: an
+ * earlier file of its name stays as it is, and the problem says so. Nothing is written or
+ * removed through a symbolic link, neither the pictures folder nor a picture's name. Throws
  * `CheckPageSetupError` when the project has no Playwright or no Chromium (the CLI exits with 2
  * and prints the commands), and an `Error` for an option that is no value of its kind.
  */
@@ -783,6 +860,14 @@ export async function takeShots({
   // More pictures than a page shows: the scene list is corrected first, nothing is taken.
   result.problems.push(...plan.problems, ...selected.problems);
   if (result.problems.length || !selected.shots.length) return finish();
+  // Pictures are written into and removed from a real folder of the project only: a link there
+  // would carry both to wherever it points.
+  if ((await entryAt(path.join(root, picturesFolder)))?.isSymbolicLink()) {
+    result.problems.push(
+      `${picturesFolder} is a symbolic link, so no picture was written or removed through it. Make it a folder of the project.`,
+    );
+    return finish();
+  }
 
   // Before a dev server is started: without a browser there is nothing to wait for.
   let chromium;
@@ -829,9 +914,11 @@ export async function takeShots({
 
     await mkdir(path.join(root, picturesFolder), { recursive: true });
     const taken = [];
+    let measure;
     for (const shot of selected.shots) {
       const name = shot.file.slice(shot.file.lastIndexOf('/') + 1);
       const file = `${marketplaceFolder}/${shot.file}`;
+      const target = path.join(root, file);
       const entry = {
         file,
         listing: shot.file,
@@ -844,8 +931,22 @@ export async function takeShots({
         problems: [],
       };
       result.shots.push(entry);
+      const earlier = await entryAt(target);
       try {
-        const buffer = await takeShot(browser, shot, { origin, timeout });
+        if (earlier?.isSymbolicLink())
+          throw new ShotsProblem(
+            `${file} is a symbolic link, so no picture was written through it. Remove the link and take the picture again.`,
+          );
+        const buffer = await takeShot(browser, shot, { origin, sort, timeout });
+        if (shot.dark) {
+          // Dark is judged by the picture just taken, whatever the page's styles say.
+          measure ??= await openLightMeter(browser);
+          const luminance = await measure(buffer);
+          if (luminance >= darkLuminanceLimit)
+            throw new ShotsProblem(
+              `${shot.path} stayed light in dark mode (the picture's mean luminance is ${luminance.toFixed(2)} of 1; a dark picture stays below ${darkLuminanceLimit}), so the dark picture was not saved. The browser asked for dark (prefers-color-scheme) and the Shell's appearance was set to dark; make the page follow one of them.`,
+            );
+        }
         const picture = pictureProblems(shot, buffer);
         Object.assign(entry, {
           width: picture.width,
@@ -854,7 +955,7 @@ export async function takeShots({
           problems: picture.problems,
         });
         if (!entry.problems.length) {
-          await writeFile(path.join(root, file), buffer);
+          await writeFile(target, buffer);
           // The overview is drawn from the bytes just written; without it they are let go.
           if (sheet) taken.push({ shot, name, buffer });
         }
@@ -862,9 +963,11 @@ export async function takeShots({
         if (!(error instanceof ShotsProblem)) throw error;
         entry.problems.push(error.message);
       }
-      // A picture with a problem is not on disk, an earlier one of its name included: the page
-      // check reads the folder and cannot know that a file there is older than the page.
-      if (entry.problems.length) await rm(path.join(root, file), { force: true });
+      // A picture with a problem writes nothing and removes nothing. An earlier file of its name
+      // stays as it is (an app that does not answer must not empty the folder), and the problem
+      // says so, since that file may be older than the page.
+      if (entry.problems.length && earlier?.isFile())
+        entry.problems[entry.problems.length - 1] += ' The earlier file of that name was kept.';
       log(
         entry.problems.length
           ? `${name}  ✖ ${entry.problems[0]}`
@@ -872,7 +975,9 @@ export async function takeShots({
       );
     }
 
-    if (!scenes?.length && !only?.length) {
+    // A full run only: with a choice of scenes or shots the folder keeps everything else. A link
+    // is no file here, so nothing is removed through one.
+    if (!scenes && !only) {
       const names = (await readdir(path.join(root, picturesFolder), { withFileTypes: true }))
         .filter((item) => item.isFile())
         .map((item) => item.name);

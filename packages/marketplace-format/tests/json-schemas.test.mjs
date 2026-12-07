@@ -81,6 +81,7 @@ test('the build record schema: lenient, version 1', () => {
     'pluginId',
     'pages',
     'settingsPage',
+    'settingsPath',
     'actions',
     'services',
     'settings',

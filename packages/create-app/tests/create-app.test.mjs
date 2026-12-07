@@ -18,6 +18,7 @@ import path from 'node:path';
 import { execa } from 'execa';
 import { fileURLToPath } from 'node:url';
 import { planProject, createApp, createProject, useLocalPackages } from '../src/create-app.mjs';
+import { createInExistingFolder } from '../src/existing-folder.mjs';
 import {
   bitakitRange,
   minimumVersions,
@@ -1329,13 +1330,61 @@ test("a folder's own .mcp.json keeps its servers and gains the marketplace's", a
   assert.deepEqual(servers.docs, own.mcpServers.docs);
   assert.equal(servers['bitakit-marketplace'].url, 'https://marketplace.bitakit.app/mcp');
 
-  // A file that is no JSON object stays as it is, and the result says so.
-  const other = path.join(root, 'other-notes');
-  await seed(other, { '.mcp.json': '[]' });
-  await createProject(await planProject(other, { type: 'plugin', install: false }), {
-    run: scaffoldNext,
-  });
-  assert.equal(await read(other, '.mcp.json'), '[]');
+  // A file that cannot be merged (no JSON object, a comment, a trailing comma) stays as it is,
+  // and the result says so: the generated version was not applied.
+  const unmergeable = {
+    array: '[]',
+    comment: '{\n  // our servers\n  "mcpServers": {}\n}\n',
+    'trailing comma': '{ "mcpServers": { "docs": { "command": "npx" }, } }',
+    'servers that are no object': '{ "mcpServers": [] }',
+  };
+  for (const [name, content] of Object.entries(unmergeable)) {
+    const other = path.join(root, `other-${Object.keys(unmergeable).indexOf(name)}`);
+    await seed(other, { '.mcp.json': content });
+    const { kept } = await createProject(
+      await planProject(other, { type: 'plugin', install: false }),
+      { run: scaffoldNext },
+    );
+    assert.deepEqual(kept, ['.mcp.json'], name);
+    assert.equal(await read(other, '.mcp.json'), content, name);
+  }
+});
+
+test('a generated .mcp.json that is no object with servers never breaks or spoils the merge', async (t) => {
+  const root = await workspace(t);
+  const own = '{ "mcpServers": { "mine": { "command": "node" } } }';
+  // What a template or a starter could bring along.
+  const generated = {
+    comment:
+      '{\n  // the starter\'s servers\n  "mcpServers": { "docs": { "command": "npx" } }\n}\n',
+    null: 'null',
+    'servers in a list': '{ "mcpServers": ["x"] }',
+    'servers as text': '{ "mcpServers": "docs" }',
+    'no servers': '{ "servers": { "docs": {} } }',
+    'not JSON': 'mcpServers:',
+  };
+  for (const [name, content] of Object.entries(generated)) {
+    const target = path.join(root, `folder-${Object.keys(generated).indexOf(name)}`);
+    await seed(target, { '.mcp.json': own });
+    const kept = await createInExistingFolder(target, (staged) =>
+      seed(staged, { '.mcp.json': content, 'package.json': '{}', 'zz-last.txt': 'x' }),
+    );
+    // The folder's own file is kept byte for byte and reported; everything else moved in.
+    assert.deepEqual(kept, ['.mcp.json'], name);
+    assert.equal(await read(target, '.mcp.json'), own, name);
+    assert.deepEqual((await readdir(target)).sort(), ['.mcp.json', 'package.json', 'zz-last.txt']);
+  }
+  // A generated file as the generator writes it still merges, and is not reported as kept.
+  const fine = path.join(root, 'fine');
+  await seed(fine, { '.mcp.json': own });
+  const kept = await createInExistingFolder(fine, (staged) =>
+    seed(staged, { '.mcp.json': '{ "mcpServers": { "docs": { "command": "npx" } } }' }),
+  );
+  assert.deepEqual(kept, []);
+  assert.deepEqual(Object.keys(JSON.parse(await read(fine, '.mcp.json')).mcpServers), [
+    'mine',
+    'docs',
+  ]);
 });
 
 test('local tarballs replace every @bitakit dependency, including dev tools', async (t) => {

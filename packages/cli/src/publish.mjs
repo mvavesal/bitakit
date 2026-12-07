@@ -160,10 +160,16 @@ async function packageVersion(project, context) {
     ...(onNpm === undefined ? {} : { onNpm }),
     ...extra,
   });
+  const locate = (file) => folder.files.get(file) ?? path.join(folder.directory, file);
+  // A listing that is refused still names its files. One that is missing is said together with
+  // the other issues, as `bitakit marketplace check` says it, so one run lists everything there
+  // is to fix and a dry run's page check never has fewer errors than that command.
+  const refused = async (listing, issues) =>
+    result(listing, [...issues, ...(await entriesOf(listing, '', locate, typedFile)).issues]);
 
   // What the package itself gets wrong is said before anything is asked or looked up.
   const first = complete(folder.typed.id ?? `<publisher>/${slug}`, undefined);
-  if (first.issues.length) return result(first.listing, first.issues);
+  if (first.issues.length) return refused(first.listing, first.issues);
 
   const name = `${manifest.name}@${manifest.version}`;
   const lookup = () => npmIntegrity(manifest.name, manifest.version, { env, fetch: request });
@@ -221,14 +227,9 @@ async function packageVersion(project, context) {
   }
 
   const { listing, issues } = complete(id ?? `<publisher>/${slug}`, integrity);
-  if (issues.length) return result(listing, issues);
+  if (issues.length) return refused(listing, issues);
   const text = `${JSON.stringify(listing, null, 2)}\n`;
-  const located = await entriesOf(
-    listing,
-    text,
-    (file) => folder.files.get(file) ?? path.join(folder.directory, file),
-    typedFile,
-  );
+  const located = await entriesOf(listing, text, locate, typedFile);
   return result(listing, located.issues, {
     entries: located.entries,
     // The id the marketplace is asked to take; kept in the folder once it did.

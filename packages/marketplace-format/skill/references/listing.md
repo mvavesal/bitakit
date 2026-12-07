@@ -74,8 +74,8 @@ marketplace/
   videos/          optional
 ```
 
-`shots.json` is a tool file: it is not part of the listing and is not handed in. A dry run may
-name it among the files that are not part of the page; keep it.
+`shots.json` is a tool file: it is not part of the listing and is not handed in. It is never
+listed as a file without a role; keep it.
 
 ## `package.json`
 

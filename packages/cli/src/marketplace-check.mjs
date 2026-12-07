@@ -6,9 +6,15 @@ import {
   fillGeneratedBlocks,
   itemSortOf,
   packagePermissions,
+  permissionRecordSchema,
   pictureSets,
 } from '@bitakit/marketplace-format';
-import { projectRecords, projectSort } from './plugin-provides.mjs';
+import {
+  isStarterProject,
+  projectProvides,
+  projectRecords,
+  projectSort,
+} from './plugin-provides.mjs';
 import { exists, findProject } from './project.mjs';
 import { entriesOf, npmIntegrity } from './publish.mjs';
 import {
@@ -24,39 +30,94 @@ import { starterKind } from './starter-archive.mjs';
 
 // `bitakit marketplace check`: what an item page still lacks, as findings with stable names. The
 // rules (sizes, limits, finding names and their fixes) are `checkItemPage`'s in
-// `@bitakit/marketplace-format`, which a marketplace's website and its MCP server apply too. This
-// module only gathers the facts that function reads, the way `bitakit publish` reads a project:
+// `@bitakit/marketplace-format`, which a marketplace's website and its MCP server can apply too.
+// This module only gathers the facts that function reads, the way `bitakit publish` reads a project:
 // the candidate listing, the page files' pixel sizes, the page text and what the source offers.
 // It asks npm whether the version is published and sends nothing to a marketplace.
 
 const typedFile = `${marketplaceFolder}/${listingFile}`;
 
+/** A file of a plugin package's source folder as a path from the project root (`src/settings.ts`). */
+const sourcePath = (project, file = '') =>
+  [...path.relative(project.root, project.moduleRoot).split(path.sep), file]
+    .filter(Boolean)
+    .join('/');
+
 /**
- * An app that is checked as a starter: one whose `marketplace/listing.json` says so (as
- * `bitakit publish --starter` writes it) or that has an app framework. Any other project without
- * a `bitakit.plugin` entry is a package apps cannot discover (the finding `not-a-plugin`).
+ * What the listing format refuses in the permissions read from the source, as issues that name
+ * the source file and the refused resource (or its operation). `packagePermissions` would only
+ * say that `dist/plugin.permissions.json` is no permission record, a file this check never
+ * read. The reasons are the format's own (`permissionRecordSchema`); no rule is repeated here.
  */
-const isStarter = (project, typed) =>
-  project.kind !== 'plugin' && (typed.kind === starterKind || project.framework !== undefined);
+function refusedPermissions(project, record) {
+  const issues = [];
+  const refuse = (source, permissions, where = '') => {
+    const parsed = permissionRecordSchema.safeParse(permissions);
+    for (const issue of parsed.success ? [] : parsed.error.issues) {
+      const [resource, index] = issue.path;
+      // A refused resource name is reported on the record's key, with the reason inside.
+      const reason = issue.issues?.[0]?.message ?? issue.message;
+      const operation = typeof index === 'number' ? permissions[resource]?.[index] : undefined;
+      const refused =
+        operation === undefined
+          ? `the resource "${resource}"`
+          : `the operation "${operation}" of the resource "${resource}"`;
+      issues.push({ source, message: `A listing refuses ${refused}${where}: ${reason}` });
+    }
+  };
+  refuse(sourcePath(project, 'permissions.ts'), record.declares);
+  for (const { id, access } of record.operations)
+    if (access && typeof access === 'object')
+      refuse(sourcePath(project), access.permission, ` in the access of server:${id}`);
+  return issues;
+}
 
 /**
  * What a plugin package's source says, read statically (no build needed): `provides`, the record
  * of what it offers (for the sort and the generated tables), and `permissions`, a listing's
  * `permissions` as a marketplace reads them from the built package. A source that cannot be read
  * is an issue, and the facts stay unknown; a package without a source folder has none.
+ *
+ * The two records are read one after the other on purpose: a `permissions.ts` that is refused
+ * must not take the provides record with it, or a package with pages would be checked as one
+ * without a screen.
  */
 async function sourceFacts(project) {
   if (project.kind !== 'plugin') return { issues: [] };
+  const source = sourcePath(project);
+  let provides;
   try {
-    const { provides, permissions } = await projectRecords(project);
-    const read = packagePermissions(permissions);
+    provides = await projectProvides(project);
+  } catch (error) {
+    return { issues: error.code === 'ENOENT' ? [] : [{ source, message: error.message }] };
+  }
+  try {
+    const { permissions: record } = await projectRecords(project);
+    const refused = refusedPermissions(project, record);
+    if (refused.length) return { provides, issues: refused };
+    const read = packagePermissions(record);
     return 'error' in read
-      ? { provides, issues: [{ source: 'src', message: read.error }] }
+      ? { provides, issues: [{ source, message: read.error }] }
       : { provides, permissions: read.permissions, issues: [] };
   } catch (error) {
-    if (error.code === 'ENOENT') return { issues: [] };
-    return { issues: [{ source: 'src', message: error.message }] };
+    return { provides, issues: [{ source, message: error.message }] };
   }
+}
+
+/**
+ * Whether the published package carries its AGENTS.md: the file is at the root, and "files"
+ * does not leave it out. Without "files" npm ships everything; with it, a root file the list
+ * names (also as `./AGENTS.md` or `/AGENTS.md`). An entry that is a pattern (`*.md`, `!docs`)
+ * may or may not take the file: that is npm's to decide, so the answer is undefined and the
+ * check raises nothing.
+ */
+async function shipsAgentsGuide(root, files) {
+  if (!(await exists(path.join(root, 'AGENTS.md')))) return false;
+  if (!Array.isArray(files)) return true;
+  if (files.some((entry) => ['AGENTS.md', './AGENTS.md', '/AGENTS.md'].includes(entry)))
+    return true;
+  const pattern = (entry) => typeof entry === 'string' && /^!|[*?[{]/.test(entry);
+  return files.some(pattern) ? undefined : false;
 }
 
 /** The pixel size and the bytes of one page file; a file that is no readable picture has only bytes. */
@@ -89,6 +150,11 @@ async function measure(file) {
  * With `fill` the generated tables of the page text are written first, between their markers
  * only and only into a text of the `marketplace/` folder that has them; `wrote` then names the
  * file (relative to `cwd`) when its content changed. Without it nothing is written.
+ *
+ * Tables are written only from a complete record. When source files are not written as literals
+ * (the record's `unresolved`), a table made from it would lose rows that are right today, so the
+ * text stays as it is and the finding `tables-not-refreshed` names the files, with and without
+ * `fill`.
  */
 export async function pageCheck({
   project,
@@ -109,6 +175,7 @@ export async function pageCheck({
     typeof name === 'string' && insideFolder(name)
       ? (page.files.get(name) ?? path.join(page.directory, name))
       : undefined;
+  const unresolved = (facts.provides?.unresolved ?? []).map((file) => sourcePath(project, file));
 
   // The listing as it would be handed in, without what is not known yet.
   const { artifact, ...rest } = listing;
@@ -145,7 +212,7 @@ export async function pageCheck({
   let content = textFile ? await readFile(textFile, 'utf8').catch(() => undefined) : undefined;
   if (content !== undefined) {
     const own = !path.relative(page.directory, textFile).startsWith('..');
-    if (fill && own && facts.provides) {
+    if (fill && own && facts.provides && !unresolved.length) {
       const filled = fillGeneratedBlocks(content, facts.provides);
       if (filled.changed) {
         await writeFile(textFile, filled.text);
@@ -159,14 +226,13 @@ export async function pageCheck({
 
   // What package.json says applies to an npm package; a starter is an app and has none of it.
   const { root, manifest } = project;
+  const agentsGuide = starter ? undefined : await shipsAgentsGuide(root, manifest.files);
   const packageFacts = starter
     ? undefined
     : {
         ...(typeof manifest.name === 'string' ? { name: manifest.name } : {}),
         plugin: project.kind === 'plugin',
-        agentsGuide:
-          (await exists(path.join(root, 'AGENTS.md'))) &&
-          (!Array.isArray(manifest.files) || manifest.files.includes('AGENTS.md')),
+        ...(agentsGuide === undefined ? {} : { agentsGuide }),
         keywords: Array.isArray(manifest.keywords)
           ? manifest.keywords.filter((entry) => typeof entry === 'string' && entry)
           : [],
@@ -181,6 +247,7 @@ export async function pageCheck({
     ...(text ? { text } : {}),
     ...(packageFacts ? { package: packageFacts } : {}),
     ...(onNpm === undefined ? {} : { onNpm }),
+    ...(unresolved.length ? { unresolved } : {}),
     issues: [...issues, ...facts.issues],
   });
   return {
@@ -220,7 +287,7 @@ export async function checkMarketplacePage({
   const project = await findProject(cwd);
   const { root, manifest } = project;
   const folder = await readMarketplaceFolder(root);
-  const starter = isStarter(project, folder.typed);
+  const starter = isStarterProject(project, folder.typed);
   const name = starter
     ? appName(project)
     : (manifest.name ?? project.pluginId ?? path.basename(root));

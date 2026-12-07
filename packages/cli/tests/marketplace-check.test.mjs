@@ -6,12 +6,15 @@ import {
   coverStandard,
   findingCatalog,
   generatedBlocks,
+  pageOutline,
   pictureFileName,
   pictureLimits,
   pictureSizes,
+  readPageText,
   wordLimits,
 } from '@bitakit/marketplace-format';
 import { checkMarketplacePage, formatCheck } from '../src/marketplace-check.mjs';
+import { publish } from '../src/publish.mjs';
 import { bitakitWith, project } from './helpers.mjs';
 
 const integrity = 'sha512-' + 'a'.repeat(86) + '==';
@@ -529,26 +532,208 @@ test('a source that cannot be read is said, and a package without one is checked
     files: { 'src/permissions.ts': 'export const helper = 1;\n' },
   });
   const result = await checkMarketplacePage({ cwd: root, offline: true });
-  assert.equal(names(result)[0], 'listing-invalid');
+  assert.deepEqual(names(result), ['listing-invalid']);
   assert.match(result.findings[0].message, /^src: .*permissions\.ts has no default export/);
+  // The refused permissions file does not take the rest of the source with it: the package still
+  // has its page, so it is a feature with its picture rules, and its tables are still written.
+  assert.equal(result.sort, 'feature');
+  assert.deepEqual(result.wrote, ['marketplace/README.md']);
+  assert.match(await read(root, 'marketplace/README.md'), /\| Pages \| `\/price-badge`/);
 
-  // No src folder (only a build is there): nothing is known about pages, so no picture is asked.
+  // No src folder (only a build is there): nothing is known about pages, so no picture is asked,
+  // and no table can be generated. Without the picture the outline shows: this page has none.
+  const noPicture = pageText().replace(/^!\[.*\n\n/m, '');
   const built = await project(
     {
       'package.json': goodManifest(),
       'AGENTS.md': '# price-badge\n',
       'marketplace/listing.json': { id: 'acme/price-badge' },
-      // Without the picture the outline shows: this page has none.
-      'marketplace/README.md': pageText().replace(/^!\[.*\n\n/m, ''),
+      'marketplace/README.md': noPicture,
       'marketplace/icon.svg': svg(64, 64),
     },
     t,
   );
   await binary(built, { 'marketplace/cover.png': png(1280, 640) });
+  const bare = await checkMarketplacePage({ cwd: built, offline: true });
+  assert.equal(bare.sort, 'headless');
+  // The block stays empty, and an empty "What you get" is no section.
+  assert.deepEqual(names(bare), ['text-section-missing:what-you-get']);
+  assert.deepEqual(bare.wrote, []);
+  // The writer's own words under the heading are enough.
+  const { end } = generatedBlocks.provides;
+  await writeFile(
+    path.join(built, 'marketplace/README.md'),
+    noPicture.replace(end, `${end}\n\nA service that formats a price, and a currency setting.`),
+  );
   const headless = await checkMarketplacePage({ cwd: built, offline: true });
   assert.equal(headless.sort, 'headless');
   assert.deepEqual(headless.findings, []);
   assert.deepEqual(headless.wrote, []);
+});
+
+test('a permission the listing format refuses is said with its source file and its name', async (t) => {
+  const declare = (record) =>
+    `import { definePermissions } from '@bitakit/core';\n\nexport default definePermissions(${record});\n`;
+  const reason = 'Start with a lowercase letter; use letters, digits and "-".';
+  const root = await readyPackage(t, {
+    files: { 'src/permissions.ts': declare("{ price_list: ['update'] }") },
+  });
+  const resource = await checkMarketplacePage({ cwd: root, offline: true });
+  assert.deepEqual(
+    resource.findings.map((entry) => [entry.name, entry.message]),
+    [
+      [
+        'listing-invalid',
+        `src/permissions.ts: A listing refuses the resource "price_list": ${reason}`,
+      ],
+    ],
+  );
+  assert.equal(resource.sort, 'feature');
+
+  // The refused part can be an operation, or a resource without one; each is named.
+  await writeFile(
+    path.join(root, 'src/permissions.ts'),
+    declare("{ prices: ['update', 'Read_all'], discounts: [] }"),
+  );
+  const parts = await checkMarketplacePage({ cwd: root, offline: true });
+  assert.deepEqual(
+    parts.findings.map((entry) => entry.message),
+    [
+      'src/permissions.ts: A listing refuses the resource "discounts": List at least one operation.',
+      `src/permissions.ts: A listing refuses the operation "Read_all" of the resource "prices": ${reason}`,
+    ],
+  );
+
+  // What a server operation asks of its caller is read the same way, and named by the operation.
+  const server = await readyPackage(t, {
+    files: {
+      'src/server/actions/update.ts':
+        "import { defineAction } from '@bitakit/core/server';\n\nexport default defineAction({ access: { permission: { price_list: ['update'] } }, execute: () => 'done' });\n",
+    },
+  });
+  const access = await checkMarketplacePage({ cwd: server, offline: true });
+  assert.deepEqual(
+    access.findings.filter((entry) => entry.level === 'error').map((entry) => entry.message),
+    [
+      `src: A listing refuses the resource "price_list" in the access of server:price-badge.update: ${reason}`,
+    ],
+  );
+  // No message speaks of a built file: the check read the source.
+  for (const result of [resource, parts, access])
+    for (const entry of result.findings) assert.doesNotMatch(entry.message, /dist\//);
+});
+
+test('a page skeleton nobody wrote into is not ready, however much its tables list', async (t) => {
+  const picture = `screenshots/${pictureFileName({ index: 1, scene: 'overview', size: 'laptop', dark: false })}`;
+  // What `marketplace init` writes: the outline with its notes, and the two generated blocks.
+  const outline = pageOutline({ title: 'Price badge', picture, settings: true });
+  const root = await readyPackage(t, { files: { 'marketplace/README.md': outline } });
+  const fresh = await checkMarketplacePage({ cwd: root, offline: true });
+  assert.deepEqual(fresh.wrote, ['marketplace/README.md']);
+  assert.deepEqual(names(fresh), ['text-short', 'text-section-missing:how-to-use']);
+  assert.equal(
+    finding(fresh, 'text-section-missing:how-to-use').message,
+    'The "How to use it" section of the page text is empty.',
+  );
+
+  // Eight Actions and eight settings: the tables alone are longer than the shortest page text.
+  const many = Array.from({ length: 8 }, (_, index) => `item${index + 1}`);
+  const large = await readyPackage(t, {
+    files: {
+      'marketplace/README.md': outline,
+      ...Object.fromEntries(
+        many.map((name) => [
+          `src/actions/${name}.ts`,
+          `import { defineAction } from '@bitakit/core';\n\nexport default defineAction({ title: 'Apply the ${name} rule to the price', execute: () => {} });\n`,
+        ]),
+      ),
+      'src/settings.ts': `import { defineSettings, setting } from '@bitakit/core';\n\nexport default defineSettings({ ${many.map((name) => `${name}: setting({ default: 'EUR' })`).join(', ')} }, { title: 'Price badge' });\n`,
+    },
+  });
+  const result = await checkMarketplacePage({ cwd: large, offline: true });
+  assert.ok(
+    readPageText(await read(large, 'marketplace/README.md')).length >= wordLimits.text.min,
+    'the generated tables pass the length',
+  );
+  assert.deepEqual(names(result), ['text-section-missing:how-to-use']);
+  assert.equal(result.ready, false);
+  assert.match(formatCheck(result).at(-1), /^Not ready: 1 standard finding remains\./);
+});
+
+test('tables are not rewritten from a source that is not written as literals', async (t) => {
+  const root = await readyPackage(t);
+  const npm = registry();
+  const first = await checkMarketplacePage({ cwd: root, env: {}, fetch: npm.fetch });
+  assert.deepEqual(first.wrote, ['marketplace/README.md']);
+  assert.deepEqual(first.findings, []);
+  const filled = await read(root, 'marketplace/README.md');
+  assert.match(filled, /\| Settings \| `price-badge\.currency` \|/);
+
+  // The settings record moves into a constant: the record of what the package offers has no
+  // settings any more and names the file as unresolved.
+  await writeFile(
+    path.join(root, 'src/settings.ts'),
+    "import { defineSettings, setting } from '@bitakit/core';\n\nconst all = { currency: setting({ default: 'EUR' }) };\n\nexport default defineSettings(all, { title: 'Price badge' });\n",
+  );
+  const second = await checkMarketplacePage({ cwd: root, env: {}, fetch: npm.fetch });
+  // The tables keep the rows that were right, and a tip says why they were not refreshed.
+  assert.deepEqual(second.wrote, []);
+  assert.equal(await read(root, 'marketplace/README.md'), filled);
+  assert.deepEqual(
+    second.findings.map(({ name, level, message, fix }) => ({ name, level, message, fix })),
+    [
+      {
+        name: 'tables-not-refreshed',
+        level: 'tip',
+        message:
+          'The tables of what the package offers were not refreshed: src/settings.ts is not written as literals.',
+        fix: findingCatalog['tables-not-refreshed'].fix,
+      },
+    ],
+  );
+  assert.equal(second.ready, true, 'a tip never stands in the way');
+  assert.match(
+    formatCheck(second).join('\n'),
+    /\n\nTips:\n {2}tables-not-refreshed {2}.*src\/settings\.ts/,
+  );
+
+  // The dry run reads the same fact, so it lists the same finding.
+  const dry = await publish({ cwd: root, dryRun: true, env: {}, fetch: npm.fetch });
+  assert.deepEqual(dry.check.findings, second.findings);
+
+  // A text that keeps its tables by hand (no markers) has nothing to refresh.
+  await writeFile(
+    path.join(root, 'marketplace/README.md'),
+    filled.replace(/<!-- (?:BEGIN|END):[a-z-]+ -->\n/g, ''),
+  );
+  const byHand = await checkMarketplacePage({ cwd: root, env: {}, fetch: npm.fetch });
+  assert.deepEqual(byHand.findings, []);
+});
+
+test('AGENTS.md counts as shipped the way npm reads "files"', async (t) => {
+  const guide = async (files, { withGuide = true } = {}) => {
+    const { files: _listed, ...manifest } = goodManifest();
+    const root = await readyPackage(t, {
+      files: { 'package.json': files === undefined ? manifest : { ...manifest, files } },
+    });
+    if (!withGuide) await rm(path.join(root, 'AGENTS.md'));
+    return names(await checkMarketplacePage({ cwd: root, offline: true }));
+  };
+  // Named, in each spelling npm takes for a root file; or no "files" at all.
+  assert.deepEqual(await guide(['dist', 'AGENTS.md']), []);
+  assert.deepEqual(await guide(['dist', './AGENTS.md']), []);
+  assert.deepEqual(await guide(['dist', '/AGENTS.md']), []);
+  assert.deepEqual(await guide(undefined), []);
+  // A pattern may or may not take the file: unknown, so nothing is said.
+  for (const pattern of ['*.md', 'AGENTS.*', '{AGENTS,CLAUDE}.md', '[A-Z]*.md', '!docs'])
+    assert.deepEqual(await guide(['dist', pattern]), [], pattern);
+  // Left out, or not there at all (a pattern cannot ship a file that does not exist).
+  assert.deepEqual(await guide(['dist', 'README.md']), ['agents-guide-not-shipped']);
+  assert.deepEqual(await guide(['dist', 'docs/AGENTS.md']), ['agents-guide-not-shipped']);
+  assert.deepEqual(await guide(undefined, { withGuide: false }), ['agents-guide-not-shipped']);
+  assert.deepEqual(await guide(['dist', '*.md'], { withGuide: false }), [
+    'agents-guide-not-shipped',
+  ]);
 });
 
 test('formatCheck: findings by level with their fixes, then what is left and the next command', async (t) => {
@@ -633,4 +818,42 @@ test('bitakit marketplace check exits 0 only when the page is ready', async (t) 
       .ready,
     true,
   );
+});
+
+test('the README and the CLI reference say of the check what it does', async () => {
+  const repository = new URL('../../../', import.meta.url);
+  const readme = await readFile(new URL('packages/cli/README.md', repository), 'utf8');
+  const reference = await readFile(new URL('apps/docs/content/docs/cli.mdx', repository), 'utf8');
+  const levels = [...new Set(Object.values(findingCatalog).map((info) => info.level))];
+  assert.deepEqual(levels.sort(), ['error', 'note', 'standard', 'tip']);
+
+  // The README counts and names every level a finding can have.
+  const bullet = /^- `check` reads the folder[\s\S]*?(?=\n\n)/m
+    .exec(readme)[0]
+    .replace(/\s+/g, ' ');
+  assert.match(bullet, /answers findings by name on four levels:/);
+  for (const level of levels) assert.ok(bullet.includes(`\`${level}\``), level);
+
+  // The reference has one row per level, and every example is a finding of that level.
+  const part = (from, to) => reference.slice(reference.indexOf(from), reference.indexOf(to));
+  const check = part('### Check the page', '## Publish a plugin package to the marketplace');
+  const rows = [...check.matchAll(/^\| `(\w+)` +\| [^|]+\| (.+?) +\|$/gm)].map(
+    ([, level, examples]) => [level, [...examples.matchAll(/`([^`]+)`/g)].map(([, name]) => name)],
+  );
+  assert.deepEqual(
+    rows.map(([level]) => level),
+    ['error', 'standard', 'tip', 'note'],
+  );
+  for (const [level, examples] of rows)
+    for (const name of examples) assert.equal(findingCatalog[name]?.level, level, name);
+  // Errors: only what this command answers. It writes the version into the listing itself, so a
+  // typed one that differs is a `listing-invalid` (tested above), never `version-differs`.
+  assert.deepEqual(Object.fromEntries(rows).error, ['listing-invalid', 'not-a-plugin']);
+  // Nothing shows the list to a reviewer today.
+  assert.doesNotMatch(check, /reviewer/);
+  assert.match(check, /A draft is never refused for a `standard` finding/);
+  // Each generated table stands between its own pair of markers.
+  const start = part('### Start the page', '### Take the pictures');
+  for (const { begin, end } of Object.values(generatedBlocks))
+    assert.ok(start.includes(`\`${begin}\` … \`${end}\``), begin);
 });

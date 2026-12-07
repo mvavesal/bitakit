@@ -1,5 +1,6 @@
 import { listingSchema } from './listing.js';
 import { pageSections, readPageText, type PageSectionId } from './page-text.js';
+import { generatedBlocks } from './provides.js';
 import {
   coverStandard,
   pageStandardVersion,
@@ -12,10 +13,10 @@ import {
   type ItemSort,
 } from './standard.js';
 
-// The page check: what an item page still lacks, as findings with stable names. The same list is
-// shown in a terminal (`bitakit marketplace check`), on a marketplace's website and over MCP, so
-// a person or an agent fixes by name. It reads plain data and no files: the caller gathers the
-// listing, the text and the pictures' pixel sizes.
+// The page check: what an item page still lacks, as findings with stable names, so a person or
+// an agent fixes by name. `bitakit marketplace check` shows the list in a terminal; a
+// marketplace's website and its MCP server can apply the same function. It reads plain data and
+// no files: the caller gathers the listing, the text and the pictures' pixel sizes.
 
 /**
  * How much a finding weighs. `error`: the format or a marketplace refuses the hand-in.
@@ -109,7 +110,9 @@ export const findingCatalog = Object.freeze({
     level: 'standard',
     about:
       "The summary is the generator's default and does not say what a person can do with the item.",
-    fix: `Write one sentence of ${wordLimits.summary.min} to ${wordLimits.summary.max} characters as "summary" in marketplace/listing.json (or "description" in package.json).`,
+    // Only the listing field is named: a typed "summary" wins over package.json's "description",
+    // so the other place would change nothing once the listing has one.
+    fix: `Write one sentence of ${wordLimits.summary.min} to ${wordLimits.summary.max} characters as "summary" in marketplace/listing.json.`,
   },
   'summary-short': {
     level: 'standard',
@@ -124,7 +127,7 @@ export const findingCatalog = Object.freeze({
   'title-long': {
     level: 'standard',
     about: `The title is longer than ${wordLimits.title.max} characters.`,
-    fix: 'Shorten "title" in marketplace/listing.json (or "bitakit.title" in package.json).',
+    fix: 'Shorten "title" in marketplace/listing.json.',
   },
   'text-is-package-readme': {
     level: 'standard',
@@ -144,17 +147,20 @@ export const findingCatalog = Object.freeze({
   },
   'text-section-missing:what-you-get': {
     level: 'standard',
-    about: 'The page text has no "What you get" section.',
-    fix: 'Add "## What you get" with the generated table; npx bitakit marketplace init fills it from the build.',
+    about: 'The page text has no "What you get" section, or the section is empty.',
+    // Both ways out of an empty section: the table the tools fill, or the writer's own words
+    // where the tools have nothing to list (a package without a source folder, tables kept by hand).
+    fix: 'Add "## What you get" with the generated table (npx bitakit marketplace check fills it between its markers), or say there what the package brings.',
   },
   'text-section-missing:set-it-up': {
     level: 'standard',
-    about: 'The listing names setup steps, and the page text has no "Set it up" section.',
+    about:
+      'The listing names setup steps, and the page text has no "Set it up" section, or the section is empty.',
     fix: 'Add "## Set it up" and explain each step: where a value comes from, what it is for.',
   },
   'text-section-missing:how-to-use': {
     level: 'standard',
-    about: 'The page text has no "How to use it" section.',
+    about: 'The page text has no "How to use it" section, or the section is empty.',
     fix: 'Add "## How to use it" with two to five steps a person does, and a picture.',
   },
   'text-picture-not-listed': {
@@ -184,6 +190,12 @@ export const findingCatalog = Object.freeze({
     about:
       'The page text has a "Set it up" section, and the listing names no setup step, so the install steps leave it out.',
     fix: `Add the steps to "needs": { "setup": [...] } in marketplace/listing.json: up to ${wordLimits.setupSteps} lines, one step each, in the imperative.`,
+  },
+  'tables-not-refreshed': {
+    level: 'tip',
+    about:
+      'Some source files are not written as literals, so the tables of what the package offers cannot be generated from them.',
+    fix: 'Write the declarations in the files the message names as literals (for example the settings record inside defineSettings), or keep the tables by hand.',
   },
   'agents-guide-not-shipped': {
     level: 'tip',
@@ -247,13 +259,19 @@ export type PageCheckInput = {
     readonly name?: string;
     /** Whether it has a `bitakit.plugin` entry; leave out for an item that is no npm package. */
     readonly plugin?: boolean;
-    /** Whether AGENTS.md exists and "files" ships it. */
+    /** Whether AGENTS.md exists and "files" ships it; leave out when "files" does not say. */
     readonly agentsGuide?: boolean;
     readonly keywords?: readonly string[];
     readonly repository?: boolean;
   };
   /** Whether this version is on npm; leave out when that was not asked. */
   readonly onNpm?: boolean;
+  /**
+   * The source files whose declarations are not written as literals: the `unresolved` of the
+   * package's provides record. The tables of a page text cannot be generated from such a record,
+   * so a caller leaves them as they are and passes the files here.
+   */
+  readonly unresolved?: readonly string[];
   /** Problems another reader found (package.json, a named file that is missing): errors. */
   readonly issues?: readonly { readonly source?: string; readonly message: string }[];
 };
@@ -282,7 +300,7 @@ const installCommand = /\b(?:npm\s+(?:install|i|add)|pnpm\s+add|yarn\s+add|bun\s
  * Checks an item page against the format and the page standard. Answers every finding, errors
  * first, and `ready` when neither an error nor a standard finding is left; tips and notes never
  * stand in the way. A draft is accepted whatever this says: the findings are the bar of a good
- * page, shown to the publisher and to the reviewer.
+ * page, not a gate.
  */
 export function checkItemPage(input: PageCheckInput): PageCheck {
   const findings: Finding[] = [];
@@ -449,19 +467,34 @@ export function checkItemPage(input: PageCheckInput): PageCheck {
         'text-long',
         `The page text has ${page.length} characters; at most ${wordLimits.text.max}.`,
       );
-    const has = (id: PageSectionId) => page.sections[id] !== undefined;
-    if (!has('what-you-get')) add('text-section-missing:what-you-get');
-    if (setup.length && !has('set-it-up')) add('text-section-missing:set-it-up');
-    if (!has('how-to-use')) add('text-section-missing:how-to-use');
+    // A required section counts only with text of its own. A heading with nothing under it but
+    // the outline's note or an unfilled generated block tells a reader nothing, so it is missing
+    // like a section that is not there; the message says which of the two it is.
+    const required = (id: 'what-you-get' | 'set-it-up' | 'how-to-use', lead?: string) => {
+      const written = page.sections[id];
+      if (written?.trim()) return;
+      const title = pageSections.find((section) => section.id === id)?.title ?? id;
+      const lacks = (the: string) =>
+        written === undefined
+          ? `${the} page text has no "${title}" section.`
+          : `${the} "${title}" section of the page text is empty.`;
+      add(`text-section-missing:${id}`, lead ? `${lead} ${lacks('the')}` : lacks('The'));
+    };
+    required('what-you-get');
+    if (setup.length) required('set-it-up', 'The listing names setup steps, and');
+    required('how-to-use');
     if (!setup.length && page.sections['set-it-up']?.trim()) add('setup-undeclared');
-    const listed = new Set([...images, ...(cover ? [cover] : []), ...(icon ? [icon] : [])]);
-    const unlisted = [
-      ...new Set(page.images.filter((image) => !listed.has(image.replace(/^\.\//, '')))),
-    ];
+    // A marketplace's page text shows the cover and the listing's pictures and nothing else. The
+    // icon is a file of the listing too, but cards and the page's head show it, not the text.
+    const listed = new Set([...images, ...(cover ? [cover] : [])]);
+    const local = (image: string) => image.replace(/^\.\//, '');
+    const unlisted = [...new Set(page.images.filter((image) => !listed.has(local(image))))];
     for (const image of unlisted)
       add(
         'text-picture-not-listed',
-        `The page text shows ${image}, which the listing does not name; a marketplace shows only the listing's pictures.`,
+        local(image) === icon
+          ? `The page text shows the icon (${image}); a marketplace's page text shows only the cover and the listing's pictures.`
+          : `The page text shows ${image}, which the listing does not name; a marketplace shows only the listing's pictures.`,
         [image],
       );
     if (page.html.length) add('text-raw-html');
@@ -478,6 +511,19 @@ export function checkItemPage(input: PageCheckInput): PageCheck {
   }
 
   // Tips and notes.
+  // Tables are generated only into a page text of its own that carries a block's marker; a text
+  // that keeps its tables by hand has nothing to refresh.
+  const unresolved = input.unresolved ?? [];
+  if (
+    unresolved.length &&
+    input.text &&
+    !input.text.packageReadme &&
+    Object.values(generatedBlocks).some((block) => input.text?.content.includes(block.begin))
+  )
+    add(
+      'tables-not-refreshed',
+      `The tables of what the package offers were not refreshed: ${unresolved.join(', ')} ${unresolved.length === 1 ? 'is' : 'are'} not written as literals.`,
+    );
   if (input.package) {
     if (input.package.agentsGuide === false) add('agents-guide-not-shipped');
     if (input.package.keywords !== undefined && !input.package.keywords.length)

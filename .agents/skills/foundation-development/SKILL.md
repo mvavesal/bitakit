@@ -646,7 +646,8 @@ options?)` and `preview({ operation: 'replace', ids, plugins })` use the same ex
   `bitakit marketplace shots` (`marketplace-shots.mjs`) starts the project's own dev server
   with the framework's binary, opens the project's own Playwright (`loadChromium`) with the
   fixed context of the standard and writes `marketplace/screenshots/NN-<scene>-<size>[-dark].png`;
-  a picture with a problem is not written; `bitakit marketplace check` (`marketplace-check.mjs`)
+  a picture with a problem is not written and an earlier file of its name stays, and a full
+  run removes only its own stale files; `bitakit marketplace check` (`marketplace-check.mjs`)
   gathers the folder's facts (picture sizes through `image-size`, the build's records through
   `plugin-provides.mjs`) and prints `checkItemPage`'s findings; `bitakit publish --dry-run`
   carries the same result as `check`. `bitakit build` writes `dist/plugin.provides.json`

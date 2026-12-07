@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, realpath, rm, rmdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { publishingSkillFiles, publishingSkillName } from '@bitakit/marketplace-format';
@@ -128,10 +128,12 @@ export async function inspectSkillCopy(directory, shipped) {
 /**
  * Installs the bundled app-authoring skill (SKILL.md and its references/) for every agent folder
  * and stamps the installed SKILL.md with this CLI's version and the checksum of the files as
- * shipped. An existing copy is left alone unless `update` is set: then an unedited older copy is
- * replaced whole and a current unstamped one gets its stamp. An edited copy is always kept whole,
- * so a team's changes are never mixed with newer files. Skill files are written as LF text, which
- * is why the bundled skill holds Markdown only (a test enforces it).
+ * shipped. An existing copy is left alone unless `update` is set: then an unedited older copy has
+ * every file it shipped replaced by the current ones (files this release dropped go; whatever a
+ * person keeps beside them, such as dot-named notes, stays) and a current unstamped one gets its
+ * stamp. An edited copy is always kept whole, so a team's changes are never mixed with newer
+ * files. Skill files are written as LF text, which is why the bundled skill holds Markdown only
+ * (a test enforces it).
  * Returns, per SKILL.md path, the copy as found (`inspectSkillCopy`) plus `change`: `installed`,
  * `updated`, `stamped` or undefined when nothing was written.
  */
@@ -156,6 +158,27 @@ export async function writePublishingSkills(root, { update = false } = {}) {
   return writeSkillCopies(root, publishingSkillPaths, publishingSkillSource(), { update });
 }
 
+/**
+ * Removes the files a skill copy shipped, and the folders that held nothing else. Only call it
+ * for an unedited copy (`inspectSkillCopy` says `outdated`): its checksum then proves that the
+ * files `readSkillFiles` lists are exactly the ones BitaKit installed. Dot-named files and
+ * folders are not part of a skill, so anything a person keeps under such a name stays, and with
+ * it the folder it is in.
+ */
+async function removeShippedFiles(directory) {
+  const folders = new Set();
+  for (const [name] of await readSkillFiles(directory)) {
+    await rm(path.join(directory, name), { force: true });
+    for (let folder = path.dirname(name); folder !== '.'; folder = path.dirname(folder))
+      folders.add(folder);
+  }
+  // Deepest first; a folder that still holds something is not empty and stays.
+  for (const folder of [...folders].sort((a, b) => b.length - a.length))
+    await rmdir(path.join(directory, folder)).catch((error) => {
+      if (!['ENOTEMPTY', 'EEXIST', 'ENOENT'].includes(error.code)) throw error;
+    });
+}
+
 /** Writes one skill's files (`[path, content]` pairs) to each of its SKILL.md paths. */
 async function writeSkillCopies(root, paths, files, { update }) {
   const stamp = { version: cliVersion, checksum: skillChecksum(files) };
@@ -170,8 +193,9 @@ async function writeSkillCopies(root, paths, files, { update }) {
     if (copy.state === 'missing') change = 'installed';
     else if (update && copy.state === 'outdated') change = 'updated';
     else if (update && copy.state === 'current' && !copy.stamped) change = 'stamped';
-    // The whole folder goes, so files an older release shipped and this one dropped do not linger.
-    if (change === 'updated') await rm(directory, { recursive: true, force: true });
+    // The replaced copy's own files go first, so files an older release shipped and this one
+    // dropped do not linger. The folder itself stays: a person's files in it are not ours.
+    if (change === 'updated') await removeShippedFiles(directory);
     for (const [name, content] of change ? files : []) {
       if (change === 'stamped' && name !== 'SKILL.md') continue;
       const target = path.join(directory, name);

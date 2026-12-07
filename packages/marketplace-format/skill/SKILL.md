@@ -100,8 +100,8 @@ No command makes the cover or the icon: make both by hand
 - Facts are read, never typed: the version, the npm artifact, the permissions and the parts a
   package fills come from `package.json`, the build and npm. A typed fact that differs is an
   error.
-- A draft is accepted whatever the check says. The findings are the bar of a good page; the
-  reviewer sees the same list. Tips and notes never stand in the way of "ready".
+- A draft is accepted whatever the check says. The findings are the bar of a good page. Tips and
+  notes never stand in the way of "ready".
 - Use made-up sample data in every picture and text: no real names, mail addresses or keys.
 - The check answers the same finding names in the terminal and with `--json`; fix by name instead
   of guessing from the message.

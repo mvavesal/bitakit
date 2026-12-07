@@ -7,8 +7,9 @@ import {
   describePermissions,
   serverActionsOf,
 } from '@bitakit/discovery';
-import { itemSortOf } from '@bitakit/marketplace-format';
+import { itemSortOf, providesSchema } from '@bitakit/marketplace-format';
 import { recordKeys } from './inventory.mjs';
+import { starterKind } from './starter-archive.mjs';
 
 // What a plugin package offers (`dist/plugin.provides.json`, the record
 // `@bitakit/marketplace-format` defines): pages, Actions, services, settings, configs, slots,
@@ -19,9 +20,22 @@ import { recordKeys } from './inventory.mjs';
 const join = (...parts) => parts.filter(Boolean).join('.');
 
 /**
- * The settings one `settings.ts` declares: each name of `defineSettings({ name: setting({ … }) })`
- * with its literal `default` (as JSON text), `scope` (`user` when unset) and `control`. `null`
- * when the record is not written out as a literal.
+ * The access shapes the record knows (`'public'`, `'user'`, `'organization'`,
+ * `{ permission: { … } }`), taken from the record's own schema so the two never differ.
+ */
+const knownAccess = providesSchema.shape.operations.unwrap().element.shape.access;
+
+/**
+ * What one `settings.ts` declares, read from the first
+ * `defineSettings({ name: setting({ … }) }, { … })` it holds:
+ *
+ * - `settings`: each name with its literal `default` (as JSON text), `scope` (`user` when unset)
+ *   and `control`; `null` when the record is not written out as a literal;
+ * - `path`: the literal `path` of the second argument, the URL segment of the settings page
+ *   (Core serves it at `/settings/<path>`, at `/settings/<plugin id>` without one);
+ * - `pathUnread`: the second argument may set a `path` this reader cannot give (it is no object
+ *   literal, spreads another object, or its `path` is no string literal). The page's address is
+ *   then unknown, and nothing is guessed.
  */
 async function settingsOf(file) {
   const tree = ts.createSourceFile(
@@ -31,6 +45,7 @@ async function settingsOf(file) {
     true,
   );
   let found;
+  let section;
   const literal = (node) => {
     if (!node) return undefined;
     if (ts.isStringLiteralLike(node)) return JSON.stringify(node.text);
@@ -60,6 +75,7 @@ async function settingsOf(file) {
       node.arguments[0] &&
       ts.isObjectLiteralExpression(node.arguments[0])
     ) {
+      section = node.arguments[1];
       found = [];
       for (const property of node.arguments[0].properties) {
         if (
@@ -98,30 +114,88 @@ async function settingsOf(file) {
     ts.forEachChild(node, visit);
   };
   visit(tree);
-  return found ?? null;
+  // The section options: only an object literal whose every member has a plain name can say
+  // whether a `path` is set. A spread, a computed name or another expression may carry one.
+  let segment;
+  let pathUnread = false;
+  if (section && !ts.isObjectLiteralExpression(section)) pathUnread = true;
+  else
+    for (const property of section?.properties ?? []) {
+      if (!property.name || ts.isComputedPropertyName(property.name)) pathUnread = true;
+      else if (property.name.text === 'path') {
+        segment = ts.isPropertyAssignment(property) ? text(property.initializer) : undefined;
+        if (!segment) pathUnread = true;
+      }
+    }
+  return { settings: found ?? null, ...(segment ? { path: segment } : {}), pathUnread };
+}
+
+/**
+ * How a client Action's fields read for the record: `internal` is `true` or `false` for a literal
+ * (also through a local `const`; unset is `false`) and `null` when it is not one; `title` is the
+ * literal title; `unread` says that a field of an Action the record lists is not a literal. An
+ * internal Action is not listed, so its other fields are not asked for.
+ */
+function actionFacts(fields, { unwrap, literal, ts: syntax }) {
+  const flag = fields.has('internal') ? unwrap(fields.get('internal')) : undefined;
+  const internal = !fields.has('internal')
+    ? false
+    : flag?.kind === syntax.SyntaxKind.TrueKeyword
+      ? true
+      : flag?.kind === syntax.SyntaxKind.FalseKeyword
+        ? false
+        : null;
+  const title = fields.has('title') ? literal(fields.get('title')) : undefined;
+  return {
+    internal,
+    title,
+    unread: internal === null || (internal === false && fields.has('title') && title === undefined),
+  };
 }
 
 /**
  * The record of one plugin module. `module` is `describeModule`'s answer for its source folder,
  * `operations` its server operations as `serverActionsOf` reads them. Files whose content is not
- * written as literals are listed in `unresolved`; the record then lacks what they declare.
+ * written as literals are listed in `unresolved`; the record then lacks what they declare. That
+ * covers a slot component whose file name gives no slot (`ui/slots/index.ts` names it in its
+ * export), an operation whose `access` is not one of the shapes the record knows (it is listed
+ * without access) and a settings page whose `path` cannot be read. Never throws for such a
+ * source: a package that builds always has a record.
+ *
+ * Actions flagged `internal: true` are left out, as in every Action enumeration; an `internal`
+ * that is not a literal leaves the Action out too and lists its file as unresolved. Server
+ * operations cannot carry the flag (`serverActionsOf` refuses it as a client-only field).
  */
 export async function describeProvides({ id, module, operations = [] }) {
   const source = (file) => path.relative(module.directory, file).split(path.sep).join('/');
   const unresolved = new Set();
-  const definitions = async (entries, helper, properties = []) => {
-    const read = await describeDefinitions(entries, { helper, moduleId: id, properties });
+  const definitions = async (entries, helper, properties = [], inspect) => {
+    const read = await describeDefinitions(entries, {
+      helper,
+      moduleId: id,
+      properties,
+      inspect,
+    });
     for (const file of read.unresolved) unresolved.add(source(file));
     return read.definitions;
   };
-  const actions = await definitions(module.actions, 'defineAction', ['title']);
+  const actions = [];
+  for (const item of await definitions(module.actions, 'defineAction', [], actionFacts)) {
+    if (item.unread) unresolved.add(source(item.file));
+    // Only a literal `false` (or no flag) is known to be public; nothing else is listed.
+    if (item.internal === true || item.internal === null) continue;
+    actions.push({ id: item.id, ...(item.title ? { title: item.title } : {}) });
+  }
   const services = await definitions(module.services, 'defineService');
   const slots = await definitions(module.slotDefinitions, 'defineSlot', ['accepts', 'policy']);
   const settings = [];
+  let settingsPath;
   for (const entry of module.settings) {
-    const read = await settingsOf(entry.file).catch(() => null);
-    if (!read) unresolved.add(source(entry.file));
-    else for (const { name, ...rest } of read) settings.push({ key: join(id, name), ...rest });
+    const read = await settingsOf(entry.file).catch(() => ({ settings: null, pathUnread: false }));
+    if (!read.settings || read.pathUnread) unresolved.add(source(entry.file));
+    for (const { name, ...rest } of read.settings ?? [])
+      settings.push({ key: join(id, name), ...rest });
+    settingsPath ??= read.path;
   }
   const events = [];
   for (const entry of module.events) {
@@ -129,8 +203,19 @@ export async function describeProvides({ id, module, operations = [] }) {
     if (!keys) unresolved.add(source(entry.file));
     else for (const key of keys) events.push({ id: join(id, key) });
   }
-  for (const operation of operations)
-    if (operation.access === null) unresolved.add(source(operation.file));
+  // A slot component's slot is its file's name. An index file has none (the runtime takes the
+  // slot from its export, which no static reader gives), so that fill is not guessed.
+  const fills = [];
+  for (const item of module.slots) {
+    if (item.path) fills.push({ slot: item.path });
+    else unresolved.add(source(item.file));
+  }
+  const accessOf = (operation) => {
+    if (operation.access !== null && knownAccess.safeParse(operation.access).success)
+      return { access: operation.access };
+    unresolved.add(source(operation.file));
+    return {};
+  };
   const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   return {
     version: 1,
@@ -139,9 +224,8 @@ export async function describeProvides({ id, module, operations = [] }) {
       .map((item) => ({ path: `/${id}${item.path ? `/${item.path.split('.').join('/')}` : ''}` }))
       .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
     settingsPage: module.settings.length > 0 || Boolean(module.settingsPage),
-    actions: actions
-      .map((item) => ({ id: item.id, ...(item.title ? { title: item.title } : {}) }))
-      .sort(byId),
+    ...(settingsPath ? { settingsPath } : {}),
+    actions: actions.sort(byId),
     services: services.map((item) => ({ id: item.id })).sort(byId),
     settings,
     configs: module.configs.map((entry) => ({ id: join(id, entry.path) })).sort(byId),
@@ -154,7 +238,7 @@ export async function describeProvides({ id, module, operations = [] }) {
         }))
         .sort(byId),
       fills: [
-        ...module.slots.map((item) => ({ slot: item.path })),
+        ...fills,
         ...(module.layouts ?? []).map((item) => ({
           slot: `layout.${item.family}`,
           key: item.variant,
@@ -165,7 +249,7 @@ export async function describeProvides({ id, module, operations = [] }) {
     operations: operations
       .map((operation) => ({
         id: operation.id,
-        ...(operation.access === null ? {} : { access: operation.access }),
+        ...accessOf(operation),
         exposed: Boolean(operation.exposed),
       }))
       .sort(byId),
@@ -234,6 +318,15 @@ export async function projectRecords(project) {
     permissions: await describePermissionRecord(source),
   };
 }
+
+/**
+ * Whether a project that is no plugin package is started and checked as a Starter (a complete
+ * app): its `marketplace/listing.json` says so (`typed.kind`), or it has an app framework. Any
+ * other folder without a `bitakit.plugin` entry is neither a plugin package nor an app; the page
+ * commands share this one rule so they never disagree about a folder.
+ */
+export const isStarterProject = (project, typed = {}) =>
+  project.kind !== 'plugin' && (typed?.kind === starterKind || project.framework !== undefined);
 
 /**
  * The item sort of a project for the page standard (`itemSortOf`): an app is handed in as a
