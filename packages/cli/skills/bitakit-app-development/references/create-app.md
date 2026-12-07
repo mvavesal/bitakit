@@ -35,8 +35,27 @@ npx @bitakit/create-app@latest <directory> --starter <publisher>/<slug>
 outside a terminal only with `--yes`, because installing runs its code: tell the user the
 publisher and pass it only for the starter they asked for. The app's `.env.example` becomes
 `.env.local` with the example values; say which variables are still empty and let the user fill
-in secrets themselves. `--starter` takes no `--framework`, `--features`, `--sample` or
-`--template`.
+in secrets themselves. `--starter` takes no `--framework`, `--features`, `--sample`,
+`--template` or `--with`.
+
+When the user names items of the BitaKit marketplace for a new app (an app layout, a sign-in
+look, a feature), add them with the one option `--with`; there is no option per kind:
+
+```sh
+npx @bitakit/create-app@latest <directory> --with <publisher>/<slug>,<publisher>/<slug> --dry-run
+npx @bitakit/create-app@latest <directory> --with <publisher>/<slug>,<publisher>/<slug> --yes
+```
+
+The ids are comma-separated (`...@<version>` for one version) and the option may be repeated.
+`--dry-run` shows each item, who published it, the package it adds and the part it is chosen
+for. The generator adds the packages to `package.json`, adds the feature an item is or needs
+and chooses a layout or sign-in look in `bitakit.config.ts` after the install; the first item
+named gets a part, and the output names `npx bitakit shell use <package>` for the others. A
+community publisher's item is created outside a terminal only with `--yes`: tell the user the
+publisher and pass it only for items they asked for. Tell them the printed "Before it works"
+steps. A Starter goes to `--starter`; an Instant item installs from the Marketplace page of its
+product's app. In an existing app, install an item with the commands its marketplace page
+shows instead.
 
 The generator installs with the package manager that started it; the `npx` form uses npm.
 For pnpm, Yarn or Bun, start it with that tool and the same arguments, or pass

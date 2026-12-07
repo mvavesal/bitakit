@@ -18,23 +18,15 @@ import {
   unpackStarter,
   writeAppDevelopmentSkills,
 } from '@bitakit/cli';
+import { parseItem } from './items.mjs';
 
 // A starter is a complete app from a BitaKit marketplace (`--starter <publisher>/<slug>`): one
 // archive that becomes the new project as it is. Nothing here scaffolds or composes; the
 // generator's own app (`createApp`) and a local `--template` are other ways to start.
 
-const itemId = /^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*$/;
-
 /** `acme/storefront` or `acme/storefront@1.2.0` as `{ id, version }`. */
-export function parseStarter(spec) {
-  const at = spec.lastIndexOf('@');
-  const [id, version] = at > 0 ? [spec.slice(0, at), spec.slice(at + 1)] : [spec, undefined];
-  if (!itemId.test(id) || version === '')
-    throw new Error(
-      `"${spec}" is not a starter. Use its item id from the marketplace, such as acme/storefront, or acme/storefront@1.2.0 for one version.`,
-    );
-  return { id, version };
-}
+export const parseStarter = (spec) =>
+  parseItem(spec, { what: 'a starter', example: 'acme/storefront' });
 
 /**
  * Reads a starter from a marketplace's public API: what a person should see before anything is

@@ -22,12 +22,25 @@ npx @bitakit/create-app@latest <directory> --framework next --features <list|non
   marketplace instead: the generator shows what it is and who published it, downloads the
   archive, checks its SHA-256 and what it holds, unpacks it, names the package after the folder,
   writes `.env.local` from the app's `.env.example` and installs. It cannot be combined with
-  `--framework`, `--features`, `--sample`, `--template` or `--plugin`. Outside a terminal a
+  `--framework`, `--features`, `--sample`, `--template`, `--with` or `--plugin`. Outside a terminal a
   community publisher's starter is created only with `--yes`, because installing runs its code:
   pass it only when the user asked for that starter, and tell them who published it. Nothing is
   asked there, so `.env.local` holds the example values: tell the user which variables are still
   empty and never type their secrets into a command. `--marketplace <url>` names another
   marketplace; `--dry-run` shows the plan.
+- `--with <items>` adds items of the BitaKit marketplace to the new app: comma-separated
+  `<publisher>/<slug>` ids (or `...@<version>`); the option may be repeated. It is the one option
+  for every kind of item (an app layout, a sign-in look, a feature): there is no option per
+  kind. The generator reads and checks every item before it writes anything, adds each npm
+  package to `package.json` at the version its listing names, adds the feature an item is or
+  needs (a layout needs `shell`) and, after the install, chooses an item for the replaceable
+  parts it fills (`choose` in `bitakit.config.ts`). The first item named gets a part; for the
+  others the output names `npx bitakit shell use <package>`. It refuses a Starter (use
+  `--starter`), an Instant item of a product's app, and `--starter` or `--plugin` beside it; it
+  works with `--template`. A community publisher's item is created outside a terminal only with
+  `--yes`, as for a starter: pass it only for items the user asked for and name the publisher.
+  Tell the user the printed "Before it works" steps. With `--no-install`, run the printed
+  `shell use` command after installing. `--dry-run` shows the plan.
 - `--yes` skips prompts. Use `.` as the directory when the folder holds only `.git` and agent
   files; existing agent files are kept and merged.
 - `--plugin` creates a plugin package with a playground app; it always installs with npm. Pass

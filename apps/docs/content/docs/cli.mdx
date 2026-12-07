@@ -41,6 +41,7 @@ The generator asks which framework and extras you want, creates `my-app` and ins
 | `--summary <text>`   | With `--plugin`: one sentence that says what a person can do with it; the package description and the marketplace summary   |
 | `--repository <url>` | With `--plugin`: `repository` in `package.json`                                                                             |
 | `--homepage <url>`   | With `--plugin`: `homepage` in `package.json`, the documentation link of the marketplace page                               |
+| `--with <items>`     | Add items of the BitaKit marketplace to the app: comma-separated ids such as `acme/rail,acme/notes@1.2.0` (see below)       |
 | `--starter <id>`     | Start from a complete app of the BitaKit marketplace, such as `acme/storefront` (see below)                                 |
 
 A minimal Next.js app, created without any questions:
@@ -61,6 +62,23 @@ A reusable plugin package with a playground app. Its package and playground form
 npm create @bitakit/app@latest my-plugin -- --plugin
 ```
 
+### Add marketplace items
+
+`--with` adds items of the [BitaKit marketplace](https://marketplace.bitakit.app) to the app while it is created: an app layout, a sign-in look, a feature. One switch takes every kind, because what an item does follows from its own listing:
+
+```npm
+npm create @bitakit/app@latest my-app -- --with bitakit/layout-01,bitakit/scheduler
+```
+
+The generator reads every item and checks it before anything is written, and shows each with its version, publisher, whether it is official, and its page. Each item's npm package goes into `package.json` at the version its listing names and is installed with the app. An item that fills a replaceable part (the app's frame, the sign-in frame, screens) is chosen for it in `bitakit.config.ts`, the way [`bitakit shell use`](/docs/reference/layouts) does it. At the end the generator prints what only a person can do: each item's setup steps, the permissions to grant, and a plugin an item needs that the app does not have.
+
+- Name the items once, separated by commas; the switch may also be repeated, and an item named twice counts once. `acme/rail@1.2.0` takes one version instead of the newest.
+- A feature of the generator that an item is or needs is added to the app: an app layout needs the Shell, whatever `--features` says.
+- With several items for one part all are installed and the first one named is chosen; the closing message names the command that switches. With `--no-install` nothing is chosen yet, and the message names the command to run after installing.
+- Installing runs the packages' scripts. For an item of a community publisher the generator asks first in a terminal and stops elsewhere until you pass `--yes`; look at the item's page before you do.
+- An unknown id stops the run before a file is written. So do a starter (use `--starter`) and an Instant item, which installs from the Marketplace page of its product's app.
+- `--with` works with the generator's own app and with `--template`, not with `--starter` or `--plugin`. `--marketplace <url>` or `BITAKIT_MARKETPLACE_URL` names another marketplace; `--dry-run` shows the plan and writes nothing.
+
 ### Start from a starter
 
 A starter is a complete app from the [BitaKit marketplace](https://marketplace.bitakit.app): a storefront for a product, a blog, an app with sign-in. Its page shows the command:
@@ -74,7 +92,7 @@ The generator shows what it is about to create (title, version, publisher and wh
 - `acme/storefront@1.2.0` takes one version instead of the newest.
 - Installing an app runs its packages' scripts. For a starter of a community publisher the generator asks first in a terminal and stops elsewhere until you pass `--yes`; look at the item's page before you do. An official publisher's starter is created without that question.
 - `--marketplace <url>` or `BITAKIT_MARKETPLACE_URL` names another marketplace. `--dry-run` shows the plan and downloads nothing.
-- A starter is a complete app, so `--starter` cannot be combined with `--framework`, `--features`, `--sample`, `--template` or `--plugin`. A starter that is a BitaKit app gets this release's `AGENTS.md` rules and agent skill; any other stack is left as it is.
+- A starter is a complete app, so `--starter` cannot be combined with `--framework`, `--features`, `--sample`, `--template`, `--with` or `--plugin`. A starter that is a BitaKit app gets this release's `AGENTS.md` rules and agent skill; any other stack is left as it is.
 
 ### Create in the current folder
 

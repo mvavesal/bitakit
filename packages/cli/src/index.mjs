@@ -86,6 +86,8 @@ export {
 } from './starter-archive.mjs';
 export { appRoutes, catchAllRoute, serverRoute, serverRouteFor } from './routes.mjs';
 export { describeSlots, formatSlots } from './slots.mjs';
+// The code behind `bitakit shell use`, for tools that choose a replaceable part themselves.
+export { candidateName, chooseCandidate, framePart, plannedParts } from './shell.mjs';
 export {
   actionFile,
   configFile,

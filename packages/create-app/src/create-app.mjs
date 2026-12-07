@@ -17,6 +17,7 @@ import { createInExistingFolder, existingFolder, failUnchanged } from './existin
 import { detectPackageManager, packageManagers } from './package-manager.mjs';
 import { applyTemplate, readTemplate, templateMismatch } from './template.mjs';
 import { createStarterApp } from './starter.mjs';
+import { addItemPackages, chooseItems, itemFeatures } from './items.mjs';
 
 export const adapters = { next, tanstack };
 
@@ -29,6 +30,8 @@ const packageOptions = ['name', 'summary', 'repository', 'homepage'];
  * including a symbolic link, is refused, so the generator never edits an existing project.
  * `options.starter` is a marketplace starter as `readStarterItem` answers it: the project is
  * then that complete app, and the framework, features, sample and template do not apply.
+ * `options.items` are marketplace items as `readItems` answers them (`--with`): their packages
+ * are added to the generator's own app, and the features they are or need are added to the plan.
  *
  * A plugin package may be named apart from its folder (`options.name`, such as
  * `@acme/price-badge`) and described (`summary`, `repository`, `homepage`; nothing is written
@@ -70,9 +73,19 @@ export async function planProject(directory, options = {}) {
     throw new Error(
       `Unsupported framework: ${framework}. Available: ${Object.keys(adapters).join(', ')}.`,
     );
-  // A plugin package's playground is a full app with the App Shell.
+  const items = options.items ?? [];
+  if (items.length && type === 'plugin')
+    throw new Error(
+      '--with adds marketplace items to an app; it cannot be combined with --plugin.',
+    );
+  if (items.length && options.starter)
+    throw new Error('A starter is a complete app; it cannot be combined with --with.');
+  // A plugin package's playground is a full app with the App Shell. An item brings the feature
+  // it is or needs: an app layout needs the Shell, whatever --features says.
   const features = resolveFeatures(
-    type === 'plugin' ? defaultFeatures : (options.features ?? defaultFeatures),
+    type === 'plugin'
+      ? defaultFeatures
+      : [...(options.features ?? defaultFeatures), ...itemFeatures(items)],
   );
   const packageManager = options.packageManager ?? detectPackageManager();
   if (!packageManagers.includes(packageManager))
@@ -114,6 +127,7 @@ export async function planProject(directory, options = {}) {
     sample: type === 'app' && !options.starter && !!options.sample,
     template,
     starter: options.starter,
+    ...(items.length ? { items } : {}),
     install: options.install !== false,
     existing,
   };
@@ -159,8 +173,10 @@ function pluginIdOf(name) {
 /**
  * Creates an app or a standalone plugin package, in a new directory or an existing folder.
  * Resolves to the target and, for an existing folder, the generated paths left out because the
- * user's own version stays (`kept`). An error raised before anything was written to the
- * destination has `targetUnchanged: true`.
+ * user's own version stays (`kept`). With marketplace items (`plan.items`) and an install it also
+ * resolves to `selection`: what `chooseItems` chose for the replaceable parts and what it left
+ * open. An error raised before anything was written to the destination has
+ * `targetUnchanged: true`.
  */
 export async function createProject(plan, options = {}) {
   const run =
@@ -179,16 +195,21 @@ export async function createProject(plan, options = {}) {
       : plan.starter
         ? createStarterApp({ ...plan, ...overrides }, { ...options, run, useLocalPackages })
         : createApp({ ...plan, ...overrides }, { ...options, run });
+  let kept = [];
   if (!existing) {
     await mkdir(path.dirname(plan.target), { recursive: true });
-    return { target: await create({}), kept: [] };
+    await create({});
+  } else {
+    kept = await createInExistingFolder(plan.target, (staged) =>
+      create({ target: staged, install: false }),
+    );
+    // Installing runs once the project is in place, so a failed install leaves it there to inspect.
+    if (plan.install) await run(plan.packageManager, ['install'], plan.target);
   }
-  const kept = await createInExistingFolder(plan.target, (staged) =>
-    create({ target: staged, install: false }),
-  );
-  // Installing runs once the project is in place, so a failed install leaves it there to inspect.
-  if (plan.install) await run(plan.packageManager, ['install'], plan.target);
-  return { target: plan.target, kept };
+  // An item's candidates are read from its installed package, so choosing follows the install.
+  const selection =
+    plan.items?.length && plan.install ? await chooseItems(plan.target, plan.items) : undefined;
+  return { target: plan.target, kept, ...(selection ? { selection } : {}) };
 }
 
 /** Native framework files first, then only the selected BitaKit composition. */
@@ -206,6 +227,8 @@ export async function createApp(plan, { run, packagesDir, install = plan.install
   // The template comes last, so its files win over the generator's starter files and the sample.
   if (plan.template) await applyTemplate(plan.target, plan.template);
   if (packagesDir) await useLocalPackages(plan.target, packagesDir);
+  // After the local tarballs: an item's package comes from the registry unless a tarball has it.
+  if (plan.items?.length) await addItemPackages(plan.target, plan.items);
   if (install) await run(plan.packageManager, ['install'], plan.target);
   return plan.target;
 }
