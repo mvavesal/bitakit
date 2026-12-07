@@ -27,13 +27,17 @@ import {
   releaseLineRange,
 } from '../src/project-files.mjs';
 import { detectPackageManager } from '../src/package-manager.mjs';
+import { downloadStarter, readStarterItem, setupQuestions, setupText } from '../src/starter.mjs';
 import {
-  downloadStarter,
-  parseStarter,
-  readStarterItem,
-  setupQuestions,
-  setupText,
-} from '../src/starter.mjs';
+  addItemPackages,
+  itemNextSteps,
+  itemSummary,
+  missingNeeds,
+  parseItem,
+  parseItems,
+  readItems,
+  skillLines,
+} from '../src/items.mjs';
 import {
   bundledSkillFiles,
   contributionKinds,
@@ -185,7 +189,14 @@ test('an empty folder becomes the app; scaffolding runs in a sibling and install
       if (command !== 'npm') await scaffoldNext(command, args);
     },
   });
-  assert.deepEqual(result, { target, kept: [] });
+  // After the install the result also says what was chosen for marketplace items and which
+  // agent skills the installed packages brought: nothing here.
+  assert.deepEqual(result, {
+    target,
+    kept: [],
+    selection: { chosen: [], open: [] },
+    skills: { skills: [], problems: [] },
+  });
   // The scaffolder sees a new folder with the target's name next to the target.
   const staged = calls[0].args[1];
   assert.equal(path.basename(staged), 'here');
@@ -952,6 +963,149 @@ test("a plugin package's manifest has what npm and the marketplace show, and not
   assert.equal(manifest.devDependencies['@bitakit/cli'], '^0.3.12');
 });
 
+test('--plugin theme ships one theme file and a playground that offers it, and no sample feature', async (t) => {
+  const root = await workspace(t);
+  const plan = await planProject(path.join(root, 'ocean-theme'), {
+    type: 'plugin',
+    sort: 'theme',
+    install: false,
+  });
+  assert.equal(plan.sort, 'theme');
+  await createProject(plan, { run: scaffoldNext });
+  const manifest = JSON.parse(await read(plan.target, 'package.json'));
+  assert.deepEqual(manifest.workspaces, ['playground']);
+  assert.deepEqual(manifest.scripts, {
+    dev: 'npm run dev --workspace playground',
+    build: 'bitakit build',
+    typecheck: 'bitakit build --check',
+    prepublishOnly: 'bitakit build',
+    shots: 'bitakit marketplace shots',
+    'page:check': 'bitakit marketplace check',
+  });
+  // A theme has no code of its own: only the generated entry imports Core.
+  assert.deepEqual(manifest.peerDependencies, { '@bitakit/core': bitakitRange });
+  assert.equal(manifest.devDependencies['@bitakit/ui'], undefined);
+  assert.equal(manifest.devDependencies.playwright, playwrightVersion);
+  const theme = JSON.parse(await read(plan.target, 'src/themes/ocean-theme.json'));
+  assert.equal(theme.id, 'ocean-theme');
+  assert.equal(theme.name, 'Ocean theme');
+  assert.ok(theme.light.background && theme.dark.background);
+  for (const file of ['src/services', 'src/actions', 'src/ui', 'src/events.ts', 'tests'])
+    await missing(plan.target, file);
+  // The playground needs no sample data: Settings → Themes shows the theme.
+  await missing(plan.target, 'playground/src/setup.ts');
+  assert.match(
+    await read(plan.target, 'playground/bitakit.config.ts'),
+    /"ocean-theme": '\.\.\/src'/,
+  );
+  // Its page is a theme's from the start: the pictures are of Settings → Themes.
+  const { scenes } = JSON.parse(await read(plan.target, 'marketplace/shots.json'));
+  assert.equal(scenes[0].path, '/settings/theme');
+  assert.match(JSON.stringify(scenes[0].steps), /Ocean theme/);
+  assert.match(await read(plan.target, 'marketplace/README.md'), /\| Themes \| [^\n]*Ocean theme/);
+  const guide = await read(plan.target, 'AGENTS.md');
+  assert.match(guide, /^# Ocean theme \(`ocean-theme`\)\n\nOne BitaKit plugin that ships a theme/);
+  assert.match(
+    guide,
+    /Settings →\nThemes offers "Ocean theme" \(`plugin:ocean-theme:ocean-theme`\)/,
+  );
+  assert.match(guide, /`src\/themes\/<id>\.json` is one theme/);
+  assert.doesNotMatch(guide, /tests\/|sample data|src\/services/);
+  const readme = await read(plan.target, 'README.md');
+  assert.match(readme, /A \[BitaKit\]\([^)]+\) theme\. Apps with the App Shell/);
+  assert.match(readme, /npm run shots +# the pictures/);
+  assert.doesNotMatch(readme, /npm test/);
+});
+
+test('--plugin skill ships one SKILL.md and no playground, sample feature or pictures', async (t) => {
+  const root = await workspace(t);
+  const plan = await planProject(path.join(root, 'billing-guide'), {
+    type: 'plugin',
+    sort: 'skill',
+    install: false,
+  });
+  const calls = [];
+  await createProject(plan, {
+    run: async (command, args, cwd) => {
+      calls.push([command, ...args]);
+      await scaffoldNext(command, args, cwd);
+    },
+  });
+  // No playground: nothing is scaffolded.
+  assert.deepEqual(calls, []);
+  await missing(plan.target, 'playground');
+  const manifest = JSON.parse(await read(plan.target, 'package.json'));
+  assert.equal(manifest.workspaces, undefined);
+  assert.deepEqual(manifest.scripts, {
+    build: 'bitakit build',
+    typecheck: 'bitakit build --check',
+    prepublishOnly: 'bitakit build',
+    shots: 'bitakit marketplace shots',
+    'page:check': 'bitakit marketplace check',
+  });
+  assert.deepEqual(manifest.peerDependencies, { '@bitakit/core': bitakitRange });
+  for (const name of ['playwright', 'react', '@bitakit/ui', '@types/react'])
+    assert.equal(manifest.devDependencies[name], undefined, name);
+  assert.match(
+    await read(plan.target, 'src/skills/billing-guide/SKILL.md'),
+    /^---\nname: billing-guide\ndescription: /,
+  );
+  for (const file of ['src/services', 'src/actions', 'src/ui', 'tests'])
+    await missing(plan.target, file);
+  // A skill has no screen: its page starts without scenes.
+  assert.deepEqual(JSON.parse(await read(plan.target, 'marketplace/shots.json')), { scenes: [] });
+  const guide = await read(plan.target, 'AGENTS.md');
+  assert.match(
+    guide,
+    /ships the agent skill `billing-guide`\. In the app,\n`npx bitakit init --update-agent-files` copies it/,
+  );
+  assert.match(guide, /no playground: a skill has no screen/);
+  const readme = await read(plan.target, 'README.md');
+  assert.match(readme, /An agent skill for apps built with/);
+  assert.doesNotMatch(readme, /npm run dev|npm run shots +#/);
+  // The package's own skill and BitaKit's two are apart.
+  await exists(plan.target, '.agents/skills/bitakit-app-development/SKILL.md');
+  await missing(plan.target, '.agents/skills/billing-guide');
+});
+
+test('--plugin takes feature, theme or skill; a skill package needs a plugin ID that is a skill name', async (t) => {
+  const root = await workspace(t);
+  await assert.rejects(
+    planProject(path.join(root, 'x'), { type: 'plugin', sort: 'layout' }),
+    /--plugin takes feature, theme, skill or nothing \(a feature\); "layout" is none of them\. The directory comes first: create-app <directory> --plugin theme\./,
+  );
+  await assert.rejects(
+    planProject(path.join(root, `guide-${'x'.repeat(64)}`), { type: 'plugin', sort: 'skill' }),
+    /Invalid skill name\. A skill name has at most 64 characters\. The skill is named like the plugin ID/,
+  );
+  await assert.rejects(
+    planProject(path.join(root, 'app'), { sort: 'theme' }),
+    /--plugin theme creates a plugin package; it cannot make an app\./,
+  );
+  assert.equal((await planProject(path.join(root, 'notes'), { type: 'plugin' })).sort, 'feature');
+
+  const cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
+  const dry = (...args) =>
+    execa(process.execPath, [cli, ...args, '--dry-run', '--yes'], { cwd: root, reject: false });
+  assert.match(
+    (await dry('ocean', '--plugin', 'theme')).stdout,
+    /Type: +theme package with a Next\.js playground/,
+  );
+  assert.match(
+    (await dry('guide', '--plugin', 'skill')).stdout,
+    /Type: +agent skill package \(no playground\)/,
+  );
+  assert.match(
+    (await dry('notes', '--plugin')).stdout,
+    /Type: +plugin package with a Next\.js playground/,
+  );
+  // The directory comes first: a directory after --plugin is read as what the package ships.
+  const swapped = await dry('--plugin', 'notes');
+  assert.notEqual(swapped.exitCode, 0);
+  assert.match(swapped.stderr, /"notes" is none of them\. The directory comes first/);
+  await missing(root, 'ocean');
+});
+
 test("the generator's Playwright is the release this repository runs its browser checks with", () => {
   const preview = JSON.parse(
     readFileSync(new URL('../../../apps/todo-preview/package.json', import.meta.url), 'utf8'),
@@ -1614,9 +1768,11 @@ test('a starter from the marketplace becomes the app: checked, unpacked, named a
     id: 'acme/storefront',
     version: '1.2.0',
     title: 'Storefront',
+    kind: 'Starter',
+    way: 'create',
     publisher: 'acme',
     official: false,
-    product: { name: 'KnightCMS', range: '>=0.3 <1' },
+    product: { id: 'knightcms', name: 'KnightCMS', range: '>=0.3 <1' },
     setup: ['Create a read key in KnightCMS.'],
     page: `${market.origin}/acme/storefront`,
     artifact: { path: 'storefront-1.2.0.tgz', sha256: market.sha256 },
@@ -1707,19 +1863,19 @@ test('an archive that does not match its hash, and an item that is no starter, c
 
   await assert.rejects(
     readStarterItem('acme/price-field', options),
-    /acme\/price-field is a Plugin, not a starter\. Its page says how to install it: http/,
+    /acme\/price-field is a Plugin, not a Starter: add it to an app with --with acme\/price-field instead of --starter\. Its page: http/,
   );
   await assert.rejects(readStarterItem('acme/unknown', options), /has no item "acme\/unknown"/);
   await assert.rejects(
     readStarterItem('acme/unknown@9.9.9', options),
     /has no item "acme\/unknown" at version 9\.9\.9/,
   );
-  assert.deepEqual(parseStarter('acme/storefront@2.0.0-beta.1'), {
+  assert.deepEqual(parseItem('acme/storefront@2.0.0-beta.1'), {
     id: 'acme/storefront',
     version: '2.0.0-beta.1',
   });
   for (const spec of ['storefront', '@acme/storefront', 'acme/storefront@', 'Acme/Store'])
-    assert.throws(() => parseStarter(spec), /is not a starter\. Use its item id/);
+    assert.throws(() => parseItem(spec), /is not a marketplace item\. Use its item id/);
   // Only an https marketplace, or one on this computer.
   await assert.rejects(
     readStarterItem('acme/storefront', { marketplace: 'http://marketplace.example.com', env: {} }),
@@ -1780,4 +1936,434 @@ test('CLI --starter shows what it is, asks nothing with --yes and refuses a comm
   const combined = await run('other', '--starter', 'acme/storefront', '--framework', 'next');
   assert.equal(combined.exitCode, 1);
   assert.match(combined.stderr, /cannot be combined with --framework/);
+});
+
+/**
+ * A marketplace that serves items of every install way: two app layouts (a community one and an
+ * official one that also fills the sign-in frame), a feature with setup steps, a generator
+ * feature, a Starter, an Instant item and one with a way no release knows.
+ */
+async function itemMarketplace(t) {
+  const requests = [];
+  const plugin = { id: 'bitakit.plugin', label: 'Plugin', installWay: 'build' };
+  const everyApp = { id: '*', name: 'Every BitaKit app', range: '*' };
+  const npm = (name, version) => ({ type: 'npm', name, version, integrity: 'sha512-abc=' });
+  const item = (id, extra) => ({
+    id,
+    version: extra.artifact?.version ?? '1.0.0',
+    latest: extra.artifact?.version ?? '1.0.0',
+    publisher: id.split('/')[0],
+    trust: id.startsWith('bitakit/') ? 'official' : 'community',
+    kind: plugin,
+    product: everyApp,
+    contains: [],
+    needs: { plugins: [], setup: [] },
+    ...extra,
+  });
+  const items = Object.fromEntries(
+    [
+      item('acme/rail', {
+        title: 'Rail',
+        artifact: npm('@acme/bitakit-rail', '1.2.0'),
+        contains: [{ id: 'layout.app', label: 'App frames', count: 1 }],
+        needs: { plugins: [{ id: 'shell' }], setup: [] },
+      }),
+      item('bitakit/dock', {
+        title: 'Dock',
+        artifact: npm('@bitakit/dock', '2.0.0'),
+        contains: [
+          { id: 'layout.app', label: 'App frames', count: 1 },
+          { id: 'layout.auth', label: 'Sign-in frames', count: 1 },
+        ],
+        needs: { plugins: [{ id: 'shell' }], setup: [] },
+      }),
+      item('bitakit/notes', {
+        title: 'Notes',
+        artifact: npm('@bitakit/notes', '0.4.0'),
+        product: { id: 'knightcms', name: 'KnightCMS', range: '>=0.3 <1' },
+        permissions: { adds: { notes: ['read', 'write'] }, checks: {} },
+        needs: { plugins: [{ id: 'mailer' }], setup: ['Create a mail sender.'] },
+      }),
+      item('bitakit/quick-search', {
+        title: 'Quick Search',
+        artifact: npm('@bitakit/quick-search', '0.3.3'),
+      }),
+      item('acme/storefront', {
+        title: 'Storefront',
+        kind: { id: 'bitakit.starter', label: 'Starter', installWay: 'create' },
+        artifact: {
+          type: 'file',
+          path: 'storefront-1.0.0.tgz',
+          format: 'bitakit.starter@1',
+          sha256: 'a'.repeat(64),
+        },
+      }),
+      item('knight/returns', {
+        title: 'Returns',
+        kind: { id: 'knightcms.template', label: 'Template', installWay: 'in-app' },
+        product: { id: 'knightcms', name: 'KnightCMS', range: '>=0.1.0' },
+        artifact: {
+          type: 'file',
+          path: 'returns.knightcms-template.json',
+          format: 'knightcms.template@1',
+          sha256: 'b'.repeat(64),
+        },
+      }),
+      item('acme/odd', {
+        title: 'Odd',
+        kind: { id: 'acme.odd', label: 'Odd', installWay: 'teleport' },
+        artifact: npm('@acme/odd', '1.0.0'),
+      }),
+    ].map((entry) => [entry.id, entry]),
+  );
+  const server = createServer((request, response) => {
+    const url = new URL(request.url, 'http://stub');
+    requests.push(`${url.pathname}${url.search}`);
+    const found = items[url.pathname.replace('/v1/items/', '')];
+    response.writeHead(found ? 200 : 404, { 'content-type': 'application/json' });
+    response.end(JSON.stringify(found ?? { error: { code: 'NOT_FOUND', message: 'Not found.' } }));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  return { origin: `http://127.0.0.1:${server.address().port}`, requests };
+}
+
+/** What installing the two layout packages leaves in `node_modules`: their build records. */
+async function installLayoutPackages(root) {
+  const packages = {
+    '@acme/bitakit-rail': {
+      version: '1.2.0',
+      id: 'rail',
+      contributions: [{ slot: 'layout.app', key: 'default', file: 'ui/layouts/app.tsx' }],
+    },
+    '@bitakit/dock': {
+      version: '2.0.0',
+      id: 'dock',
+      contributions: [
+        { slot: 'layout.app', key: 'default', file: 'ui/layouts/app.tsx' },
+        { slot: 'layout.auth', key: 'split', file: 'ui/layouts/auth/split.tsx' },
+      ],
+    },
+  };
+  for (const [name, { version, id, contributions }] of Object.entries(packages)) {
+    const directory = path.join(root, 'node_modules', name);
+    await mkdir(directory, { recursive: true });
+    await writeFile(
+      path.join(directory, 'package.json'),
+      JSON.stringify({ name, version, bitakit: { plugin: './plugin', id } }),
+    );
+    await writeFile(path.join(directory, 'plugin.js'), `export default () => ({ id: "${id}" });\n`);
+    await writeFile(
+      path.join(directory, 'plugin.slots.json'),
+      JSON.stringify({ version: 1, pluginId: id, definitions: [], unresolved: [], contributions }),
+    );
+  }
+  // Once an item is chosen, the app's bitakit.config.ts imports @bitakit/discovery, as installed.
+  await symlink(
+    fileURLToPath(new URL('../../discovery', import.meta.url)),
+    path.join(root, 'node_modules/@bitakit/discovery'),
+  );
+  // The rail ships an agent skill beside its entry, as `bitakit build` leaves it.
+  const skill = path.join(root, 'node_modules/@acme/bitakit-rail/skills/acme-rail');
+  await mkdir(skill, { recursive: true });
+  await writeFile(
+    path.join(skill, 'SKILL.md'),
+    '---\nname: acme-rail\ndescription: Use when arranging the rail layout.\n---\n\n# Rail\n',
+  );
+}
+
+test('--with names items once with commas or repeated; every item is read and checked first', async (t) => {
+  assert.deepEqual(parseItems(['acme/rail, bitakit/notes@0.4.0', 'acme/rail', 'bitakit/dock']), [
+    { id: 'acme/rail', version: undefined },
+    { id: 'bitakit/notes', version: '0.4.0' },
+    { id: 'bitakit/dock', version: undefined },
+  ]);
+  assert.throws(
+    () => parseItems(['acme/rail,acme/rail@1.0.0']),
+    /acme\/rail is named twice with different versions \(the newest and 1\.0\.0\)/,
+  );
+  assert.throws(() => parseItems(['Rail']), /"Rail" is not a marketplace item\. Use its item id/);
+  assert.throws(() => parseItems([' , ']), /--with takes item ids/);
+
+  const market = await itemMarketplace(t);
+  const options = { marketplace: market.origin, env: {} };
+  const [rail, notes] = await readItems(['acme/rail@1.2.0,bitakit/notes'], options);
+  assert.deepEqual(market.requests, [
+    '/v1/items/acme/rail?version=1.2.0',
+    '/v1/items/bitakit/notes',
+  ]);
+  assert.deepEqual(rail, {
+    marketplace: market.origin,
+    id: 'acme/rail',
+    version: '1.2.0',
+    title: 'Rail',
+    kind: 'Plugin',
+    way: 'build',
+    publisher: 'acme',
+    official: false,
+    product: undefined,
+    page: `${market.origin}/acme/rail`,
+    package: { name: '@acme/bitakit-rail', version: '1.2.0' },
+    parts: ['layout.app'],
+    choose: 'npx bitakit shell use @acme/bitakit-rail',
+    needs: ['shell'],
+    setup: [],
+    permissions: [],
+  });
+  assert.equal(notes.official, true);
+  assert.equal(notes.choose, undefined);
+  assert.deepEqual(notes.setup, ['Create a mail sender.']);
+  assert.deepEqual(notes.permissions, ['notes: read, write']);
+  // A set for several parts is chosen in all of them.
+  const [dock] = await readItems('bitakit/dock', options);
+  assert.equal(dock.choose, 'npx bitakit shell use @bitakit/dock --all');
+  assert.deepEqual(dock.parts, ['layout.app', 'layout.auth']);
+
+  // One sentence each, with the item and its page; a good item beside it changes nothing.
+  await assert.rejects(
+    readItems('acme/rail,acme/unknown', options),
+    /has no item "acme\/unknown"\./,
+  );
+  await assert.rejects(
+    readItems('acme/storefront', options),
+    /acme\/storefront is a Starter, a complete app: create the app from it with --starter acme\/storefront instead of --with\. Its page: http\S+\/acme\/storefront$/,
+  );
+  await assert.rejects(
+    readItems('knight/returns', options),
+    /knight\/returns is an Instant item: it installs from the Marketplace page of your KnightCMS app while that app runs.* Its page: http\S+\/knight\/returns$/,
+  );
+  await assert.rejects(
+    readItems('acme/odd', options),
+    /acme\/odd installs in a way this generator does not know \("teleport"\)\. Its page says how to install it: http\S+\/acme\/odd$/,
+  );
+});
+
+test('items add their packages, bring the features they need and are chosen for the parts they fill', async (t) => {
+  const market = await itemMarketplace(t);
+  const root = await workspace(t);
+  const target = path.join(root, 'app');
+  const items = await readItems(['acme/rail,bitakit/notes', 'bitakit/dock,bitakit/quick-search'], {
+    marketplace: market.origin,
+    env: {},
+  });
+
+  // A layout needs the Shell and an item may be a generator feature: both join the plan.
+  const plan = await planProject(target, { features: [], items });
+  assert.deepEqual(plan.features, ['preferences', 'shell', 'quick-search']);
+  assert.deepEqual(missingNeeds(items, { features: plan.features }), [
+    { item: items[1], plugin: 'mailer' },
+  ]);
+  assert.deepEqual(itemSummary(items, { missing: [{ item: items[1], plugin: 'mailer' }] }), [
+    'With:      Rail 1.2.0 (acme/rail)',
+    `           acme · Community · ${market.origin}/acme/rail`,
+    '           adds @acme/bitakit-rail@1.2.0; needs shell; selected for layout.app',
+    'With:      Notes 0.4.0 (bitakit/notes)',
+    `           bitakit · Official · ${market.origin}/bitakit/notes`,
+    '           adds @bitakit/notes@0.4.0; works with KnightCMS >=0.3 <1; needs mailer (not in this app)',
+    'With:      Dock 2.0.0 (bitakit/dock)',
+    `           bitakit · Official · ${market.origin}/bitakit/dock`,
+    '           adds @bitakit/dock@2.0.0; needs shell; selected for layout.auth; layout.app stays with Rail',
+    'With:      Quick Search 0.3.3 (bitakit/quick-search)',
+    `           bitakit · Official · ${market.origin}/bitakit/quick-search`,
+    '           adds @bitakit/quick-search@0.3.3',
+  ]);
+  await assert.rejects(
+    planProject(target, { type: 'plugin', items }),
+    /--with adds marketplace items to an app; it cannot be combined with --plugin\./,
+  );
+  await assert.rejects(
+    planProject(target, { starter: { id: 'acme/storefront' }, items }),
+    /A starter is a complete app; it cannot be combined with --with\./,
+  );
+  await missing(root, 'app');
+
+  const commands = [];
+  const { selection, skills } = await createProject(plan, {
+    run: async (command, args, cwd) => {
+      if (args[0] !== 'install') return scaffoldNext(command, args);
+      commands.push([command, args, cwd]);
+      // The packages are in package.json before the one install runs.
+      const { dependencies } = JSON.parse(await read(cwd, 'package.json'));
+      assert.equal(dependencies['@acme/bitakit-rail'], '1.2.0');
+      await installLayoutPackages(cwd);
+    },
+  });
+  assert.equal(commands.length, 1, 'one install, no command per item');
+  const { dependencies } = JSON.parse(await read(target, 'package.json'));
+  // Each package at the version its listing names; a feature's package keeps the generator's range.
+  assert.equal(dependencies['@acme/bitakit-rail'], '1.2.0');
+  assert.equal(dependencies['@bitakit/notes'], '0.4.0');
+  assert.equal(dependencies['@bitakit/dock'], '2.0.0');
+  assert.equal(dependencies['@bitakit/quick-search'], packageRange('quick-search'));
+  assert.equal(dependencies['@bitakit/shell'], packageRange('shell'));
+  await exists(target, 'src/configs/shell.ts');
+
+  // The first item named for a part gets it; the other is installed and stays a candidate.
+  assert.deepEqual(
+    selection.chosen.map(({ item, part, candidate }) => [item.id, part, candidate]),
+    [
+      ['acme/rail', 'layout.app', 'rail:default'],
+      ['bitakit/dock', 'layout.auth', 'dock:split'],
+    ],
+  );
+  assert.deepEqual(
+    selection.open.map(({ item, part, by, command }) => [item.id, part, by.id, command]),
+    [['bitakit/dock', 'layout.app', 'acme/rail', 'npx bitakit shell use @bitakit/dock']],
+  );
+  const config = await read(target, 'bitakit.config.ts');
+  assert.match(config, /'layout\.app': 'rail:default'/);
+  assert.match(config, /'layout\.auth': 'dock:split'/);
+
+  // The agent skill an item's package ships is copied for coding agents after the install.
+  assert.deepEqual(
+    skills.skills.map(({ file, change, source }) => [path.relative(target, file), change, source]),
+    [
+      ['.agents/skills/acme-rail/SKILL.md', 'installed', '@acme/bitakit-rail'],
+      ['.claude/skills/acme-rail/SKILL.md', 'installed', '@acme/bitakit-rail'],
+    ],
+  );
+  assert.match(await read(target, '.claude/skills/acme-rail/SKILL.md'), /# Rail/);
+  assert.deepEqual(skillLines(skills), [
+    'Agent skills from the packages (in .agents/skills/ and .claude/skills/):',
+    '- acme-rail (@acme/bitakit-rail)',
+  ]);
+  assert.deepEqual(
+    skillLines({
+      skills: [],
+      problems: [
+        { file: 'a/.agents/skills/x/SKILL.md', reason: 'the skill "x" comes from @a/x and @b/x.' },
+        { file: 'a/.claude/skills/x/SKILL.md', reason: 'the skill "x" comes from @a/x and @b/x.' },
+      ],
+    }),
+    ['Agent skills not copied:', '- the skill "x" comes from @a/x and @b/x.'],
+  );
+  assert.deepEqual(skillLines(undefined), []);
+
+  assert.deepEqual(
+    itemNextSteps(items, { selection, missing: [{ item: items[1], plugin: 'mailer' }] }),
+    [
+      'From the marketplace:',
+      '- Rail 1.2.0 (acme/rail): layout.app uses rail:default',
+      '- Notes 0.4.0 (bitakit/notes)',
+      '- Dock 2.0.0 (bitakit/dock): layout.auth uses dock:split; layout.app stays with Rail; switch with npx bitakit shell use @bitakit/dock',
+      '- Quick Search 0.3.3 (bitakit/quick-search)',
+      '',
+      'Before it works:',
+      `- Notes needs the plugin "mailer" in the app; its page says where it comes from: ${market.origin}/bitakit/notes`,
+      '- Notes: Create a mail sender.',
+      "- Notes: grant the permissions it adds to roles in your app's roles.ts (notes: read, write)",
+    ],
+  );
+  // Without an install nothing is chosen or copied yet: the commands are for afterwards.
+  assert.deepEqual(itemNextSteps(items.slice(0, 3)).slice(0, 5), [
+    'From the marketplace:',
+    '- Rail 1.2.0 (acme/rail): after installing, choose it with npx bitakit shell use @acme/bitakit-rail',
+    '- Notes 0.4.0 (bitakit/notes)',
+    '- Dock 2.0.0 (bitakit/dock): after installing, choose it with npx bitakit shell use @bitakit/dock --all',
+    'After installing, copy the agent skills the packages ship with npx bitakit init --update-agent-files.',
+  ]);
+});
+
+test('an item package the app has keeps its range, and one with a local tarball stays local', async (t) => {
+  const root = await workspace(t);
+  await writeFile(
+    path.join(root, 'package.json'),
+    JSON.stringify({
+      dependencies: { '@bitakit/quick-search': '^0.3.0' },
+      devDependencies: { '@acme/tool': '^1.0.0' },
+      overrides: { '@bitakit/notes': 'file:/packs/bitakit-notes-0.4.1.tgz' },
+    }),
+  );
+  const item = (name, version) => ({ package: { name, version } });
+  await addItemPackages(root, [
+    item('@bitakit/quick-search', '0.3.3'),
+    item('@acme/tool', '1.0.0'),
+    item('@bitakit/notes', '0.4.0'),
+    item('@acme/bitakit-rail', '1.2.0'),
+  ]);
+  assert.deepEqual(JSON.parse(await read(root, 'package.json')).dependencies, {
+    '@bitakit/quick-search': '^0.3.0',
+    '@bitakit/notes': 'file:/packs/bitakit-notes-0.4.1.tgz',
+    '@acme/bitakit-rail': '1.2.0',
+  });
+});
+
+// Runs the real create-next-app, which copies its template without network access when it
+// does not install.
+test('CLI --with shows the plan, asks for --yes before community code and names what is left', async (t) => {
+  const market = await itemMarketplace(t);
+  const root = await workspace(t);
+  const cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
+  const run = (...args) =>
+    execa(process.execPath, [cli, ...args], {
+      cwd: root,
+      reject: false,
+      env: { BITAKIT_MARKETPLACE_URL: market.origin },
+    });
+
+  const dry = await run('app', '--with', 'acme/rail', '--with', 'bitakit/notes', '--dry-run');
+  assert.equal(dry.exitCode, 0, dry.stderr);
+  assert.match(dry.stdout, /With: +Rail 1\.2\.0 \(acme\/rail\)\n +acme · Community · http/);
+  assert.match(
+    dry.stdout,
+    /adds @acme\/bitakit-rail@1\.2\.0; needs shell; selected for layout\.app/,
+  );
+  assert.match(dry.stdout, /With: +Notes 0\.4\.0 \(bitakit\/notes\)/);
+  await missing(root, 'app');
+
+  // Every item is checked before anything is written.
+  const wrong = await run('app', '--with', 'acme/rail,knight/returns', '--yes', '--no-install');
+  assert.equal(wrong.exitCode, 1);
+  assert.match(wrong.stderr, /knight\/returns is an Instant item/);
+  await missing(root, 'app');
+
+  const refused = await run('app', '--with', 'acme/rail,bitakit/notes', '--no-install');
+  assert.equal(refused.exitCode, 1);
+  assert.match(
+    refused.stderr,
+    /acme is a community publisher\. Creating this app runs the code of acme\/rail and its packages' install scripts on your computer\. Look at http\S+\/acme\/rail, then run again with --yes\.\nNothing was created\./,
+  );
+  await missing(root, 'app');
+
+  // Official items need no agreement.
+  const official = await run('official', '--with', 'bitakit/notes', '--dry-run');
+  assert.equal(official.exitCode, 0, official.stderr);
+
+  const created = await run(
+    'app',
+    '--with',
+    'acme/rail,bitakit/notes',
+    '--features',
+    'none',
+    '--no-install',
+    '--yes',
+  );
+  assert.equal(created.exitCode, 0, created.stderr);
+  assert.match(created.stdout, /Features: +preferences, shell\n/);
+  assert.match(
+    created.stdout,
+    /From the marketplace:\n- Rail 1\.2\.0 \(acme\/rail\): after installing, choose it with npx bitakit shell use @acme\/bitakit-rail\n- Notes 0\.4\.0 \(bitakit\/notes\)\n/,
+  );
+  assert.match(created.stdout, /Before it works:\n- Notes needs the plugin "mailer" in the app/);
+  assert.match(created.stdout, /- Notes: Create a mail sender\./);
+  const { dependencies } = JSON.parse(await read(root, 'app/package.json'));
+  assert.equal(dependencies['@acme/bitakit-rail'], '1.2.0');
+  assert.equal(dependencies['@bitakit/notes'], '0.4.0');
+  assert.ok(dependencies['@bitakit/shell']);
+
+  for (const [flag, message] of [
+    [
+      ['--plugin'],
+      /--with adds marketplace items to an app; it cannot be combined with --plugin\./,
+    ],
+    [
+      ['--starter', 'acme/storefront'],
+      /A starter is a complete app; it cannot be combined with --with\./,
+    ],
+  ]) {
+    const combined = await run('other', '--with', 'bitakit/notes', ...flag, '--yes');
+    assert.equal(combined.exitCode, 1);
+    assert.match(combined.stderr, message);
+  }
+  await missing(root, 'other');
 });

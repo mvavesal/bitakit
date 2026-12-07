@@ -22,9 +22,13 @@ export {
   publishingSkillPaths,
   publishingSkillSource,
   readSkillFiles,
+  skillPaths,
   writeAppDevelopmentSkills,
   writePublishingSkills,
+  writeSkill,
 } from './agent-skill.mjs';
+export { writePackageSkills } from './package-skills.mjs';
+export { readSkillDefinition, readSkillFolder } from './skill-source.mjs';
 export { buildPlugin } from './build.mjs';
 export { doctor } from './doctor.mjs';
 export {
@@ -86,6 +90,8 @@ export {
 } from './starter-archive.mjs';
 export { appRoutes, catchAllRoute, serverRoute, serverRouteFor } from './routes.mjs';
 export { describeSlots, formatSlots } from './slots.mjs';
+// The code behind `bitakit shell use`, for tools that choose a replaceable part themselves.
+export { candidateName, chooseCandidate, framePart, plannedParts } from './shell.mjs';
 export {
   actionFile,
   configFile,
@@ -101,6 +107,8 @@ export {
   serverTestFile,
   starterFiles,
   serviceFile,
+  skillFile,
+  themeFile,
   titleOf,
   pascalOf,
   validateName,

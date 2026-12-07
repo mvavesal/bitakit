@@ -26,9 +26,11 @@ export function createThemeService(
   library: SettingHandle<ThemeLibrary>,
   bundled: readonly ShellThemeInput[] = [defaultTheme],
   additional: readonly ShellThemeInput[] = [],
+  plugin: Readonly<Record<string, readonly ShellThemeInput[]>> = {},
 ): ThemeService {
-  themeCatalog({ shell: bundled, app: additional });
-  const list = () => themeCatalog({ shell: bundled, app: additional, user: library.get().custom });
+  themeCatalog({ shell: bundled, app: additional, plugin });
+  const list = () =>
+    themeCatalog({ shell: bundled, app: additional, plugin, user: library.get().custom });
   const canWrite = () => {
     const state = library.state();
     return state.ready && state.writable && !state.pending;

@@ -53,23 +53,24 @@ the minimal app above needs no additional options.
 
 ## Options
 
-| Option                       | What it does                                                                                                                  |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `--framework next\|tanstack` | The framework. Default: `next`. TanStack Start is experimental.                                                               |
-| `--features <list>`          | Comma-separated `preferences`, `shell`, `quick-search`, or `none`. Default: `shell,quick-search`.                             |
-| `--sample` / `--no-sample`   | Add the Todo sample: `src/plugins/todos` and `src/plugins/activity`, which extends it. Asked interactively; off with `--yes`. |
-| `--template <directory>`     | Start from a template: a folder with `bitakit.template.json` and the files it adds. See [Templates](#templates).              |
-| `--starter <id>`             | Start from a complete app of the BitaKit marketplace, such as `acme/storefront`. See [Starters](#starters).                   |
-| `--marketplace <url>`        | Another marketplace for `--starter`. Default: `BITAKIT_MARKETPLACE_URL`, else `marketplace.bitakit.app`.                      |
-| `--plugin`                   | Create a standalone plugin package with a playground app instead of an app.                                                   |
-| `--name <name>`              | With `--plugin`: the npm package name, such as `@acme/price-badge`. Default: the folder name.                                 |
-| `--summary <text>`           | With `--plugin`: one sentence that says what a person can do with it: the package description and the marketplace summary.    |
-| `--repository <url>`         | With `--plugin`: `repository` in `package.json`.                                                                              |
-| `--homepage <url>`           | With `--plugin`: `homepage` in `package.json`, the documentation link of the marketplace page.                                |
-| `-y, --yes`                  | Use the defaults without prompts.                                                                                             |
-| `--no-install`               | Write the files without installing dependencies.                                                                              |
-| `--package-manager <name>`   | `npm`, `pnpm`, `yarn` or `bun`. Default: the package manager that started the generator, else npm.                            |
-| `--dry-run`                  | Print the resolved plan without writing anything, including whether it uses an existing folder.                               |
+| Option                       | What it does                                                                                                                                                             |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--framework next\|tanstack` | The framework. Default: `next`. TanStack Start is experimental.                                                                                                          |
+| `--features <list>`          | Comma-separated `preferences`, `shell`, `quick-search`, or `none`. Default: `shell,quick-search`.                                                                        |
+| `--sample` / `--no-sample`   | Add the Todo sample: `src/plugins/todos` and `src/plugins/activity`, which extends it. Asked interactively; off with `--yes`.                                            |
+| `--template <directory>`     | Start from a template: a folder with `bitakit.template.json` and the files it adds. See [Templates](#templates).                                                         |
+| `--with <items>`             | Add items of the BitaKit marketplace to the app: comma-separated ids such as `acme/rail,acme/notes@1.2.0`; may be repeated. See [Marketplace items](#marketplace-items). |
+| `--starter <id>`             | Start from a complete app of the BitaKit marketplace, such as `acme/storefront`. See [Starters](#starters).                                                              |
+| `--marketplace <url>`        | Another marketplace for `--starter` and `--with`. Default: `BITAKIT_MARKETPLACE_URL`, else `marketplace.bitakit.app`.                                                    |
+| `--plugin [sort]`            | Create a standalone plugin package instead of an app: a feature with a playground app, or with `theme` or `skill` one that ships only a theme or an agent skill.         |
+| `--name <name>`              | With `--plugin`: the npm package name, such as `@acme/price-badge`. Default: the folder name.                                                                            |
+| `--summary <text>`           | With `--plugin`: one sentence that says what a person can do with it: the package description and the marketplace summary.                                               |
+| `--repository <url>`         | With `--plugin`: `repository` in `package.json`.                                                                                                                         |
+| `--homepage <url>`           | With `--plugin`: `homepage` in `package.json`, the documentation link of the marketplace page.                                                                           |
+| `-y, --yes`                  | Use the defaults without prompts.                                                                                                                                        |
+| `--no-install`               | Write the files without installing dependencies.                                                                                                                         |
+| `--package-manager <name>`   | `npm`, `pnpm`, `yarn` or `bun`. Default: the package manager that started the generator, else npm.                                                                       |
+| `--dry-run`                  | Print the resolved plan without writing anything, including whether it uses an existing folder.                                                                          |
 
 Features bring their prerequisites: Shell adds App Preferences, and Quick Search adds Shell. The generator never overwrites an existing project or file. If installing fails, the generated files stay for inspection and the command exits with an error.
 
@@ -92,6 +93,41 @@ The project is generated in a temporary folder (next to it, or inside it when th
 - `README.md`, `AGENTS.md` and a `CLAUDE.md` that imports it, plus the `bitakit-app-development` skill in `.agents/skills/` for Codex and `.claude/skills/` for Claude Code. The generated `AGENTS.md` points assistants to the skill for version-aware project inspection, layout/slot selection and focused verification. The `bitakit` command (`@bitakit/cli`, with `@bitakit/discovery` for `bitakit.config.ts`) is a dev dependency. In an existing app, `npx @bitakit/cli init` writes the same guidance and skill. See the [skill README](../cli/skills/bitakit-app-development/README.md) for how to use it.
 
 The generator does not create a backend, authentication, a database or email; those are separate integrations.
+
+## Marketplace items
+
+`--with` adds items of the BitaKit marketplace to the app while it is created: an app layout, a
+sign-in look, a feature. One option takes every kind, because what an item does follows from its
+own listing.
+
+```sh
+npx @bitakit/create-app my-app --with bitakit/layout-01,bitakit/scheduler
+```
+
+- Name the items once, separated by commas; the option may also be repeated, and an item named
+  twice counts once. `acme/rail@1.2.0` takes one version instead of the newest.
+- The generator reads every item from the marketplace and checks it before anything is written,
+  then shows each with its version, publisher, whether it is official, and its page. An unknown
+  id stops the run. So do a Starter (use `--starter`) and an Instant item, which installs from
+  the Marketplace page of its product's app.
+- Each item's npm package goes into `package.json` at the version its listing names and is
+  installed with the app's one install. A feature of the generator that an item is or needs is
+  added to the app: an app layout needs the Shell, whatever `--features` says.
+- An item that fills a replaceable part (the app's frame, the sign-in frame, screens) is chosen
+  for it in `bitakit.config.ts`, the way `npx bitakit shell use` does it. With several items for
+  one part all are installed, the first one named is chosen, and the closing message names the
+  command that switches. With `--no-install` nothing is chosen yet; the message names the
+  command to run after installing.
+- The agent skills a package ships are copied into `.agents/skills/` and `.claude/skills/`
+  after the install, beside BitaKit's own, and the closing message names them. With
+  `--no-install`, `npx bitakit init --update-agent-files` copies them after installing.
+- Installing runs the packages' scripts on your computer. For an item of a community publisher
+  the generator asks first; outside a terminal it stops until you pass `--yes`.
+- At the end it prints what only a person can do: each item's setup steps, the permissions to
+  grant, and a plugin an item needs that the app does not have.
+
+`--with` works with the generator's own app and with `--template`. It cannot be combined with
+`--starter` or `--plugin`; `--dry-run` shows the plan and writes nothing.
 
 ## Starters
 
@@ -119,7 +155,7 @@ npx @bitakit/create-app my-shop --starter acme/storefront
 Nothing in a starter needs BitaKit. One that is a BitaKit app gets this release's `AGENTS.md`
 rules, `CLAUDE.md` import and agent skill, so it never starts with old copies; any other stack is
 left as it is. `--starter` cannot be combined with `--framework`, `--features`, `--sample`,
-`--template` or `--plugin`; `--dry-run` shows the plan and downloads nothing. To publish your own
+`--template`, `--with` or `--plugin`; `--dry-run` shows the plan and downloads nothing. To publish your own
 app as a starter, run `npx bitakit publish --starter` in its folder (see
 [`@bitakit/cli`](https://www.npmjs.com/package/@bitakit/cli)).
 
@@ -169,9 +205,27 @@ new app at the same path:
 ```sh
 npx @bitakit/create-app my-plugin --plugin
 npx @bitakit/create-app price-badge --plugin --name @acme/price-badge --summary "Show a price in the visitor's currency."
+npx @bitakit/create-app ocean-theme --plugin theme
+npx @bitakit/create-app billing-guide --plugin skill
 ```
 
-This creates a package with the same folders as a plugin inside an app (`src/services`, `src/actions`, `src/events.ts`, `src/ui/pages`), a headless test with `mountPlugin`, and a `playground/` app that discovers the plugin source with hot reload and shows the Inspector. `npm run dev` starts the playground, `npm test` runs the tests, `npm run typecheck` checks the types, and `npm run build` runs `bitakit build` to produce `dist/plugin.js`, the entry apps discover through `bitakit.plugin` in `package.json`. `--plugin` accepts `.` under the same rules as an app.
+`--plugin` alone starts a feature, the default described below. `--plugin theme` and
+`--plugin skill` start a package that ships nothing else, named like the plugin ID, and its
+marketplace page is a Theme's or a Skill's from the start:
+
+- **theme**: `src/themes/<id>.json` (colors in pairs, light and dark; the format is in
+  `@bitakit/shell`'s README) and the playground, where Settings → Themes offers it.
+  `npm run shots` photographs that page with the theme chosen. No sample feature, no tests.
+- **skill**: `src/skills/<id>/SKILL.md`, an agent skill in the open Agent Skills format, and no
+  playground: a skill has no screen and its page needs no pictures. Apps that install the
+  package copy the skill for their agents with `npx bitakit init --update-agent-files`; an app
+  created with `--with` gets it at once.
+
+`npm run build` checks the theme file or the skill. Add more with `npx bitakit add theme <id>`
+or `npx bitakit add skill <name>`; a theme or skill package becomes a feature when it gets a
+page.
+
+A feature package has the same folders as a plugin inside an app (`src/services`, `src/actions`, `src/events.ts`, `src/ui/pages`), a headless test with `mountPlugin`, and a `playground/` app that discovers the plugin source with hot reload and shows the Inspector. `npm run dev` starts the playground, `npm test` runs the tests, `npm run typecheck` checks the types, and `npm run build` runs `bitakit build` to produce `dist/plugin.js`, the entry apps discover through `bitakit.plugin` in `package.json`. `--plugin` accepts `.` under the same rules as an app.
 
 `--name` sets the npm name; a scoped name also sets `publishConfig.access` to `public`. The plugin ID comes from the name (`@acme/price-badge` gives `price-badge`); names that `bitakit add plugin` refuses (`settings`, `api`, `login`, `register`) are refused here too. `--summary` becomes the package description and the marketplace summary; a terminal asks for it once.
 

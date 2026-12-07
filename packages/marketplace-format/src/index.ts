@@ -29,6 +29,7 @@ export {
 export { installWayIds, installWays, starterCommand, type InstallWay } from './install-ways.js';
 export {
   addedPermissions,
+  copySkillsCommand,
   installSteps,
   npmInstallCommand,
   productApp,
@@ -43,6 +44,13 @@ export {
   type StarterEntry,
   type StarterFile,
 } from './starter.js';
+export {
+  reservedSkillNames,
+  skillFrontmatterSchema,
+  skillLimits,
+  skillNameSchema,
+  type SkillFrontmatter,
+} from './skills.js';
 export { productPluginSchema, productSchema, type Product, type ProductPlugin } from './product.js';
 export { artifactSchema, listingSchema, type Artifact, type Listing } from './listing.js';
 export {
@@ -65,7 +73,9 @@ export {
 } from './listing-permissions.js';
 export {
   chooseCommand,
+  isPluginPart,
   packageContains,
+  pluginContents,
   pluginParts,
   sameContains,
   slotManifestSchema,
@@ -96,6 +106,8 @@ export {
   shotTargetSchema,
   shotsFileSchema,
   shotsSkeleton,
+  themeSettingsPath,
+  themeSteps,
   type PlannedShot,
   type Scene,
   type ShotStep,

@@ -11,6 +11,7 @@ import {
   findProject,
   packagePluginId,
   pluginFiles,
+  readSkillDefinition,
   sampleFiles,
 } from '../src/index.mjs';
 import { exists } from '../src/project.mjs';
@@ -569,4 +570,122 @@ test('add layout writes a layout.<family> candidate for the app, an app plugin o
   );
   const packaged = await addContribution('layout', 'onboarding/steps', { cwd: pkg });
   assert.deepEqual(relative(pkg, packaged.created), ['src/ui/layouts/onboarding/steps.tsx']);
+});
+
+test('add skill writes a starter agent skill into a plugin package or an app plugin', async (t) => {
+  const pkg = await project(
+    {
+      'package.json': {
+        name: '@acme/bitakit-billing',
+        bitakit: { plugin: './plugin', id: 'billing' },
+        peerDependencies: { '@bitakit/core': '^0.2.0' },
+      },
+      'src/services/list.ts': 'export default defineService(() => ({}));\n',
+    },
+    t,
+  );
+  const packaged = await addContribution('skill', 'acme-billing', { cwd: pkg });
+  assert.deepEqual(relative(pkg, packaged.created), ['src/skills/acme-billing/SKILL.md']);
+  // The starter is the Agent Skills format the build and the copy read.
+  assert.deepEqual(await readSkillDefinition(path.join(pkg, 'src/skills/acme-billing')), {
+    name: 'acme-billing',
+    description:
+      'What this skill helps with, and when an agent should use it (a task, a file, a command).',
+  });
+  assert.match(await read(pkg, 'src/skills/acme-billing/SKILL.md'), /^# Acme billing$/m);
+  await assert.rejects(
+    addContribution('skill', 'acme-billing', { cwd: pkg }),
+    /already exists\. Nothing was changed/,
+  );
+  await assert.rejects(
+    addContribution('skill', 'other', { cwd: pkg, plugin: 'brand' }),
+    /without --plugin/,
+  );
+  for (const name of ['Acme', 'acme--billing', 'acme_billing'])
+    await assert.rejects(
+      addContribution('skill', name, { cwd: pkg }),
+      new RegExp(`Invalid skill name "${name}"`),
+    );
+  await assert.rejects(
+    addContribution('skill', 'bitakit-app-development', { cwd: pkg }),
+    /BitaKit installs itself/,
+  );
+
+  const root = await project(nextApp(), t);
+  await assert.rejects(
+    addContribution('skill', 'brand-voice', { cwd: root }),
+    /name the plugin that ships the skill: bitakit add skill brand-voice --plugin <id>/,
+  );
+  await addPlugin('brand', { cwd: root });
+  const plugin = await addContribution('skill', 'brand-voice', { cwd: root, plugin: 'brand' });
+  assert.deepEqual(relative(root, plugin.created), [
+    'src/plugins/brand/skills/brand-voice/SKILL.md',
+  ]);
+  assert.equal(plugin.plugin, 'brand');
+});
+
+test('add theme writes a starter theme for the app, an app plugin or a package', async (t) => {
+  // Shell's published JSON Schema names every token a theme file may set.
+  const schema = JSON.parse(
+    await readFile(new URL('../../shell/dist/theme.schema.json', import.meta.url), 'utf8'),
+  );
+  const known = new Set(schema.properties.light.propertyNames.enum);
+  const checkTheme = (text, id, name) => {
+    const theme = JSON.parse(text);
+    assert.equal(theme.$schema, 'https://unpkg.com/@bitakit/shell/dist/theme.schema.json');
+    assert.equal(theme.schemaVersion, 1);
+    assert.equal(theme.id, id);
+    assert.equal(theme.name, name);
+    // Light and dark set the same tokens, and every surface comes with its text color.
+    assert.deepEqual(Object.keys(theme.dark).sort(), Object.keys(theme.light).sort());
+    for (const mode of ['shared', 'light', 'dark'])
+      for (const token of Object.keys(theme[mode])) assert.ok(known.has(token), token);
+    for (const token of Object.keys(theme.light))
+      if (theme.light[`${token}-foreground`] === undefined && !token.endsWith('-foreground'))
+        assert.ok(['background', 'foreground', 'border', 'input', 'ring'].includes(token), token);
+    assert.ok(theme.light.foreground && theme.dark.foreground);
+  };
+
+  const root = await project(nextApp(), t);
+  const app = await addContribution('theme', 'ocean', { cwd: root });
+  assert.equal(app.id, 'app:ocean');
+  assert.deepEqual(relative(root, app.created), ['src/themes/ocean.json']);
+  checkTheme(await read(root, 'src/themes/ocean.json'), 'ocean', 'Ocean');
+  await assert.rejects(
+    addContribution('theme', 'ocean', { cwd: root }),
+    /already exists\. Nothing was changed/,
+  );
+
+  await assert.rejects(
+    addContribution('theme', 'deep-sea', { cwd: root, plugin: 'brand' }),
+    /There is no plugin "brand"\. Create it first/,
+  );
+  await addPlugin('brand', { cwd: root });
+  const plugin = await addContribution('theme', 'deep-sea', { cwd: root, plugin: 'brand' });
+  assert.equal(plugin.id, 'plugin:brand:deep-sea');
+  assert.deepEqual(relative(root, plugin.created), ['src/plugins/brand/themes/deep-sea.json']);
+  checkTheme(await read(root, 'src/plugins/brand/themes/deep-sea.json'), 'deep-sea', 'Deep sea');
+
+  await assert.rejects(addContribution('theme', undefined, { cwd: root }), /Name the theme/);
+  await assert.rejects(addContribution('theme', 'Ocean', { cwd: root }), /Invalid theme id/);
+  await assert.rejects(addContribution('theme', 'a/b', { cwd: root }), /Invalid theme id/);
+
+  const pkg = await project(
+    {
+      'package.json': {
+        name: '@acme/bitakit-ocean',
+        bitakit: { plugin: './plugin', id: 'ocean-theme' },
+        peerDependencies: { '@bitakit/core': '^0.2.0' },
+      },
+      'src/services/list.ts': 'export default defineService(() => ({}));\n',
+    },
+    t,
+  );
+  const packaged = await addContribution('theme', 'ocean', { cwd: pkg });
+  assert.deepEqual(relative(pkg, packaged.created), ['src/themes/ocean.json']);
+  assert.equal(packaged.id, `plugin:${packaged.plugin}:ocean`);
+  await assert.rejects(
+    addContribution('theme', 'ocean', { cwd: pkg, plugin: 'brand' }),
+    /without --plugin/,
+  );
 });

@@ -14,7 +14,7 @@ it by default.
   `<ShellThemeScript />` in `<head>`. Do not add another frame or theme provider.
 - `src/configs/shell.ts` holds the options: `navigationSlot` (default `shell.navigation`),
   `themes` (extra theme objects), `presets` (CSS presets), `frame` and `auth` (the next section).
-  Unknown keys fail with their name.
+  Unknown keys fail with their name. `pluginThemes` is filled by discovery; do not set it.
 - Shell's settings render under Settings → Themes (`/settings/theme`) and Layout
   (`/settings/layout`) when `@bitakit/app-preferences` is installed.
 
@@ -173,8 +173,13 @@ Features never name a frame, so a frame has to show what Shell's own shows. `she
 
 A theme is JSON in `src/themes/<id>.json` with `$schema`
 `https://unpkg.com/@bitakit/shell/dist/theme.schema.json`; see "Theme files" in the README.
-Change colors in pairs (`primary` and `primary-foreground`) for light and dark; no `url()`.
-Users also download and import theme files on the Themes page.
+`npx bitakit add theme <id>` writes a starter. Change colors in pairs (`primary` and
+`primary-foreground`) for light and dark; no `url()`. Users also download and import theme files
+on the Themes page.
+
+- A plugin ships themes in its own `themes/<id>.json` (a plugin package in `src/themes/`; the
+  build copies them to `dist/themes/`). Settings → Themes offers them as `plugin:<plugin id>:<id>`
+  with the source "Plugin". An installed theme is offered, never selected for the app.
 
 ## Rules
 

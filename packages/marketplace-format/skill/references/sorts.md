@@ -1,6 +1,6 @@
 # Sorts of item: what each one needs
 
-The page standard tells six sorts of item apart, because a layout is shown differently from a
+The page standard tells eight sorts of item apart, because a layout is shown differently from a
 service. The sort is read from what the package ships; you never type it.
 `npx bitakit marketplace check --json` and `npx bitakit marketplace shots --json` answer it as
 `sort`.
@@ -16,10 +16,13 @@ The first line that fits decides:
 | `sign-in`     | Sign-in look         | Fills the sign-in frame `layout.auth` or a sign-in screen such as `screen.sign-in` or `screen.sign-up` |
 | `error-pages` | Error pages          | Fills the error frame `layout.error` or one of `screen.not-found`, `screen.error`, `screen.forbidden`  |
 | `feature`     | Feature with pages   | Has a page of its own or a settings page                                                               |
+| `theme`       | Theme                | Has no page and ships a theme in `themes/<id>.json`                                                    |
+| `skill`       | Skill                | Has no page and no theme, and ships an agent skill in `skills/<name>/SKILL.md`                         |
 | `headless`    | No screen of its own | Has no page: a service, an adapter, server operations                                                  |
 
 A sort that looks wrong means the package ships something else than you think: a `feature`
-without a page file is `headless`. Fix the package, not the page.
+without a page file is `headless`, and a package that ships a theme or a skill beside a page
+stays a `feature` (its "What you get" table names them). Fix the package, not the page.
 
 ## Feature with pages (`feature`)
 
@@ -55,6 +58,45 @@ without a page file is `headless`. Fix the package, not the page.
   example a page that does not exist for not found.
 - **Text**: which screens it fills and what each offers the person who lands there (a way back, a
   search, a contact).
+
+## Theme (`theme`)
+
+A theme package ships one or more theme files in `src/themes/<id>.json` (start one with
+`npx bitakit add theme <id>`); `npx bitakit build` copies them to `dist/themes/`. An app with
+`@bitakit/shell` that installs the package offers them under Settings → Themes beside its own;
+nothing chooses one for the app.
+
+- **Pictures**: the playground with the theme chosen, on `laptop`, `laptop-dark`, `phone` and
+  `phone-dark`; a further theme of the package on `laptop`. `npx bitakit marketplace init` writes
+  one scene per theme at `/settings/theme` whose steps choose the theme by its name, so the whole
+  page, the frame and the live preview show it. Keep the steps when you rename a theme: they
+  click its `name`.
+- **Start**: the generator with `--plugin theme` after the directory writes one theme file and a
+  playground without a sample feature, so the page is a `theme` from the start. A package made
+  with plain `--plugin` starts with a sample page and service; while a page is there it is a
+  `feature`: delete the sample's files (and the sample data in `playground/src/setup.ts`).
+- **Text**: say what the theme changes (colors, corners, fonts) in light and in dark, and in
+  "How to use it" that people choose it under Settings → Themes. "What you get" lists the themes
+  by name.
+
+## Skill (`skill`)
+
+A skill package ships one or more agent skills for coding agents in
+`src/skills/<name>/SKILL.md`, each with the reference files it links (start one with
+`npx bitakit add skill <name>`). The frontmatter's `name` matches the folder and `description`
+says when an agent should use it. `npx bitakit build` copies them to `dist/skills/`; in an app
+that installs the package, `npx bitakit init --update-agent-files` copies each skill into
+`.agents/skills/<name>/` and `.claude/skills/<name>/` and keeps a copy someone edited.
+
+- **Pictures**: none are required, because a skill has no screen; the cover and the icon carry
+  the card. `npx bitakit marketplace init` writes an empty scene list. A picture is welcome where
+  it shows the result: a scene on `laptop` of a playground page made with the skill's help.
+- **Start**: the generator with `--plugin skill` after the directory writes one skill and no
+  playground or sample feature, so the page is a `skill` from the start. A package made with
+  plain `--plugin` starts with a sample page and service; while a page is there it is a
+  `feature`: delete the sample's files.
+- **Text**: say which tasks the skill helps an agent with and which agents read it. "How to use
+  it" names the install and the copy command. "What you get" lists the skills by name.
 
 ## No screen of its own (`headless`)
 

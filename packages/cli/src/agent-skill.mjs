@@ -5,22 +5,21 @@ import { fileURLToPath } from 'node:url';
 import { publishingSkillFiles, publishingSkillName } from '@bitakit/marketplace-format';
 
 /**
- * Where the app-authoring skill is installed: `.agents/skills` is read by Codex and most other
+ * Where a skill named `name` is installed: `.agents/skills` is read by Codex and most other
  * agents (Cursor, Copilot, Gemini CLI), `.claude/skills` by Claude Code.
  */
-export const appDevelopmentSkillPaths = [
-  '.agents/skills/bitakit-app-development/SKILL.md',
-  '.claude/skills/bitakit-app-development/SKILL.md',
+export const skillPaths = (name) => [
+  `.agents/skills/${name}/SKILL.md`,
+  `.claude/skills/${name}/SKILL.md`,
 ];
+/** Where the app-authoring skill is installed. */
+export const appDevelopmentSkillPaths = skillPaths('bitakit-app-development');
 const skillSource = fileURLToPath(new URL('../skills/bitakit-app-development', import.meta.url));
 /**
  * Where the publishing skill is installed in a plugin package (and an app handed in as a
  * starter): the same two folders, under its own name.
  */
-export const publishingSkillPaths = [
-  `.agents/skills/${publishingSkillName}/SKILL.md`,
-  `.claude/skills/${publishingSkillName}/SKILL.md`,
-];
+export const publishingSkillPaths = skillPaths(publishingSkillName);
 /** The release whose skill this CLI installs; installed copies record it. */
 export const { version: cliVersion } = JSON.parse(
   await readFile(new URL('../package.json', import.meta.url), 'utf8'),
@@ -28,24 +27,33 @@ export const { version: cliVersion } = JSON.parse(
 
 // The install stamp is a spec-valid frontmatter `metadata` map at the end of the frontmatter.
 // Its checksum covers the files as shipped, so an unedited copy can be told apart from a team's
-// edit and replaced safely. Text is compared with LF line endings, so a Git checkout with CRLF
-// does not count as an edit.
+// edit and replaced safely. A skill a package ships also records its source (the package's
+// name), so a copy is only ever replaced by the source that installed it. Text is compared with
+// LF line endings, so a Git checkout with CRLF does not count as an edit.
 const lf = (text) => text.replaceAll('\r\n', '\n');
 const frontmatter = /^---\n[\s\S]*?\n(?=---\n)/;
 const stampBlock =
-  /^metadata:\n {2}bitakit-version: "([^"\n]*)"\n {2}bitakit-checksum: "([0-9a-f]{64})"\n/m;
+  /^metadata:\n {2}bitakit-version: "([^"\n]*)"\n {2}bitakit-checksum: "([0-9a-f]{64})"\n(?: {2}bitakit-source: "([^"\n]*)"\n)?/m;
 
-/** A SKILL.md as shipped with the install stamp added to its frontmatter. */
-export function stampSkill(text, { version, checksum }) {
+/**
+ * A SKILL.md as shipped with the install stamp added to its frontmatter: the release, the
+ * checksum and, for a skill a package ships, its `source`.
+ */
+export function stampSkill(text, { version, checksum, source }) {
   const head = frontmatter.exec(text)?.[0];
   if (head === undefined) throw new Error('The bundled SKILL.md has no frontmatter.');
-  return `${head}metadata:\n  bitakit-version: "${version}"\n  bitakit-checksum: "${checksum}"\n${text.slice(head.length)}`;
+  const from = source ? `  bitakit-source: "${source}"\n` : '';
+  return `${head}metadata:\n  bitakit-version: "${version}"\n  bitakit-checksum: "${checksum}"\n${from}${text.slice(head.length)}`;
 }
 
-/** The install stamp of a SKILL.md, `{ version, checksum }`, or undefined when it has none. */
+/**
+ * The install stamp of a SKILL.md, `{ version, checksum, source? }`, or undefined when it has
+ * none. `source` is set for a skill a package shipped.
+ */
 export function readSkillStamp(text) {
   const match = stampBlock.exec(frontmatter.exec(lf(text))?.[0] ?? '');
-  return match ? { version: match[1], checksum: match[2] } : undefined;
+  if (!match) return undefined;
+  return { version: match[1], checksum: match[2], ...(match[3] ? { source: match[3] } : {}) };
 }
 
 /** A SKILL.md without its install stamp, with LF line endings: the text as shipped. */
@@ -102,15 +110,18 @@ function newerRelease(version, than) {
 }
 
 /**
- * How the skill copy in `directory` relates to the skill this CLI ships: `shipped` are its files
- * (`[path, content]` pairs), the bundled app-authoring skill by default. `state` is `missing`,
- * `current` (the files as shipped; `stamped` says whether its stamp records that), `outdated`
- * (stamped and unedited, from an older or the same release, so it can be replaced), `newer`
- * (stamped and unedited, from a newer CLI) or `edited` (changed since it was installed, or
- * unstamped and different: it is never replaced). `version` is the release in the stamp and
- * `checksum` the one recomputed from the files.
+ * How the skill copy in `directory` relates to the skill that would be installed: `shipped` are
+ * its files (`[path, content]` pairs), the bundled app-authoring skill by default; `version` is
+ * the release it comes with (this CLI's by default) and `source` the package that ships it
+ * (none for BitaKit's own skills). `state` is `missing`, `other` (stamped by another source: it
+ * belongs to that one and is never replaced; `from` names it), `current` (the files as shipped;
+ * `stamped` says whether its stamp records that), `outdated` (stamped and unedited, from an older
+ * or the same release, so it can be replaced), `newer` (stamped and unedited, from a newer
+ * release) or `edited` (changed since it was installed, or unstamped and different: it is never
+ * replaced). `version` is the release in the stamp and `checksum` the one recomputed from the
+ * files.
  */
-export async function inspectSkillCopy(directory, shipped) {
+export async function inspectSkillCopy(directory, shipped, { version = cliVersion, source } = {}) {
   const text = await readFile(path.join(directory, 'SKILL.md'), 'utf8').catch((error) => {
     if (error.code === 'ENOENT') return undefined;
     throw error;
@@ -119,10 +130,12 @@ export async function inspectSkillCopy(directory, shipped) {
   const checksum = skillChecksum(await readSkillFiles(directory));
   const stamp = readSkillStamp(text);
   const copy = { checksum, version: stamp?.version, stamped: stamp?.checksum === checksum };
+  if (stamp && stamp.source !== source)
+    return { ...copy, state: 'other', from: stamp.source ?? '@bitakit/cli' };
   if (checksum === skillChecksum(shipped ?? (await bundledSkillFiles())))
     return { ...copy, state: 'current' };
   if (!copy.stamped) return { ...copy, state: 'edited' };
-  return { ...copy, state: newerRelease(stamp.version, cliVersion) ? 'newer' : 'outdated' };
+  return { ...copy, state: newerRelease(stamp.version, version) ? 'newer' : 'outdated' };
 }
 
 /**
@@ -179,16 +192,27 @@ async function removeShippedFiles(directory) {
     });
 }
 
+/**
+ * Installs one skill (`files`, `[path, content]` pairs as `readSkillFiles` gives them) under
+ * `name` for every agent folder, with the same stamp and the same care for edited copies as
+ * `writeAppDevelopmentSkills`. `version` is the release it comes with and `source` the package
+ * that ships it: a copy stamped by another source is never replaced (`state: 'other'`).
+ * Returns the same result per SKILL.md path.
+ */
+export async function writeSkill(root, name, files, { update = false, version, source } = {}) {
+  return writeSkillCopies(root, skillPaths(name), files, { update, version, source });
+}
+
 /** Writes one skill's files (`[path, content]` pairs) to each of its SKILL.md paths. */
-async function writeSkillCopies(root, paths, files, { update }) {
-  const stamp = { version: cliVersion, checksum: skillChecksum(files) };
+async function writeSkillCopies(root, paths, files, { update, version = cliVersion, source }) {
+  const stamp = { version, checksum: skillChecksum(files), source };
   const results = [];
   for (const relative of paths) {
     const file = path.join(root, relative);
     // A team may link one copy to the other so both agents share a folder: write through the link
     // so it stays a link and the second copy then reads as up to date.
     const directory = await realpath(path.dirname(file)).catch(() => path.dirname(file));
-    const copy = await inspectSkillCopy(directory, files);
+    const copy = await inspectSkillCopy(directory, files, { version, source });
     let change;
     if (copy.state === 'missing') change = 'installed';
     else if (update && copy.state === 'outdated') change = 'updated';

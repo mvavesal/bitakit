@@ -56,8 +56,10 @@ export const listingSchema = z.strictObject({
   permissions: listingPermissionsSchema.optional(),
   /**
    * What is inside, by the kind's contains ids, with counts. For a package these are the
-   * replaceable parts it fills (`pluginParts`), as its build records them: the marketplace fills
-   * the field from the package (`packageContains`) and refuses one that differs.
+   * replaceable parts it fills (`pluginParts`), the themes (`themes`) and the agent skills
+   * (`skills`) it ships, as its build
+   * records them: the marketplace fills the field from the package (`packageContains`) and
+   * refuses one that differs.
    */
   contains: z.array(z.strictObject({ id: containsId, count: z.int().positive() })).default([]),
   /** What must be there first: plugins (by id, optionally a range) and setup steps in words. */

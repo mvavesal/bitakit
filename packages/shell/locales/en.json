@@ -177,6 +177,7 @@
         "loading": "Loading themes…",
         "shell": "Included",
         "app": "App",
+        "plugin": "Plugin",
         "user": "Personal",
         "customize": "Customize theme",
         "download": "Download theme",

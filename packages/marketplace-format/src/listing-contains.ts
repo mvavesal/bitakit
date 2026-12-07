@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { providesSchema } from './provides.js';
 
 /**
  * The replaceable parts of an app that a package can fill, as the ids a `bitakit.plugin` listing
@@ -25,11 +26,27 @@ export const pluginParts = Object.freeze([
   { id: 'screen.loading', label: 'Loading screens' },
 ] as const);
 
+/**
+ * Everything a `bitakit.plugin` listing counts in `contains`: the replaceable parts
+ * (`pluginParts`), then `themes`, the themes a package ships (`themes/<id>.json`) for
+ * Settings → Themes, and `skills`, the agent skills it ships (`skills/<name>/SKILL.md`) for coding
+ * agents. Neither is a part: nothing chooses them in an app; people pick a theme, and
+ * `bitakit init --update-agent-files` copies the skills.
+ */
+export const pluginContents = Object.freeze([
+  ...pluginParts,
+  { id: 'themes', label: 'Themes' },
+  { id: 'skills', label: 'Agent skills' },
+] as const);
+
 /** The part that frames every normal page of an app: what `bitakit shell use` chooses by default. */
 const framePart = 'layout.app';
 const partOrder: ReadonlyMap<string, number> = new Map(
   pluginParts.map((part, index) => [part.id, index]),
 );
+
+/** Whether a contains id is a replaceable part of an app (`pluginParts`), which an app chooses. */
+export const isPluginPart = (id: string): boolean => partOrder.has(id);
 
 /** What a listing counts in `contains`: one entry per id. */
 export type ListingContains = { id: string; count: number }[];
@@ -48,24 +65,36 @@ export const slotManifestSchema = z.object({
 export type SlotManifest = z.output<typeof slotManifestSchema>;
 
 /**
- * A listing's `contains` from a package's `dist/plugin.slots.json`: for each replaceable part
- * (`pluginParts`) the number of candidates the package ships for it, in the parts' order. What it
- * puts into other slots is not counted. A record without the list (an older build) says the
- * package fills nothing; an error when the file is not such a record. Never written by hand: the
- * marketplace reads it from the package.
+ * A listing's `contains` from a package's build records: from `dist/plugin.slots.json`, for each
+ * replaceable part (`pluginParts`) the number of candidates the package ships for it, in the
+ * parts' order; from `dist/plugin.provides.json` (`provides`, optional), the numbers of themes and
+ * agent skills it ships as `themes` and `skills`, last. What it puts into other slots is not counted. A slot record without
+ * the list (an older build) says the package fills nothing; a package without a provides record
+ * (an older build) counts neither. An error when a file is not such a record. Never written by
+ * hand: the marketplace reads both from the package.
  */
 export function packageContains(
   manifest: unknown,
+  provides?: unknown,
 ): { contains: ListingContains } | { error: string } {
   const parsed = slotManifestSchema.safeParse(manifest);
   if (!parsed.success) return { error: 'dist/plugin.slots.json is not a slot record.' };
+  const offered = provides === undefined ? undefined : providesSchema.safeParse(provides);
+  if (offered && !offered.success)
+    return { error: 'dist/plugin.provides.json is not a provides record.' };
   const counts = new Map<string, number>();
   for (const { slot } of parsed.data.contributions ?? [])
     if (partOrder.has(slot)) counts.set(slot, (counts.get(slot) ?? 0) + 1);
+  const themes = offered?.data.themes.length ?? 0;
+  const skills = offered?.data.skills.length ?? 0;
   return {
-    contains: [...counts]
-      .sort(([a], [b]) => partOrder.get(a)! - partOrder.get(b)!)
-      .map(([id, count]) => ({ id, count })),
+    contains: [
+      ...[...counts]
+        .sort(([a], [b]) => partOrder.get(a)! - partOrder.get(b)!)
+        .map(([id, count]) => ({ id, count })),
+      ...(themes ? [{ id: 'themes', count: themes }] : []),
+      ...(skills ? [{ id: 'skills', count: skills }] : []),
+    ],
   };
 }
 

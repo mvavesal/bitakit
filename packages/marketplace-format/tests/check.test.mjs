@@ -453,7 +453,11 @@ test('each sort asks for its own pictures', () => {
   const none = (sort) =>
     names(checkItemPage({ ...withListing((listing) => (listing.images = [])), sort }));
   for (const sort of itemSorts)
-    assert.deepEqual(none(sort), sort === 'headless' ? [] : ['pictures-missing'], sort);
+    assert.deepEqual(
+      none(sort),
+      sort === 'headless' || sort === 'skill' ? [] : ['pictures-missing'],
+      sort,
+    );
   // A headless item with one welcome picture is not asked for a phone or a dark one.
   const one = withListing((listing) => (listing.images = [images[0]]));
   assert.deepEqual(names(checkItemPage({ ...one, sort: 'headless' })), []);

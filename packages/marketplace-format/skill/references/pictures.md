@@ -25,14 +25,16 @@ The sort of an item is read from what the package ships, never typed
 ([sorts.md](sorts.md)). A scene without its own `shots` gets the set of its position: the first
 scene of the list is the main scene.
 
-| Sort          | Main scene                                 | Each further scene | The check asks for        |
-| ------------- | ------------------------------------------ | ------------------ | ------------------------- |
-| `feature`     | `laptop`, `laptop-dark`, `tablet`, `phone` | `laptop`           | pictures, a phone, a dark |
-| `app-layout`  | `laptop`, `laptop-dark`, `tablet`, `phone` | `laptop`           | pictures, a phone, a dark |
-| `sign-in`     | `laptop`, `laptop-dark`, `phone`           | `laptop`           | pictures, a phone, a dark |
-| `error-pages` | by position, see below                     | `laptop`           | pictures, a phone, a dark |
-| `headless`    | `laptop`                                   | `laptop`           | nothing                   |
-| `starter`     | `laptop`, `laptop-dark`, `phone`           | `laptop`           | pictures, a phone, a dark |
+| Sort          | Main scene                                     | Each further scene | The check asks for        |
+| ------------- | ---------------------------------------------- | ------------------ | ------------------------- |
+| `feature`     | `laptop`, `laptop-dark`, `tablet`, `phone`     | `laptop`           | pictures, a phone, a dark |
+| `app-layout`  | `laptop`, `laptop-dark`, `tablet`, `phone`     | `laptop`           | pictures, a phone, a dark |
+| `sign-in`     | `laptop`, `laptop-dark`, `phone`               | `laptop`           | pictures, a phone, a dark |
+| `error-pages` | by position, see below                         | `laptop`           | pictures, a phone, a dark |
+| `theme`       | `laptop`, `laptop-dark`, `phone`, `phone-dark` | `laptop`           | pictures, a phone, a dark |
+| `skill`       | `laptop`                                       | `laptop`           | nothing                   |
+| `headless`    | `laptop`                                       | `laptop`           | nothing                   |
+| `starter`     | `laptop`, `laptop-dark`, `phone`               | `laptop`           | pictures, a phone, a dark |
 
 Error pages show one screen per scene: the first scene on `laptop`, the second on `laptop-dark`,
 the third on `phone`, every further one on `laptop`. List them as not found, error, forbidden.

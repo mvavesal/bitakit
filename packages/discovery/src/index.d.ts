@@ -269,6 +269,18 @@ export type BitaKitDescription = {
    * the sidecar listed them are missing; they attach at runtime only.
    */
   slotContributions: { slot: string; key?: string; plugin: string; file: string }[];
+  /**
+   * The agent skills selected packages ship: each folder of `skills/` beside the package's entry
+   * that holds a `SKILL.md` (`name` is the folder name, `directory` its absolute path).
+   */
+  packageSkills: {
+    name: string;
+    directory: string;
+    plugin: string;
+    pluginId: string | null;
+    package: string;
+    version: string | null;
+  }[];
   unresolvedSlots: string[];
   /** `choose` of bitakit.config.ts: the occupant the app picks for each `single` slot. */
   choose: Readonly<Record<string, string>>;
@@ -289,11 +301,31 @@ export function describeBitaKit(
   root: string,
   options?: { packageMetadataOnly?: boolean; auditPackageStyles?: boolean },
 ): Promise<BitaKitDescription>;
-/** `kinds` lists integration kinds whose server-only files go into `server.contributions`. */
+/**
+ * `kinds` lists integration kinds whose server-only files go into `server.contributions`.
+ * `locales` and `themes` are the module's `locales/*.json` and `themes/*.json` files, `skills`
+ * its agent skills' `skills/<name>/SKILL.md` files.
+ */
 export function describeModule(
   directory: string,
   options?: { kinds?: readonly ContributionKindSpec[] },
-): Promise<Omit<DescribedModule, 'id'> & { setup?: string; locales: string[]; warnings: string[] }>;
+): Promise<
+  Omit<DescribedModule, 'id'> & {
+    setup?: string;
+    locales: string[];
+    themes: string[];
+    skills: string[];
+    warnings: string[];
+  }
+>;
+/**
+ * Reads theme files (`themes/<id>.json`) for Shell's theme catalog: JSON whose `id` and `name`
+ * are non-empty strings, each `id` once. Throws naming the file as `shown` gives it.
+ */
+export function readThemeFiles(
+  files: readonly string[],
+  options?: { shown?: (file: string) => string; label?: string },
+): Promise<{ id: string; name: string; [key: string]: unknown }[]>;
 
 export type MigrationChange = {
   kind: 'rename' | 'move' | 'rewrite' | 'delete' | 'skip';

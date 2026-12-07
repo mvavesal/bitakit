@@ -1,7 +1,7 @@
 // How an item gets into an app, as data: the commands and steps the item page's Install dialog
 // shows, for tools without a page (a marketplace's API, an MCP server, a CLI). No React here.
 import { installWays, starterCommand, type InstallWay } from './install-ways.js';
-import { chooseCommand } from './listing-contains.js';
+import { chooseCommand, isPluginPart } from './listing-contains.js';
 import type { ListingPermissions } from './listing-permissions.js';
 
 /** What the install steps read of an item version (`ItemDetail` has it all). */
@@ -35,6 +35,12 @@ export type InstallSteps = {
   readonly permissions: readonly string[];
   readonly needs: InstallStepsItem['needs'];
 };
+
+/**
+ * The command that copies the agent skills of an app's installed packages into its
+ * `.agents/skills/` and `.claude/skills/` folders, keeping a copy someone edited.
+ */
+export const copySkillsCommand = 'npx bitakit init --update-agent-files';
 
 /** The npm command that adds a package at one version. */
 export const npmInstallCommand = ({ name, version }: { name: string; version: string }) =>
@@ -84,13 +90,20 @@ export function installSteps(item: InstallStepsItem): InstallSteps {
   if (artifact.type === 'npm' && artifact.name && artifact.version) {
     const add = npmInstallCommand({ name: artifact.name, version: artifact.version });
     const choose = chooseCommand(item);
-    const variants = choose !== undefined && item.contains.some((entry) => entry.count > 1);
+    // Several candidates for one part; several themes are no variants to choose.
+    const variants =
+      choose !== undefined &&
+      item.contains.some((entry) => isPluginPart(entry.id) && entry.count > 1);
+    const themes = item.contains.find((entry) => entry.id === 'themes')?.count ?? 0;
+    const skills = item.contains.find((entry) => entry.id === 'skills')?.count ?? 0;
+    // Agent skills reach an app's agent folders only through this command, never by installing.
+    const copySkills = skills ? [copySkillsCommand] : [];
     const plugins = item.needs.plugins.map((plugin) =>
       plugin.name ? `${plugin.name} (${plugin.id})` : plugin.id,
     );
     return {
       ...base,
-      commands: choose ? [add, choose] : [add],
+      commands: [add, ...(choose ? [choose] : []), ...copySkills],
       steps: [
         ...(plugins.length ? [`It needs these plugins in the app: ${plugins.join(', ')}.`] : []),
         `Add it to your app: ${add}`,
@@ -107,7 +120,18 @@ export function installSteps(item: InstallStepsItem): InstallSteps {
               }`,
             ]
           : []),
+        ...(skills
+          ? [
+              `Copy ${skills === 1 ? 'its agent skill' : 'its agent skills'} for coding agents: ${copySkillsCommand} (into .agents/skills and .claude/skills; a copy you edited is kept).`,
+            ]
+          : []),
         'Build and deploy your app.',
+        // A theme is offered, never applied: each person picks it under Settings → Themes.
+        ...(themes
+          ? [
+              `Choose ${themes === 1 ? 'its theme' : 'one of its themes'} under Settings → Themes; it is offered there, not applied by itself.`,
+            ]
+          : []),
       ],
     };
   }

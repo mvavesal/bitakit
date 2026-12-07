@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { access, readdir, readFile } from 'node:fs/promises';
+import { access, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { buildPlugin, findProject, pluginFiles, projectProvides } from '../src/index.mjs';
 import { link, project } from './helpers.mjs';
@@ -671,6 +671,8 @@ export default defineAction({ access: level(), execute: () => 'archived' });
       { id: 'notes.archive', exposed: false },
       { id: 'notes.feed', access: 'user', exposed: true },
     ],
+    themes: [],
+    skills: [],
     // A computed access cannot be read statically: the record says which file it lacks.
     unresolved: ['server/actions/archive.ts'],
   });
@@ -681,6 +683,99 @@ export default defineAction({ access: level(), execute: () => 'archived' });
   // It sits next to the two existing records of the same build.
   for (const file of ['plugin.slots.json', 'plugin.permissions.json'])
     assert.equal(JSON.parse(await readFile(path.join(root, 'dist', file), 'utf8')).version, 1);
+});
+
+test('build ships themes/<id>.json in dist/themes and lists them in the provides record', async (t) => {
+  const theme = (id, name) => ({ schemaVersion: 1, id, name, light: {}, dark: {} });
+  const root = await project(
+    {
+      'package.json': {
+        name: '@acme/bitakit-ocean',
+        version: '0.1.0',
+        type: 'module',
+        bitakit: { plugin: './plugin', id: 'ocean-theme' },
+        peerDependencies: { '@bitakit/core': '^0.3.0' },
+      },
+      'tsconfig.json': tsconfig,
+      // Nothing but themes: TypeScript has nothing to emit, the build still writes the entry.
+      'src/themes/ocean.json': theme('ocean', 'Ocean'),
+      'src/themes/coral.json': theme('coral', 'Coral reef'),
+    },
+    t,
+  );
+  await toolchain(root);
+  await buildPlugin({ cwd: root });
+  await access(path.join(root, 'dist/plugin.js'));
+  await access(path.join(root, 'dist/plugin.d.ts'));
+  const record = JSON.parse(await readFile(path.join(root, 'dist/plugin.provides.json'), 'utf8'));
+  assert.deepEqual(record.themes, [
+    { id: 'coral', name: 'Coral reef' },
+    { id: 'ocean', name: 'Ocean' },
+  ]);
+  assert.deepEqual(
+    JSON.parse(await readFile(path.join(root, 'dist/themes/ocean.json'), 'utf8')),
+    theme('ocean', 'Ocean'),
+  );
+  await access(path.join(root, 'dist/themes/coral.json'));
+  const { itemSortOf } = await import('@bitakit/marketplace-format');
+  assert.equal(itemSortOf({ pages: 0, themes: record.themes.length }), 'theme');
+
+  // A broken theme stops the build before dist is emptied, naming the file.
+  await writeFile(path.join(root, 'src/themes/ocean.json'), '{ "id": "ocean" }');
+  await assert.rejects(
+    buildPlugin({ cwd: root }),
+    /Invalid theme themes\/ocean\.json: "name" must be a non-empty string/,
+  );
+  await access(path.join(root, 'dist/themes/coral.json'));
+});
+
+test('build ships skills/<name>/ in dist/skills and lists them in the provides record', async (t) => {
+  const skill = (name, description) =>
+    `---\nname: ${name}\ndescription: ${description}\n---\n\n# ${name}\n`;
+  const root = await project(
+    {
+      'package.json': {
+        name: '@acme/bitakit-billing',
+        version: '0.1.0',
+        type: 'module',
+        bitakit: { plugin: './plugin', id: 'billing-skills' },
+        peerDependencies: { '@bitakit/core': '^0.3.0' },
+      },
+      'tsconfig.json': tsconfig,
+      // Nothing but skills: no code to compile, a skill sort on the marketplace.
+      'src/skills/acme-billing/SKILL.md': skill('acme-billing', 'Use when changing invoices.'),
+      'src/skills/acme-billing/references/invoices.md': '# Invoices\n',
+      'src/skills/acme-refunds/SKILL.md': skill('acme-refunds', 'Use when refunding a payment.'),
+    },
+    t,
+  );
+  await toolchain(root);
+  await buildPlugin({ cwd: root });
+  await access(path.join(root, 'dist/plugin.js'));
+  const record = JSON.parse(await readFile(path.join(root, 'dist/plugin.provides.json'), 'utf8'));
+  assert.deepEqual(record.skills, [
+    { name: 'acme-billing', description: 'Use when changing invoices.' },
+    { name: 'acme-refunds', description: 'Use when refunding a payment.' },
+  ]);
+  // Each skill folder ships whole, reference files included.
+  assert.equal(
+    await readFile(path.join(root, 'dist/skills/acme-billing/references/invoices.md'), 'utf8'),
+    '# Invoices\n',
+  );
+  await access(path.join(root, 'dist/skills/acme-refunds/SKILL.md'));
+  const { itemSortOf } = await import('@bitakit/marketplace-format');
+  assert.equal(itemSortOf({ pages: 0, themes: 0, skills: record.skills.length }), 'skill');
+
+  // A skill whose name is not its folder's stops the build before dist is emptied.
+  await writeFile(
+    path.join(root, 'src/skills/acme-refunds/SKILL.md'),
+    skill('refunds', 'Use when refunding a payment.'),
+  );
+  await assert.rejects(
+    buildPlugin({ cwd: root }),
+    /Invalid skill skills\/acme-refunds\/SKILL\.md: the name "refunds" must be its folder's name, "acme-refunds"/,
+  );
+  await access(path.join(root, 'dist/skills/acme-billing/SKILL.md'));
 });
 
 test('build writes a provides record for a package that offers nothing but its setup', async (t) => {
@@ -714,6 +809,8 @@ test('build writes a provides record for a package that offers nothing but its s
       slots: { defines: [], fills: [] },
       events: [],
       operations: [],
+      themes: [],
+      skills: [],
       unresolved: [],
     },
   );
@@ -784,6 +881,8 @@ export default defineSettings({ pageSize: setting({ default: 20 }) }, { title: '
       { id: 'notes.feed', access: { permission: { notes: ['read'] } }, exposed: false },
       { id: 'notes.odd', exposed: false },
     ],
+    themes: [],
+    skills: [],
     // The internal Action's computed title is not asked for: its file is not listed.
     unresolved: ['server/actions/odd.ts', 'ui/slots/index.ts'],
   });

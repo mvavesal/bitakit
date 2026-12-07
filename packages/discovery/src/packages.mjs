@@ -1,9 +1,10 @@
-import { readFile, realpath } from 'node:fs/promises';
+import { readdir, readFile, realpath } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { validatePackageStyles, resolveStylesheet, resolvePluginEntry } from './styles.mjs';
 import { staticPluginId } from './package-identity.mjs';
 import { packageOrigin } from './plugin-metadata.mjs';
+import { readThemeFiles } from './themes.mjs';
 
 /**
  * Reads opt-in metadata (`bitakit` in package.json, `foundation` as the older name) from direct
@@ -48,6 +49,10 @@ export async function installedContributions(
   /** Components selected packages put into slots, as their sidecars record them. */
   const slotContributions = [];
   const unresolvedSlots = [];
+  /** The theme files of selected plugin packages, by plugin entry (`themes/` beside the entry). */
+  const themes = {};
+  /** The agent skill folders of selected plugin packages (`skills/<name>/` beside the entry). */
+  const skills = [];
   const metadataWarnings = [];
   const packageWarnings = [];
   const visited = new Set();
@@ -200,6 +205,48 @@ export async function installedContributions(
                 file: `${name}/${item.file}`,
               });
       }
+      // `bitakit build` copies the package's `src/themes/<id>.json` to `dist/themes/`, beside
+      // the entry; a source entry finds them in its own folder the same way.
+      if (selected && pluginId && entryFile) {
+        const folder = path.join(path.dirname(entryFile), 'themes');
+        const names = await readdir(folder).catch((error) => {
+          if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return [];
+          throw error;
+        });
+        const found = await readThemeFiles(
+          names.map((item) => path.join(folder, item)),
+          {
+            shown: (item) =>
+              `${name}/${path.relative(path.dirname(file), item).split(path.sep).join('/')}`,
+          },
+        );
+        if (found.length) themes[plugin] = found;
+        // Agent skills: every folder of `skills/` that holds a SKILL.md. Only listed here; the
+        // CLI reads and copies them when asked (`bitakit init --update-agent-files`).
+        const skillFolder = path.join(path.dirname(entryFile), 'skills');
+        const entries = await readdir(skillFolder, { withFileTypes: true }).catch((error) => {
+          if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return [];
+          throw error;
+        });
+        for (const entry of entries
+          .filter((item) => item.isDirectory())
+          .sort((a, b) => a.name.localeCompare(b.name))) {
+          const directory = path.join(skillFolder, entry.name);
+          const hasSkill = await readFile(path.join(directory, 'SKILL.md'), 'utf8').then(
+            () => true,
+            () => false,
+          );
+          if (hasSkill)
+            skills.push({
+              name: entry.name,
+              directory,
+              plugin,
+              pluginId,
+              package: canonicalName,
+              version: installed.version ?? null,
+            });
+        }
+      }
       if (selected && metadata.configuration) configurations[plugin] = metadata.configuration;
       // Plugin IDs the package plugin depends on at runtime; the generator adds them to the plugin.
       const ids = selected ? list(metadata.dependencies) : [];
@@ -283,6 +330,8 @@ export async function installedContributions(
     slotDeclarations,
     slotContributions,
     unresolvedSlots,
+    themes,
+    skills,
     warnings: [...metadataWarnings, ...packageWarnings],
     metadataWarnings,
     packageWarnings,

@@ -7,6 +7,7 @@ import {
   describeDefinitions,
   describeModule,
 } from '@bitakit/discovery';
+import { reservedSkillNames, skillNameSchema } from '@bitakit/marketplace-format';
 import { exists, findProject } from './project.mjs';
 import { appPluginAgentRules, claudeFileFor } from './agent-rules.mjs';
 import { providedKeys } from './doctor.mjs';
@@ -34,6 +35,8 @@ import {
   serviceFile,
   starterFiles,
   testFile,
+  skillFile,
+  themeFile,
   titleOf,
   validateName,
 } from './templates.mjs';
@@ -111,6 +114,8 @@ export const contributionKinds = [
   'settings',
   'settings-page',
   'layout',
+  'theme',
+  'skill',
   'slot',
   'slot-definition',
   'dialog',
@@ -151,6 +156,8 @@ export async function addContribution(
     );
   if (kind === 'test') return addTest(project, target);
   if (kind === 'layout') return addLayout(project, target, layoutPlugin);
+  if (kind === 'theme') return addTheme(project, target, layoutPlugin);
+  if (kind === 'skill') return addSkill(project, target, layoutPlugin);
   const single = Object.hasOwn(singleFile, kind);
   const example = single
     ? `bitakit add ${kind} notes`
@@ -419,6 +426,87 @@ async function addLayout(project, target, plugin) {
     [`${folder}/${file}`]: layoutFile(family, variant),
   });
   return { project, created, id: `layout.${family}`, plugin, path: undefined };
+}
+
+/**
+ * `bitakit add theme <id>`: a starter theme file, `themes/<id>.json`, for Shell's Settings →
+ * Themes. In an app it is an app theme (`src/themes/`); with `--plugin` it belongs to an existing
+ * app plugin; inside a plugin package it goes into the package's `src/themes/`, which
+ * `bitakit build` ships in `dist/themes/`. The id names the file and the theme; the name is the
+ * id as words. Returns the theme's key as Shell lists it.
+ */
+async function addTheme(project, id, plugin) {
+  if (!id) throw new Error('Name the theme, for example "bitakit add theme ocean".');
+  validateName(id, 'theme id');
+  let root;
+  let key;
+  if (project.kind === 'plugin') {
+    if (plugin)
+      throw new Error('Inside a plugin package, run "bitakit add theme" without --plugin.');
+    root = project.moduleRoot;
+    key = `plugin:${project.pluginId}:${id}`;
+  } else if (plugin) {
+    validateName(plugin, 'plugin name');
+    root = path.join(project.pluginsDirectory, plugin);
+    if (!(await exists(root)))
+      throw new Error(
+        `There is no plugin "${plugin}". Create it first: bitakit add plugin ${plugin}.`,
+      );
+    key = `plugin:${plugin}:${id}`;
+  } else {
+    root = project.appDirectory;
+    key = `app:${id}`;
+  }
+  const created = await writeNewFiles(root, { [`themes/${id}.json`]: themeFile(id) });
+  return {
+    project,
+    created,
+    id: key,
+    plugin: project.kind === 'plugin' ? project.pluginId : plugin,
+    path: undefined,
+    name: titleOf(id),
+  };
+}
+
+/**
+ * `bitakit add skill <name>`: a starter agent skill, `skills/<name>/SKILL.md`, in the open Agent
+ * Skills format. Inside a plugin package it goes into the package's `src/skills/`, which
+ * `bitakit build` ships in `dist/skills/`; in an app it belongs to an existing app plugin
+ * (`--plugin`). `bitakit init --update-agent-files` copies it into the app's `.agents/skills/`
+ * and `.claude/skills/`. The name is the folder's and the frontmatter's.
+ */
+async function addSkill(project, name, plugin) {
+  if (!name) throw new Error('Name the skill, for example "bitakit add skill acme-billing".');
+  const checked = skillNameSchema.safeParse(name);
+  if (!checked.success)
+    throw new Error(`Invalid skill name "${name}". ${checked.error.issues[0].message}`);
+  if (reservedSkillNames.includes(name))
+    throw new Error(`"${name}" is the name of a skill BitaKit installs itself; choose another.`);
+  let root;
+  if (project.kind === 'plugin') {
+    if (plugin)
+      throw new Error('Inside a plugin package, run "bitakit add skill" without --plugin.');
+    root = project.moduleRoot;
+  } else if (plugin) {
+    validateName(plugin, 'plugin name');
+    root = path.join(project.pluginsDirectory, plugin);
+    if (!(await exists(root)))
+      throw new Error(
+        `There is no plugin "${plugin}". Create it first: bitakit add plugin ${plugin}.`,
+      );
+  } else
+    throw new Error(
+      `In an app, name the plugin that ships the skill: bitakit add skill ${name} --plugin <id>. A skill of the app itself goes straight into .agents/skills/${name}/ and .claude/skills/${name}/.`,
+    );
+  const created = await writeNewFiles(root, { [`skills/${name}/SKILL.md`]: skillFile(name) });
+  return {
+    project,
+    created,
+    id: name,
+    plugin: project.kind === 'plugin' ? project.pluginId : plugin,
+    path: undefined,
+    name,
+  };
 }
 
 /** What `mountPlugin` needs under Node besides `@bitakit/core`, as the testing guide lists it. */

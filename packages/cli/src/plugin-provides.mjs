@@ -5,15 +5,17 @@ import {
   describeDefinitions,
   describeModule,
   describePermissions,
+  readThemeFiles,
   serverActionsOf,
 } from '@bitakit/discovery';
 import { itemSortOf, providesSchema } from '@bitakit/marketplace-format';
 import { recordKeys } from './inventory.mjs';
+import { readSkillDefinition } from './skill-source.mjs';
 import { starterKind } from './starter-archive.mjs';
 
 // What a plugin package offers (`dist/plugin.provides.json`, the record
 // `@bitakit/marketplace-format` defines): pages, Actions, services, settings, configs, slots,
-// events and server operations. Read statically from the source with the runtime's naming rules,
+// events, server operations, themes and agent skills. Read statically from the source with the runtime's naming rules,
 // never by running it, so the record exists before the first build and a marketplace can show
 // what an item brings without installing it.
 
@@ -165,6 +167,12 @@ function actionFacts(fields, { unwrap, literal, ts: syntax }) {
  * Actions flagged `internal: true` are left out, as in every Action enumeration; an `internal`
  * that is not a literal leaves the Action out too and lists its file as unresolved. Server
  * operations cannot carry the flag (`serverActionsOf` refuses it as a client-only field).
+ *
+ * Themes (`themes/<id>.json`) are listed with their id and name, agent skills
+ * (`skills/<name>/SKILL.md`) with the name and description of their frontmatter. A theme file
+ * that is not JSON or lacks either, and a skill whose frontmatter is not the Agent Skills
+ * format's (`readSkillDefinition`), are the sources this rejects for, naming the file: an app
+ * would refuse them the same way.
  */
 export async function describeProvides({ id, module, operations = [] }) {
   const source = (file) => path.relative(module.directory, file).split(path.sep).join('/');
@@ -217,6 +225,10 @@ export async function describeProvides({ id, module, operations = [] }) {
     return {};
   };
   const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const themes = await readThemeFiles(module.themes ?? [], { shown: source });
+  const skills = [];
+  for (const file of module.skills ?? [])
+    skills.push(await readSkillDefinition(path.dirname(file), { shown: source }));
   return {
     version: 1,
     pluginId: id,
@@ -253,6 +265,8 @@ export async function describeProvides({ id, module, operations = [] }) {
         exposed: Boolean(operation.exposed),
       }))
       .sort(byId),
+    themes: themes.map((theme) => ({ id: theme.id, name: theme.name })).sort(byId),
+    skills: skills.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)),
     unresolved: [...unresolved].sort(),
   };
 }
@@ -330,7 +344,8 @@ export const isStarterProject = (project, typed = {}) =>
 
 /**
  * The item sort of a project for the page standard (`itemSortOf`): an app is handed in as a
- * `starter`; a plugin package's sort follows from what it fills and whether it has pages.
+ * `starter`; a plugin package's sort follows from what it fills, whether it has pages and
+ * whether it ships themes or agent skills.
  */
 export async function projectSort(project, provides) {
   if (project.kind !== 'plugin') return 'starter';
@@ -338,5 +353,7 @@ export async function projectSort(project, provides) {
   return itemSortOf({
     fills: record.slots.fills.map((entry) => entry.slot),
     pages: record.pages.length + (record.settingsPage ? 1 : 0),
+    themes: record.themes?.length ?? 0,
+    skills: record.skills?.length ?? 0,
   });
 }

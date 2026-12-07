@@ -71,6 +71,7 @@ export default defineConfig({
 | ---------------- | ------------------------ | -------------------------------------------------------------------------------------- |
 | `navigationSlot` | `'shell.navigation'`     | Explicit Action slot rendered by the frame                                             |
 | `themes`         | none                     | Additional theme objects, beside the bundled ones and `src/themes/*.json`              |
+| `pluginThemes`   | none                     | Themes of plugins by plugin ID; discovery fills it from their `themes/<id>.json`       |
 | `presets`        | none                     | Theme presets offered next to `default`; see [Theme presets](#theme-presets)           |
 | `frame`          | an inset sidebar, left   | The frame the app starts with, and whether people may change it; see [Frames](#frames) |
 | `auth`           | `{ layout: 'centered' }` | The frame of sign-in pages; see [Frames](#frames)                                      |
@@ -438,7 +439,17 @@ each preset in the `presets` option; its `label` names it in the settings, and a
 A theme is one JSON file. To ship one with an app, write `src/themes/<id>.json`; discovery adds
 it as the app theme `app:<id>` after the next `npm run typecheck` or build, and users select it
 under Settings → Themes. Users exchange the same files with **Download theme** and **Import
-theme** on that page; an import opens as an unsaved personal copy.
+theme** on that page; an import opens as an unsaved personal copy. `npx bitakit add theme <id>`
+writes a starter file with paired light and dark colors.
+
+A plugin ships themes the same way, in its own `themes/<id>.json`: an app plugin in
+`src/plugins/<plugin>/themes/`, a plugin package in its `src/themes/` (`bitakit build` copies the
+files to `dist/themes/`). Discovery passes them to Shell's `pluginThemes` option by plugin ID, and
+Settings → Themes lists them beside the app's themes as `plugin:<plugin id>:<id>` with the source
+"Plugin", so two plugins may use the same id. Installing a package that ships a theme makes it
+available, never selected: people choose it, and the app's selection stays as it was. A file
+that is not JSON or lacks a string `id` or `name`, or two files of one plugin with the same `id`,
+fail generation with the file name.
 
 ```json
 {
@@ -578,9 +589,11 @@ and restores previous values when switching or unmounting. App default adds no o
 preserving the current app CSS finish. Its existing `shell:default` identity is retained for saved
 selections and Reset; the explicit BitaKit palette uses `shell:bitakit`. Menu samples and the
 live preview use the app’s light/dark base tokens, sampled before Shell overrides are applied. Shell bundles JSON files from `themes/` during its build. Discovery adds app files from
-`src/themes/**/*.json` (relative to the configured app source directory). Adding files requires
+`src/themes/**/*.json` (relative to the configured app source directory) and the `themes/*.json`
+of enabled plugins and installed plugin packages (`pluginThemes`). Adding files requires
 regeneration/build; switching and saving personal copies happen at runtime. Duplicate IDs
-within a source are errors; equal names across sources remain separate.
+within a source (for plugins: within one plugin) are errors; equal names across sources remain
+separate. The catalog lists Shell's themes, then the app's, the plugins' and the personal ones.
 
 The Themes page places color scheme in a full-width Display section. Below it, theme selection
 and an inline copy editor sit beside a live preview on wide screens and above it on narrow screens.

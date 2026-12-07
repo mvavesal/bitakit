@@ -41,6 +41,7 @@ export function shellPlugin(options: ShellOptions = {}) {
     navigationSlot = 'shell.navigation',
     presets = [],
     themes = [],
+    pluginThemes = {},
     frame: { userChoice = true, ...configured } = {},
     auth = {},
   } = parseShellOptions(options);
@@ -74,6 +75,7 @@ export function shellPlugin(options: ShellOptions = {}) {
               .themeLibrary,
             bundledThemes,
             themes,
+            pluginThemes,
           ),
         { provides: themeService },
       ),

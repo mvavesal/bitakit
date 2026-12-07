@@ -68,6 +68,13 @@ for (const kind of contributionKinds) {
       '--plugin <id>',
       "write the layout into an app plugin's ui/layouts instead of src/layouts",
     );
+  if (kind === 'theme')
+    command.option(
+      '--plugin <id>',
+      "write the theme into an app plugin's themes/ instead of src/themes",
+    );
+  if (kind === 'skill')
+    command.option('--plugin <id>', "in an app: write the skill into this plugin's skills/");
   if (serverKinds.includes(kind))
     command.option(
       '--server',
@@ -81,18 +88,26 @@ for (const kind of contributionKinds) {
         ? '[plugin]'
         : kind === 'layout'
           ? '<family>'
-          : kind === 'test'
-            ? '<plugin>'
-            : '<target>',
+          : kind === 'theme'
+            ? '<id>'
+            : kind === 'skill'
+              ? '<name>'
+              : kind === 'test'
+                ? '<plugin>'
+                : '<target>',
       kind === 'events' || kind === 'settings' || kind === 'settings-page'
         ? `the plugin that owns the ${kind}; omit it inside a plugin package`
         : kind === 'layout'
           ? '"<family>" or "<family>/<variant>": a candidate for the layout.<family> slot; pages choose the family with export const layout'
-          : kind === 'test'
-            ? 'an existing plugin of the app, for example "notes"'
-            : kind === 'slot'
-              ? '"<plugin>/<slot path>": "activity/todos.footer" adds a component of plugin "activity" to slot "todos.footer"'
-              : `"<plugin>/<name>" in an app (nested names allowed), or "<name>" inside a plugin package`,
+          : kind === 'theme'
+            ? 'the theme id, for example "ocean": names the file themes/<id>.json and the theme'
+            : kind === 'skill'
+              ? 'the skill name, for example "acme-billing": lowercase words joined by "-", the folder skills/<name>/'
+              : kind === 'test'
+                ? 'an existing plugin of the app, for example "notes"'
+                : kind === 'slot'
+                  ? '"<plugin>/<slot path>": "activity/todos.footer" adds a component of plugin "activity" to slot "todos.footer"'
+                  : `"<plugin>/<name>" in an app (nested names allowed), or "<name>" inside a plugin package`,
     )
     .description(
       kind === 'events' || kind === 'settings'
@@ -101,9 +116,13 @@ for (const kind of contributionKinds) {
           ? "Create ui/settings/page.tsx, which replaces the plugin's generated settings page."
           : kind === 'layout'
             ? 'Create a layout: src/layouts/<family>[/<variant>].tsx, or ui/layouts/... of a plugin.'
-            : kind === 'test'
-              ? 'Create tests/<plugin>.test.ts, a headless test that mounts the plugin, and list what running it still needs.'
-              : `Create ${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind} file. Its ID comes from the file path.`,
+            : kind === 'theme'
+              ? "Create a theme for Settings → Themes: src/themes/<id>.json, a plugin's themes/<id>.json, or a plugin package's src/themes/<id>.json."
+              : kind === 'skill'
+                ? "Create an agent skill for coding agents: a plugin package's src/skills/<name>/SKILL.md, or an app plugin's skills/<name>/SKILL.md (--plugin)."
+                : kind === 'test'
+                  ? 'Create tests/<plugin>.test.ts, a headless test that mounts the plugin, and list what running it still needs.'
+                  : `Create ${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind} file. Its ID comes from the file path.`,
     )
     .action(async (target, options) => {
       const result = await addContribution(kind, target, {
@@ -121,6 +140,18 @@ for (const kind of contributionKinds) {
               : `\nCreated ${kind} ${kind === 'page' ? result.path : `"${result.id}"`}:`,
       );
       created(result.created);
+      if (kind === 'theme')
+        console.log(
+          result.project.kind === 'plugin'
+            ? `\n"${result.name}" ships in dist/themes/ with the next npx bitakit build. Apps with @bitakit/shell that install the package list it under Settings → Themes (${result.id}).`
+            : `\n"${result.name}" appears under Settings → Themes (${result.id}) once the dev server or the next build picks it up. Change its colors in pairs, in light and dark.`,
+        );
+      if (kind === 'skill')
+        console.log(
+          result.project.kind === 'plugin'
+            ? `\nWrite its description and steps. It ships in dist/skills/ with the next npx bitakit build; apps that install the package copy it for their agents with npx bitakit init --update-agent-files.`
+            : `\nWrite its description and steps. npx bitakit init --update-agent-files copies it into .agents/skills/${result.name}/ and .claude/skills/${result.name}/.`,
+        );
       for (const file of result.kept ?? [])
         console.log(
           `\nKept the existing button ${relative(file)}; call ${result.remote}(input) from its execute.`,
@@ -157,11 +188,11 @@ for (const kind of contributionKinds) {
 program
   .command('init')
   .description(
-    'Wire an existing Next.js or TanStack Start app: bitakit.config.ts, the config wrapper or Vite plugin, the provider, the catch-all route, .gitignore, and the agent files (AGENTS.md, CLAUDE.md and the bitakit-app-development skill).',
+    'Wire an existing Next.js or TanStack Start app: bitakit.config.ts, the config wrapper or Vite plugin, the provider, the catch-all route, .gitignore, and the agent files (AGENTS.md, CLAUDE.md, the bitakit-app-development skill and the agent skills of installed plugin packages and app plugins).',
   )
   .option(
     '--update-agent-files',
-    'also refresh the BitaKit block in AGENTS.md and replace unedited skill copies with this version; edited copies are kept',
+    "also refresh the BitaKit block in AGENTS.md and replace unedited skill copies with this CLI's and the installed packages' versions; edited copies and copies from another source are kept",
   )
   .action(async (options) => {
     const { written, skipped, install, installDev } = await initProject({

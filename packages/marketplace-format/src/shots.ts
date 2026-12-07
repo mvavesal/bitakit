@@ -195,26 +195,72 @@ export function planShots(
 }
 
 /**
+ * Where `@bitakit/shell` lists the themes people choose from (Settings → Themes), and the label
+ * its theme menu shows until another theme is chosen. A theme's scene starts there.
+ */
+export const themeSettingsPath = '/settings/theme';
+const defaultThemeLabel = 'App default';
+
+/**
+ * The steps that choose a theme by its name under Settings → Themes: open the theme menu, which
+ * shows the default theme, and click the theme. The choice applies to the whole page at once,
+ * so the picture shows the theme on Shell's frame, the settings and the live preview. The menu
+ * entry is matched by its exact text: a menu item's name also carries its source ("Plugin"), and
+ * a part of a name ("Ocean") would match other themes too ("Ocean Blue").
+ */
+export function themeSteps(name: string): ShotStep[] {
+  return [
+    { click: { role: 'button', name: defaultThemeLabel } },
+    { click: { text: name, exact: true } },
+    { waitFor: { role: 'button', name } },
+  ];
+}
+
+type SkeletonScene = {
+  name: string;
+  path: string;
+  caption?: string;
+  steps?: ShotStep[];
+  shots?: ShotId[];
+};
+
+/**
  * A first scene list for a package: its main page as `overview` and, when it has settings, its
  * settings page. `pages` are the paths of its own pages (`/notes`, `/notes/archive`), the first
  * being the main one. A path with a dynamic segment (`/notes/[id]`) is a pattern, not an address
  * a browser can open, so it is never a scene; the first page without one is the main page.
  * `settingsPath` is the settings page's own URL segment when the package sets one (the provides
- * record's `settingsPath`); without it the page is `/settings/<pluginId>`. Empty for an item
- * without a screen.
+ * record's `settingsPath`); without it the page is `/settings/<pluginId>`.
+ *
+ * `themes` (the provides record's `themes`) is for an item of the sort `theme`: one scene per
+ * theme at Settings → Themes (`themeSettingsPath`) with the steps that choose it
+ * (`themeSteps`), `theme` for the first and `theme-2`, `theme-3`, … for the others, as many as
+ * the page's pictures allow. Empty for an item without a screen.
  */
 export function shotsSkeleton({
   pluginId,
   pages = [],
   settings = false,
   settingsPath,
+  themes = [],
 }: {
   pluginId: string;
   pages?: readonly string[];
   settings?: boolean;
   settingsPath?: string;
-}): { scenes: { name: string; path: string; caption?: string; shots?: ShotId[] }[] } {
-  const scenes: { name: string; path: string; caption?: string; shots?: ShotId[] }[] = [];
+  themes?: readonly { readonly id: string; readonly name: string }[];
+}): { scenes: SkeletonScene[] } {
+  const scenes: SkeletonScene[] = [];
+  // The first theme gets the standard set of a main scene, every further one a laptop picture.
+  const room = pictureLimits.count - standardShots('theme', 0).length + 1;
+  themes.slice(0, Math.max(0, room)).forEach((theme, index) =>
+    scenes.push({
+      name: index === 0 ? 'theme' : `theme-${index + 1}`,
+      path: themeSettingsPath,
+      caption: `The ${theme.name} theme, chosen under Settings → Themes`,
+      steps: themeSteps(theme.name),
+    }),
+  );
   const main = pages.find((page) => page && !page.includes('['));
   if (main) scenes.push({ name: 'overview', path: main });
   const segment = settingsPath || pluginId;

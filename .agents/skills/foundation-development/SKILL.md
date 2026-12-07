@@ -83,6 +83,8 @@ spellings declare the same IDs. The other kinds are always one file per plugin.
 | setup               | one        | `setup.ts`, `({ scope, services }) => cleanup?`            |                          |
 | manifest            | one        | `plugin.config.ts`: dependencies, metadata, id, entries    |                          |
 | translations        | per locale | `locales/<lang>.json` with `{ "<id>": { ... } }`           |                          |
+| themes (with Shell) | many       | `themes/<theme>.json` (`id`, `name`, light/dark tokens)    | `plugin:<id>:<theme>`    |
+| agent skills        | many       | `skills/<name>/SKILL.md` (+ `references/`), Agent Skills   | `<name>` (global)        |
 
 React files stay under `ui/` (the only place that imports React), with the same rule inside:
 `ui/pages/<path>.tsx` (`/<id>/<path>`, `[param]` segments, `export const layout`),
@@ -692,6 +694,21 @@ options?)` and `preview({ operation: 'replace', ids, plugins })` use the same ex
   list none. A product profile cannot declare a `create` kind. The folder conventions and
   option tables are listed in the CLI and create-app READMEs and guides, `cli.mdx` and the
   app-development skill's `references/create-app.md`: change them together.
+- `create-app --with <items>` is the one option that adds marketplace items to a new app; never
+  add an option per kind (`--look`, `--skill`, `--theme`). An option says how one run behaves;
+  what an item does follows from its own listing. `packages/create-app/src/items.mjs` is the
+  one reader for every item an option names (`parseItem`, `readItem`): `--starter` takes the
+  item that `starterItem` accepts, `--with` the packages, and each refusal names the other
+  option. Both share the community-publisher question (`communityWarning`, `agreed` in
+  `cli.mjs`). The reader takes the install way, the npm package, the choose command, the needs
+  and the permissions from the format's `installSteps`, `chooseCommand` and `artifactSchema`.
+  `--with` writes the packages into `package.json` for the app's one install and
+  chooses replaceable parts with the code behind `bitakit shell use` (`candidateName`,
+  `plannedParts`, `chooseCandidate`, exported by `@bitakit/cli`). It keeps no registry and no
+  second install or selection mechanism: a new kind is a new branch in `itemOf`. A listing names
+  a needed plugin by its ID only, so the generator adds a needed plugin only when it is one of
+  its own features (`optionalPackages`); any other is named in the closing message. `--with` on
+  top of a starter and a command for an existing app are not built.
 - What a package fills is read, never declared. `packages/marketplace-format/src/listing-contains.ts`
   holds `pluginParts` (the replaceable parts a `bitakit.plugin` listing counts in `contains`:
   Shell's `layout.*` and `screen.*`, the sign-in screens of `@bitakit/better-auth-ui`),
@@ -1106,7 +1123,27 @@ Shell now registers the `themes` service through `defineService`/`provides`, wit
 `shell.themeLibrary` atomically owns selection and personal copies; no parallel persistence
 or confirmed state exists. Additional theme definitions can be passed in Shell options.
 Source-qualified keys distinguish Shell, app and personal themes; duplicate display names
-are allowed. JSON tokens now project onto the document root with light/dark selection and cleanup on switching or unmount. Discovery collects app `src/themes/**/*.json`; Shell builds its bundled `themes/*.json`. Appearance uses standard controls and react-colorful for palette editing. Source file collection is build-time; personal persistence and switching are runtime.
+are allowed. JSON tokens now project onto the document root with light/dark selection and cleanup on switching or unmount. Discovery collects app `src/themes/**/*.json`; Shell builds its bundled `themes/*.json`.
+Plugins ship themes the same way: discovery reads `themes/<id>.json` of every enabled local plugin
+and of every startup plugin package (`bitakit build` copies the package's `src/themes/` to
+`dist/themes/`, beside `plugin.js`), only when Shell is installed, and passes them to Shell's
+`pluginThemes` option by plugin ID (`readThemeFiles` checks `id`, `name` and unique ids and names
+the file on failure). Their keys are `plugin:<pluginId>:<id>`, so equal ids from different plugins
+never collide. An installed theme is offered under Settings → Themes, never selected by itself.
+`bitakit add theme <id>` writes the starter file in the app, an app plugin or a plugin package; the
+provides record lists the themes, and a package with themes but no pages or parts is page sort
+`theme` in the marketplace.
+
+Agent skills follow the same path without a runtime role: a plugin ships `skills/<name>/SKILL.md`
+(Agent Skills frontmatter `name` = folder, `description`; no `metadata`, the install stamp owns
+it). Discovery only lists them (`describeModule().skills`, `describeBitaKit().packageSkills` from
+`dist/skills/` beside a package's entry); generation never reads them. `bitakit build` checks and
+copies them, the provides record lists them, and a package with skills and nothing else is sort
+`skill` (no pictures required). The CLI's one copier (`agent-skill.mjs`: `writeSkill`, the stamp
+with `bitakit-source`) installs BitaKit's and the packages' skills; `writePackageSkills(root, {
+update })` runs from `bitakit init [--update-agent-files]` and is the entry for the app generator,
+never on dev or build. Edited copies and copies stamped by another source are kept; two sources
+with one name install neither. Appearance uses standard controls and react-colorful for palette editing. Source file collection is build-time; personal persistence and switching are runtime.
 Theme files exchanged as downloads, imports or agent output go through `parseThemeFile`
 (`themeFileSchema`): known token names from the generated `themeDefaults` only, and values without
 resource-loading functions (`url(`, image functions), escapes, `;`, braces, `<`, `>` or `@`. Keep
