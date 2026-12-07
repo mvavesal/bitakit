@@ -48,7 +48,7 @@ function DialogContent({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
-  size?: 'default' | 'wide';
+  size?: 'default' | 'wide' | 'full';
 }) {
   const translateUI = useTranslation();
   return (
@@ -58,7 +58,12 @@ function DialogContent({
         data-slot="dialog-content"
         className={cn(
           'fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-6 rounded-xl bg-popover p-6 text-sm text-popover-foreground ring-(length:--border-width) ring-foreground/10 duration-[var(--theme-motion-duration,100ms)] outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95',
-          size === 'wide' ? 'sm:max-w-2xl' : 'sm:max-w-md',
+          // `full` nearly fills the screen, for content such as pictures at full size.
+          size === 'full'
+            ? 'max-h-[calc(100svh-2rem)] sm:max-w-[calc(100%-4rem)]'
+            : size === 'wide'
+              ? 'sm:max-w-2xl'
+              : 'sm:max-w-md',
           className,
         )}
         {...props}
@@ -92,7 +97,7 @@ function DialogFooter({
   ...props
 }: React.ComponentProps<'div'> & {
   showCloseButton?: boolean;
-  size?: 'default' | 'wide';
+  size?: 'default' | 'wide' | 'full';
 }) {
   const translateUI = useTranslation();
   return (

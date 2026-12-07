@@ -1,5 +1,12 @@
 'use client';
-import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { HostLink as Link } from './link.js';
 import ArrowLeft from 'reicon-react/icons/ArrowLeft';
 import ArrowUpRight from 'reicon-react/icons/ArrowUpRight';
@@ -15,6 +22,11 @@ import Trash from 'reicon-react/icons/Trash2';
 import {
   Badge,
   Button,
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
   Dialog,
   DialogClose,
   DialogContent,
@@ -28,18 +40,36 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@bitakit/ui/components';
-import type { ItemDetail as ItemDetailData, RequiredPlugin } from '../../catalog-views.js';
+import type {
+  ItemCard as ItemCardData,
+  ItemDetail as ItemDetailData,
+  RequiredPlugin,
+} from '../../catalog-views.js';
 import { installWays, starterCommand, type InstallWay } from '../../install-ways.js';
 import { chooseCommand } from '../../listing-contains.js';
 import { addedPermissions, npmInstallCommand, productApp } from '../../install-steps.js';
 import { rangeText } from '../../range-text.js';
 import { shownInstall } from './install-badge.js';
+import { ItemCard } from './item-card.js';
 import { ItemTypeIcon } from './item-type.js';
 import { Gallery, ItemIcon, itemPictures, itemVideos } from './media.js';
 import { MarkdownText } from './text.js';
 import { TrustBadge } from './trust-badge.js';
 
 export type ItemPageData = ItemDetailData & { readonly readme: string | null };
+
+/** Items like the one on the page, for its last section: a title, the cards and a full list. */
+export type RelatedItems = {
+  /** The section's title, for example "More in Sign-in". */
+  readonly title: string;
+  /** The cards, in order; the page shows the first ten. */
+  readonly items: readonly ItemCardData[];
+  /** The whole list they come from, linked as "See all". */
+  readonly href?: string;
+};
+
+/** The most related items the page shows: a short row to browse, with "See all" for the rest. */
+const relatedLimit = 10;
 
 /**
  * The page of one item version, laid out like an app store's: a head with the icon, the
@@ -59,8 +89,13 @@ export type ItemPageData = ItemDetailData & { readonly readme: string | null };
  * reads Update (for an Instant item the app's `uninstall` entry, a `DropdownMenuItem`). Versions
  * link to `<basePath>/<publisher>/<slug>?version=`; `filesBase` is where its files live (`''` on
  * the marketplace site, its address in an app); `listHref` is the list the item belongs to, so its
- * categories link there, filtered. All props but `install` and `uninstall` are plain data, so a
- * server page can render it.
+ * categories link there, filtered. `report` sits at the end of the Information section (the
+ * marketplace's Report a problem). `related` adds a last section of items like this one: up to
+ * ten cards in a row that scrolls sideways, linking to `<basePath>/<publisher>/<slug>`,
+ * with "See all" when it has an `href`; without items there is no section. Once the head has
+ * scrolled away, a bar of frosted glass stays at the top of the screen with the way back, the
+ * item's name and its main button. All props but `install`, `uninstall` and `report` are plain
+ * data, so a server page can render it.
  */
 export function ItemDetail({
   item,
@@ -71,6 +106,8 @@ export function ItemDetail({
   download,
   install,
   uninstall,
+  report,
+  related,
 }: {
   item: ItemPageData;
   back: { href: string; label: string };
@@ -80,6 +117,8 @@ export function ItemDetail({
   download?: string;
   install?: ReactNode;
   uninstall?: ReactNode;
+  report?: ReactNode;
+  related?: RelatedItems;
 }) {
   const page = `${basePath}/${item.id}`;
   const readme = item.readme && withoutTitle(item.readme, item.title);
@@ -91,8 +130,20 @@ export function ItemDetail({
   ].filter(Boolean);
   const general = item.product.id === '*';
   const starter = item.kind.installWay === 'create';
+  const head = useRef<HTMLElement>(null);
+  const headGone = useScrolledAway(head, barSpace);
+  const shownRelated = related?.items.slice(0, relatedLimit) ?? [];
   return (
     <article className="flex flex-col gap-10">
+      <ItemBar item={item} back={back} filesBase={filesBase} shown={headGone}>
+        <InstallControl
+          item={item}
+          download={download}
+          install={install}
+          uninstall={uninstall}
+          menu={false}
+        />
+      </ItemBar>
       <div className="flex flex-col gap-6">
         <Button asChild variant="link" className="self-start px-0">
           <Link href={back.href}>
@@ -100,7 +151,7 @@ export function ItemDetail({
             {back.label}
           </Link>
         </Button>
-        <header className="flex items-start gap-4 sm:gap-6">
+        <header ref={head} className="flex items-start gap-4 sm:gap-6">
           <ItemIcon item={item} base={filesBase} size="xl" />
           {/* Install shares the title's row at the right edge from sm, so the summary keeps the
               full width; on phones it follows the text. */}
@@ -174,8 +225,112 @@ export function ItemDetail({
       <Permissions item={item} />
       <Section title="Information">
         <Information item={item} page={page} listHref={listHref} />
+        {report}
       </Section>
+      {related && shownRelated.length > 0 && (
+        <Section
+          title={related.title}
+          action={
+            related.href ? (
+              <Button asChild variant="link" className="px-0">
+                <Link href={related.href}>See all</Link>
+              </Button>
+            ) : undefined
+          }
+        >
+          {/* The cards' ring, focus ring and hover shadow need room inside the row's clipping
+              edge; the row takes it back outside. */}
+          <Carousel opts={{ align: 'start' }} aria-label="Items" className="-my-2">
+            <CarouselContent className="py-2">
+              {shownRelated.map((entry) => (
+                <CarouselItem
+                  key={entry.id}
+                  className="grid basis-[85%] sm:basis-[46%] lg:basis-[31%]"
+                >
+                  <ItemCard item={entry} href={`${basePath}/${entry.id}`} filesBase={filesBase} />
+                </CarouselItem>
+              ))}
+            </CarouselContent>
+            {shownRelated.length > 1 && (
+              <>
+                <CarouselPrevious className="left-3" />
+                <CarouselNext className="right-3" />
+              </>
+            )}
+          </Carousel>
+        </Section>
+      )}
     </article>
+  );
+}
+
+/** The room the bar takes at the top of the screen: its offset, its height and a little air. */
+const barSpace = 80;
+
+/**
+ * Whether `target` has scrolled up out of view: past the top of the screen, less `inset` pixels
+ * for what covers it there. False while it is in view or below it, and where the browser cannot
+ * tell (no IntersectionObserver, as on the server).
+ */
+function useScrolledAway(target: RefObject<Element | null>, inset: number) {
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    const element = target.current;
+    if (!element || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry) setAway(!entry.isIntersecting && entry.boundingClientRect.top < inset);
+      },
+      { rootMargin: `-${inset}px 0px 0px 0px` },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [target, inset]);
+  return away;
+}
+
+/**
+ * The bar at the top of the screen while the page's head is out of view (`shown`): back to the
+ * list, the item's icon, name and publisher, and the main button (`children`). It floats over the
+ * page as frosted glass in the theme's own colors and takes no room in it; hidden, it is inert, so
+ * it is neither read nor reached with the keyboard.
+ */
+function ItemBar({
+  item,
+  back,
+  filesBase,
+  shown,
+  children,
+}: {
+  item: ItemPageData;
+  back: { href: string; label: string };
+  filesBase: string;
+  shown: boolean;
+  children: ReactNode;
+}) {
+  return (
+    // Sticky from the article's top with no height of its own; -mb-10 gives back the article's gap.
+    <div className="sticky top-3 z-30 -mb-10 h-0">
+      <div
+        data-shown={shown}
+        inert={!shown}
+        className="flex items-center gap-3 rounded-card bg-background/95 p-2 shadow-lg ring-(length:--border-width) ring-foreground/10 transition-[opacity,translate] duration-[var(--theme-motion-duration,150ms)] supports-backdrop-filter:bg-background/70 supports-backdrop-filter:backdrop-blur-xl supports-backdrop-filter:backdrop-saturate-150 motion-reduce:transition-none data-[shown=false]:pointer-events-none data-[shown=false]:-translate-y-2 data-[shown=false]:opacity-0"
+      >
+        <Button asChild variant="ghost" size="icon">
+          <Link href={back.href} aria-label={back.label}>
+            <ArrowLeft aria-hidden="true" />
+          </Link>
+        </Button>
+        <ItemIcon item={item} base={filesBase} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-sm font-semibold">{item.title}</span>
+          <span className="truncate text-xs text-muted-foreground">
+            {item.publisher} · {item.kind.label}
+          </span>
+        </div>
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -221,18 +376,21 @@ function InstalledMark({ item }: { item: ItemPageData }) {
 /**
  * The main button (Install, Update or Uninstall, by the install state) at the right edge and, at
  * its left, a "…" menu with the rarer actions: the item's file, a package's npm command and page,
- * and Uninstall while the main button reads Update. Without anything for the menu, only the button.
+ * and Uninstall while the main button reads Update. Without anything for the menu, or with `menu`
+ * false (the bar at the top of the screen), only the button.
  */
 function InstallControl({
   item,
   download,
   install,
   uninstall,
+  menu = true,
 }: {
   item: ItemPageData;
   download?: string;
   install?: ReactNode;
   uninstall?: ReactNode;
+  menu?: boolean;
 }) {
   // The dialog keeps its last kind while it closes, so its text does not change on the way out.
   const [steps, setSteps] = useState<{ kind: StepsKind; open: boolean }>({
@@ -282,7 +440,7 @@ function InstallControl({
       onClose={() => setSteps((current) => ({ ...current, open: false }))}
     />
   );
-  if (!download && !npm && !create && !removal)
+  if (!menu || (!download && !npm && !create && !removal))
     return (
       <>
         {main}

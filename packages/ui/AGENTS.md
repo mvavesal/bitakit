@@ -44,6 +44,10 @@ Import standard components from `@bitakit/ui/components` (`Button`, `Input`, `Ca
 `ButtonGroup`, `InputGroup`, `Empty`, ...). Style with the theme tokens (`text-muted-foreground`,
 `bg-card`) and layout utilities; no local colors, radii or a second component library. A split
 button is a `ButtonGroup` of the action, a `ButtonGroupSeparator` and a `DropdownMenu` trigger;
+`DialogContent` has the sizes `default`, `wide` and `full` (nearly the whole screen, for pictures
+at full size); a `Carousel` moves with the mouse wheel and trackpad along its axis (Shift and the
+wheel on a plain mouse) as well as by dragging, its arrows and arrow keys, so never add wheel
+handling of your own;
 an input with an icon or button inside its border is an `InputGroup` (`InputGroupInput` and an
 `InputGroupAddon`), never an icon positioned over an `Input`. A place with nothing to show (no
 results, nothing yet, an error) is an `Empty` (`EmptyHeader`, `EmptyMedia variant="icon"`,

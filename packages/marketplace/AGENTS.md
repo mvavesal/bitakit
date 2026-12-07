@@ -146,10 +146,10 @@ adds that publisher's tools: `publish_overview`, `publish_items_get`, `publish_s
 `@bitakit/marketplace/ui` exports `ItemBrowser` (a filterable list: facets beside the cards,
 search, count and clear above them; while nothing narrows it, the featured items lead as banners),
 `FeaturedItems`, `SearchField`, `useActiveFilters`, `ItemGrid`, `ItemCard`, `ItemDetail`,
-`ItemTypeBadge`, `TrustBadge`, `ProductCard`, `Filters`, `InstallBadge`, `Gallery`, `ItemIcon`,
-`ItemCover`, `Monogram`, `MarkdownText` and `fileUrl`. They use `@bitakit/ui/components` and the
-app's theme; never restyle them locally. Props are plain data except `ItemDetail`'s `install`
-control: `basePath` prefixes item links, `filesBase` is where files load from (`''` on the
+`ItemTypeBadge`, `TrustBadge`, `ProductCard`, `Filters`, `InstallBadge`, `Gallery`,
+`PictureViewer`, `ItemIcon`, `ItemCover`, `Monogram`, `MarkdownText` and `fileUrl`. They use `@bitakit/ui/components` and the
+app's theme; never restyle them locally. Props are plain data except `ItemDetail`'s `install`,
+`uninstall` and `report` controls: `basePath` prefixes item links, `filesBase` is where files load from (`''` on the
 marketplace itself, its address in an app). `@bitakit/marketplace/filters` holds the nuqs parsers
 of the filter URLs. Cards show the item's type as a badge (`ItemTypeBadge`) and `Filters` has a
 Type facet (`facets.installWays`; a marketplace without it sends none). In an app, `Filters`
@@ -172,7 +172,14 @@ videos first, each with a play button, playing in place), the README, contents, 
 package's Permissions (one line per resource with what it adds and checks; nothing without a
 record) and an Information section (categories, the listing's `docs`, versions, file and checksum or npm
 package). `listHref` makes its categories links into that list,
-filtered. Every item has one main button that follows the install state – Install, Update to the
+filtered. A picture of the row or the README opens at the size of the screen (`PictureViewer`, the
+shared `Dialog` at `size="full"`); never add a second lightbox. `report` is a control at the end
+of the Information section (the marketplace's Report a problem) and `related` (`RelatedItems`:
+`title`, `items` as cards, optional `href` for "See all") a last section of items like this one,
+the first ten in the shared `Carousel`; none renders without items. Once the head has scrolled
+away, a sticky bar of frosted glass (theme colors, inert while hidden) repeats the way back, the
+name and the main button, never the "…" menu. READMEs render GitHub's Markdown additions (`remark-gfm`: tables,
+task lists, strikethrough); a wide table scrolls sideways. Every item has one main button that follows the install state – Install, Update to the
 newer version, or Uninstall once it is installed and current – never a split button, and the
 rarer actions in a "…" menu at its left (an outline icon button, shown only with an entry): a
 package's button opens its steps (npm command, granting or taking the permissions it adds in the
