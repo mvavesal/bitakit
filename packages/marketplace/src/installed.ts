@@ -4,7 +4,7 @@
 import semver from 'semver';
 import type { Facet, ItemCard, ItemsView } from './catalog-views.js';
 import type { InstallFilter } from './filters.js';
-import type { Listing } from './listing.js';
+import type { Listing } from '@bitakit/marketplace-format';
 
 /** An npm package the app has, as its runtime inventory names it. */
 export type InstalledPackage = { readonly name: string; readonly version: string };

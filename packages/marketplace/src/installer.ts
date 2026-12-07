@@ -3,7 +3,7 @@
 // the marketplace plugin finds it by the item's kind and never reads the format itself.
 import { expandContributions, type DiscoveredFile } from '@bitakit/core';
 import type { ApplicationInfo, OrganizationContext, ServerServices } from '@bitakit/core/server';
-import type { Listing } from './listing.js';
+import type { Listing } from '@bitakit/marketplace-format';
 
 /** Whether this app can install an item, as its page and cards show it. */
 export type InstallState =

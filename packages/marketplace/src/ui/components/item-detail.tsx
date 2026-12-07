@@ -45,9 +45,15 @@ import type {
   ItemDetail as ItemDetailData,
   RequiredPlugin,
 } from '../../catalog-views.js';
-import { installWays, starterCommand, type InstallWay } from '../../install-ways.js';
-import { chooseCommand } from '../../listing-contains.js';
-import { addedPermissions, npmInstallCommand, productApp } from '../../install-steps.js';
+import {
+  addedPermissions,
+  chooseCommand,
+  installWays,
+  npmInstallCommand,
+  productApp,
+  starterCommand,
+  type InstallWay,
+} from '@bitakit/marketplace-format';
 import { rangeText } from '../../range-text.js';
 import { carouselRoom } from './carousel-room.js';
 import { shownInstall } from './install-badge.js';

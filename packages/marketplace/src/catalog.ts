@@ -1,20 +1,26 @@
 import semver from 'semver';
 import type { z } from 'zod';
 import {
+  bitakitKinds,
   categorySchema,
   itemRecordSchema,
   kindDecisionsSchema,
+  listingSchema,
+  pageFiles,
+  pageSchema,
+  productSchema,
   publisherTrustSchema,
   suggestionsSchema,
   type Category,
   type ItemRecord,
+  type Kind,
+  type KindStatus,
+  type Listing,
+  type Page,
+  type Product,
   type PublisherTrust,
   type Suggestions,
-} from './curation.js';
-import { bitakitKinds, type Kind, type KindStatus } from './kind.js';
-import { listingSchema, type Listing } from './listing.js';
-import { pageFiles, pageSchema, type Page } from './page.js';
-import { productSchema, type Product } from './product.js';
+} from '@bitakit/marketplace-format';
 
 /** A record as read from somewhere; `source` names it in issues, for example a file path. */
 export type CatalogEntry = { source: string; value: unknown };

@@ -2,7 +2,7 @@
 // The marketplace app serves it; an app's marketplace plugin reads it on the server. JSON only, GET
 // only, cacheable; the file route serves the files a listing names.
 import type { ItemDetail, ItemFilters, ItemsView, ProductCard, Scope } from './catalog-views.js';
-import type { Listing } from './listing.js';
+import type { Listing } from '@bitakit/marketplace-format';
 
 export type ProductsAnswer = { readonly products: ProductCard[] };
 export type ItemsAnswer = ItemsView;

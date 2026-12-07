@@ -5,7 +5,7 @@ import {
   defaultMarketplaceUrl,
   type ItemQuery,
 } from '../../api.js';
-import type { Listing } from '../../listing.js';
+import type { Listing } from '@bitakit/marketplace-format';
 
 /**
  * The marketplace's API (`/v1`) for this app, read on the server: the browser never talks to the

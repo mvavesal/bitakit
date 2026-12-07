@@ -38,8 +38,11 @@ import {
   validateName,
 } from './templates.mjs';
 
-/** Paths that apps already own; a plugin page there would never be reached. */
-const reserved = new Set(['settings', 'api', 'login', 'register']);
+/**
+ * Plugin names that are paths apps already own; a plugin page there would never be reached.
+ * `bitakit add plugin` and the plugin package generator refuse them.
+ */
+export const reservedPluginNames = Object.freeze(new Set(['settings', 'api', 'login', 'register']));
 
 /** Writes files that do not exist yet; never overwrites anything. */
 export async function writeNewFiles(root, files) {
@@ -67,7 +70,7 @@ export async function addPlugin(name, { cwd, minimal = false, example = false } 
   const project = await configuredProject(cwd);
   if (project.kind !== 'app')
     throw new Error('This is a plugin package. Run "bitakit add plugin" inside an app.');
-  if (!minimal && reserved.has(name))
+  if (!minimal && reservedPluginNames.has(name))
     throw new Error(`"${name}" is reserved for app routes. Choose another plugin name.`);
   const root = path.join(project.pluginsDirectory, name);
   if (await exists(root)) throw new Error(`${root} already exists. Nothing was changed.`);

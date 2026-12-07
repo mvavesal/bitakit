@@ -48,7 +48,7 @@ const serverKinds = {
 };
 
 /** The literal keys of the first object passed to `helper(...)` in the default export. */
-async function recordKeys(file, helper) {
+export async function recordKeys(file, helper) {
   const tree = ts.createSourceFile(
     file,
     await readFile(file, 'utf8'),

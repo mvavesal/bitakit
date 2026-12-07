@@ -22,6 +22,19 @@ const program = new Command()
     'new project directory, or . for the current folder when it holds only .git and agent files',
   )
   .option('--plugin', 'create a standalone plugin package with a playground app')
+  .option(
+    '--name <name>',
+    'with --plugin: the npm package name, such as @acme/price-badge (default: the folder name)',
+  )
+  .option(
+    '--summary <text>',
+    'with --plugin: one sentence that says what a person can do with it (the package description and the marketplace summary)',
+  )
+  .option('--repository <url>', 'with --plugin: "repository" in package.json')
+  .option(
+    '--homepage <url>',
+    'with --plugin: "homepage" in package.json, the documentation link of the marketplace page',
+  )
   .addOption(new Option('--framework <name>', 'framework').choices(Object.keys(adapters)))
   .option(
     '--features <names>',
@@ -60,7 +73,8 @@ Examples:
   npx @bitakit/create-app my-app --framework tanstack --sample --yes
   npx @bitakit/create-app my-app --template ./my-template --yes
   npx @bitakit/create-app my-shop --starter acme/storefront
-  npx @bitakit/create-app my-plugin --plugin`,
+  npx @bitakit/create-app my-plugin --plugin
+  npx @bitakit/create-app price-badge --plugin --name @acme/price-badge --summary "Show a price in the visitor's currency."`,
   )
   .action(async (directory, options) => {
     const interactive = !options.yes && process.stdin.isTTY && process.stdout.isTTY;
@@ -138,6 +152,16 @@ Examples:
             }),
           )
         : defaultFeatures;
+    // The one sentence a marketplace card shows; without it the page check asks for one later.
+    if (type === 'plugin' && options.summary === undefined && interactive)
+      options.summary =
+        (await answer(
+          prompts.text({
+            message: 'What can a person do with it? One sentence, or Enter to write it later',
+            placeholder: 'the package description and the marketplace summary',
+            defaultValue: '',
+          }),
+        )) || undefined;
     let sample = options.sample;
     // A template is its own starting point: the sample is added only when asked for explicitly.
     if (options.template && sample === undefined) sample = false;
@@ -157,6 +181,12 @@ Examples:
       `Project:   ${plan.target}`,
       ...(plan.existing ? [`Folder:    existing; the ${kind} is created in it${nextTo}`] : []),
       `Type:      ${plan.type === 'plugin' ? `plugin package with a ${adapters[plan.framework].label} playground` : `${adapters[plan.framework].label} app`}`,
+      ...(plan.type === 'plugin'
+        ? [
+            `Package:   ${plan.name} (plugin ID "${plan.pluginId}")`,
+            ...(plan.summary ? [`Summary:   ${plan.summary}`] : []),
+          ]
+        : []),
       ...(plan.type === 'app'
         ? [
             `Features:  ${plan.features.join(', ') || 'none'}`,
@@ -207,6 +237,11 @@ Examples:
             'Edit src/ — the playground reloads.',
             'npm test        run the plugin tests',
             'npm run build   build the package for npm',
+            '',
+            'Its marketplace page is started in marketplace/. When the feature works:',
+            'npx bitakit marketplace shots   take the pictures at the standard sizes',
+            'npx bitakit marketplace check   see what the page still lacks',
+            'npx bitakit publish --dry-run   see the listing; sends nothing',
           ]
         : [
             'npx bitakit add plugin notes   add a feature',
@@ -218,7 +253,7 @@ Examples:
       ...(plan.existing
         ? [
             '',
-            `Coding agent open here? Start a new session so it loads the new ${kind === 'app' ? 'AGENTS.md and skill' : 'AGENTS.md'}.`,
+            `Coding agent open here? Start a new session so it loads the new ${kind === 'app' ? 'AGENTS.md and skill' : 'AGENTS.md, skills and MCP server'}.`,
           ]
         : []),
     ].join('\n');
@@ -236,6 +271,10 @@ Examples:
 async function fromStarter(directory, options, { interactive, answer }) {
   for (const [flag, set] of [
     ['--plugin', options.plugin],
+    ['--name', options.name],
+    ['--summary', options.summary],
+    ['--repository', options.repository],
+    ['--homepage', options.homepage],
     ['--template', options.template],
     ['--framework', options.framework],
     ['--features', options.features],

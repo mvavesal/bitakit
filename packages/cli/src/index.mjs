@@ -4,6 +4,7 @@ export {
   addContribution,
   writeNewFiles,
   contributionKinds,
+  reservedPluginNames,
   serverKinds,
 } from './add.mjs';
 export {
@@ -18,8 +19,11 @@ export {
 export {
   appDevelopmentSkillPaths,
   bundledSkillFiles,
+  publishingSkillPaths,
+  publishingSkillSource,
   readSkillFiles,
   writeAppDevelopmentSkills,
+  writePublishingSkills,
 } from './agent-skill.mjs';
 export { buildPlugin } from './build.mjs';
 export { doctor } from './doctor.mjs';
@@ -43,6 +47,23 @@ export {
 export { login, logout, marketplaceStatus, openDesk, whoami } from './login.mjs';
 export { publish } from './publish.mjs';
 export { pullPage } from './marketplace-pull.mjs';
+export { formatInit, initMarketplacePage, pageScripts } from './marketplace-init.mjs';
+export { formatShots, takeShots } from './marketplace-shots.mjs';
+export { checkMarketplacePage, formatCheck, pageCheck } from './marketplace-check.mjs';
+export {
+  addJsonMembers,
+  marketplaceMcpServer,
+  mcpConfigFile,
+  writeMcpConfig,
+} from './mcp-config.mjs';
+export {
+  describePermissionRecord,
+  describeProvides,
+  isStarterProject,
+  projectProvides,
+  projectRecords,
+  projectSort,
+} from './plugin-provides.mjs';
 export { pageDigest, pageOf, pagePlan } from './publish-page.mjs';
 export {
   completeListing,

@@ -84,8 +84,12 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /** A folder that holds one finished version: its `listing.json` names the artifact itself. */
 const isComplete = (listing) => listing?.format !== undefined && listing?.artifact !== undefined;
 
-/** The files to hand in, with their sizes; a named file that is missing is an issue. */
-async function entriesOf(listing, text, locate, source) {
+/**
+ * The files to hand in, with their sizes; a named file that is missing is an issue. `locate`
+ * answers where a file the listing names is on disk, `source` the file the issues name. The page
+ * check (`marketplace-check.mjs`) reads the same issues.
+ */
+export async function entriesOf(listing, text, locate, source) {
   const entries = [{ path: listingFile, size: Buffer.byteLength(text), text }];
   const issues = [];
   for (const name of namedFiles(listing)) {
@@ -143,6 +147,9 @@ async function packageVersion(project, context) {
       integrity,
     });
   const slug = slugOf(manifest.name ?? pluginId);
+  // Whether npm has this version, for a dry run's page check; undefined while npm was not asked
+  // or could not be reached.
+  let onNpm;
   const result = (listing, issues, extra = {}) => ({
     type: 'package',
     listing,
@@ -150,12 +157,19 @@ async function packageVersion(project, context) {
     hints,
     ignored: folder.ignored.map((name) => `${marketplaceFolder}/${name}`),
     entries: [],
+    ...(onNpm === undefined ? {} : { onNpm }),
     ...extra,
   });
+  const locate = (file) => folder.files.get(file) ?? path.join(folder.directory, file);
+  // A listing that is refused still names its files. One that is missing is said together with
+  // the other issues, as `bitakit marketplace check` says it, so one run lists everything there
+  // is to fix and a dry run's page check never has fewer errors than that command.
+  const refused = async (listing, issues) =>
+    result(listing, [...issues, ...(await entriesOf(listing, '', locate, typedFile)).issues]);
 
   // What the package itself gets wrong is said before anything is asked or looked up.
   const first = complete(folder.typed.id ?? `<publisher>/${slug}`, undefined);
-  if (first.issues.length) return result(first.listing, first.issues);
+  if (first.issues.length) return refused(first.listing, first.issues);
 
   const name = `${manifest.name}@${manifest.version}`;
   const lookup = () => npmIntegrity(manifest.name, manifest.version, { env, fetch: request });
@@ -167,6 +181,7 @@ async function packageVersion(project, context) {
     hints.push(`${error.message} The listing shown has no artifact.integrity.`);
     return undefined;
   });
+  if (!unreachable) onNpm = integrity !== undefined;
   if (!integrity && dryRun && !unreachable)
     hints.push(`${name} is not on npm yet; the marketplace lists it once it is published there.`);
   if (!integrity && !dryRun) {
@@ -212,14 +227,9 @@ async function packageVersion(project, context) {
   }
 
   const { listing, issues } = complete(id ?? `<publisher>/${slug}`, integrity);
-  if (issues.length) return result(listing, issues);
+  if (issues.length) return refused(listing, issues);
   const text = `${JSON.stringify(listing, null, 2)}\n`;
-  const located = await entriesOf(
-    listing,
-    text,
-    (file) => folder.files.get(file) ?? path.join(folder.directory, file),
-    typedFile,
-  );
+  const located = await entriesOf(listing, text, locate, typedFile);
   return result(listing, located.issues, {
     entries: located.entries,
     // The id the marketplace is asked to take; kept in the folder once it did.
@@ -235,7 +245,10 @@ async function packageVersion(project, context) {
  * a complete version folder's. Answers a result object and never prints; `log` receives progress
  * lines. `prompt` (`{ text(question, fallback), confirm(question) }`) is given only in a
  * terminal: without it nothing is asked, the proposed item id is taken and a draft is submitted
- * only with `submit`. `dryRun` reads and sends nothing to the marketplace.
+ * only with `submit`. `dryRun` reads and sends nothing to the marketplace; for a project it also
+ * answers `check`, the page check's `{ standard, ready, findings }` (the list of
+ * `bitakit marketplace check`, which also names each fix). A draft is taken whatever that list
+ * says: it never changes `ok` or a hand-in.
  *
  * An app is handed in as a starter when its `marketplace/listing.json` says
  * `"kind": "bitakit.starter"`, with `starter`, or after a yes in a terminal; the first hand-in
@@ -330,11 +343,37 @@ export async function publish({
       ? await starterVersion(project, context)
       : await packageVersion(project, context);
   try {
-    return await handIn(source, { site, cwd, dryRun, client, prompt, log, pageChoice, submit });
+    const result = await handIn(source, {
+      site,
+      cwd,
+      dryRun,
+      client,
+      prompt,
+      log,
+      pageChoice,
+      submit,
+    });
+    return dryRun && project ? { ...result, check: await dryRunCheck(project, source) } : result;
   } finally {
     // A starter's packed archive lives only as long as the hand-in.
     await source.cleanup?.();
   }
+}
+
+/**
+ * The page check of what a dry run would hand in, as `{ standard, ready, findings }`: the same
+ * findings `bitakit marketplace check` lists, for the page as it is on disk (nothing is written).
+ * Loaded only here, so a hand-in reads no pictures.
+ */
+async function dryRunCheck(project, source) {
+  const { pageCheck } = await import('./marketplace-check.mjs');
+  const { standard, ready, findings } = await pageCheck({
+    project,
+    listing: source.listing,
+    issues: source.issues,
+    onNpm: source.onNpm,
+  });
+  return { standard, ready, findings };
 }
 
 /** Hands in what a folder gave (`source`): the checks, the uploads and the draft. */
@@ -534,6 +573,7 @@ export function formatPublish(result) {
   if (result.ignored.length)
     lines.push('', 'Not part of the page (no role in the folder):', ...indent(result.ignored));
   if (result.hints.length) lines.push('', 'Hints:', ...indent(result.hints));
+  if (result.check) lines.push('', ...checkLines(result));
   if (result.wrote.length) lines.push('', 'Wrote (commit it):', ...indent(result.wrote));
   if (result.issues?.length) {
     lines.push('', result.draft ? 'Not submitted:' : 'To fix:');
@@ -560,3 +600,40 @@ export function formatPublish(result) {
 }
 
 const indent = (values) => values.map((value) => `  - ${value}`);
+
+/**
+ * A dry run's page check as a short block: what stands between the page and the standard, by
+ * name. Errors the issues say already are not repeated; tips, notes and every fix are in
+ * `bitakit marketplace check`.
+ */
+function checkLines({ check, issues = [] }) {
+  const said = new Set(
+    issues.map((issue) => `${issue.source ? `${issue.source}: ` : ''}${issue.message}`),
+  );
+  const open = check.findings.filter(
+    (finding) =>
+      finding.level === 'standard' || (finding.level === 'error' && !said.has(finding.message)),
+  );
+  const title = `Page check (standard ${check.standard})`;
+  if (!open.length)
+    return [
+      check.ready
+        ? `${title}: the page meets the standard.`
+        : `${title}: nothing beside the issues to fix.`,
+    ];
+  const errors = open.filter((finding) => finding.level === 'error').length;
+  const below = open.length - errors;
+  const counts = [
+    ...(errors ? [`${errors} ${errors === 1 ? 'error' : 'errors'} a marketplace refuses`] : []),
+    ...(below
+      ? [
+          `${below} ${below === 1 ? 'finding' : 'findings'} below the standard (a draft is accepted with them)`,
+        ]
+      : []),
+  ];
+  return [
+    `${title}: ${counts.join(', ')}.`,
+    ...open.map((finding) => `  ${finding.name}  ${finding.message}`),
+    '  Run npx bitakit marketplace check for the fixes.',
+  ];
+}

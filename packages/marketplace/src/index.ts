@@ -1,101 +1,87 @@
-// The BitaKit marketplace format: the records every marketplace part reads (listings, item pages,
-// product profiles, kinds, the super admin's curation), the check of a whole catalog, what a marketplace
-// shows (views), its public API (`/v1`) and the installer contract an app's plugins implement.
+// The BitaKit marketplace: what a marketplace shows (views), the check of a whole catalog, its
+// public API (`/v1`) and the installer contract an app's plugins implement. The format itself
+// (listings, item pages, product profiles, kinds, the super admin's curation), the install steps
+// and the page standard live in `@bitakit/marketplace-format`, a package without React that
+// tools such as the CLI use too; this entry re-exports the format so existing imports keep working.
 // Headless: no React, no Node APIs, safe in the browser and on the server.
-import { z } from 'zod';
-import {
-  categorySchema,
-  itemRecordSchema,
-  kindDecisionsSchema,
-  publisherTrustSchema,
-  suggestionsSchema,
-} from './curation.js';
-import { listingSchema } from './listing.js';
-import { pageSchema } from './page.js';
-import { productSchema } from './product.js';
-
-export {
-  categoryId,
-  containsId,
-  formatId,
-  itemId,
-  kindId,
-  productId,
-  productRef,
-  publisherId,
-  range,
-  relativePath,
-  version,
-} from './ids.js';
-export {
-  bitakitKinds,
-  kindSchema,
-  kindStatus,
-  starterFormat,
-  type Kind,
-  type KindStatus,
-} from './kind.js';
-export { installWayIds, installWays, starterCommand, type InstallWay } from './install-ways.js';
 export {
   addedPermissions,
+  artifactSchema,
+  bitakitKinds,
+  categoryId,
+  categorySchema,
+  chooseCommand,
+  containsId,
+  formatId,
   installSteps,
-  npmInstallCommand,
-  productApp,
-  type InstallSteps,
-  type InstallStepsItem,
-} from './install-steps.js';
-export {
-  starterCheck,
-  starterLimits,
-  starterRefusal,
-  starterSetupFile,
-  type StarterEntry,
-  type StarterFile,
-} from './starter.js';
-export { productPluginSchema, productSchema, type Product, type ProductPlugin } from './product.js';
-export { artifactSchema, listingSchema, type Artifact, type Listing } from './listing.js';
-export {
+  installWayIds,
+  installWays,
+  itemId,
+  itemRecordSchema,
+  jsonSchemas,
+  kindDecisionsSchema,
+  kindId,
+  kindSchema,
+  kindStatus,
   listingPage,
+  listingPermissionsSchema,
+  listingSchema,
+  npmInstallCommand,
+  packageContains,
+  packagePermissions,
   pageFields,
   pageFiles,
   pageSchema,
-  type Page,
-  type PageContent,
-} from './page.js';
-export {
-  listingPermissionsSchema,
-  packagePermissions,
   permissionManifestSchema,
   permissionRecordSchema,
-  samePermissions,
-  type ListingPermissions,
-  type PermissionManifest,
-  type PermissionRecord,
-} from './listing-permissions.js';
-export {
-  chooseCommand,
-  packageContains,
   pluginParts,
-  sameContains,
-  slotManifestSchema,
-  type ListingContains,
-  type SlotManifest,
-} from './listing-contains.js';
-export {
-  categorySchema,
-  itemRecordSchema,
-  kindDecisionsSchema,
+  productApp,
+  productId,
+  productPluginSchema,
+  productRef,
+  productSchema,
+  publisherId,
   publisherTrustSchema,
+  range,
+  relativePath,
+  sameContains,
+  samePermissions,
+  slotManifestSchema,
+  starterCheck,
+  starterCommand,
+  starterFormat,
+  starterLimits,
+  starterRefusal,
+  starterSetupFile,
   suggestCategories,
   suggestionsSchema,
   trustLevel,
+  version,
+  type Artifact,
   type Category,
+  type InstallSteps,
+  type InstallStepsItem,
+  type InstallWay,
   type ItemRecord,
+  type Kind,
   type KindDecisions,
+  type KindStatus,
+  type Listing,
+  type ListingContains,
+  type ListingPermissions,
+  type Page,
+  type PageContent,
+  type PermissionManifest,
+  type PermissionRecord,
+  type Product,
+  type ProductPlugin,
   type PublisherTrust,
+  type SlotManifest,
+  type StarterEntry,
+  type StarterFile,
   type Suggestions,
   type Trust,
-} from './curation.js';
+} from '@bitakit/marketplace-format';
 export {
   checkCatalog,
   type Catalog,
@@ -148,18 +134,3 @@ export {
   type MarketplaceInstaller,
   type MarketplaceInstallerDefinition,
 } from './installer.js';
-
-/** JSON Schemas (draft 2020-12) of the file records, for tools outside TypeScript. */
-export function jsonSchemas() {
-  const schema = (value: z.ZodType) => z.toJSONSchema(value, { io: 'input' });
-  return {
-    listing: schema(listingSchema),
-    page: schema(pageSchema),
-    product: schema(productSchema),
-    categories: schema(categorySchema.array()),
-    itemRecord: schema(itemRecordSchema),
-    suggestions: schema(suggestionsSchema),
-    kindDecisions: schema(kindDecisionsSchema),
-    publisherTrust: schema(publisherTrustSchema),
-  };
-}

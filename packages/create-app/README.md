@@ -62,6 +62,10 @@ the minimal app above needs no additional options.
 | `--starter <id>`             | Start from a complete app of the BitaKit marketplace, such as `acme/storefront`. See [Starters](#starters).                   |
 | `--marketplace <url>`        | Another marketplace for `--starter`. Default: `BITAKIT_MARKETPLACE_URL`, else `marketplace.bitakit.app`.                      |
 | `--plugin`                   | Create a standalone plugin package with a playground app instead of an app.                                                   |
+| `--name <name>`              | With `--plugin`: the npm package name, such as `@acme/price-badge`. Default: the folder name.                                 |
+| `--summary <text>`           | With `--plugin`: one sentence that says what a person can do with it: the package description and the marketplace summary.    |
+| `--repository <url>`         | With `--plugin`: `repository` in `package.json`.                                                                              |
+| `--homepage <url>`           | With `--plugin`: `homepage` in `package.json`, the documentation link of the marketplace page.                                |
 | `-y, --yes`                  | Use the defaults without prompts.                                                                                             |
 | `--no-install`               | Write the files without installing dependencies.                                                                              |
 | `--package-manager <name>`   | `npm`, `pnpm`, `yarn` or `bun`. Default: the package manager that started the generator, else npm.                            |
@@ -164,11 +168,23 @@ new app at the same path:
 
 ```sh
 npx @bitakit/create-app my-plugin --plugin
+npx @bitakit/create-app price-badge --plugin --name @acme/price-badge --summary "Show a price in the visitor's currency."
 ```
 
 This creates a package with the same folders as a plugin inside an app (`src/services`, `src/actions`, `src/events.ts`, `src/ui/pages`), a headless test with `mountPlugin`, and a `playground/` app that discovers the plugin source with hot reload and shows the Inspector. `npm run dev` starts the playground, `npm test` runs the tests, `npm run typecheck` checks the types, and `npm run build` runs `bitakit build` to produce `dist/plugin.js`, the entry apps discover through `bitakit.plugin` in `package.json`. `--plugin` accepts `.` under the same rules as an app.
 
-The package also has a `marketplace/` folder for its page on the BitaKit marketplace: an icon, a cover, `screenshots/`, `videos/` and, when needed, a `README.md` and a `listing.json` with only the fields you set yourself. `npx bitakit publish --dry-run` shows the listing the package gives, and `npx bitakit publish` hands the version in as a draft; the package's own README lists the conventions. `files` in `package.json` keeps the folder out of the npm package.
+`--name` sets the npm name; a scoped name also sets `publishConfig.access` to `public`. The plugin ID comes from the name (`@acme/price-badge` gives `price-badge`); names that `bitakit add plugin` refuses (`settings`, `api`, `login`, `register`) are refused here too. `--summary` becomes the package description and the marketplace summary; a terminal asks for it once.
+
+The package is ready for its page on the BitaKit marketplace:
+
+- `marketplace/` holds the page: `README.md` (the page text as an outline to fill in), `listing.json`, `shots.json` (the scenes to photograph) and `screenshots/`. An icon and a cover are yours to add. `files` in `package.json` keeps the folder out of the npm package.
+- The playground starts with three sample entries, so the first pictures are not of an empty page.
+- `npm run shots` runs `bitakit marketplace shots`: it starts the playground and writes the pictures at the standard sizes, light and dark. Playwright is a dev dependency for it; a browser is installed once with `npx playwright install chromium`.
+- `npm run page:check` runs `bitakit marketplace check`: it lists what the page still lacks and exits with 0 when the page is ready.
+- `npx bitakit publish --dry-run` shows the listing and the same check and sends nothing. `npx bitakit publish` hands the version in as a draft.
+- Coding agents get both skills (`bitakit-app-development` and `bitakit-plugin-publishing`) under `.agents/skills` and `.claude/skills`, an `AGENTS.md` for the package, and `.mcp.json` with the marketplace's MCP server so they can search the catalog before building. The server reads a publisher key from `BITAKIT_MARKETPLACE_TOKEN` when one is set; the file holds no key.
+
+See [Make the marketplace page](https://mvavesal.github.io/bitakit/docs/cli#make-the-marketplace-page) for the commands.
 
 ## Contributing
 

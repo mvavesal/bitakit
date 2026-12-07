@@ -2,7 +2,7 @@ import { defineAction } from '@bitakit/core/server';
 import { z } from 'zod';
 import { installFilters } from '../../filters.js';
 import { installedView } from '../../installed.js';
-import { installWayIds } from '../../install-ways.js';
+import { installWayIds } from '@bitakit/marketplace-format';
 
 const ids = z.array(z.string().min(1).max(200)).max(50).optional();
 

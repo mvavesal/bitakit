@@ -10,7 +10,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import path from 'node:path';
-import { claudeFileFor } from '@bitakit/cli';
+import { addJsonMembers, claudeFileFor, mcpConfigFile } from '@bitakit/cli';
 
 /**
  * Entries a folder may already hold when a project is created in it: version control, editor
@@ -32,6 +32,7 @@ export const keptEntries = new Set([
   '.cursor',
   'AGENTS.md',
   'CLAUDE.md',
+  mcpConfigFile,
   'LICENSE',
   'skills-lock.json',
 ]);
@@ -107,19 +108,24 @@ async function stagingFolder(target) {
   return mkdtemp(path.join(target, '.bitakit-staging-'));
 }
 
-/** Files at the project root that are merged with the user's version instead of kept as is. */
+/**
+ * Files at the project root that are merged with the user's version instead of kept as is. A
+ * merge answers the new text, the user's own text when nothing is missing, or undefined when it
+ * cannot merge the two (then the user's file stays and is listed in `kept`).
+ */
 const textMerges = {
   'AGENTS.md': mergeAgentRules,
   'CLAUDE.md': (existing) => claudeFileFor(existing),
   '.gitignore': mergeIgnoreLines,
+  [mcpConfigFile]: mergeMcpServers,
 };
 
 /**
  * Moves generated entries into `target` without replacing anything the user has: missing entries
  * move in, folders merge entry by entry and the root text files above merge, also through a
- * symbolic link to a file in the project. Every other existing file or symbolic link stays as it
- * is and is listed in `kept`. A folder that already holds a SKILL.md is a user-owned skill and
- * stays whole, as when the skill installer finds it.
+ * symbolic link to a file in the project. Every other existing file or symbolic link, and a root
+ * text file that cannot be merged, stays as it is and is listed in `kept`. A folder that already
+ * holds a SKILL.md is a user-owned skill and stays whole, as when the skill installer finds it.
  */
 async function moveInto(source, target, relative, { root, kept }) {
   for (const entry of await readdir(source)) {
@@ -138,7 +144,9 @@ async function moveInto(source, target, relative, { root, kept }) {
         continue;
       const existing = await readFile(to, 'utf8');
       const merged = textMerges[file](existing, await readFile(from, 'utf8'));
-      if (merged !== existing) await writeFile(to, merged);
+      // Not merged: the generated version was not applied, and the result has to say so.
+      if (merged === undefined) kept.push(file);
+      else if (merged !== existing) await writeFile(to, merged);
     } else if (
       current.isDirectory() &&
       (await lstat(from)).isDirectory() &&
@@ -162,6 +170,25 @@ async function fileInside(root, file) {
   const relative = real && path.relative(root, real);
   if (!relative || relative.split(path.sep)[0] === '..' || path.isAbsolute(relative)) return;
   return (await stat(real)).isFile() ? real : undefined;
+}
+
+const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * Adds the generated MCP servers the user's `.mcp.json` lacks. Their own servers, also one of the
+ * same name, keep their values. Undefined (the user's file stays as it is) when either side
+ * cannot be merged: the user's file is no JSON object with `mcpServers`, or the generated one (a
+ * template or a starter may bring its own) is no strict JSON object whose `mcpServers` is an
+ * object. Nothing but named servers is ever added, and an odd generated file never throws.
+ */
+function mergeMcpServers(existing, generated) {
+  let servers;
+  try {
+    servers = JSON.parse(generated)?.mcpServers;
+  } catch {
+    return undefined;
+  }
+  return isRecord(servers) ? addJsonMembers(existing, ['mcpServers'], servers) : undefined;
 }
 
 /** Blocks that tools manage in AGENTS.md, such as Next.js's and BitaKit's rules. */

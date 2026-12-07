@@ -1297,3 +1297,261 @@ test("marketplace pull writes a starter's page into its app, and only there", as
   // The app's own README is not the page's any more, and it is untouched.
   assert.equal(await read(root, 'README.md'), '# Storefront\n');
 });
+
+/** A plugin package with a page of its own and a page text whose generated table is still empty. */
+async function packageWithPage(t, extra = {}) {
+  const { generatedBlocks } = await import('@bitakit/marketplace-format');
+  const { begin, end } = generatedBlocks.provides;
+  const text = `# Price field\n\n## What you get\n\n${begin}\n${end}\n`;
+  const root = await project(
+    pluginPackage({
+      'src/ui/pages/index.tsx': 'export default function Page() {\n  return null;\n}\n',
+      'marketplace/README.md': text,
+      ...extra,
+    }),
+    t,
+  );
+  return { root, text };
+}
+const findingNames = (check) => check.findings.map((finding) => finding.name);
+
+test('publish --dry-run carries the page check: the list of marketplace check, and writes nothing', async (t) => {
+  const market = await stub(t, { onNpm: [published] });
+  const { root, text } = await packageWithPage(t);
+  const run = await bitakitWith(market.env, root, 'publish', '--dry-run', '--json');
+  assert.equal(run.code, 0, run.stderr);
+  const result = JSON.parse(run.stdout);
+  // The findings never change the answer: the listing is fine, so the dry run is.
+  assert.equal(result.ok, true);
+  assert.deepEqual(Object.keys(result.check), ['standard', 'ready', 'findings']);
+  assert.equal(result.check.standard, 1);
+  assert.equal(result.check.ready, false);
+  // "What you get" holds only its empty generated block: a dry run reads the page as it is on
+  // disk, where that section has no text yet.
+  assert.deepEqual(findingNames(result.check), [
+    'pictures-no-phone',
+    'pictures-no-dark',
+    'summary-short',
+    'text-short',
+    'text-section-missing:what-you-get',
+    'text-section-missing:how-to-use',
+    'agents-guide-not-shipped',
+    'keywords-missing',
+    'repository-missing',
+  ]);
+  for (const finding of result.check.findings)
+    assert.deepEqual(Object.keys(finding), ['name', 'level', 'message', 'fix', 'files']);
+  // What a dry run said before is still there.
+  assert.match(result.hints.join('\n'), /first publish asks for the item id/);
+  assert.equal(result.listing.id, '<publisher>/price-field');
+  assert.equal(result.listing.permissions, undefined);
+  // A dry run reads: the generated table is filled by marketplace check, not here.
+  assert.equal(await read(root, 'marketplace/README.md'), text);
+  assert.deepEqual(market.calls, []);
+
+  const shown = await bitakitWith(market.env, root, 'publish', '--dry-run');
+  assert.equal(shown.code, 0, shown.stderr);
+  assert.match(
+    shown.stdout,
+    /\n\nPage check \(standard 1\): 6 findings below the standard \(a draft is accepted with them\)\.\n {2}pictures-no-phone {2}No picture shows the item on a phone\.\n/,
+  );
+  assert.match(
+    shown.stdout,
+    /\n {2}text-section-missing:how-to-use {2}.*\n {2}Run npx bitakit marketplace check for the fixes\.\n/,
+  );
+  // Tips and every fix stay with marketplace check; the hints are printed as before.
+  assert.doesNotMatch(shown.stdout, /keywords-missing|fix:/);
+  assert.match(shown.stdout, /\n\nHints:\n {2}- The first publish asks for the item id/);
+  assert.match(shown.stdout, /Nothing was sent \(--dry-run\)/);
+
+  // The command itself fills the table it found empty, so "What you get" has its text there;
+  // everything else is the same list.
+  const { checkMarketplacePage } = await import('../src/marketplace-check.mjs');
+  const checked = await checkMarketplacePage({ cwd: root, env: market.env });
+  assert.deepEqual(checked.wrote, ['marketplace/README.md']);
+  assert.deepEqual(
+    findingNames(checked),
+    findingNames(result.check).filter((name) => name !== 'text-section-missing:what-you-get'),
+  );
+  // For the page as it now is on disk, a dry run lists exactly what the command lists.
+  const again = await publish({ cwd: root, dryRun: true, env: market.env });
+  assert.deepEqual(again.check.findings, checked.findings);
+});
+
+test('a dry run and marketplace check list the same errors when package.json is refused and a named file is missing', async (t) => {
+  const market = await stub(t, { onNpm: [published] });
+  const { root } = await packageWithPage(t, {
+    'package.json': manifest({ private: true }),
+    'marketplace/listing.json': { id: 'acme/price-field', cover: 'banner.png' },
+  });
+  // The command first: it fills the generated table, and both then read the same page.
+  const { checkMarketplacePage } = await import('../src/marketplace-check.mjs');
+  const checked = await checkMarketplacePage({ cwd: root, env: market.env });
+  const dry = await publish({ cwd: root, dryRun: true, env: market.env });
+  const issues = [
+    {
+      source: 'package.json',
+      message:
+        '"private": true keeps the package off npm; the marketplace lists packages published there.',
+    },
+    {
+      source: 'marketplace/listing.json',
+      message: 'listing.json names banner.png, but the folder has no such file.',
+    },
+  ];
+  // One run says everything there is to fix, not the missing file only after package.json is right.
+  assert.equal(dry.ok, false);
+  assert.deepEqual(dry.issues, issues);
+  assert.deepEqual(
+    dry.check.findings.filter((finding) => finding.level === 'error').map(({ message }) => message),
+    issues.map(({ source, message }) => `${source}: ${message}`),
+  );
+  assert.deepEqual(dry.check.findings, checked.findings);
+  // The terminal says each once, under "To fix", and does not repeat them in the page check.
+  const text = formatPublish(dry).join('\n');
+  assert.equal(text.split('names banner.png').length, 2);
+  assert.match(
+    text,
+    /To fix:\n {2}- package\.json: "private": true[^\n]*\n {2}- marketplace\/listing\.json: listing\.json names banner\.png/,
+  );
+  // npm is not asked while the package itself is refused.
+  assert.ok(market.calls.length === 0);
+});
+
+test('the dry run says what npm said, and does not repeat an issue as a finding', async (t) => {
+  const market = await stub(t, { onNpm: [] });
+  const { root } = await packageWithPage(t);
+  const dry = await publish({ cwd: root, dryRun: true, env: market.env });
+  assert.equal(dry.ok, true);
+  assert.equal(dry.check.findings.at(-1).name, 'not-on-npm');
+  assert.equal(dry.check.findings.at(-1).level, 'note');
+
+  // npm cannot be reached: whether the version is there stays unknown, so there is no note.
+  const unreachable = await publish({
+    cwd: root,
+    dryRun: true,
+    env: market.env,
+    fetch: async () => {
+      throw new TypeError('fetch failed');
+    },
+  });
+  assert.match(unreachable.hints.join('\n'), /npm could not be reached/);
+  assert.ok(!findingNames(unreachable.check).includes('not-on-npm'));
+
+  // An issue is an error of the check too, and the terminal says it once.
+  const { root: wrong } = await packageWithPage(t, {
+    'marketplace/listing.json': { id: 'acme/price', version: '9.9.9' },
+  });
+  const refused = await publish({ cwd: wrong, dryRun: true, env: market.env });
+  assert.equal(refused.ok, false);
+  assert.equal(refused.check.ready, false);
+  assert.deepEqual(
+    refused.check.findings.filter((finding) => finding.level === 'error'),
+    [
+      {
+        name: 'listing-invalid',
+        level: 'error',
+        message:
+          'marketplace/listing.json: version is "9.9.9", but package.json says "1.2.0". Remove the field.',
+        fix: refused.check.findings[0].fix,
+        files: [],
+      },
+    ],
+  );
+  const text = formatPublish(refused).join('\n');
+  assert.equal(text.split('version is "9.9.9"').length, 2);
+  assert.match(text, /To fix:\n {2}- marketplace\/listing\.json: version is "9\.9\.9"/);
+  assert.match(text, /Page check \(standard 1\): 6 findings below the standard/);
+});
+
+test('a page that meets the standard, an app and a version folder in a dry run', async (t) => {
+  const market = await stub(t, { onNpm: [published] });
+  // A package without a screen of its own needs no picture; its page here lacks nothing else.
+  const { pageSections, wordLimits } = await import('@bitakit/marketplace-format');
+  const sections = pageSections
+    .filter((section) => section.always)
+    .map(
+      (section) => `## ${section.title}\n\n${'What it does, said in plain words. '.repeat(14)}\n`,
+    )
+    .join('\n');
+  assert.ok(sections.length > wordLimits.text.min);
+  const root = await project(
+    {
+      'package.json': manifest({
+        description: 'A price field with a currency, for every form of a KnightCMS site.',
+        keywords: ['price'],
+        repository: 'github:acme/price-field',
+        files: ['dist', 'AGENTS.md'],
+      }),
+      'AGENTS.md': '# Price field\n',
+      'marketplace/listing.json': { id: 'acme/price-field' },
+      'marketplace/README.md': `# Price field\n\n${sections}`,
+      'marketplace/icon.svg': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"/>',
+      'marketplace/cover.svg': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640"/>',
+    },
+    t,
+  );
+  const ready = await publish({ cwd: root, dryRun: true, env: market.env });
+  assert.deepEqual(ready.check, { standard: 1, ready: true, findings: [] });
+  assert.match(
+    formatPublish(ready).join('\n'),
+    /\n\nPage check \(standard 1\): the page meets the standard\.\n/,
+  );
+
+  // An app handed in as a starter: its packed archive is no pending field, and what
+  // package.json says about an npm package is not asked.
+  const app = await starterApp(t);
+  const starter = await publish({ cwd: app, dryRun: true, starter: true, env: market.env });
+  assert.equal(starter.ok, true);
+  assert.deepEqual(findingNames(starter.check), [
+    'cover-missing',
+    'pictures-no-phone',
+    'pictures-no-dark',
+    'summary-short',
+    'text-is-package-readme',
+  ]);
+
+  // A complete version folder is no project: nothing says what sort of item it is.
+  const folder = await project(
+    {
+      'v/listing.json': {
+        format: 'bitakit.listing@1',
+        id: 'acme/shop-returns',
+        version: '1.0.0',
+        kind: 'knightcms.template',
+        product: { id: 'knightcms' },
+        title: 'Shop returns',
+        summary: 'Return requests for a shop.',
+        artifact: {
+          type: 'file',
+          path: 'shop-returns.json',
+          format: 'knightcms.template@1',
+          sha256: '0'.repeat(64),
+        },
+      },
+      'v/shop-returns.json': '{}',
+    },
+    t,
+  );
+  const version = await publish({ cwd: folder, folder: 'v', dryRun: true, env: market.env });
+  assert.equal(version.ok, true);
+  assert.ok(!('check' in version));
+  assert.doesNotMatch(formatPublish(version).join('\n'), /Page check/);
+});
+
+test('a draft is never blocked by findings: publish without --dry-run is as before', async (t) => {
+  const market = await stub(t, { onNpm: [published] });
+  const { root, text } = await packageWithPage(t);
+  // The same page a dry run finds below the standard is taken as a draft.
+  const dry = await publish({ cwd: root, dryRun: true, env: market.env });
+  assert.equal(dry.check.ready, false);
+  const result = await publish({ cwd: root, env: market.env });
+  assert.equal(result.ok, true, JSON.stringify(result.issues));
+  assert.equal(result.status, 'draft');
+  assert.ok(!('check' in result));
+  assert.doesNotMatch(formatPublish(result).join('\n'), /Page check/);
+  // The hand-in sends the page as it is on disk and fills no table.
+  assert.equal(await read(root, 'marketplace/README.md'), text);
+  const sent = market.puts.find((put) => put.path.endsWith('README.md'));
+  assert.equal(sent.bytes.toString(), text);
+});

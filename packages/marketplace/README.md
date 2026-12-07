@@ -313,33 +313,29 @@ person's own permission.
 
 ## Source responsibilities
 
-| File                         | Owns                                                             |
-| ---------------------------- | ---------------------------------------------------------------- |
-| `src/ids.ts`                 | Id, version, range and path shapes                               |
-| `src/kind.ts`                | Kinds, their status and BitaKit's own kinds                      |
-| `src/install-ways.ts`        | Install ways, the item types people see, a starter's command     |
-| `src/starter.ts`             | What a starter archive may hold (`starterCheck`)                 |
-| `src/product.ts`             | Product profiles                                                 |
-| `src/listing.ts`             | Listings and artifacts                                           |
-| `src/page.ts`                | An item's page: the fields a listing and a page record share     |
-| `src/listing-permissions.ts` | A package's permissions, read from its build                     |
-| `src/listing-contains.ts`    | The parts a package fills, read from its build; `chooseCommand`  |
-| `src/curation.ts`            | Categories, item records, suggestions, kind decisions            |
-| `src/catalog.ts`             | `checkCatalog`: references between records, the resolved catalog |
-| `src/catalog-views.ts`       | Lists, facets and item pages from a resolved catalog             |
-| `src/api.ts`                 | The `/v1` paths, answers and client                              |
-| `src/filters.ts`             | The filter URL parsers (nuqs)                                    |
-| `src/installed.ts`           | The app's packages and the Installed / Update list               |
-| `src/range-text.ts`          | Version ranges in words for the item page                        |
-| `src/installer.ts`           | The installer contract and its contribution kind                 |
-| `src/index.ts`               | Public exports and `jsonSchemas()`                               |
-| `src/configs/catalog.ts`     | The address, whether lists show packages, the update count       |
-| `src/services/browse.ts`     | The page's data and the update count, from either source         |
-| `src/ui/providers/`          | Starts the update count with the app's packages                  |
-| `src/actions/`               | `marketplace.open`, `.install` and `.uninstall`                  |
-| `src/server/`                | Catalog client, installers registry, the four operations         |
-| `src/ui/components/`         | The shared UI (`@bitakit/marketplace/ui`)                        |
-| `src/ui/pages/`              | The in-app pages                                                 |
-| `discovery.mjs`              | The `marketplace.installers` contribution kind                   |
+The format itself (ids, kinds, install ways, listings, item pages, product profiles, the super
+admin's curation, the starter rules and the install steps) lives in
+[`@bitakit/marketplace-format`](../marketplace-format/README.md), a package without React that the
+CLI and a marketplace's own site use too. This package re-exports all of it, so
+`import { listingSchema } from '@bitakit/marketplace'` keeps working.
+
+| File                     | Owns                                                             |
+| ------------------------ | ---------------------------------------------------------------- |
+| `src/catalog.ts`         | `checkCatalog`: references between records, the resolved catalog |
+| `src/catalog-views.ts`   | Lists, facets and item pages from a resolved catalog             |
+| `src/api.ts`             | The `/v1` paths, answers and client                              |
+| `src/filters.ts`         | The filter URL parsers (nuqs)                                    |
+| `src/installed.ts`       | The app's packages and the Installed / Update list               |
+| `src/range-text.ts`      | Version ranges in words for the item page                        |
+| `src/installer.ts`       | The installer contract and its contribution kind                 |
+| `src/index.ts`           | Public exports; the format re-exported from the format package   |
+| `src/configs/catalog.ts` | The address, whether lists show packages, the update count       |
+| `src/services/browse.ts` | The page's data and the update count, from either source         |
+| `src/ui/providers/`      | Starts the update count with the app's packages                  |
+| `src/actions/`           | `marketplace.open`, `.install` and `.uninstall`                  |
+| `src/server/`            | Catalog client, installers registry, the four operations         |
+| `src/ui/components/`     | The shared UI (`@bitakit/marketplace/ui`)                        |
+| `src/ui/pages/`          | The in-app pages                                                 |
+| `discovery.mjs`          | The `marketplace.installers` contribution kind                   |
 
 See `AGENTS.md` for the rules.

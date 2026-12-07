@@ -30,9 +30,20 @@ npx @bitakit/create-app@latest <directory> --framework next --features <list|non
   marketplace; `--dry-run` shows the plan.
 - `--yes` skips prompts. Use `.` as the directory when the folder holds only `.git` and agent
   files; existing agent files are kept and merged.
-- `--plugin` creates a plugin package with a playground app; it always installs with npm. Its
-  `marketplace/` folder holds the package's marketplace page for `npx bitakit publish` (see the
-  package's own `AGENTS.md`); publish only when the user asks.
+- `--plugin` creates a plugin package with a playground app; it always installs with npm. Pass
+  `--name <npm name>` (such as `@acme/price-badge`; the plugin ID comes from it) and
+  `--summary "<one sentence>"`, which becomes the package description and the marketplace
+  summary; `--repository <url>` and `--homepage <url>` fill those `package.json` fields. These
+  four options need `--plugin`. Plugin names `settings`, `api`, `login` and `register` are
+  refused.
+- A plugin package starts its marketplace page: `marketplace/README.md` (an outline),
+  `listing.json`, `shots.json` and `screenshots/`, the scripts `shots` and `page:check`
+  (`bitakit marketplace shots` and `check`), Playwright as a dev dependency, sample entries in
+  the playground, both skills (`bitakit-app-development`, `bitakit-plugin-publishing`) and
+  `.mcp.json` with the marketplace's MCP server (no key in the file). Follow the
+  `bitakit-plugin-publishing` skill there. `npm publish`, `bitakit login` and a real
+  `bitakit publish` are steps for the user: stop at a page that `bitakit marketplace check`
+  calls ready and `npx bitakit publish --dry-run`.
 - The app installs with the package manager that started the generator:
   `pnpm create @bitakit/app <directory> ...`, `yarn create @bitakit/app ...`,
   `bunx @bitakit/create-app@latest ...`, or `--package-manager <npm|pnpm|yarn|bun>`. Keep using

@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, realpath, rm, rmdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { publishingSkillFiles, publishingSkillName } from '@bitakit/marketplace-format';
 
 /**
  * Where the app-authoring skill is installed: `.agents/skills` is read by Codex and most other
@@ -12,6 +13,14 @@ export const appDevelopmentSkillPaths = [
   '.claude/skills/bitakit-app-development/SKILL.md',
 ];
 const skillSource = fileURLToPath(new URL('../skills/bitakit-app-development', import.meta.url));
+/**
+ * Where the publishing skill is installed in a plugin package (and an app handed in as a
+ * starter): the same two folders, under its own name.
+ */
+export const publishingSkillPaths = [
+  `.agents/skills/${publishingSkillName}/SKILL.md`,
+  `.claude/skills/${publishingSkillName}/SKILL.md`,
+];
 /** The release whose skill this CLI installs; installed copies record it. */
 export const { version: cliVersion } = JSON.parse(
   await readFile(new URL('../package.json', import.meta.url), 'utf8'),
@@ -93,14 +102,15 @@ function newerRelease(version, than) {
 }
 
 /**
- * How the skill copy in `directory` relates to the bundled skill. `state` is `missing`,
+ * How the skill copy in `directory` relates to the skill this CLI ships: `shipped` are its files
+ * (`[path, content]` pairs), the bundled app-authoring skill by default. `state` is `missing`,
  * `current` (the files as shipped; `stamped` says whether its stamp records that), `outdated`
  * (stamped and unedited, from an older or the same release, so it can be replaced), `newer`
  * (stamped and unedited, from a newer CLI) or `edited` (changed since it was installed, or
  * unstamped and different: it is never replaced). `version` is the release in the stamp and
  * `checksum` the one recomputed from the files.
  */
-export async function inspectSkillCopy(directory) {
+export async function inspectSkillCopy(directory, shipped) {
   const text = await readFile(path.join(directory, 'SKILL.md'), 'utf8').catch((error) => {
     if (error.code === 'ENOENT') return undefined;
     throw error;
@@ -109,7 +119,8 @@ export async function inspectSkillCopy(directory) {
   const checksum = skillChecksum(await readSkillFiles(directory));
   const stamp = readSkillStamp(text);
   const copy = { checksum, version: stamp?.version, stamped: stamp?.checksum === checksum };
-  if (checksum === skillChecksum(await bundledSkillFiles())) return { ...copy, state: 'current' };
+  if (checksum === skillChecksum(shipped ?? (await bundledSkillFiles())))
+    return { ...copy, state: 'current' };
   if (!copy.stamped) return { ...copy, state: 'edited' };
   return { ...copy, state: newerRelease(stamp.version, cliVersion) ? 'newer' : 'outdated' };
 }
@@ -117,29 +128,74 @@ export async function inspectSkillCopy(directory) {
 /**
  * Installs the bundled app-authoring skill (SKILL.md and its references/) for every agent folder
  * and stamps the installed SKILL.md with this CLI's version and the checksum of the files as
- * shipped. An existing copy is left alone unless `update` is set: then an unedited older copy is
- * replaced whole and a current unstamped one gets its stamp. An edited copy is always kept whole,
- * so a team's changes are never mixed with newer files. Skill files are written as LF text, which
- * is why the bundled skill holds Markdown only (a test enforces it).
+ * shipped. An existing copy is left alone unless `update` is set: then an unedited older copy has
+ * every file it shipped replaced by the current ones (files this release dropped go; whatever a
+ * person keeps beside them, such as dot-named notes, stays) and a current unstamped one gets its
+ * stamp. An edited copy is always kept whole, so a team's changes are never mixed with newer
+ * files. Skill files are written as LF text, which is why the bundled skill holds Markdown only
+ * (a test enforces it).
  * Returns, per SKILL.md path, the copy as found (`inspectSkillCopy`) plus `change`: `installed`,
  * `updated`, `stamped` or undefined when nothing was written.
  */
 export async function writeAppDevelopmentSkills(root, { update = false } = {}) {
-  const files = await bundledSkillFiles();
+  return writeSkillCopies(root, appDevelopmentSkillPaths, await bundledSkillFiles(), { update });
+}
+
+/**
+ * The publishing skill as it is installed: the files of `@bitakit/marketplace-format`'s guide,
+ * where its texts live once (a marketplace's MCP server answers the same texts by topic).
+ */
+export function publishingSkillSource() {
+  return publishingSkillFiles.map(([file, content]) => [file, lf(content)]);
+}
+
+/**
+ * Installs the publishing skill (`bitakit-plugin-publishing`: how to build an item's marketplace
+ * page and hand it in) for every agent folder, with the same stamp and the same care for edited
+ * copies as `writeAppDevelopmentSkills`. Returns the same result per SKILL.md path.
+ */
+export async function writePublishingSkills(root, { update = false } = {}) {
+  return writeSkillCopies(root, publishingSkillPaths, publishingSkillSource(), { update });
+}
+
+/**
+ * Removes the files a skill copy shipped, and the folders that held nothing else. Only call it
+ * for an unedited copy (`inspectSkillCopy` says `outdated`): its checksum then proves that the
+ * files `readSkillFiles` lists are exactly the ones BitaKit installed. Dot-named files and
+ * folders are not part of a skill, so anything a person keeps under such a name stays, and with
+ * it the folder it is in.
+ */
+async function removeShippedFiles(directory) {
+  const folders = new Set();
+  for (const [name] of await readSkillFiles(directory)) {
+    await rm(path.join(directory, name), { force: true });
+    for (let folder = path.dirname(name); folder !== '.'; folder = path.dirname(folder))
+      folders.add(folder);
+  }
+  // Deepest first; a folder that still holds something is not empty and stays.
+  for (const folder of [...folders].sort((a, b) => b.length - a.length))
+    await rmdir(path.join(directory, folder)).catch((error) => {
+      if (!['ENOTEMPTY', 'EEXIST', 'ENOENT'].includes(error.code)) throw error;
+    });
+}
+
+/** Writes one skill's files (`[path, content]` pairs) to each of its SKILL.md paths. */
+async function writeSkillCopies(root, paths, files, { update }) {
   const stamp = { version: cliVersion, checksum: skillChecksum(files) };
   const results = [];
-  for (const relative of appDevelopmentSkillPaths) {
+  for (const relative of paths) {
     const file = path.join(root, relative);
     // A team may link one copy to the other so both agents share a folder: write through the link
     // so it stays a link and the second copy then reads as up to date.
     const directory = await realpath(path.dirname(file)).catch(() => path.dirname(file));
-    const copy = await inspectSkillCopy(directory);
+    const copy = await inspectSkillCopy(directory, files);
     let change;
     if (copy.state === 'missing') change = 'installed';
     else if (update && copy.state === 'outdated') change = 'updated';
     else if (update && copy.state === 'current' && !copy.stamped) change = 'stamped';
-    // The whole folder goes, so files an older release shipped and this one dropped do not linger.
-    if (change === 'updated') await rm(directory, { recursive: true, force: true });
+    // The replaced copy's own files go first, so files an older release shipped and this one
+    // dropped do not linger. The folder itself stays: a person's files in it are not ours.
+    if (change === 'updated') await removeShippedFiles(directory);
     for (const [name, content] of change ? files : []) {
       if (change === 'stamped' && name !== 'SKILL.md') continue;
       const target = path.join(directory, name);

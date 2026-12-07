@@ -402,7 +402,120 @@ program
 
 const marketplace = program
   .command('marketplace')
-  .description('What you have handed in to the BitaKit marketplace.');
+  .description(
+    "Your item's page for the BitaKit marketplace (pictures, text, check) and what you have handed in.",
+  );
+
+marketplace
+  .command('init')
+  .option('--update', 'also replace unedited copies of the agent skills with the current ones')
+  .option('--json', 'machine-readable output')
+  .description(
+    "Start this package's marketplace page: marketplace/listing.json, the page text's outline (README.md) and the scene list for pictures (shots.json), plus the publishing skill and the marketplace's MCP address for coding agents. Files that exist stay as they are; the generated tables of an existing page text are refreshed.",
+  )
+  .action(async (options) => {
+    const { formatInit, initMarketplacePage } = await import('./marketplace-init.mjs');
+    let ok = false;
+    await answered(
+      options,
+      async () => {
+        const result = await initMarketplacePage({ update: options.update });
+        ({ ok } = result);
+        return result;
+      },
+      formatInit,
+    );
+    // Something could not be added (a .mcp.json or "scripts" that is no JSON object).
+    if (!ok) process.exitCode = 1;
+  });
+
+marketplace
+  .command('shots')
+  .option(
+    '--url <url>',
+    'an app that runs already; without it the playground (or the app) is started',
+  )
+  .option('--scene <names>', 'only these scenes of marketplace/shots.json, comma-separated')
+  .option('--only <shots>', 'only these shots, comma-separated, such as phone,laptop-dark')
+  .option('--scale <1|2>', 'the device scale of the files (default: the standard, 2)')
+  .option('--sheet', 'also write one overview picture of all of them, to look at')
+  .option('--timeout <ms>', 'time budget for one picture', '60000')
+  .option('--json', 'machine-readable output')
+  .description(
+    "Take the item's pictures the standard way: every scene of marketplace/shots.json at the standard sizes (phone, tablet, laptop, large) in light and dark, written to marketplace/screenshots/. Needs Playwright in the project.",
+  )
+  .action(async (options) => {
+    const { formatShots, takeShots } = await import('./marketplace-shots.mjs');
+    const { CheckPageSetupError: SetupError } = await import('./check-page.mjs');
+    let result;
+    try {
+      result = await takeShots({
+        url: options.url,
+        scenes: options.scene
+          ?.split(',')
+          .map((name) => name.trim())
+          .filter(Boolean),
+        only: options.only
+          ?.split(',')
+          .map((name) => name.trim())
+          .filter(Boolean),
+        scale: options.scale === undefined ? undefined : Number(options.scale),
+        sheet: options.sheet,
+        timeout: Number(options.timeout),
+        log: options.json ? undefined : (line) => console.log(styleText('dim', line)),
+      });
+    } catch (error) {
+      // The pictures could not be taken here (no Playwright, no browser): exit 2 with the fix.
+      const setup = error instanceof SetupError;
+      if (options.json)
+        console.log(
+          JSON.stringify(
+            {
+              version: 1,
+              ok: false,
+              error: { message: error.message, ...(setup ? { commands: error.commands } : {}) },
+            },
+            null,
+            2,
+          ),
+        );
+      else if (setup)
+        console.error(
+          `\n${styleText('red', '✖')} ${error.message}\n\n  ${error.commands.join('\n  ')}\n`,
+        );
+      else throw error;
+      process.exitCode = setup ? 2 : 1;
+      return;
+    }
+    if (options.json) console.log(JSON.stringify(result, null, 2));
+    else console.log(`\n${formatShots(result).join('\n')}\n`);
+    if (!result.ok) process.exitCode = 1;
+  });
+
+marketplace
+  .command('check')
+  .option('--offline', 'do not ask npm whether this version is published')
+  .option('--json', 'machine-readable output')
+  .description(
+    "Check this package's marketplace page against the page standard: icon, cover, pictures, summary, the text's sections. Lists every finding by name with its fix and refreshes the generated tables of the page text. Exits 0 when the page is ready; sends nothing to the marketplace.",
+  )
+  .action(async (options) => {
+    const { checkMarketplacePage, formatCheck } = await import('./marketplace-check.mjs');
+    let ready = false;
+    await answered(
+      options,
+      async () => {
+        const result = await checkMarketplacePage({
+          offline: options.offline,
+          log: options.json ? undefined : (line) => console.log(styleText('dim', line)),
+        });
+        ready = result.ready;
+        return result;
+      },
+      formatCheck,
+    );
+    if (!ready) process.exitCode = 1;
+  });
 
 marketplace
   .command('status')
