@@ -49,6 +49,7 @@ import { installWays, starterCommand, type InstallWay } from '../../install-ways
 import { chooseCommand } from '../../listing-contains.js';
 import { addedPermissions, npmInstallCommand, productApp } from '../../install-steps.js';
 import { rangeText } from '../../range-text.js';
+import { carouselRoom } from './carousel-room.js';
 import { shownInstall } from './install-badge.js';
 import { ItemCard } from './item-card.js';
 import { ItemTypeIcon } from './item-type.js';
@@ -243,16 +244,19 @@ export function ItemDetail({
             ) : undefined
           }
         >
-          {/* The cards' ring, focus ring and hover shadow need room inside the row's clipping
-              edge; the row takes it back outside. Like `ItemGrid`, the row's own width decides
-              how many cards fit (one, two from 32rem, three from 56rem), never the screen's:
-              beside a sidebar a laptop screen has room for two. */}
-          <Carousel opts={{ align: 'start' }} aria-label="Items" className="-my-2 @container">
-            <CarouselContent className="py-2">
+          {/* Like `ItemGrid`, the row's own width decides how many cards fit (one, two from
+              32rem, three from 56rem), never the screen's: beside a sidebar a laptop screen has
+              room for two. */}
+          <Carousel
+            opts={{ align: 'start' }}
+            aria-label="Items"
+            className={`@container ${carouselRoom.root}`}
+          >
+            <CarouselContent className={carouselRoom.content}>
               {shownRelated.map((entry) => (
                 <CarouselItem
                   key={entry.id}
-                  className="grid basis-[85%] @lg:basis-[46%] @4xl:basis-[31%]"
+                  className={`grid basis-[85%] @lg:basis-[46%] @4xl:basis-[31%] ${carouselRoom.item}`}
                 >
                   <ItemCard item={entry} href={`${basePath}/${entry.id}`} filesBase={filesBase} />
                 </CarouselItem>
@@ -260,8 +264,8 @@ export function ItemDetail({
             </CarouselContent>
             {shownRelated.length > 1 && (
               <>
-                <CarouselPrevious className="left-3" />
-                <CarouselNext className="right-3" />
+                <CarouselPrevious className={carouselRoom.previous} />
+                <CarouselNext className={carouselRoom.next} />
               </>
             )}
           </Carousel>

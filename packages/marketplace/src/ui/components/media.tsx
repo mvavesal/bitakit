@@ -11,6 +11,7 @@ import {
 } from '@bitakit/ui/components';
 import { apiPaths } from '../../api.js';
 import type { ItemCard } from '../../catalog-views.js';
+import { carouselRoom } from './carousel-room.js';
 import { CoverPlaceholder } from './cover-placeholder.js';
 import { PictureViewer } from './picture-viewer.js';
 
@@ -125,7 +126,7 @@ export function Gallery({ item, base }: { item: Pictured; base: string }) {
   const videos = itemVideos(item);
   const several = videos.length + pictures.length > 1;
   if (!videos.length && !pictures.length) return null;
-  const slide = 'basis-[85%] md:basis-[48%]';
+  const slide = `basis-[85%] md:basis-[48%] ${carouselRoom.item}`;
   const alt = (index: number) =>
     pictures.length > 1 ? `${item.title}, picture ${index + 1} of ${pictures.length}` : item.title;
   return (
@@ -137,8 +138,9 @@ export function Gallery({ item, base }: { item: Pictured; base: string }) {
             !(event.target instanceof Element && event.target.closest('video[controls]')),
         }}
         aria-label="Videos and pictures"
+        className={carouselRoom.root}
       >
-        <CarouselContent>
+        <CarouselContent className={carouselRoom.content}>
           {videos.map((video, index) => (
             <CarouselItem key={video.path} className={slide}>
               <VideoTile
@@ -175,8 +177,8 @@ export function Gallery({ item, base }: { item: Pictured; base: string }) {
         </CarouselContent>
         {several && (
           <>
-            <CarouselPrevious className="left-3" />
-            <CarouselNext className="right-3" />
+            <CarouselPrevious className={carouselRoom.previous} />
+            <CarouselNext className={carouselRoom.next} />
           </>
         )}
       </Carousel>
