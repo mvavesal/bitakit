@@ -61,7 +61,16 @@ test('every export a document names exists', async () => {
   };
   // Field names of the records and results the documents describe, and the schemas' own
   // method; everything else in camelCase is an export.
-  const fields = new Set(['fullPage', 'keepToasts', 'testId', 'waitFor', 'onNpm', 'safeParse']);
+  const fields = new Set([
+    'fullPage',
+    'keepToasts',
+    'testId',
+    'waitFor',
+    'onNpm',
+    'safeParse',
+    'settingsPath',
+    'agentsGuide',
+  ]);
   let count = 0;
   for (const [file, text] of Object.entries(documents)) {
     for (const span of codeSpans(text)) {
