@@ -1,6 +1,6 @@
 {
   "name": "@bitakit/marketplace-format",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "The BitaKit marketplace format without React: listings, item pages, install steps, the page standard (picture sizes, text outlines), the page check and the publishing guide.",
   "type": "module",
   "sideEffects": false,

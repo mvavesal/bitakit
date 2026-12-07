@@ -1,5 +1,23 @@
 # @bitakit/cli
 
+## 0.3.12
+
+### Patch Changes
+
+- ed0f617: Three commands build an item's marketplace page. `bitakit marketplace init` writes the page skeleton (`marketplace/listing.json`, `README.md` from the page outline with generated tables, `shots.json`), both agent skills and the marketplace's MCP config. `bitakit marketplace shots` takes the pictures of `marketplace/shots.json` at the standard sizes (phone, tablet, laptop, large; light and dark) from the playground or `--url`, with `--scene`, `--only`, `--sheet` and `--json`. `bitakit marketplace check` lists what the page still lacks by name with the fix (`--json`, exit 0 when ready), and `bitakit publish --dry-run` carries the same list. `bitakit build` also writes `dist/plugin.provides.json` (pages, Actions, services, settings, configs, slots, events, server operations). The new skill `bitakit-plugin-publishing` ships with the CLI. The starter rules now come from `@bitakit/marketplace-format`.
+- 8689eba: The package exports the code behind `bitakit shell use` (`candidateName`, `plannedParts`, `chooseCandidate`, `framePart`), so `create-app --with` chooses a marketplace item's layout the same way. The `bitakit-app-development` skill's `references/create-app.md` describes `--with`.
+- 7610f8d: `create-app <directory> --plugin theme` and `--plugin skill` start a plugin package that ships only a theme (`src/themes/<id>.json`, with the playground that offers it under Settings → Themes) or only an agent skill (`src/skills/<id>/SKILL.md`, without a playground), named like the plugin ID and without the sample feature, so its marketplace page is a Theme's or a Skill's from the start. `--plugin` alone still starts a feature package, and the first question of an interactive run offers all three. `@bitakit/cli` exports `themeFile` and `skillFile`, the starter files of `bitakit add theme` and `bitakit add skill`; the publishing skill names the two starts.
+- c84d957: Plugin packages and app plugins ship agent skills in `skills/<name>/SKILL.md` (the Agent Skills format: frontmatter `name`, equal to the folder, and `description`). `bitakit add skill <name>` writes a starter skill (`--plugin <id>` in an app). `bitakit build` checks each skill, copies it to `dist/skills/<name>/` and lists it (name and description) in `dist/plugin.provides.json`; a package with skills and nothing else is the new page sort `skill`, which `marketplace init`, `shots` and `check` accept (no pictures required). `bitakit init` copies the skills of the app's installed packages and enabled plugins into `.agents/skills/` and `.claude/skills/` with the same stamp as BitaKit's own skill, now including its source; `--update-agent-files` updates unedited copies of the same source and keeps edited ones, and two sources that ship one skill name install neither. `writePackageSkills(root, { update })` is exported for app generators.
+- 808a60e: `bitakit add theme <id>` writes a starter theme (`$schema`, id, name and paired light and dark colors): `src/themes/<id>.json` in an app, a plugin's `themes/<id>.json` with `--plugin`, or `src/themes/<id>.json` in a plugin package. `bitakit build` copies a package's themes to `dist/themes/` and lists them (id and name) in `dist/plugin.provides.json`; a broken theme file fails the build with its name, and a package with nothing to compile (only themes) still gets its `dist/plugin.js`. A package with themes and no page is the new page sort `theme`: `marketplace init` writes one scene per theme that opens Settings → Themes and chooses it, `shots` photographs it on a laptop and a phone in light and dark, and `check` accepts the sort.
+- Updated dependencies [7610f8d]
+- Updated dependencies [ed0f617]
+- Updated dependencies [c84d957]
+- Updated dependencies [c84d957]
+- Updated dependencies [808a60e]
+- Updated dependencies [808a60e]
+  - @bitakit/marketplace-format@0.3.1
+  - @bitakit/discovery@0.3.7
+
 ## 0.3.11
 
 ### Patch Changes
