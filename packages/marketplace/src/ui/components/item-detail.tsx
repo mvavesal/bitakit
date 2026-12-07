@@ -145,7 +145,12 @@ export function ItemDetail({
         />
       </ItemBar>
       <div className="flex flex-col gap-6">
-        <Button asChild variant="link" className="self-start px-0">
+        {/* On the text's edge: the icon's own padding (`data-icon`) would indent it. */}
+        <Button
+          asChild
+          variant="link"
+          className="self-start px-0 has-data-[icon=inline-start]:pl-0"
+        >
           <Link href={back.href}>
             <ArrowLeft aria-hidden="true" data-icon="inline-start" />
             {back.label}
@@ -239,13 +244,15 @@ export function ItemDetail({
           }
         >
           {/* The cards' ring, focus ring and hover shadow need room inside the row's clipping
-              edge; the row takes it back outside. */}
-          <Carousel opts={{ align: 'start' }} aria-label="Items" className="-my-2">
+              edge; the row takes it back outside. Like `ItemGrid`, the row's own width decides
+              how many cards fit (one, two from 32rem, three from 56rem), never the screen's:
+              beside a sidebar a laptop screen has room for two. */}
+          <Carousel opts={{ align: 'start' }} aria-label="Items" className="-my-2 @container">
             <CarouselContent className="py-2">
               {shownRelated.map((entry) => (
                 <CarouselItem
                   key={entry.id}
-                  className="grid basis-[85%] sm:basis-[46%] lg:basis-[31%]"
+                  className="grid basis-[85%] @lg:basis-[46%] @4xl:basis-[31%]"
                 >
                   <ItemCard item={entry} href={`${basePath}/${entry.id}`} filesBase={filesBase} />
                 </CarouselItem>
