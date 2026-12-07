@@ -696,7 +696,7 @@ test('build ships themes/<id>.json in dist/themes and lists them in the provides
         peerDependencies: { '@bitakit/core': '^0.3.0' },
       },
       'tsconfig.json': tsconfig,
-      'src/setup.ts': 'export default () => {};\n',
+      // Nothing but themes: TypeScript has nothing to emit, the build still writes the entry.
       'src/themes/ocean.json': theme('ocean', 'Ocean'),
       'src/themes/coral.json': theme('coral', 'Coral reef'),
     },
@@ -704,6 +704,8 @@ test('build ships themes/<id>.json in dist/themes and lists them in the provides
   );
   await toolchain(root);
   await buildPlugin({ cwd: root });
+  await access(path.join(root, 'dist/plugin.js'));
+  await access(path.join(root, 'dist/plugin.d.ts'));
   const record = JSON.parse(await readFile(path.join(root, 'dist/plugin.provides.json'), 'utf8'));
   assert.deepEqual(record.themes, [
     { id: 'coral', name: 'Coral reef' },

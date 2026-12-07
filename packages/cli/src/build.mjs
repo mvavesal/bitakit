@@ -102,6 +102,8 @@ export async function buildPlugin({ cwd, check = false } = {}) {
   const dist = path.join(root, 'dist');
   await rm(dist, { recursive: true, force: true });
   compile([]);
+  // A package with nothing to compile (only theme files, say) gets no folder from TypeScript.
+  await mkdir(dist, { recursive: true });
   const local = (file) =>
     `./${path
       .relative(module.directory, file)
