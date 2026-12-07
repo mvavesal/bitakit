@@ -7,6 +7,7 @@ import { createProject, planProject, adapters } from './create-app.mjs';
 import { features, defaultFeatures } from './features.mjs';
 import { packageManagers, runScript } from './package-manager.mjs';
 import { downloadStarter, readStarterItem } from './starter.mjs';
+import { communityWarning, itemNextSteps, itemSummary, missingNeeds, readItems } from './items.mjs';
 import { bitakitIdentity } from '@bitakit/cli';
 
 const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
@@ -49,8 +50,13 @@ const program = new Command()
     'start from a complete app of the BitaKit marketplace, such as acme/storefront (or acme/storefront@1.2.0)',
   )
   .option(
+    '--with <items>',
+    'add items of the BitaKit marketplace to the app: comma-separated item ids such as acme/rail,acme/notes@1.2.0; the option may be repeated',
+    (value, previous = []) => [...previous, value],
+  )
+  .option(
     '--marketplace <url>',
-    'another marketplace for --starter (default: BITAKIT_MARKETPLACE_URL, else marketplace.bitakit.app)',
+    'another marketplace for --starter and --with (default: BITAKIT_MARKETPLACE_URL, else marketplace.bitakit.app)',
   )
   .option('--sample', 'add the Todo sample (two plugins that work together)')
   .option('--no-sample', 'do not add the Todo sample')
@@ -73,6 +79,7 @@ Examples:
   npx @bitakit/create-app my-app --framework tanstack --sample --yes
   npx @bitakit/create-app my-app --template ./my-template --yes
   npx @bitakit/create-app my-shop --starter acme/storefront
+  npx @bitakit/create-app my-app --with bitakit/layout-01,bitakit/scheduler
   npx @bitakit/create-app my-plugin --plugin
   npx @bitakit/create-app price-badge --plugin --name @acme/price-badge --summary "Show a price in the visitor's currency."`,
   )
@@ -109,6 +116,14 @@ Examples:
             }),
           )
         : 'app';
+    if (options.with && type === 'plugin')
+      throw new Error(
+        '--with adds marketplace items to an app; it cannot be combined with --plugin.',
+      );
+    // Every item is read and checked first: a wrong id stops the run before a question is asked.
+    const items = options.with
+      ? await readItems(options.with, { marketplace: options.marketplace })
+      : [];
     if (!directory) {
       if (!interactive) throw new Error('Provide a project directory. Use --help for examples.');
       const fallback = type === 'plugin' ? 'my-plugin' : 'my-app';
@@ -174,7 +189,18 @@ Examples:
             }),
           )
         : false;
-    const plan = await planProject(directory, { ...options, type, features: selected, sample });
+    const plan = await planProject(directory, {
+      ...options,
+      type,
+      features: selected,
+      sample,
+      items,
+    });
+    // A needed plugin that no feature, item or template package brings; its page says more.
+    const missing = missingNeeds(items, {
+      features: plan.features,
+      packages: Object.keys(plan.template?.dependencies ?? {}),
+    });
     const kind = plan.type === 'plugin' ? 'package' : 'app';
     const nextTo = plan.existing?.length ? `, next to ${plan.existing.join(', ')}` : '';
     const summary = [
@@ -194,6 +220,7 @@ Examples:
             ...(plan.template
               ? [`Template:  ${plan.template.name} (${plan.template.files.length} files)`]
               : []),
+            ...itemSummary(items, { missing }),
           ]
         : []),
       `Install:   ${plan.install ? `yes, with ${plan.packageManager}` : 'no'}`,
@@ -201,25 +228,14 @@ Examples:
     if (interactive) prompts.note(summary, 'Creating');
     else console.log(`\n${summary}\n`);
     if (options.dryRun) return;
+    if (!(await agreed(items, options, { interactive, answer }))) return;
     if (plan.existing) {
       // Scaffolder output names the temporary folder; this says where the project ends up.
       const staging = `Generating in a temporary folder, then moving it into ${plan.target}.`;
       if (interactive) prompts.log.info(staging);
       else console.log(staging);
     }
-    let kept;
-    try {
-      ({ kept } = await createProject(plan, { packagesDir: options.packagesDir }));
-    } catch (error) {
-      throw new Error(
-        error.targetUnchanged
-          ? `${error.message}\nNothing in ${plan.target} was changed.`
-          : plan.existing
-            ? `${error.message}\nYour existing files were kept. Generated files that were already moved into ${plan.target} remain there for inspection.`
-            : `${error.message}\nNo existing project was overwritten. Any generated files remain at ${plan.target} for inspection.`,
-        { cause: error },
-      );
-    }
+    const { kept, selection } = await create(plan, { packagesDir: options.packagesDir });
     const where = path.relative(process.cwd(), plan.target) || '.';
     const notes = [
       ...(plan.existing ? [`The ${kind} is in ${plan.target}.`] : []),
@@ -249,6 +265,8 @@ Examples:
           ]),
       // What the template itself says comes next (for example the environment values to fill in).
       ...(plan.template?.next.length ? ['', ...plan.template.next] : []),
+      // What each marketplace item was chosen for, and the steps only a person can do.
+      ...(items.length ? ['', ...itemNextSteps(items, { selection, missing })] : []),
       // A running agent session lists only the rules and skills that existed when it started.
       ...(plan.existing
         ? [
@@ -263,10 +281,51 @@ Examples:
   });
 
 /**
+ * Installing an app runs its packages' scripts: a person agrees to that before code of a
+ * community publisher (a starter, the items of `--with`) is installed. Asks once in a terminal
+ * and answers false when they decline; outside one it stops until `--yes` is passed.
+ */
+async function agreed(items, options, { interactive, answer }) {
+  const community = communityWarning(items);
+  if (!community) return true;
+  if (interactive) {
+    if (
+      await answer(
+        prompts.confirm({ message: `${community.warning} Create it?`, initialValue: false }),
+      )
+    )
+      return true;
+    prompts.cancel('Cancelled. Nothing was created.');
+    return false;
+  }
+  if (!options.yes)
+    throw new Error(
+      `${community.warning} Look at ${community.pages.join(', ')}, then run again with --yes.\nNothing was created.`,
+    );
+  return true;
+}
+
+/** Creates the project; a failure also says what happened to the destination. */
+async function create(plan, options) {
+  try {
+    return await createProject(plan, options);
+  } catch (error) {
+    throw new Error(
+      error.targetUnchanged
+        ? `${error.message}\nNothing in ${plan.target} was changed.`
+        : plan.existing
+          ? `${error.message}\nYour existing files were kept. Files that were already moved into ${plan.target} remain there for inspection.`
+          : `${error.message}\nNo existing project was overwritten. Any created files remain at ${plan.target} for inspection.`,
+      { cause: error },
+    );
+  }
+}
+
+/**
  * `--starter <id>`: the project is a complete app from the marketplace. Shows what it is and who
  * published it before anything is written, asks before a community publisher's app is created
- * (its packages run code on this computer when they install), then asks the questions of the
- * app's `.env.example` and writes the answers to `.env.local`.
+ * (`agreed`), then asks the questions of the app's `.env.example` and writes the answers to
+ * `.env.local`.
  */
 async function fromStarter(directory, options, { interactive, answer }) {
   for (const [flag, set] of [
@@ -279,6 +338,7 @@ async function fromStarter(directory, options, { interactive, answer }) {
     ['--framework', options.framework],
     ['--features', options.features],
     ['--sample', options.sample === true],
+    ['--with', options.with],
   ])
     if (set) throw new Error(`A starter is a complete app; it cannot be combined with ${flag}.`);
   const starter = await readStarterItem(options.starter, { marketplace: options.marketplace });
@@ -309,21 +369,7 @@ async function fromStarter(directory, options, { interactive, answer }) {
   else console.log(`\n${summary}\n`);
   if (options.dryRun) return;
 
-  // Installing an app runs its packages' scripts: a person agrees to that for a community one.
-  if (!starter.official) {
-    const warning = `${starter.publisher} is a community publisher. Creating this app runs its code and its packages' install scripts on your computer.`;
-    if (interactive) {
-      if (
-        !(await answer(prompts.confirm({ message: `${warning} Create it?`, initialValue: false })))
-      ) {
-        prompts.cancel('Cancelled. Nothing was created.');
-        return;
-      }
-    } else if (!options.yes)
-      throw new Error(
-        `${warning} Look at ${starter.page}, then run again with --yes.\nNothing was created.`,
-      );
-  }
+  if (!(await agreed([starter], options, { interactive, answer }))) return;
 
   const download = await downloadStarter(starter);
   let kept;
@@ -342,18 +388,7 @@ async function fromStarter(directory, options, { interactive, answer }) {
         );
       }
     }
-    try {
-      ({ kept } = await createProject({ ...plan, starter: { ...starter, download, answers } }));
-    } catch (error) {
-      throw new Error(
-        error.targetUnchanged
-          ? `${error.message}\nNothing in ${plan.target} was changed.`
-          : plan.existing
-            ? `${error.message}\nYour existing files were kept. Files that were already moved into ${plan.target} remain there for inspection.`
-            : `${error.message}\nNo existing project was overwritten. Any created files remain at ${plan.target} for inspection.`,
-        { cause: error },
-      );
-    }
+    ({ kept } = await create({ ...plan, starter: { ...starter, download, answers } }));
   } finally {
     await download.remove();
   }
