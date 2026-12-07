@@ -17,27 +17,26 @@ import {
   listingPermissionsSchema,
   pluginParts,
   productApp,
+  starterFormat,
 } from '@bitakit/marketplace-format';
 import { optionalPackages } from './project-files.mjs';
 
-// `--with <items>` adds items of a BitaKit marketplace to the app being created. One option for
-// every kind: what an item does follows from its own listing (`installSteps`), so a new kind
-// needs a new branch in `itemOf`, never a new option. Nothing here installs or selects by itself:
-// packages go into `package.json` for the app's one install, and a replaceable part is chosen
-// with the code behind `bitakit shell use`.
+// The marketplace items a new app takes, and the one reader for all of them: `--starter` names a
+// complete app to start from, `--with` names items to add. Both name an item the same way and
+// read it the same way, and what an item does follows from its own listing (`installSteps`): a
+// new kind is a new branch in `itemOf`, never a new option. Nothing here installs or selects by
+// itself: packages go into `package.json` for the app's one install, and a replaceable part is
+// chosen with the code behind `bitakit shell use`.
 
 const itemId = /^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*$/;
 
-/**
- * `acme/rail` or `acme/rail@1.2.0` as `{ id, version }`: the one way a marketplace item is named
- * on the command line. `what` and `example` word the refusal for the option that took it.
- */
-export function parseItem(spec, { what = 'a marketplace item', example = 'acme/rail' } = {}) {
+/** `acme/rail` or `acme/rail@1.2.0` as `{ id, version }`: how every option names an item. */
+export function parseItem(spec) {
   const at = spec.lastIndexOf('@');
   const [id, version] = at > 0 ? [spec.slice(0, at), spec.slice(at + 1)] : [spec, undefined];
   if (!itemId.test(id) || version === '')
     throw new Error(
-      `"${spec}" is not ${what}. Use its item id from the marketplace, such as ${example}, or ${example}@1.2.0 for one version.`,
+      `"${spec}" is not a marketplace item. Use its item id from the marketplace, such as acme/rail, or acme/rail@1.2.0 for one version.`,
     );
   return { id, version };
 }
@@ -72,42 +71,53 @@ const list = (value) => (Array.isArray(value) ? value : []);
 const replaceableParts = new Set(pluginParts.map((part) => part.id));
 
 /**
- * One item as the generator uses it, from a marketplace's answer. Throws for an item that does
- * not go into a new app's code: a Starter, an Instant item of a product's app, and any install
- * way this release does not know.
+ * One item as the generator uses it, from a marketplace's answer: what a person should see
+ * before anything is created (title, version, kind, publisher and its trust, the product it
+ * works with, its setup steps, its page) and what its install way adds. A Starter (`create`)
+ * has `artifact`, where its archive is. A package (`build` with an npm artifact) has `package`,
+ * the replaceable `parts` it fills with the command that chooses it there (`choose`), the
+ * plugins it `needs` and the `permissions` it adds. Any other item has neither: only its page
+ * says how it installs.
  */
 function itemOf(site, { id, version }, answer) {
-  const page = `${site}/${id}`;
-  const way = answer.kind?.installWay;
-  if (way === 'create')
-    throw new Error(
-      `${id} is a Starter, a complete app: create the app from it with --starter ${id} instead of --with. Its page: ${page}`,
-    );
-  const product = {
-    id: text(answer.product?.id, '*'),
-    name: text(answer.product?.name, 'BitaKit'),
+  const way = text(answer.kind?.installWay, 'unknown');
+  const setup = list(answer.needs?.setup).filter((step) => typeof step === 'string' && step);
+  const item = {
+    marketplace: site,
+    id,
+    version: text(answer.version, version),
+    title: text(answer.title, id),
+    kind: text(answer.kind?.label, 'item'),
+    way,
+    publisher: text(answer.publisher, id.split('/')[0]),
+    official: answer.trust === 'official',
+    // What it connects to; an item for every BitaKit app has no product.
+    product:
+      answer.product?.id && answer.product.id !== '*'
+        ? {
+            id: answer.product.id,
+            name: text(answer.product.name, answer.product.id),
+            range: text(answer.product.range, '*'),
+          }
+        : undefined,
+    setup,
+    page: `${site}/${id}`,
   };
-  if (way === 'in-app')
-    throw new Error(
-      `${id} is an Instant item: it installs from the Marketplace page of ${productApp({ product })} while that app runs, not into a new app's code. Its page: ${page}`,
-    );
-  if (way !== 'build')
-    throw new Error(
-      `${id} installs in a way this generator does not know${typeof way === 'string' ? ` ("${way}")` : ''}. Its page says how to install it: ${page}`,
-    );
+  if (way !== 'create' && way !== 'build') return item;
   const artifact = artifactSchema.safeParse(answer.artifact);
   if (!artifact.success) throw new Error(`${site} sent an unexpected answer about ${id}.`);
-  if (artifact.data.type !== 'npm')
-    throw new Error(
-      `${id} is not an npm package, the only code this generator adds to an app. Its page says how to install it: ${page}`,
-    );
-  const listed = text(answer.version, version ?? artifact.data.version);
-  const item = {
+  if (way === 'create')
+    return artifact.data.type === 'file' && artifact.data.format === starterFormat
+      ? { ...item, artifact: { path: artifact.data.path, sha256: artifact.data.sha256 } }
+      : item;
+  if (artifact.data.type !== 'npm') return item;
+  const listed = item.version ?? artifact.data.version;
+  const listing = {
     id,
     version: listed,
     latest: text(answer.latest, listed),
-    title: text(answer.title, id),
-    product,
+    title: item.title,
+    product: { id: item.product?.id ?? '*', name: item.product?.name ?? 'BitaKit' },
     kind: { installWay: way },
     artifact: artifact.data,
     contains: list(answer.contains)
@@ -118,41 +128,73 @@ function itemOf(site, { id, version }, answer) {
       plugins: list(answer.needs?.plugins)
         .filter((plugin) => typeof plugin?.id === 'string' && plugin.id)
         .map((plugin) => ({ id: plugin.id })),
-      setup: list(answer.needs?.setup).filter((step) => typeof step === 'string' && step),
+      setup,
     },
   };
-  const steps = installSteps(item);
+  const steps = installSteps(listing);
   return {
-    marketplace: site,
-    id,
-    version: item.version,
-    title: item.title,
-    publisher: text(answer.publisher, id.split('/')[0]),
-    official: answer.trust === 'official',
-    page,
+    ...item,
+    version: listed,
     package: { name: artifact.data.name, version: artifact.data.version },
-    // The replaceable parts it fills, and the command that chooses it there.
-    parts: item.contains.map((entry) => entry.id).filter((part) => replaceableParts.has(part)),
-    choose: chooseCommand(item),
+    parts: listing.contains.map((entry) => entry.id).filter((part) => replaceableParts.has(part)),
+    choose: chooseCommand(listing),
     needs: steps.needs.plugins.map((plugin) => plugin.id),
-    setup: [...steps.needs.setup],
     permissions: [...steps.permissions],
   };
 }
 
+const readNamed = async (named, { marketplace, env = process.env, fetch } = {}) => {
+  const reader = createCatalogReader({ url: marketplace, env, fetch });
+  return itemOf(reader.site, named, await reader.item(named.id, named.version));
+};
+
 /**
- * Reads the items `--with` names from a marketplace's public API, in the order named: what a
- * person should see before anything is created (title, version, publisher and its trust), the
- * npm package each adds, the replaceable parts it fills, the plugins it needs and its setup
- * steps. Every item is read and checked before the first one is returned, so a wrong id stops
- * the run before a file is written. `marketplace` is another marketplace's address;
+ * Reads one item of any kind from a marketplace's public API; nothing is downloaded. Throws
+ * when the marketplace has no such item. `marketplace` is another marketplace's address;
  * `BITAKIT_MARKETPLACE_URL` otherwise.
  */
-export async function readItems(values, { marketplace, env = process.env, fetch } = {}) {
-  const reader = createCatalogReader({ url: marketplace, env, fetch });
+export const readItem = (spec, options) => readNamed(parseItem(spec), options);
+
+/**
+ * The item when an app can be created from it (`--starter`). Any other item is refused with
+ * what it is, where it goes instead and its page.
+ */
+export function starterItem(item) {
+  if (item.artifact) return item;
+  throw new Error(
+    item.package
+      ? `${item.id} is a ${item.kind}, not a Starter: add it to an app with --with ${item.id} instead of --starter. Its page: ${item.page}`
+      : item.way === 'create'
+        ? `${item.id} is a Starter in a format this generator does not know. Its page says how to create it: ${item.page}`
+        : `${item.id} is a ${item.kind}, not a Starter. Its page says how to install it: ${item.page}`,
+  );
+}
+
+/**
+ * The item when it can be added to a new app's code (`--with`): a package. A Starter, an
+ * Instant item of a product's app and any install way this release does not know are refused
+ * with what the item is, where it goes instead and its page.
+ */
+function packageItem(item) {
+  if (item.package) return item;
+  const app = productApp({ product: item.product ?? { id: '*', name: '' } });
+  throw new Error(
+    item.way === 'create'
+      ? `${item.id} is a Starter, a complete app: create the app from it with --starter ${item.id} instead of --with. Its page: ${item.page}`
+      : item.way === 'in-app'
+        ? `${item.id} is an Instant item: it installs from the Marketplace page of ${app} while that app runs, not into a new app's code. Its page: ${item.page}`
+        : `${item.id} installs in a way this generator does not know ("${item.way}"). Its page says how to install it: ${item.page}`,
+  );
+}
+
+/**
+ * Reads the items `--with` names, in the order named. Every item is read and checked before the
+ * first one is returned, so a wrong id or an item that is no package stops the run before a
+ * file is written.
+ */
+export async function readItems(values, options) {
   const items = [];
-  for (const named of parseItems(values))
-    items.push(itemOf(reader.site, named, await reader.item(named.id, named.version)));
+  for (const named of parseItems(values)) items.push(packageItem(await readNamed(named, options)));
   return items;
 }
 
@@ -280,8 +322,9 @@ export async function chooseItems(root, items) {
 const sentenceList = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });
 
 /**
- * What a person agrees to before items of community publishers are added: installing runs
- * their packages' code on this computer. Undefined when every item is an official one.
+ * What a person agrees to before an app is created from or with items of community publishers
+ * (a starter, the items of `--with`): installing runs their packages' code on this computer.
+ * Undefined when every item is an official one.
  */
 export function communityWarning(items) {
   const community = items.filter((item) => !item.official);
@@ -289,7 +332,7 @@ export function communityWarning(items) {
   const publishers = [...new Set(community.map((item) => item.publisher))];
   const their = community.length === 1 ? 'its' : 'their';
   return {
-    warning: `${sentenceList.format(publishers)} ${publishers.length === 1 ? 'is a community publisher' : 'are community publishers'}. Creating this app with ${sentenceList.format(community.map((item) => item.id))} runs ${their} code and ${their} packages' install scripts on your computer.`,
+    warning: `${sentenceList.format(publishers)} ${publishers.length === 1 ? 'is a community publisher' : 'are community publishers'}. Creating this app runs the code of ${sentenceList.format(community.map((item) => item.id))} and ${their} packages' install scripts on your computer.`,
     pages: community.map((item) => item.page),
   };
 }
@@ -305,6 +348,11 @@ export function itemSummary(items, { missing = [] } = {}) {
     `${column}${item.publisher} · ${item.official ? 'Official' : 'Community'} · ${item.page}`,
     `${column}${[
       `adds ${item.package.name}@${item.package.version}`,
+      ...(item.product
+        ? [
+            `works with ${item.product.name}${item.product.range === '*' ? '' : ` ${item.product.range}`}`,
+          ]
+        : []),
       ...(item.needs.length
         ? [
             `needs ${item.needs.map((plugin) => (lacks(item, plugin) ? `${plugin} (not in this app)` : plugin)).join(', ')}`,

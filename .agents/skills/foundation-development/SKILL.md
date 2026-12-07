@@ -694,10 +694,13 @@ options?)` and `preview({ operation: 'replace', ids, plugins })` use the same ex
   app-development skill's `references/create-app.md`: change them together.
 - `create-app --with <items>` is the one option that adds marketplace items to a new app; never
   add an option per kind (`--look`, `--skill`, `--theme`). An option says how one run behaves;
-  what an item does follows from its own listing. `packages/create-app/src/items.mjs` reads the
-  items with `createCatalogReader`, takes the install way, the npm package, the choose command,
-  the needs and the permissions from the format's `installSteps`, `chooseCommand` and
-  `artifactSchema`, writes the packages into `package.json` for the app's one install and
+  what an item does follows from its own listing. `packages/create-app/src/items.mjs` is the
+  one reader for every item an option names (`parseItem`, `readItem`): `--starter` takes the
+  item that `starterItem` accepts, `--with` the packages, and each refusal names the other
+  option. Both share the community-publisher question (`communityWarning`, `agreed` in
+  `cli.mjs`). The reader takes the install way, the npm package, the choose command, the needs
+  and the permissions from the format's `installSteps`, `chooseCommand` and `artifactSchema`.
+  `--with` writes the packages into `package.json` for the app's one install and
   chooses replaceable parts with the code behind `bitakit shell use` (`candidateName`,
   `plannedParts`, `chooseCandidate`, exported by `@bitakit/cli`). It keeps no registry and no
   second install or selection mechanism: a new kind is a new branch in `itemOf`. A listing names

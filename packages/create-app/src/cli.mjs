@@ -228,43 +228,14 @@ Examples:
     if (interactive) prompts.note(summary, 'Creating');
     else console.log(`\n${summary}\n`);
     if (options.dryRun) return;
-    // Installing runs the items' packages: a person agrees to that for a community publisher.
-    const community = communityWarning(items);
-    if (community) {
-      if (interactive) {
-        if (
-          !(await answer(
-            prompts.confirm({ message: `${community.warning} Create it?`, initialValue: false }),
-          ))
-        ) {
-          prompts.cancel('Cancelled. Nothing was created.');
-          return;
-        }
-      } else if (!options.yes)
-        throw new Error(
-          `${community.warning} Look at ${community.pages.join(', ')}, then run again with --yes.\nNothing was created.`,
-        );
-    }
+    if (!(await agreed(items, options, { interactive, answer }))) return;
     if (plan.existing) {
       // Scaffolder output names the temporary folder; this says where the project ends up.
       const staging = `Generating in a temporary folder, then moving it into ${plan.target}.`;
       if (interactive) prompts.log.info(staging);
       else console.log(staging);
     }
-    let kept;
-    let selection;
-    try {
-      ({ kept, selection } = await createProject(plan, { packagesDir: options.packagesDir }));
-    } catch (error) {
-      throw new Error(
-        error.targetUnchanged
-          ? `${error.message}\nNothing in ${plan.target} was changed.`
-          : plan.existing
-            ? `${error.message}\nYour existing files were kept. Generated files that were already moved into ${plan.target} remain there for inspection.`
-            : `${error.message}\nNo existing project was overwritten. Any generated files remain at ${plan.target} for inspection.`,
-        { cause: error },
-      );
-    }
+    const { kept, selection } = await create(plan, { packagesDir: options.packagesDir });
     const where = path.relative(process.cwd(), plan.target) || '.';
     const notes = [
       ...(plan.existing ? [`The ${kind} is in ${plan.target}.`] : []),
@@ -310,10 +281,51 @@ Examples:
   });
 
 /**
+ * Installing an app runs its packages' scripts: a person agrees to that before code of a
+ * community publisher (a starter, the items of `--with`) is installed. Asks once in a terminal
+ * and answers false when they decline; outside one it stops until `--yes` is passed.
+ */
+async function agreed(items, options, { interactive, answer }) {
+  const community = communityWarning(items);
+  if (!community) return true;
+  if (interactive) {
+    if (
+      await answer(
+        prompts.confirm({ message: `${community.warning} Create it?`, initialValue: false }),
+      )
+    )
+      return true;
+    prompts.cancel('Cancelled. Nothing was created.');
+    return false;
+  }
+  if (!options.yes)
+    throw new Error(
+      `${community.warning} Look at ${community.pages.join(', ')}, then run again with --yes.\nNothing was created.`,
+    );
+  return true;
+}
+
+/** Creates the project; a failure also says what happened to the destination. */
+async function create(plan, options) {
+  try {
+    return await createProject(plan, options);
+  } catch (error) {
+    throw new Error(
+      error.targetUnchanged
+        ? `${error.message}\nNothing in ${plan.target} was changed.`
+        : plan.existing
+          ? `${error.message}\nYour existing files were kept. Files that were already moved into ${plan.target} remain there for inspection.`
+          : `${error.message}\nNo existing project was overwritten. Any created files remain at ${plan.target} for inspection.`,
+      { cause: error },
+    );
+  }
+}
+
+/**
  * `--starter <id>`: the project is a complete app from the marketplace. Shows what it is and who
  * published it before anything is written, asks before a community publisher's app is created
- * (its packages run code on this computer when they install), then asks the questions of the
- * app's `.env.example` and writes the answers to `.env.local`.
+ * (`agreed`), then asks the questions of the app's `.env.example` and writes the answers to
+ * `.env.local`.
  */
 async function fromStarter(directory, options, { interactive, answer }) {
   for (const [flag, set] of [
@@ -357,21 +369,7 @@ async function fromStarter(directory, options, { interactive, answer }) {
   else console.log(`\n${summary}\n`);
   if (options.dryRun) return;
 
-  // Installing an app runs its packages' scripts: a person agrees to that for a community one.
-  if (!starter.official) {
-    const warning = `${starter.publisher} is a community publisher. Creating this app runs its code and its packages' install scripts on your computer.`;
-    if (interactive) {
-      if (
-        !(await answer(prompts.confirm({ message: `${warning} Create it?`, initialValue: false })))
-      ) {
-        prompts.cancel('Cancelled. Nothing was created.');
-        return;
-      }
-    } else if (!options.yes)
-      throw new Error(
-        `${warning} Look at ${starter.page}, then run again with --yes.\nNothing was created.`,
-      );
-  }
+  if (!(await agreed([starter], options, { interactive, answer }))) return;
 
   const download = await downloadStarter(starter);
   let kept;
@@ -390,18 +388,7 @@ async function fromStarter(directory, options, { interactive, answer }) {
         );
       }
     }
-    try {
-      ({ kept } = await createProject({ ...plan, starter: { ...starter, download, answers } }));
-    } catch (error) {
-      throw new Error(
-        error.targetUnchanged
-          ? `${error.message}\nNothing in ${plan.target} was changed.`
-          : plan.existing
-            ? `${error.message}\nYour existing files were kept. Files that were already moved into ${plan.target} remain there for inspection.`
-            : `${error.message}\nNo existing project was overwritten. Any created files remain at ${plan.target} for inspection.`,
-        { cause: error },
-      );
-    }
+    ({ kept } = await create({ ...plan, starter: { ...starter, download, answers } }));
   } finally {
     await download.remove();
   }

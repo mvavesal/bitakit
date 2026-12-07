@@ -13,20 +13,16 @@ import {
   readStarter,
   refreshAgentRules,
   setupFile,
-  starterFormat,
   starterText,
   unpackStarter,
   writeAppDevelopmentSkills,
 } from '@bitakit/cli';
-import { parseItem } from './items.mjs';
+import { readItem, starterItem } from './items.mjs';
 
 // A starter is a complete app from a BitaKit marketplace (`--starter <publisher>/<slug>`): one
 // archive that becomes the new project as it is. Nothing here scaffolds or composes; the
-// generator's own app (`createApp`) and a local `--template` are other ways to start.
-
-/** `acme/storefront` or `acme/storefront@1.2.0` as `{ id, version }`. */
-export const parseStarter = (spec) =>
-  parseItem(spec, { what: 'a starter', example: 'acme/storefront' });
+// generator's own app (`createApp`) and a local `--template` are other ways to start. Naming and
+// reading the item is shared with `--with` (`items.mjs`).
 
 /**
  * Reads a starter from a marketplace's public API: what a person should see before anything is
@@ -34,41 +30,7 @@ export const parseStarter = (spec) =>
  * where its archive is. Nothing is downloaded yet. Throws when the item is unknown or is not a
  * starter. `marketplace` is another marketplace's address; `BITAKIT_MARKETPLACE_URL` otherwise.
  */
-export async function readStarterItem(spec, { marketplace, env = process.env, fetch } = {}) {
-  const { id, version } = parseStarter(spec);
-  const reader = createCatalogReader({ url: marketplace, env, fetch });
-  const item = await reader.item(id, version);
-  const artifact = item.artifact;
-  if (
-    item.kind?.installWay !== 'create' ||
-    artifact?.type !== 'file' ||
-    artifact.format !== starterFormat
-  )
-    throw new Error(
-      `${id} is a ${item.kind?.label ?? 'different kind of item'}, not a starter. Its page says how to install it: ${reader.site}/${id}`,
-    );
-  if (typeof artifact.path !== 'string' || !/^[a-f0-9]{64}$/.test(artifact.sha256 ?? ''))
-    throw new Error(`${reader.site} sent an unexpected answer about ${id}.`);
-  const text = (value, fallback) => (typeof value === 'string' && value ? value : fallback);
-  return {
-    marketplace: reader.site,
-    id,
-    version: text(item.version, version),
-    title: text(item.title, id),
-    publisher: text(item.publisher, id.split('/')[0]),
-    official: item.trust === 'official',
-    // What the app connects to; an app of its own has no product.
-    product:
-      item.product?.id && item.product.id !== '*'
-        ? { name: text(item.product.name, item.product.id), range: text(item.product.range, '*') }
-        : undefined,
-    setup: Array.isArray(item.needs?.setup)
-      ? item.needs.setup.filter((step) => typeof step === 'string' && step)
-      : [],
-    page: `${reader.site}/${id}`,
-    artifact: { path: artifact.path, sha256: artifact.sha256 },
-  };
-}
+export const readStarterItem = async (spec, options) => starterItem(await readItem(spec, options));
 
 /**
  * Downloads a starter's archive into a temporary folder and checks it: its bytes against the

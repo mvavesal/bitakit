@@ -127,7 +127,7 @@ export async function planProject(directory, options = {}) {
     sample: type === 'app' && !options.starter && !!options.sample,
     template,
     starter: options.starter,
-    ...(items.length ? { items } : {}),
+    items,
     install: options.install !== false,
     existing,
   };
@@ -173,9 +173,9 @@ function pluginIdOf(name) {
 /**
  * Creates an app or a standalone plugin package, in a new directory or an existing folder.
  * Resolves to the target and, for an existing folder, the generated paths left out because the
- * user's own version stays (`kept`). With marketplace items (`plan.items`) and an install it also
- * resolves to `selection`: what `chooseItems` chose for the replaceable parts and what it left
- * open. An error raised before anything was written to the destination has
+ * user's own version stays (`kept`), and after an install `selection`: what `chooseItems` chose
+ * for the replaceable parts the marketplace items (`plan.items`) fill and what it left open.
+ * An error raised before anything was written to the destination has
  * `targetUnchanged: true`.
  */
 export async function createProject(plan, options = {}) {
@@ -207,9 +207,8 @@ export async function createProject(plan, options = {}) {
     if (plan.install) await run(plan.packageManager, ['install'], plan.target);
   }
   // An item's candidates are read from its installed package, so choosing follows the install.
-  const selection =
-    plan.items?.length && plan.install ? await chooseItems(plan.target, plan.items) : undefined;
-  return { target: plan.target, kept, ...(selection ? { selection } : {}) };
+  const selection = plan.install ? await chooseItems(plan.target, plan.items) : undefined;
+  return { target: plan.target, kept, selection };
 }
 
 /** Native framework files first, then only the selected BitaKit composition. */
@@ -228,7 +227,7 @@ export async function createApp(plan, { run, packagesDir, install = plan.install
   if (plan.template) await applyTemplate(plan.target, plan.template);
   if (packagesDir) await useLocalPackages(plan.target, packagesDir);
   // After the local tarballs: an item's package comes from the registry unless a tarball has it.
-  if (plan.items?.length) await addItemPackages(plan.target, plan.items);
+  if (plan.items.length) await addItemPackages(plan.target, plan.items);
   if (install) await run(plan.packageManager, ['install'], plan.target);
   return plan.target;
 }

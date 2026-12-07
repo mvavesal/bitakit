@@ -27,18 +27,13 @@ import {
   releaseLineRange,
 } from '../src/project-files.mjs';
 import { detectPackageManager } from '../src/package-manager.mjs';
-import {
-  downloadStarter,
-  parseStarter,
-  readStarterItem,
-  setupQuestions,
-  setupText,
-} from '../src/starter.mjs';
+import { downloadStarter, readStarterItem, setupQuestions, setupText } from '../src/starter.mjs';
 import {
   addItemPackages,
   itemNextSteps,
   itemSummary,
   missingNeeds,
+  parseItem,
   parseItems,
   readItems,
 } from '../src/items.mjs';
@@ -193,7 +188,8 @@ test('an empty folder becomes the app; scaffolding runs in a sibling and install
       if (command !== 'npm') await scaffoldNext(command, args);
     },
   });
-  assert.deepEqual(result, { target, kept: [] });
+  // After the install the result also says what was chosen for marketplace items: nothing here.
+  assert.deepEqual(result, { target, kept: [], selection: { chosen: [], open: [] } });
   // The scaffolder sees a new folder with the target's name next to the target.
   const staged = calls[0].args[1];
   assert.equal(path.basename(staged), 'here');
@@ -1622,9 +1618,11 @@ test('a starter from the marketplace becomes the app: checked, unpacked, named a
     id: 'acme/storefront',
     version: '1.2.0',
     title: 'Storefront',
+    kind: 'Starter',
+    way: 'create',
     publisher: 'acme',
     official: false,
-    product: { name: 'KnightCMS', range: '>=0.3 <1' },
+    product: { id: 'knightcms', name: 'KnightCMS', range: '>=0.3 <1' },
     setup: ['Create a read key in KnightCMS.'],
     page: `${market.origin}/acme/storefront`,
     artifact: { path: 'storefront-1.2.0.tgz', sha256: market.sha256 },
@@ -1715,19 +1713,19 @@ test('an archive that does not match its hash, and an item that is no starter, c
 
   await assert.rejects(
     readStarterItem('acme/price-field', options),
-    /acme\/price-field is a Plugin, not a starter\. Its page says how to install it: http/,
+    /acme\/price-field is a Plugin, not a Starter: add it to an app with --with acme\/price-field instead of --starter\. Its page: http/,
   );
   await assert.rejects(readStarterItem('acme/unknown', options), /has no item "acme\/unknown"/);
   await assert.rejects(
     readStarterItem('acme/unknown@9.9.9', options),
     /has no item "acme\/unknown" at version 9\.9\.9/,
   );
-  assert.deepEqual(parseStarter('acme/storefront@2.0.0-beta.1'), {
+  assert.deepEqual(parseItem('acme/storefront@2.0.0-beta.1'), {
     id: 'acme/storefront',
     version: '2.0.0-beta.1',
   });
   for (const spec of ['storefront', '@acme/storefront', 'acme/storefront@', 'Acme/Store'])
-    assert.throws(() => parseStarter(spec), /is not a starter\. Use its item id/);
+    assert.throws(() => parseItem(spec), /is not a marketplace item\. Use its item id/);
   // Only an https marketplace, or one on this computer.
   await assert.rejects(
     readStarterItem('acme/storefront', { marketplace: 'http://marketplace.example.com', env: {} }),
@@ -1832,6 +1830,7 @@ async function itemMarketplace(t) {
       item('bitakit/notes', {
         title: 'Notes',
         artifact: npm('@bitakit/notes', '0.4.0'),
+        product: { id: 'knightcms', name: 'KnightCMS', range: '>=0.3 <1' },
         permissions: { adds: { notes: ['read', 'write'] }, checks: {} },
         needs: { plugins: [{ id: 'mailer' }], setup: ['Create a mail sender.'] },
       }),
@@ -1936,8 +1935,11 @@ test('--with names items once with commas or repeated; every item is read and ch
     id: 'acme/rail',
     version: '1.2.0',
     title: 'Rail',
+    kind: 'Plugin',
+    way: 'build',
     publisher: 'acme',
     official: false,
+    product: undefined,
     page: `${market.origin}/acme/rail`,
     package: { name: '@acme/bitakit-rail', version: '1.2.0' },
     parts: ['layout.app'],
@@ -1995,7 +1997,7 @@ test('items add their packages, bring the features they need and are chosen for 
     '           adds @acme/bitakit-rail@1.2.0; needs shell; selected for layout.app',
     'With:      Notes 0.4.0 (bitakit/notes)',
     `           bitakit · Official · ${market.origin}/bitakit/notes`,
-    '           adds @bitakit/notes@0.4.0; needs mailer (not in this app)',
+    '           adds @bitakit/notes@0.4.0; works with KnightCMS >=0.3 <1; needs mailer (not in this app)',
     'With:      Dock 2.0.0 (bitakit/dock)',
     `           bitakit · Official · ${market.origin}/bitakit/dock`,
     '           adds @bitakit/dock@2.0.0; needs shell; selected for layout.auth; layout.app stays with Rail',
@@ -2131,7 +2133,7 @@ test('CLI --with shows the plan, asks for --yes before community code and names 
   assert.equal(refused.exitCode, 1);
   assert.match(
     refused.stderr,
-    /acme is a community publisher\. Creating this app with acme\/rail runs its code and its packages' install scripts on your computer\. Look at http\S+\/acme\/rail, then run again with --yes\.\nNothing was created\./,
+    /acme is a community publisher\. Creating this app runs the code of acme\/rail and its packages' install scripts on your computer\. Look at http\S+\/acme\/rail, then run again with --yes\.\nNothing was created\./,
   );
   await missing(root, 'app');
 
