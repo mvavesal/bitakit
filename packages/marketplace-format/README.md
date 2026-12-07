@@ -53,6 +53,7 @@ wordLimits.summary; // { min: 40, max: 120 }
 const sort = itemSortOf({ fills: ['shell.navigation'], pages: 1 }); // 'feature'
 standardShots(sort, 0); // ['laptop', 'laptop-dark', 'tablet', 'phone']
 standardShots(sort, 1); // ['laptop']
+itemSortOf({ themes: 1 }); // 'theme'
 ```
 
 | Size     | Window      | Scale |

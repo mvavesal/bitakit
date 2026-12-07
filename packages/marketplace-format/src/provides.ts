@@ -3,7 +3,7 @@ import { permissionRecordSchema } from './listing-permissions.js';
 
 // What a package offers, as its build records it (`dist/plugin.provides.json`, version 1) next to
 // `plugin.slots.json` and `plugin.permissions.json`: pages, Actions, services, settings, configs,
-// slots, events and server operations. Read statically from the source, never by running it, so
+// slots, events, server operations and themes. Read statically from the source, never by running it, so
 // a tool can show what an item brings without installing it. Lenient on purpose (plain objects):
 // a newer build may add fields an older reader ignores.
 
@@ -62,6 +62,11 @@ export const providesSchema = z.object({
       }),
     )
     .default([]),
+  /**
+   * The themes it ships (`themes/<id>.json`), which apps with `@bitakit/shell` offer under
+   * Settings → Themes; `name` is what people choose.
+   */
+  themes: z.array(z.object({ id, name: z.string().min(1) })).default([]),
   /** Source files whose content the build could not read statically; the record lacks them. */
   unresolved: z.array(z.string()).default([]),
 });
@@ -144,6 +149,10 @@ export function whatYouGetTable(record: ProvidesRecord): string | undefined {
   row(
     'Events',
     record.events.map((event) => code(event.id)),
+  );
+  row(
+    'Themes',
+    record.themes.map((theme) => `${theme.name} (${code(theme.id)})`),
   );
   row(
     'Server operations',

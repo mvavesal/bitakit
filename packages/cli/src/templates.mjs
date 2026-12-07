@@ -443,6 +443,65 @@ export default defineSettings({
 `;
 }
 
+/** Where `@bitakit/shell` publishes the JSON Schema of theme files (its `themeFileSchemaUrl`). */
+export const themeSchemaUrl = 'https://unpkg.com/@bitakit/shell/dist/theme.schema.json';
+
+/**
+ * A starter theme file (`themes/<id>.json`): `$schema`, the id and a name, and the colors people
+ * see first in pairs (a surface with its text), each for light and for dark, around one hue.
+ * Tokens it leaves out inherit the central theme; the format is in `@bitakit/shell`'s README.
+ */
+export function themeFile(id) {
+  const hue = 200;
+  const color = (lightness, chroma) => `oklch(${lightness} ${chroma} ${hue})`;
+  const theme = {
+    $schema: themeSchemaUrl,
+    schemaVersion: 1,
+    id,
+    name: titleOf(id),
+    shared: { radius: '0.875rem' },
+    light: {
+      background: color(0.975, 0.018),
+      foreground: color(0.2, 0.02),
+      card: color(0.995, 0.008),
+      'card-foreground': color(0.2, 0.02),
+      popover: color(0.995, 0.008),
+      'popover-foreground': color(0.2, 0.02),
+      primary: color(0.5, 0.12),
+      'primary-foreground': color(0.99, 0.004),
+      secondary: color(0.92, 0.03),
+      'secondary-foreground': color(0.2, 0.02),
+      muted: color(0.93, 0.02),
+      'muted-foreground': color(0.45, 0.03),
+      accent: color(0.89, 0.04),
+      'accent-foreground': color(0.2, 0.02),
+      border: color(0.85, 0.02),
+      input: color(0.6, 0.02),
+      ring: color(0.5, 0.12),
+    },
+    dark: {
+      background: color(0.17, 0.02),
+      foreground: color(0.97, 0.015),
+      card: color(0.21, 0.015),
+      'card-foreground': color(0.97, 0.015),
+      popover: color(0.21, 0.015),
+      'popover-foreground': color(0.97, 0.015),
+      primary: color(0.78, 0.11),
+      'primary-foreground': color(0.17, 0.02),
+      secondary: color(0.28, 0.03),
+      'secondary-foreground': color(0.97, 0.015),
+      muted: color(0.27, 0.02),
+      'muted-foreground': color(0.78, 0.03),
+      accent: color(0.32, 0.04),
+      'accent-foreground': color(0.97, 0.015),
+      border: color(0.36, 0.02),
+      input: color(0.62, 0.02),
+      ring: color(0.78, 0.11),
+    },
+  };
+  return `${JSON.stringify(theme, null, 2)}\n`;
+}
+
 export function layoutFile(family, variant) {
   const component = `${pascalOf(variant === undefined ? family : `${family}-${variant}`)}Layout`;
   return `import type { ReactNode } from 'react';

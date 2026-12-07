@@ -39,6 +39,7 @@ const full = {
     { id: 'price-badge.save', access: { permission: { prices: ['update', 'delete'] } } },
     { id: 'price-badge.sync' },
   ],
+  themes: [{ id: 'receipt', name: 'Receipt paper' }],
   unresolved: [],
 };
 const record = providesSchema.parse(full);
@@ -57,6 +58,7 @@ test('a build record is read with defaults; fields of a newer build are ignored'
     slots: { defines: [], fills: [] },
     events: [],
     operations: [],
+    themes: [],
     unresolved: [],
   });
   const newer = providesSchema.safeParse({
@@ -79,6 +81,8 @@ test('what is not a record is refused with one sentence', () => {
     { version: 1, pluginId: '' },
     { version: 1, pluginId: 'notes', pages: [{ path: '' }] },
     { version: 1, pluginId: 'notes', operations: [{ id: 'notes.save', access: 'admin' }] },
+    { version: 1, pluginId: 'notes', themes: [{ id: 'ocean' }] },
+    { version: 1, pluginId: 'notes', themes: [{ id: 'ocean', name: '' }] },
   ]) {
     assert.equal(providesSchema.safeParse(bad).success, false, JSON.stringify(bad));
     assert.deepEqual(packageProvides(bad), {
@@ -100,6 +104,7 @@ test('"What you get": one row per kind of thing, only the kinds the package has'
       '| Slots it offers | `price-badge.footer` |',
       '| Slots it fills | `shell.header.end`, `layout.app` |',
       '| Events | `price-badge.changed` |',
+      '| Themes | Receipt paper (`receipt`) |',
       '| Server operations | `price-badge.rates` (public), `price-badge.save` (prices: update, delete), `price-badge.sync` |',
     ].join('\n'),
   );

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { access, readdir, readFile } from 'node:fs/promises';
+import { access, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { buildPlugin, findProject, pluginFiles, projectProvides } from '../src/index.mjs';
 import { link, project } from './helpers.mjs';
@@ -671,6 +671,7 @@ export default defineAction({ access: level(), execute: () => 'archived' });
       { id: 'notes.archive', exposed: false },
       { id: 'notes.feed', access: 'user', exposed: true },
     ],
+    themes: [],
     // A computed access cannot be read statically: the record says which file it lacks.
     unresolved: ['server/actions/archive.ts'],
   });
@@ -681,6 +682,48 @@ export default defineAction({ access: level(), execute: () => 'archived' });
   // It sits next to the two existing records of the same build.
   for (const file of ['plugin.slots.json', 'plugin.permissions.json'])
     assert.equal(JSON.parse(await readFile(path.join(root, 'dist', file), 'utf8')).version, 1);
+});
+
+test('build ships themes/<id>.json in dist/themes and lists them in the provides record', async (t) => {
+  const theme = (id, name) => ({ schemaVersion: 1, id, name, light: {}, dark: {} });
+  const root = await project(
+    {
+      'package.json': {
+        name: '@acme/bitakit-ocean',
+        version: '0.1.0',
+        type: 'module',
+        bitakit: { plugin: './plugin', id: 'ocean-theme' },
+        peerDependencies: { '@bitakit/core': '^0.3.0' },
+      },
+      'tsconfig.json': tsconfig,
+      'src/setup.ts': 'export default () => {};\n',
+      'src/themes/ocean.json': theme('ocean', 'Ocean'),
+      'src/themes/coral.json': theme('coral', 'Coral reef'),
+    },
+    t,
+  );
+  await toolchain(root);
+  await buildPlugin({ cwd: root });
+  const record = JSON.parse(await readFile(path.join(root, 'dist/plugin.provides.json'), 'utf8'));
+  assert.deepEqual(record.themes, [
+    { id: 'coral', name: 'Coral reef' },
+    { id: 'ocean', name: 'Ocean' },
+  ]);
+  assert.deepEqual(
+    JSON.parse(await readFile(path.join(root, 'dist/themes/ocean.json'), 'utf8')),
+    theme('ocean', 'Ocean'),
+  );
+  await access(path.join(root, 'dist/themes/coral.json'));
+  const { itemSortOf } = await import('@bitakit/marketplace-format');
+  assert.equal(itemSortOf({ pages: 0, themes: record.themes.length }), 'theme');
+
+  // A broken theme stops the build before dist is emptied, naming the file.
+  await writeFile(path.join(root, 'src/themes/ocean.json'), '{ "id": "ocean" }');
+  await assert.rejects(
+    buildPlugin({ cwd: root }),
+    /Invalid theme themes\/ocean\.json: "name" must be a non-empty string/,
+  );
+  await access(path.join(root, 'dist/themes/coral.json'));
 });
 
 test('build writes a provides record for a package that offers nothing but its setup', async (t) => {
@@ -714,6 +757,7 @@ test('build writes a provides record for a package that offers nothing but its s
       slots: { defines: [], fills: [] },
       events: [],
       operations: [],
+      themes: [],
       unresolved: [],
     },
   );
@@ -784,6 +828,7 @@ export default defineSettings({ pageSize: setting({ default: 20 }) }, { title: '
       { id: 'notes.feed', access: { permission: { notes: ['read'] } }, exposed: false },
       { id: 'notes.odd', exposed: false },
     ],
+    themes: [],
     // The internal Action's computed title is not asked for: its file is not listed.
     unresolved: ['server/actions/odd.ts', 'ui/slots/index.ts'],
   });

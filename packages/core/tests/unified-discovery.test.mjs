@@ -1187,6 +1187,7 @@ test('describeBitaKit and describeModule summarize modules, packages and warning
       'setup',
       'slotDefinitions',
       'slots',
+      'themes',
       'warnings',
     ]);
     assert.equal(module.directory, path.join(root, 'src/plugins/todos'));
@@ -1656,6 +1657,102 @@ test('app JSON themes are additive Shell options and malformed files name their 
       generateBitaKit(root, { quiet: true }),
       /Invalid app theme src\/themes\/ocean.json/,
     );
+  }));
+
+test('plugins and plugin packages ship themes in themes/<id>.json; Shell gets them by plugin ID', async () =>
+  fixture(async (root, put) => {
+    const theme = (id, name) => JSON.stringify({ schemaVersion: 1, id, name });
+    await put(
+      'package.json',
+      JSON.stringify({ dependencies: { '@acme/shell': '1.0.0', '@acme/ocean': '1.0.0' } }),
+    );
+    await put(
+      'node_modules/@acme/shell/package.json',
+      JSON.stringify({
+        name: '@acme/shell',
+        exports: { './package.json': './package.json', './plugin': './plugin.js' },
+        bitakit: { plugin: './plugin', configuration: 'shell' },
+      }),
+    );
+    await put(
+      'node_modules/@acme/shell/plugin.js',
+      'export default (options) => ({ id: "shell", options });',
+    );
+    // A built theme package: `bitakit build` copies src/themes to dist/themes beside the entry.
+    await put(
+      'node_modules/@acme/ocean/package.json',
+      JSON.stringify({
+        name: '@acme/ocean',
+        version: '1.0.0',
+        exports: { './package.json': './package.json', './plugin': './dist/plugin.js' },
+        bitakit: { plugin: './plugin', id: 'ocean-theme' },
+      }),
+    );
+    await put(
+      'node_modules/@acme/ocean/dist/plugin.js',
+      'export default () => ({ id: "ocean-theme" });',
+    );
+    await put('node_modules/@acme/ocean/dist/themes/ocean.json', theme('ocean', 'Ocean'));
+    // An app plugin may use the same theme id: keys are per plugin.
+    await put('src/plugins/brand/actions/hello.ts', 'export default {};');
+    await put('src/plugins/brand/themes/ocean.json', theme('ocean', 'Brand ocean'));
+    await put('src/plugins/brand/themes/notes.txt', 'not a theme');
+    // A switched-off plugin offers no theme.
+    await put('src/plugins/off/plugin.config.ts', 'export default { enabled: false };');
+    await put('src/plugins/off/themes/dusk.json', theme('dusk', 'Dusk'));
+    await put(
+      'bitakit.config.ts',
+      'export default { plugins: { overrides: { off: { enabled: false } } } };',
+    );
+    const result = await generateBitaKit(root, { quiet: true });
+    const generated = await readFile(result.generated, 'utf8');
+    const match = /pluginThemes: (\{.*?\}) as const/.exec(generated);
+    assert.ok(match, 'the Shell factory receives pluginThemes');
+    assert.deepEqual(JSON.parse(match[1]), {
+      brand: [{ schemaVersion: 1, id: 'ocean', name: 'Brand ocean' }],
+      'ocean-theme': [{ schemaVersion: 1, id: 'ocean', name: 'Ocean' }],
+    });
+    assert.doesNotMatch(generated, /themes: \[\.\.\.options/, 'no app themes, no themes option');
+
+    // Broken files fail generation and name the file, as app themes do.
+    await put('src/plugins/brand/themes/ocean.json', '{broken');
+    await assert.rejects(
+      generateBitaKit(root, { quiet: true }),
+      /Invalid theme src\/plugins\/brand\/themes\/ocean.json/,
+    );
+    await put('src/plugins/brand/themes/ocean.json', JSON.stringify({ schemaVersion: 1, id: 'x' }));
+    await assert.rejects(
+      generateBitaKit(root, { quiet: true }),
+      /Invalid theme src\/plugins\/brand\/themes\/ocean.json: "name" must be a non-empty string/,
+    );
+    await put('src/plugins/brand/themes/ocean.json', theme('ocean', 'Brand ocean'));
+    await put('src/plugins/brand/themes/sea.json', theme('ocean', 'Sea'));
+    await assert.rejects(
+      generateBitaKit(root, { quiet: true }),
+      /Theme id "ocean" is used twice: src\/plugins\/brand\/themes\/ocean.json and src\/plugins\/brand\/themes\/sea.json/,
+    );
+    await rm(path.join(root, 'src/plugins/brand/themes/sea.json'));
+    await put('node_modules/@acme/ocean/dist/themes/ocean.json', '[]');
+    await assert.rejects(
+      generateBitaKit(root, { quiet: true }),
+      /Invalid theme @acme\/ocean\/dist\/themes\/ocean.json: a theme file is a JSON object/,
+    );
+
+    // describeModule lists a module's theme files beside its locales.
+    const module = await describeModule(path.join(root, 'src/plugins/brand'));
+    assert.deepEqual(
+      module.themes.map((file) => path.relative(root, file)),
+      [path.join('src/plugins/brand/themes/ocean.json')],
+    );
+  }));
+
+test('without Shell, theme files are not read', async () =>
+  fixture(async (root, put) => {
+    await put('package.json', JSON.stringify({ name: 'no-shell' }));
+    await put('src/plugins/brand/actions/hello.ts', 'export default {};');
+    await put('src/plugins/brand/themes/ocean.json', '{broken');
+    const result = await generateBitaKit(root, { quiet: true });
+    assert.doesNotMatch(await readFile(result.generated, 'utf8'), /pluginThemes/);
   }));
 
 test('slot definitions use every discovery spelling, generate payload types and stay separate from UI', async () =>

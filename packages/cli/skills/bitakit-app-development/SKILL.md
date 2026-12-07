@@ -56,7 +56,7 @@ commands, file locations, examples and the rules that matter; do not load every 
 | Code on the server: an operation, a secret, a database, who may call it            | [references/server.md](references/server.md)                                     |
 | Roles, permissions, or who may do what                                             | [references/roles-and-permissions.md](references/roles-and-permissions.md)       |
 | Data that survives a reload or comes from a server or database                     | [references/data-and-api.md](references/data-and-api.md)                         |
-| The app's colors, fonts or a theme file                                            | The Theme files section of `node_modules/@bitakit/shell/README.md`               |
+| The app's colors, fonts or a theme file, also one a plugin ships (`add theme`)     | The Theme files section of `node_modules/@bitakit/shell/README.md`               |
 | Tests, the browser preview, or what to report                                      | [references/testing-and-preview.md](references/testing-and-preview.md)           |
 | Write or update a plugin's own guide                                               | [references/plugin-guides.md](references/plugin-guides.md)                       |
 | Diagnose a common mistake or review a pattern                                      | Relevant section of [references/best-practices.md](references/best-practices.md) |

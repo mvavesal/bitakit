@@ -37,6 +37,11 @@ export type ShellOptions = {
   navigationSlot?: string;
   /** Additional app themes, additive to the bundled Shell themes. */
   themes?: readonly ShellThemeInput[];
+  /**
+   * Themes plugins ship in `themes/<id>.json`, by plugin ID; discovery fills it. They are offered
+   * beside the app's themes with the source `plugin` and the key `plugin:<pluginId>:<id>`.
+   */
+  pluginThemes?: Readonly<Record<string, readonly ShellThemeInput[]>>;
   /** Theme presets offered next to `default` in the Appearance settings. */
   presets?: readonly ShellPreset[];
   /** The frame an app starts with, and whether people may change it. */
@@ -61,6 +66,7 @@ const authPicture = z.union([
  */
 export const shellOptions: z.ZodType<ShellOptions, ShellOptions> = z.strictObject({
   themes: z.array(themeSchema).readonly().optional(),
+  pluginThemes: z.record(z.string().min(1), z.array(themeSchema).readonly()).readonly().optional(),
   navigationSlot: z.string().optional(),
   presets: z
     .array(z.strictObject({ id: z.string(), label: z.string().optional() }))
@@ -101,7 +107,7 @@ export function parseShellOptions(options: unknown): ShellOptions {
   if (issue.code === 'unrecognized_keys') {
     const keys = issue.keys.map((key) => `"${path ? `${path}.` : ''}${key}"`).join(', ');
     throw new Error(
-      `Unknown Shell option ${keys}.${path ? '' : ' Supported options: auth, frame, navigationSlot, presets, themes.'}`,
+      `Unknown Shell option ${keys}.${path ? '' : ' Supported options: auth, frame, navigationSlot, pluginThemes, presets, themes.'}`,
     );
   }
   throw new Error(

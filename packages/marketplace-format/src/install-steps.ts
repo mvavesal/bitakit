@@ -1,7 +1,7 @@
 // How an item gets into an app, as data: the commands and steps the item page's Install dialog
 // shows, for tools without a page (a marketplace's API, an MCP server, a CLI). No React here.
 import { installWays, starterCommand, type InstallWay } from './install-ways.js';
-import { chooseCommand } from './listing-contains.js';
+import { chooseCommand, isPluginPart } from './listing-contains.js';
 import type { ListingPermissions } from './listing-permissions.js';
 
 /** What the install steps read of an item version (`ItemDetail` has it all). */
@@ -84,7 +84,11 @@ export function installSteps(item: InstallStepsItem): InstallSteps {
   if (artifact.type === 'npm' && artifact.name && artifact.version) {
     const add = npmInstallCommand({ name: artifact.name, version: artifact.version });
     const choose = chooseCommand(item);
-    const variants = choose !== undefined && item.contains.some((entry) => entry.count > 1);
+    // Several candidates for one part; several themes are no variants to choose.
+    const variants =
+      choose !== undefined &&
+      item.contains.some((entry) => isPluginPart(entry.id) && entry.count > 1);
+    const themes = item.contains.find((entry) => entry.id === 'themes')?.count ?? 0;
     const plugins = item.needs.plugins.map((plugin) =>
       plugin.name ? `${plugin.name} (${plugin.id})` : plugin.id,
     );
@@ -108,6 +112,12 @@ export function installSteps(item: InstallStepsItem): InstallSteps {
             ]
           : []),
         'Build and deploy your app.',
+        // A theme is offered, never applied: each person picks it under Settings → Themes.
+        ...(themes
+          ? [
+              `Choose ${themes === 1 ? 'its theme' : 'one of its themes'} under Settings → Themes; it is offered there, not applied by itself.`,
+            ]
+          : []),
       ],
     };
   }

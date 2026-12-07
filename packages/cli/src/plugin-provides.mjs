@@ -5,6 +5,7 @@ import {
   describeDefinitions,
   describeModule,
   describePermissions,
+  readThemeFiles,
   serverActionsOf,
 } from '@bitakit/discovery';
 import { itemSortOf, providesSchema } from '@bitakit/marketplace-format';
@@ -13,7 +14,7 @@ import { starterKind } from './starter-archive.mjs';
 
 // What a plugin package offers (`dist/plugin.provides.json`, the record
 // `@bitakit/marketplace-format` defines): pages, Actions, services, settings, configs, slots,
-// events and server operations. Read statically from the source with the runtime's naming rules,
+// events, server operations and themes. Read statically from the source with the runtime's naming rules,
 // never by running it, so the record exists before the first build and a marketplace can show
 // what an item brings without installing it.
 
@@ -165,6 +166,10 @@ function actionFacts(fields, { unwrap, literal, ts: syntax }) {
  * Actions flagged `internal: true` are left out, as in every Action enumeration; an `internal`
  * that is not a literal leaves the Action out too and lists its file as unresolved. Server
  * operations cannot carry the flag (`serverActionsOf` refuses it as a client-only field).
+ *
+ * Themes (`themes/<id>.json`) are listed with their id and name. A theme file that is not JSON
+ * or lacks either is the one source this rejects for, naming the file: an app would refuse it
+ * the same way (`readThemeFiles`).
  */
 export async function describeProvides({ id, module, operations = [] }) {
   const source = (file) => path.relative(module.directory, file).split(path.sep).join('/');
@@ -217,6 +222,7 @@ export async function describeProvides({ id, module, operations = [] }) {
     return {};
   };
   const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const themes = await readThemeFiles(module.themes ?? [], { shown: source });
   return {
     version: 1,
     pluginId: id,
@@ -253,6 +259,7 @@ export async function describeProvides({ id, module, operations = [] }) {
         exposed: Boolean(operation.exposed),
       }))
       .sort(byId),
+    themes: themes.map((theme) => ({ id: theme.id, name: theme.name })).sort(byId),
     unresolved: [...unresolved].sort(),
   };
 }
@@ -330,7 +337,8 @@ export const isStarterProject = (project, typed = {}) =>
 
 /**
  * The item sort of a project for the page standard (`itemSortOf`): an app is handed in as a
- * `starter`; a plugin package's sort follows from what it fills and whether it has pages.
+ * `starter`; a plugin package's sort follows from what it fills, whether it has pages and
+ * whether it ships themes.
  */
 export async function projectSort(project, provides) {
   if (project.kind !== 'plugin') return 'starter';
@@ -338,5 +346,6 @@ export async function projectSort(project, provides) {
   return itemSortOf({
     fills: record.slots.fills.map((entry) => entry.slot),
     pages: record.pages.length + (record.settingsPage ? 1 : 0),
+    themes: record.themes?.length ?? 0,
   });
 }

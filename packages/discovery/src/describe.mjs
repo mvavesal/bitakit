@@ -330,8 +330,15 @@ export async function describeModule(directory, { kinds = [] } = {}) {
     kinds: mergedKindSpecs([], kinds),
   });
   const setup = list.find((file) => file === path.join(base, 'setup.ts'));
-  const locales = list.filter(
-    (file) => path.dirname(file) === path.join(base, 'locales') && file.endsWith('.json'),
-  );
-  return { directory: base, ...entries, setup, locales, warnings };
+  const jsonIn = (folder) =>
+    list.filter((file) => path.dirname(file) === path.join(base, folder) && file.endsWith('.json'));
+  // `locales/<lang>.json` and `themes/<id>.json`: data a plugin package ships beside its code.
+  return {
+    directory: base,
+    ...entries,
+    setup,
+    locales: jsonIn('locales'),
+    themes: jsonIn('themes'),
+    warnings,
+  };
 }

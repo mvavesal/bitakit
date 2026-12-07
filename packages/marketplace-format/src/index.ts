@@ -65,7 +65,9 @@ export {
 } from './listing-permissions.js';
 export {
   chooseCommand,
+  isPluginPart,
   packageContains,
+  pluginContents,
   pluginParts,
   sameContains,
   slotManifestSchema,
@@ -96,6 +98,8 @@ export {
   shotTargetSchema,
   shotsFileSchema,
   shotsSkeleton,
+  themeSettingsPath,
+  themeSteps,
   type PlannedShot,
   type Scene,
   type ShotStep,

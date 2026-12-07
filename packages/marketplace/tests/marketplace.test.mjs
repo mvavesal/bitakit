@@ -14,6 +14,7 @@ import {
   listingPage,
   listingSchema,
   packageContains,
+  pluginContents,
   packagePermissions,
   pageFiles,
   pluginParts,
@@ -595,7 +596,11 @@ const slotRecord = (contributions) => ({
 test('a package counts the replaceable parts it fills, read from its build', () => {
   assert.deepEqual(
     bitakitKinds.find((kind) => kind.id === 'bitakit.plugin').contains,
-    pluginParts.map(({ id, label }) => ({ id, label })),
+    [...pluginParts, { id: 'themes', label: 'Themes' }].map(({ id, label }) => ({ id, label })),
+  );
+  assert.deepEqual(
+    pluginContents.map(({ id }) => id),
+    [...pluginParts.map(({ id }) => id), 'themes'],
   );
   assert.deepEqual(
     packageContains(
@@ -619,6 +624,29 @@ test('a package counts the replaceable parts it fills, read from its build', () 
   );
   // A build from before the list was recorded says nothing, so the package fills nothing.
   assert.deepEqual(packageContains(slotRecord()), { contains: [] });
+  // The themes a package ships come from its provides record, after the parts.
+  const provides = {
+    version: 1,
+    pluginId: 'aurora',
+    themes: [
+      { id: 'dawn', name: 'Dawn' },
+      { id: 'dusk', name: 'Dusk' },
+    ],
+  };
+  assert.deepEqual(
+    packageContains(slotRecord([{ slot: 'layout.app', file: 'ui/layouts/app.tsx' }]), provides),
+    {
+      contains: [
+        { id: 'layout.app', count: 1 },
+        { id: 'themes', count: 2 },
+      ],
+    },
+  );
+  assert.deepEqual(packageContains(slotRecord(), { ...provides, themes: [] }), { contains: [] });
+  assert.match(
+    packageContains(slotRecord(), { version: 1 }).error,
+    /dist\/plugin\.provides\.json is not a provides record/,
+  );
   for (const bad of [null, {}, { version: 2 }, slotRecord([{ slot: '', file: 'a.tsx' }])])
     assert.match(packageContains(bad).error, /not a slot record/);
   assert.equal(
@@ -852,6 +880,20 @@ test('install steps: a package, one that fills app parts, a starter and an Insta
     'npx bitakit shell use @bitakit/floating-layout-set --all',
   ]);
   assert.match(set.steps.join('\n'), /several variants, the command names them/);
+
+  // A theme package: installed like any package, then chosen by people, never applied by itself.
+  const theme = installSteps(
+    item({
+      artifact: { type: 'npm', name: '@acme/ocean-theme', version: '0.2.0' },
+      contains: [{ id: 'themes', count: 2 }],
+    }),
+  );
+  assert.deepEqual(theme.commands, ['npm install @acme/ocean-theme@0.2.0']);
+  assert.deepEqual(theme.steps.slice(-2), [
+    'Build and deploy your app.',
+    'Choose one of its themes under Settings → Themes; it is offered there, not applied by itself.',
+  ]);
+  assert.doesNotMatch(theme.steps.join('\n'), /variants/);
 
   const starter = installSteps(item({ id: 'acme/shop', kind: { installWay: 'create' } }));
   assert.deepEqual(starter.commands, [

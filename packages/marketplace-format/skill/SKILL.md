@@ -83,23 +83,23 @@ No command makes the cover or the icon: make both by hand
 
 ## Pick the reference
 
-| You need                                                                | Read                                                   |
-| ----------------------------------------------------------------------- | ------------------------------------------------------ |
-| Picture sizes, the set per sort, `shots.json`, the cover and the icon   | [references/pictures.md](references/pictures.md)       |
-| The page text's outline, rules, examples, the generated tables          | [references/page-text.md](references/page-text.md)     |
-| The fields of `marketplace/listing.json` and what is read for you       | [references/listing.md](references/listing.md)         |
-| A finding of the check and its fix                                      | [references/checks.md](references/checks.md)           |
-| What a layout, a sign-in look, error pages, a headless package needs    | [references/sorts.md](references/sorts.md)             |
-| What only a person does, and the ready report                           | [references/human-steps.md](references/human-steps.md) |
-| Publishing from a CI job                                                | [references/ci.md](references/ci.md)                   |
-| The status after a hand-in, a rejection, a new version, a changed page  | [references/updating.md](references/updating.md)       |
-| The marketplace's MCP server: finding items, reading what you handed in | [references/mcp.md](references/mcp.md)                 |
+| You need                                                                      | Read                                                   |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Picture sizes, the set per sort, `shots.json`, the cover and the icon         | [references/pictures.md](references/pictures.md)       |
+| The page text's outline, rules, examples, the generated tables                | [references/page-text.md](references/page-text.md)     |
+| The fields of `marketplace/listing.json` and what is read for you             | [references/listing.md](references/listing.md)         |
+| A finding of the check and its fix                                            | [references/checks.md](references/checks.md)           |
+| What a layout, a sign-in look, error pages, a theme, a headless package needs | [references/sorts.md](references/sorts.md)             |
+| What only a person does, and the ready report                                 | [references/human-steps.md](references/human-steps.md) |
+| Publishing from a CI job                                                      | [references/ci.md](references/ci.md)                   |
+| The status after a hand-in, a rejection, a new version, a changed page        | [references/updating.md](references/updating.md)       |
+| The marketplace's MCP server: finding items, reading what you handed in       | [references/mcp.md](references/mcp.md)                 |
 
 ## Good to know
 
-- Facts are read, never typed: the version, the npm artifact, the permissions and the parts a
-  package fills come from `package.json`, the build and npm. A typed fact that differs is an
-  error.
+- Facts are read, never typed: the version, the npm artifact, the permissions, the parts a
+  package fills and the themes it ships come from `package.json`, the build and npm. A typed fact
+  that differs is an error.
 - A draft is accepted whatever the check says. The findings are the bar of a good page. Tips and
   notes never stand in the way of "ready".
 - Use made-up sample data in every picture and text: no real names, mail addresses or keys.

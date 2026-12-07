@@ -68,6 +68,11 @@ for (const kind of contributionKinds) {
       '--plugin <id>',
       "write the layout into an app plugin's ui/layouts instead of src/layouts",
     );
+  if (kind === 'theme')
+    command.option(
+      '--plugin <id>',
+      "write the theme into an app plugin's themes/ instead of src/themes",
+    );
   if (serverKinds.includes(kind))
     command.option(
       '--server',
@@ -81,18 +86,22 @@ for (const kind of contributionKinds) {
         ? '[plugin]'
         : kind === 'layout'
           ? '<family>'
-          : kind === 'test'
-            ? '<plugin>'
-            : '<target>',
+          : kind === 'theme'
+            ? '<id>'
+            : kind === 'test'
+              ? '<plugin>'
+              : '<target>',
       kind === 'events' || kind === 'settings' || kind === 'settings-page'
         ? `the plugin that owns the ${kind}; omit it inside a plugin package`
         : kind === 'layout'
           ? '"<family>" or "<family>/<variant>": a candidate for the layout.<family> slot; pages choose the family with export const layout'
-          : kind === 'test'
-            ? 'an existing plugin of the app, for example "notes"'
-            : kind === 'slot'
-              ? '"<plugin>/<slot path>": "activity/todos.footer" adds a component of plugin "activity" to slot "todos.footer"'
-              : `"<plugin>/<name>" in an app (nested names allowed), or "<name>" inside a plugin package`,
+          : kind === 'theme'
+            ? 'the theme id, for example "ocean": names the file themes/<id>.json and the theme'
+            : kind === 'test'
+              ? 'an existing plugin of the app, for example "notes"'
+              : kind === 'slot'
+                ? '"<plugin>/<slot path>": "activity/todos.footer" adds a component of plugin "activity" to slot "todos.footer"'
+                : `"<plugin>/<name>" in an app (nested names allowed), or "<name>" inside a plugin package`,
     )
     .description(
       kind === 'events' || kind === 'settings'
@@ -101,9 +110,11 @@ for (const kind of contributionKinds) {
           ? "Create ui/settings/page.tsx, which replaces the plugin's generated settings page."
           : kind === 'layout'
             ? 'Create a layout: src/layouts/<family>[/<variant>].tsx, or ui/layouts/... of a plugin.'
-            : kind === 'test'
-              ? 'Create tests/<plugin>.test.ts, a headless test that mounts the plugin, and list what running it still needs.'
-              : `Create ${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind} file. Its ID comes from the file path.`,
+            : kind === 'theme'
+              ? "Create a theme for Settings → Themes: src/themes/<id>.json, a plugin's themes/<id>.json, or a plugin package's src/themes/<id>.json."
+              : kind === 'test'
+                ? 'Create tests/<plugin>.test.ts, a headless test that mounts the plugin, and list what running it still needs.'
+                : `Create ${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind} file. Its ID comes from the file path.`,
     )
     .action(async (target, options) => {
       const result = await addContribution(kind, target, {
@@ -121,6 +132,12 @@ for (const kind of contributionKinds) {
               : `\nCreated ${kind} ${kind === 'page' ? result.path : `"${result.id}"`}:`,
       );
       created(result.created);
+      if (kind === 'theme')
+        console.log(
+          result.project.kind === 'plugin'
+            ? `\n"${result.name}" ships in dist/themes/ with the next npx bitakit build. Apps with @bitakit/shell that install the package list it under Settings → Themes (${result.id}).`
+            : `\n"${result.name}" appears under Settings → Themes (${result.id}) once the dev server or the next build picks it up. Change its colors in pairs, in light and dark.`,
+        );
       for (const file of result.kept ?? [])
         console.log(
           `\nKept the existing button ${relative(file)}; call ${result.remote}(input) from its execute.`,

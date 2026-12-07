@@ -34,6 +34,7 @@ export {
   pageSchema,
   permissionManifestSchema,
   permissionRecordSchema,
+  pluginContents,
   pluginParts,
   productApp,
   productId,

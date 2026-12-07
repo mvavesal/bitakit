@@ -289,11 +289,29 @@ export function describeBitaKit(
   root: string,
   options?: { packageMetadataOnly?: boolean; auditPackageStyles?: boolean },
 ): Promise<BitaKitDescription>;
-/** `kinds` lists integration kinds whose server-only files go into `server.contributions`. */
+/**
+ * `kinds` lists integration kinds whose server-only files go into `server.contributions`.
+ * `locales` and `themes` are the module's `locales/*.json` and `themes/*.json` files.
+ */
 export function describeModule(
   directory: string,
   options?: { kinds?: readonly ContributionKindSpec[] },
-): Promise<Omit<DescribedModule, 'id'> & { setup?: string; locales: string[]; warnings: string[] }>;
+): Promise<
+  Omit<DescribedModule, 'id'> & {
+    setup?: string;
+    locales: string[];
+    themes: string[];
+    warnings: string[];
+  }
+>;
+/**
+ * Reads theme files (`themes/<id>.json`) for Shell's theme catalog: JSON whose `id` and `name`
+ * are non-empty strings, each `id` once. Throws naming the file as `shown` gives it.
+ */
+export function readThemeFiles(
+  files: readonly string[],
+  options?: { shown?: (file: string) => string; label?: string },
+): Promise<{ id: string; name: string; [key: string]: unknown }[]>;
 
 export type MigrationChange = {
   kind: 'rename' | 'move' | 'rewrite' | 'delete' | 'skip';

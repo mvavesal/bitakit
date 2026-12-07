@@ -17,29 +17,54 @@ export const themeSchema = z.strictObject({
 });
 export type ShellThemeDefinition = z.output<typeof themeSchema>;
 export type ShellThemeInput = z.input<typeof themeSchema>;
-export type ThemeSource = 'shell' | 'app' | 'user';
-export type ThemeEntry = ShellThemeDefinition & { source: ThemeSource; key: string };
+/**
+ * Where a theme comes from: bundled with Shell, the app's `src/themes/`, a plugin's
+ * `themes/<id>.json` (an app plugin or an installed plugin package) or a personal copy.
+ */
+export type ThemeSource = 'shell' | 'app' | 'plugin' | 'user';
+export type ThemeEntry = ShellThemeDefinition & {
+  source: ThemeSource;
+  key: string;
+  /** The plugin that ships the theme, for source `plugin`. */
+  plugin?: string;
+};
 
-/** Names are display text; identity includes the source so app themes remain additive. */
-export function themeKey(source: ThemeSource, id: string): string {
-  return `${source}:${id}`;
+/**
+ * Names are display text; identity includes the source so app themes remain additive. A plugin
+ * theme's key also names its plugin (`plugin:<pluginId>:<id>`), so two plugins may ship the same
+ * theme id.
+ */
+export function themeKey(source: ThemeSource, id: string, plugin?: string): string {
+  return source === 'plugin' ? `plugin:${plugin}:${id}` : `${source}:${id}`;
 }
 
-/** Reject duplicate identities rather than silently replacing a theme. */
-export function themeCatalog(
-  sources: Partial<Record<ThemeSource, readonly ShellThemeInput[]>>,
-): ThemeEntry[] {
+/** The themes of each source; plugin themes by the ID of the plugin that ships them. */
+export type ThemeSources = {
+  shell?: readonly ShellThemeInput[];
+  app?: readonly ShellThemeInput[];
+  plugin?: Readonly<Record<string, readonly ShellThemeInput[]>>;
+  user?: readonly ShellThemeInput[];
+};
+
+/**
+ * The themes people can choose, in order: Shell's, the app's, the plugins', the personal ones.
+ * Rejects duplicate identities rather than silently replacing a theme.
+ */
+export function themeCatalog(sources: ThemeSources): ThemeEntry[] {
   const entries: ThemeEntry[] = [];
   const keys = new Set<string>();
-  for (const source of ['shell', 'app', 'user'] as const) {
-    for (const input of sources[source] ?? []) {
-      const { $schema: _schema, ...theme } = themeSchema.parse(input);
-      const key = themeKey(source, theme.id);
-      if (keys.has(key)) throw new Error(`Duplicate theme identity: ${key}`);
-      keys.add(key);
-      entries.push({ ...theme, source, key });
-    }
-  }
+  const add = (input: ShellThemeInput, source: ThemeSource, plugin?: string) => {
+    const { $schema: _schema, ...theme } = themeSchema.parse(input);
+    const key = themeKey(source, theme.id, plugin);
+    if (keys.has(key)) throw new Error(`Duplicate theme identity: ${key}`);
+    keys.add(key);
+    entries.push({ ...theme, source, key, ...(plugin === undefined ? {} : { plugin }) });
+  };
+  for (const input of sources.shell ?? []) add(input, 'shell');
+  for (const input of sources.app ?? []) add(input, 'app');
+  for (const [plugin, inputs] of Object.entries(sources.plugin ?? {}))
+    for (const input of inputs) add(input, 'plugin', plugin);
+  for (const input of sources.user ?? []) add(input, 'user');
   return entries;
 }
 

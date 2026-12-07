@@ -53,7 +53,8 @@ const missing = (error) => {
  *   what `bitakit.title`, the package name and the package's `description` say);
  * - `marketplace/README.md`, the page outline with the generated tables filled from the source;
  * - `marketplace/shots.json`, the scene list with the package's main page and its settings page
- *   (an app's home), and `marketplace/screenshots/.gitkeep` while the folder is empty;
+ *   (an app's home; for a theme, Settings → Themes with the theme chosen), and
+ *   `marketplace/screenshots/.gitkeep` while the folder is empty;
  * - the app and the publishing skill for coding agents, and the marketplace's MCP server in
  *   `.mcp.json` (other servers and an existing entry stay);
  * - the scripts `shots` and `page:check` in `package.json` (a script of that name stays).
@@ -118,6 +119,7 @@ export async function initMarketplacePage({
 
   // The scene list: the existing one, else a first one from the package's own pages.
   const shotsText = await readFile(path.join(folder.directory, shotsFile), 'utf8').catch(missing);
+  // A theme is photographed in the playground with the theme chosen under Settings → Themes.
   const skeleton = shotsSkeleton(
     plugin
       ? {
@@ -125,6 +127,7 @@ export async function initMarketplacePage({
           pages: provides.pages.map((page) => page.path),
           settings: provides.settingsPage,
           settingsPath: provides.settingsPath,
+          ...(sort === 'theme' ? { themes: provides.themes } : {}),
         }
       : { pluginId: '', pages: ['/'] },
   );

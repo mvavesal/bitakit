@@ -113,7 +113,14 @@ npx bitakit add config notes/limits         # configs/limits.ts         → app.
 npx bitakit add events notes                # events.ts
 npx bitakit add layout auth/split           # src/layouts/auth/split.tsx → a candidate for layout.auth
 npx bitakit add layout auth --plugin brand  # src/plugins/brand/ui/layouts/auth.tsx
+npx bitakit add theme ocean                 # src/themes/ocean.json      → app:ocean under Settings → Themes
+npx bitakit add theme ocean --plugin brand  # src/plugins/brand/themes/ocean.json → plugin:brand:ocean
 ```
+
+A theme file holds `$schema`, the id, a name and paired light and dark colors; tokens it leaves
+out inherit the central theme (`@bitakit/shell`'s README, "Theme files"). Inside a plugin package
+`add theme ocean` writes `src/themes/ocean.json`; `bitakit build` ships it in `dist/themes/`, and
+apps with Shell that install the package offer it under Settings → Themes. Nothing selects it.
 
 The file path decides the ID; nested names such as `notes/team/invite` create
 `actions/team/invite.ts` with the ID `notes.team.invite`. Existing files are never overwritten.
@@ -352,8 +359,9 @@ export fails the build: the name is reserved for `definePermissions`.
 
 The third record is `dist/plugin.provides.json` (version 1): what the package offers, read from
 its files: pages and the settings page, Actions with their titles, services, settings with
-their defaults, configs, the slots it defines and fills, events, and server operations with
-their `access`. `unresolved` names the files whose values are not literals. The page commands
+their defaults, configs, the slots it defines and fills, events, server operations with their
+`access`, and the themes of `src/themes/*.json` (id and name; the build copies the files to
+`dist/themes/`). `unresolved` names the files whose values are not literals. The page commands
 below make the "What you get" and "Configuration" tables of a marketplace page from the same
 facts.
 

@@ -29,7 +29,7 @@ test('the factory validates its options and names the invalid key', () => {
   assert.doesNotThrow(() => shellPlugin(Object.freeze({ navigationSlot: 'shell.navigation' })));
   assert.throws(
     () => shellPlugin({ appearance: true, notifications: true }),
-    /^Error: Unknown Shell option "appearance", "notifications"\. Supported options: auth, frame, navigationSlot, presets, themes\.$/,
+    /^Error: Unknown Shell option "appearance", "notifications"\. Supported options: auth, frame, navigationSlot, pluginThemes, presets, themes\.$/,
   );
   // The app's own frame: what it sets replaces the default, the rest stays.
   const configured = shellPlugin({

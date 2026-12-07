@@ -81,6 +81,7 @@ export const itemSorts = Object.freeze([
   'app-layout',
   'sign-in',
   'error-pages',
+  'theme',
   'headless',
   'starter',
 ] as const);
@@ -109,7 +110,9 @@ const mainAndFurther = (main: readonly ShotId[]): readonly (readonly ShotId[])[]
  * The pictures of each sort, in order. The first picture is the one cards and the cover use.
  * A feature's main scene is shown on a laptop in light and dark, a tablet and a phone, each
  * further scene (settings, a dialog) on a laptop. Error pages show one screen per scene: not
- * found, error, forbidden. An item without a screen of its own needs no picture.
+ * found, error, forbidden. A theme's main scene is an app with the theme chosen, on a laptop and
+ * a phone, each in light and dark; a further theme of the same package on a laptop. An item
+ * without a screen of its own needs no picture.
  */
 export const pictureSets: Readonly<Record<ItemSort, PictureSet>> = Object.freeze({
   feature: Object.freeze({
@@ -135,6 +138,11 @@ export const pictureSets: Readonly<Record<ItemSort, PictureSet>> = Object.freeze
       Object.freeze(['phone'] as ShotId[]),
       Object.freeze(['laptop'] as ShotId[]),
     ]),
+    requires: everything,
+  }),
+  theme: Object.freeze({
+    label: 'Theme',
+    scenes: mainAndFurther(['laptop', 'laptop-dark', 'phone', 'phone-dark']),
     requires: everything,
   }),
   headless: Object.freeze({
@@ -176,18 +184,22 @@ const sortParts: readonly (readonly [ItemSort, (slot: string) => boolean])[] = [
  * An item's sort from what it ships: an app handed in as a starter is a `starter`; a package
  * that fills the app's frame is an `app-layout`, one that fills sign-in frames or screens a
  * `sign-in` look, one that fills error screens `error-pages`; any other package with pages (its
- * own or a settings page) is a `feature`, and one without any screen is `headless`.
- * `fills` are the slot names its components go into (`dist/plugin.slots.json` contributions).
+ * own or a settings page) is a `feature`; one without pages that ships themes is a `theme`, and
+ * one without any of these is `headless`. A feature or a frame that also ships a theme keeps its
+ * sort. `fills` are the slot names its components go into (`dist/plugin.slots.json`
+ * contributions), `themes` the number of themes it ships (`themes` of `dist/plugin.provides.json`).
  */
 export function itemSortOf(item: {
   readonly starter?: boolean;
   readonly fills?: readonly string[];
   readonly pages?: number;
+  readonly themes?: number;
 }): ItemSort {
   if (item.starter) return 'starter';
   const fills = item.fills ?? [];
   for (const [sort, matches] of sortParts) if (fills.some(matches)) return sort;
-  return (item.pages ?? 0) > 0 ? 'feature' : 'headless';
+  if ((item.pages ?? 0) > 0) return 'feature';
+  return (item.themes ?? 0) > 0 ? 'theme' : 'headless';
 }
 
 /** A scene or file-name part: lowercase words joined by `-`. */

@@ -15,9 +15,11 @@ import {
   generatedBlocks,
   publishingSkillName,
   shotsFileSchema,
+  themeSteps,
   wordLimits,
 } from '@bitakit/marketplace-format';
 import { pluginFiles } from '../src/index.mjs';
+import { themeFile } from '../src/templates.mjs';
 import {
   cliVersion,
   publishingSkillSource,
@@ -500,6 +502,36 @@ export default definePermissions({ mail: ['send'] });
   assert.match(text, /## Permissions\n\n<!-- One line per resource/);
   assert.doesNotMatch(text, /## Configuration/);
   assert.match(formatInit(result)[0], /^Marketplace page · No screen of its own$/);
+});
+
+test('a theme package is the sort theme: its pictures show the theme chosen under Settings → Themes', async (t) => {
+  const root = await project(
+    {
+      'package.json': {
+        name: 'bitakit-ocean-theme',
+        description: 'A calm blue theme for the whole app, light and dark.',
+        bitakit: { plugin: './plugin' },
+      },
+      ...under('src', pluginFiles('ocean-theme', { minimal: true })),
+      'src/themes/ocean.json': themeFile('ocean'),
+    },
+    t,
+  );
+  const result = await initMarketplacePage({ cwd: root });
+  assert.equal(result.sort, 'theme');
+  assert.deepEqual(await json(root, 'marketplace/shots.json'), {
+    scenes: [
+      {
+        name: 'theme',
+        path: '/settings/theme',
+        caption: 'The Ocean theme, chosen under Settings → Themes',
+        steps: themeSteps('Ocean'),
+      },
+    ],
+  });
+  assert.ok(result.next.some((command) => /marketplace shots/.test(command)));
+  // "What you get" names the theme.
+  assert.match(await read(root, 'marketplace/README.md'), /\| Themes +\| Ocean \(`ocean`\)/);
 });
 
 test('--update replaces a skill copy nobody edited and keeps an edited one', async (t) => {

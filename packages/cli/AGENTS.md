@@ -17,6 +17,7 @@ checks a project. It also ships the `bitakit-app-development` skill, which `crea
 | `npx bitakit add service\|interceptor <plugin>/<name> --server` | A file in the plugin's `server/services/` or `server/interceptors/`                                   |
 | `npx bitakit add events\|settings\|settings-page <plugin>`      | The plugin's single file of that kind                                                                 |
 | `npx bitakit add layout <family>[/<variant>]`                   | A candidate for `layout.<family>` (`--plugin <id>` for a plugin)                                      |
+| `npx bitakit add theme <id>`                                    | `themes/<id>.json` for Settings → Themes: app, plugin (`--plugin <id>`) or plugin package             |
 | `npx bitakit add test <plugin>`                                 | A headless test, plus the setup commands it still needs                                               |
 | `npx bitakit info --json`                                       | Plugins, services, Actions, events, settings, pages; server entries as `server:<id>`                  |
 | `npx bitakit slots [--json]`                                    | Every slot, its owner, contributions and, for replaceable parts, what renders                         |
@@ -227,5 +228,9 @@ literals (a local `const` is fine). Name other code anything but `permissions.ts
 `permissions.ts` without a default export fails the build.
 
 `bitakit build` also records `dist/plugin.provides.json`: the package's pages, Actions,
-services, settings with defaults, configs, slots defined and filled, events and server
-operations, read from its files. Keep it in the published `dist` and never edit it.
+services, settings with defaults, configs, slots defined and filled, events, server operations
+and themes (id and name), read from its files. Keep it in the published `dist` and never edit it.
+The build copies `src/themes/*.json` to `dist/themes/`, where apps find them; a theme file that is
+no JSON object with an `id` and a `name` fails the build. A package with themes and no page is a
+`theme` on the marketplace: `marketplace init` then writes one scene per theme that chooses it
+under Settings → Themes.

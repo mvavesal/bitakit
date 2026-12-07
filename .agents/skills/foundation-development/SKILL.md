@@ -83,6 +83,7 @@ spellings declare the same IDs. The other kinds are always one file per plugin.
 | setup               | one        | `setup.ts`, `({ scope, services }) => cleanup?`            |                          |
 | manifest            | one        | `plugin.config.ts`: dependencies, metadata, id, entries    |                          |
 | translations        | per locale | `locales/<lang>.json` with `{ "<id>": { ... } }`           |                          |
+| themes (with Shell) | many       | `themes/<theme>.json` (`id`, `name`, light/dark tokens)    | `plugin:<id>:<theme>`    |
 
 React files stay under `ui/` (the only place that imports React), with the same rule inside:
 `ui/pages/<path>.tsx` (`/<id>/<path>`, `[param]` segments, `export const layout`),
@@ -1106,7 +1107,16 @@ Shell now registers the `themes` service through `defineService`/`provides`, wit
 `shell.themeLibrary` atomically owns selection and personal copies; no parallel persistence
 or confirmed state exists. Additional theme definitions can be passed in Shell options.
 Source-qualified keys distinguish Shell, app and personal themes; duplicate display names
-are allowed. JSON tokens now project onto the document root with light/dark selection and cleanup on switching or unmount. Discovery collects app `src/themes/**/*.json`; Shell builds its bundled `themes/*.json`. Appearance uses standard controls and react-colorful for palette editing. Source file collection is build-time; personal persistence and switching are runtime.
+are allowed. JSON tokens now project onto the document root with light/dark selection and cleanup on switching or unmount. Discovery collects app `src/themes/**/*.json`; Shell builds its bundled `themes/*.json`.
+Plugins ship themes the same way: discovery reads `themes/<id>.json` of every enabled local plugin
+and of every startup plugin package (`bitakit build` copies the package's `src/themes/` to
+`dist/themes/`, beside `plugin.js`), only when Shell is installed, and passes them to Shell's
+`pluginThemes` option by plugin ID (`readThemeFiles` checks `id`, `name` and unique ids and names
+the file on failure). Their keys are `plugin:<pluginId>:<id>`, so equal ids from different plugins
+never collide. An installed theme is offered under Settings → Themes, never selected by itself.
+`bitakit add theme <id>` writes the starter file in the app, an app plugin or a plugin package; the
+provides record lists the themes, and a package with themes but no pages or parts is page sort
+`theme` in the marketplace. Appearance uses standard controls and react-colorful for palette editing. Source file collection is build-time; personal persistence and switching are runtime.
 Theme files exchanged as downloads, imports or agent output go through `parseThemeFile`
 (`themeFileSchema`): known token names from the generated `themeDefaults` only, and values without
 resource-loading functions (`url(`, image functions), escapes, `;`, braces, `<`, `>` or `@`. Keep

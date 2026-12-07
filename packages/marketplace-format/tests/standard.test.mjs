@@ -84,6 +84,7 @@ test('the picture set of each sort, by the scene position', () => {
     'app-layout',
     'sign-in',
     'error-pages',
+    'theme',
     'headless',
     'starter',
   ]);
@@ -101,6 +102,10 @@ test('the picture set of each sort, by the scene position', () => {
     [0, 1, 2, 3, 4].map((position) => standardShots('error-pages', position)),
     [['laptop'], ['laptop-dark'], ['phone'], ['laptop'], ['laptop']],
   );
+  // A theme shows the app with the theme chosen: laptop and phone, each light and dark.
+  assert.deepEqual(standardShots('theme', 0), ['laptop', 'laptop-dark', 'phone', 'phone-dark']);
+  assert.deepEqual(standardShots('theme', 1), ['laptop']);
+  assert.equal(pictureSets.theme.label, 'Theme');
   assert.deepEqual(standardShots('headless', 0), ['laptop']);
   for (const sort of itemSorts) {
     const { requires, label } = pictureSets[sort];
@@ -128,6 +133,14 @@ test('the sort is read from what a package ships, most specific first', () => {
   assert.equal(itemSortOf({ pages: 0, fills: ['shell.navigation'] }), 'headless');
   assert.equal(itemSortOf({ pages: 2 }), 'feature');
   assert.equal(itemSortOf({ pages: 1, fills: ['shell.header.end'] }), 'feature');
+  // Themes without pages make a theme; a feature or a frame that ships a theme keeps its sort.
+  assert.equal(itemSortOf({ themes: 1 }), 'theme');
+  assert.equal(itemSortOf({ themes: 2, pages: 0, fills: ['shell.header.end'] }), 'theme');
+  assert.equal(itemSortOf({ themes: 1, pages: 1 }), 'feature');
+  assert.equal(itemSortOf({ themes: 1, fills: ['layout.app'] }), 'app-layout');
+  assert.equal(itemSortOf({ themes: 1, fills: ['screen.sign-in'] }), 'sign-in');
+  assert.equal(itemSortOf({ themes: 1, starter: true }), 'starter');
+  assert.equal(itemSortOf({ themes: 0 }), 'headless');
   assert.equal(itemSortOf({ fills: ['layout.app'] }), 'app-layout');
   assert.equal(itemSortOf({ fills: ['layout.auth'] }), 'sign-in');
   for (const screen of [

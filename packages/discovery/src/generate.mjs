@@ -14,6 +14,7 @@ import { installedContributions } from './packages.mjs';
 import { parentDirectory, pluginManifests } from './modules.mjs';
 import { stylePrelude } from './styles.mjs';
 import { layoutEntries } from './layouts.mjs';
+import { readThemeFiles } from './themes.mjs';
 import {
   readPackage,
   readApplicationPackage,
@@ -361,6 +362,10 @@ export async function generateBitaKit(root, { quiet = false, packageCache } = {}
   // Local plugins.
   const definitions = [];
   const allMessages = {};
+  // Theme files are Shell's: read only when Shell is installed (then a broken one fails here).
+  const shellInstalled = Object.values(installed.configurations ?? {}).includes('shell');
+  /** Themes plugins ship in `themes/<id>.json`, by plugin ID; Shell keys them per plugin. */
+  const pluginThemes = {};
   for (const module of modules) {
     const { manifestFile } = module;
     const base = path.dirname(manifestFile);
@@ -529,6 +534,12 @@ export async function generateBitaKit(root, { quiet = false, packageCache } = {}
     definitions.push(
       `withPluginOrigin({ id: ${quote(manifest.id)}, ${parent ? `parent: ${quote(parent)}, ` : ''}metadata: ${quote(metadata)}, dependencies: ${quote(dependencies)}, events: ${events}, settings: ${settings}, ${permissions ? `permissions: ${permissions}, ` : ''}actions: ${actions}, services: ${services}, slots: ${slotDefinitions}, config: ${pluginConfig}, interceptors: ${pluginInterceptors}, installs: ${pluginInstallers}, ui: { pages: [${pages.join(', ')}], slots: [${slots.join(', ')}], providers: [${providers.join(', ')}]${pluginSettingsPage ? `, settings: ${pluginSettingsPage}` : ''} }, setup: ${setup}, contributions: ${pluginContributions} }, ${quote(origin)})`,
     );
+    if (shellInstalled) {
+      const themes = await readThemeFiles(await resolveEntry('themes', 'themes'), {
+        shown: relativeTo,
+      });
+      if (themes.length) pluginThemes[manifest.id] = themes;
+    }
     for (const file of await resolveEntry('locales', 'locales')) {
       if (!file.endsWith('.json')) continue;
       const locale = path.basename(file, '.json');
@@ -610,26 +621,33 @@ ${installed.plugins
     (entry, index) =>
       `import ${isLazy(entry) ? 'type ' : ''}packagePlugin${index} from ${specifier(packageImport(entry))};`,
   );
-  const appThemes = [];
-  if (installed.configurations && Object.values(installed.configurations).includes('shell')) {
-    for (const file of (await files(path.join(appRoot, 'themes')))
-      .filter((file) => file.endsWith('.json'))
-      .sort()) {
-      try {
-        appThemes.push(JSON.parse(await readFile(file, 'utf8')));
-      } catch (error) {
-        throw new Error(`Invalid app theme ${relativeTo(file)}: ${error.message}`);
-      }
+  const appThemes = shellInstalled
+    ? await readThemeFiles(await files(path.join(appRoot, 'themes')), {
+        shown: relativeTo,
+        label: 'app theme',
+      })
+    : [];
+  // Startup packages only: a catalog package is not running until it is activated.
+  if (shellInstalled)
+    for (const entry of installed.plugins) {
+      const id = installed.pluginPackages[entry]?.pluginId;
+      if (!isLazy(entry) && id && installed.themes?.[entry]?.length)
+        pluginThemes[id] = installed.themes[entry];
     }
-  }
+  // `as const` keeps `"schemaVersion": 1` the literal Shell's option type requires.
+  const themeOptions = [
+    ...(appThemes.length
+      ? [`themes: [...options.get("shell.themes", []), ...(${quote(appThemes)} as const)]`]
+      : []),
+    ...(Object.keys(pluginThemes).length ? [`pluginThemes: ${quote(pluginThemes)} as const`] : []),
+  ];
   const packageFactories = installed.plugins.map((entry, index) => {
     if (isLazy(entry)) return null;
     const configPath = installed.configurations?.[entry];
     const optionsExpression = configPath ? `options.get(${quote(configPath)}, {})` : '';
     const argument =
-      configPath === 'shell' && appThemes.length
-        ? // `as const` keeps `"schemaVersion": 1` the literal Shell's option type requires.
-          `{ ...${optionsExpression}, themes: [...options.get("shell.themes", []), ...(${quote(appThemes)} as const)] }`
+      configPath === 'shell' && themeOptions.length
+        ? `{ ...${optionsExpression}, ${themeOptions.join(', ')} }`
         : optionsExpression;
     const call = `packagePlugin${index}(${argument})`;
     // Manifest `dependencies` join the ones the plugin declares itself.

@@ -78,7 +78,7 @@ export function AppearanceSettings({
   const t = useTranslation();
   const text = (key: string, fallback: string) => t(`shell.ui.themes.${key}`, undefined, fallback);
   const sourceLabel = (source: ThemeSource) =>
-    text(source, { shell: 'Included', app: 'App', user: 'Personal' }[source]);
+    text(source, { shell: 'Included', app: 'App', plugin: 'Plugin', user: 'Personal' }[source]);
   const library = useSetting('shell.themeLibrary');
   const mode = useSetting('shell.mode');
   const [colorMode, setColorMode] = useState<'light' | 'dark'>('light');

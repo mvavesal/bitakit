@@ -14,6 +14,8 @@ import {
   shotsFileSchema,
   shotsSkeleton,
   standardShots,
+  themeSettingsPath,
+  themeSteps,
 } from '@bitakit/marketplace-format';
 
 /** The scene list of the plan (section 4.3): a main scene, one with steps, the settings page. */
@@ -347,4 +349,50 @@ test('the first scene list of a package: its main page, and its settings page wh
   assert.ok(shotsFileSchema.safeParse(withSettings).success);
   const plan = planShots(shotsFileSchema.parse(withSettings), { sort: 'feature' });
   assert.equal(plan.shots.length, 5);
+});
+
+test('a theme package photographs each theme chosen under Settings → Themes', () => {
+  const themes = [
+    { id: 'ocean', name: 'Ocean' },
+    { id: 'reef', name: 'Reef' },
+  ];
+  const skeleton = shotsSkeleton({ pluginId: 'ocean-theme', themes });
+  assert.equal(themeSettingsPath, '/settings/theme');
+  assert.deepEqual(skeleton, {
+    scenes: [
+      {
+        name: 'theme',
+        path: '/settings/theme',
+        caption: 'The Ocean theme, chosen under Settings → Themes',
+        steps: themeSteps('Ocean'),
+      },
+      {
+        name: 'theme-2',
+        path: '/settings/theme',
+        caption: 'The Reef theme, chosen under Settings → Themes',
+        steps: themeSteps('Reef'),
+      },
+    ],
+  });
+  // Open the menu, click the theme by its exact text ("Ocean" is also part of "Ocean Blue"),
+  // then wait until the menu button shows it; every step is one the scene list accepts.
+  assert.deepEqual(themeSteps('Ocean'), [
+    { click: { role: 'button', name: 'App default' } },
+    { click: { text: 'Ocean', exact: true } },
+    { waitFor: { role: 'button', name: 'Ocean' } },
+  ]);
+  for (const step of themeSteps('Ocean')) shotStepSchema.parse(step);
+  // The first theme gets the theme set (laptop and phone, light and dark), a further one a laptop.
+  const plan = planShots(shotsFileSchema.parse(skeleton), { sort: 'theme' });
+  assert.deepEqual(plan.problems, []);
+  assert.equal(plan.shots.length, standardShots('theme', 0).length + 1);
+  // Never more scenes than the page has pictures for.
+  const many = shotsSkeleton({
+    pluginId: 'palettes',
+    themes: Array.from({ length: 20 }, (_, index) => ({ id: `t${index}`, name: `T${index}` })),
+  });
+  assert.equal(many.scenes.length, pictureLimits.count - standardShots('theme', 0).length + 1);
+  const full = planShots(shotsFileSchema.parse(many), { sort: 'theme' });
+  assert.deepEqual(full.problems, []);
+  assert.equal(full.shots.length, pictureLimits.count);
 });
