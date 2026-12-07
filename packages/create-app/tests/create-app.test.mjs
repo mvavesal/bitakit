@@ -226,8 +226,10 @@ test('generated projects depend on the release line, not the generator version',
     assert.equal(packageRange(name), `^${version}`);
   }
   assert.equal(packageRange('core'), bitakitRange);
-  assert.equal(packageRange('discovery'), bitakitRange);
   assert.equal(packageRange('ui'), bitakitRange);
+  // Package themes and skills need the releases that read them.
+  assert.equal(packageRange('discovery'), '^0.3.7');
+  assert.equal(packageRange('shell'), '^0.3.7');
 });
 
 /** Writes `files` (relative path to content) into `target`. */

@@ -34,7 +34,14 @@ export async function writeProjectFiles(root, files) {
  * minimumReleaseAge) or an older lockfile installs a version missing an API the files use.
  * Raise an entry when a template starts using a newer API; drop entries at a new release line.
  */
-export const minimumVersions = { cli: '0.3.12' };
+export const minimumVersions = {
+  // `bitakit marketplace`, package skills and themes in `bitakit build`.
+  cli: '0.3.12',
+  // Package themes and skills (`themes/`, `skills/` beside a plugin package's entry).
+  discovery: '0.3.7',
+  // Settings → Themes offers the themes plugin packages ship.
+  shell: '0.3.7',
+};
 
 /**
  * The Playwright release a generated plugin package installs for `bitakit marketplace shots`:
