@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Command, Option } from 'commander';
 import * as prompts from '@clack/prompts';
-import { createProject, planProject, adapters } from './create-app.mjs';
+import { createProject, planProject, pluginSortOf, adapters } from './create-app.mjs';
 import { features, defaultFeatures } from './features.mjs';
 import { packageManagers, runScript } from './package-manager.mjs';
 import { downloadStarter, readStarterItem } from './starter.mjs';
@@ -29,7 +29,10 @@ const program = new Command()
     '[directory]',
     'new project directory, or . for the current folder when it holds only .git and agent files',
   )
-  .option('--plugin', 'create a standalone plugin package with a playground app')
+  .option(
+    '--plugin [sort]',
+    'create a standalone plugin package: a feature with a playground app, or with "theme" or "skill" one that ships only a theme or an agent skill',
+  )
   .option(
     '--name <name>',
     'with --plugin: the npm package name, such as @acme/price-badge (default: the folder name)',
@@ -88,6 +91,8 @@ Examples:
   npx @bitakit/create-app my-shop --starter acme/storefront
   npx @bitakit/create-app my-app --with bitakit/layout-01,bitakit/scheduler
   npx @bitakit/create-app my-plugin --plugin
+  npx @bitakit/create-app ocean-theme --plugin theme
+  npx @bitakit/create-app billing-skill --plugin skill
   npx @bitakit/create-app price-badge --plugin --name @acme/price-badge --summary "Show a price in the visitor's currency."`,
   )
   .action(async (directory, options) => {
@@ -102,8 +107,11 @@ Examples:
     };
     if (interactive) prompts.intro(`BitaKit ${manifest.version}`);
     if (options.starter) return fromStarter(directory, options, { interactive, answer });
-    const type = options.plugin
-      ? 'plugin'
+    // `--plugin` alone is a feature; `--plugin theme` and `--plugin skill` name what it ships.
+    const chosen = options.plugin
+      ? options.plugin === true
+        ? 'feature'
+        : options.plugin
       : interactive && !directory
         ? await answer(
             prompts.select({
@@ -115,14 +123,27 @@ Examples:
                   hint: 'Next.js, or TanStack Start (experimental)',
                 },
                 {
-                  value: 'plugin',
+                  value: 'feature',
                   label: 'A standalone plugin',
                   hint: 'an npm package with a playground',
+                },
+                {
+                  value: 'theme',
+                  label: 'A theme',
+                  hint: 'colors for Settings → Themes, as an npm package',
+                },
+                {
+                  value: 'skill',
+                  label: 'An agent skill',
+                  hint: 'a SKILL.md for coding agents, as an npm package',
                 },
               ],
             }),
           )
         : 'app';
+    const type = chosen === 'app' ? 'app' : 'plugin';
+    // Checked before any question: a directory written after --plugin is read as the sort.
+    const sort = type === 'plugin' ? pluginSortOf(chosen) : undefined;
     if (options.with && type === 'plugin')
       throw new Error(
         '--with adds marketplace items to an app; it cannot be combined with --plugin.',
@@ -133,7 +154,8 @@ Examples:
       : [];
     if (!directory) {
       if (!interactive) throw new Error('Provide a project directory. Use --help for examples.');
-      const fallback = type === 'plugin' ? 'my-plugin' : 'my-app';
+      const fallback =
+        { feature: 'my-plugin', theme: 'my-theme', skill: 'my-skill' }[sort] ?? 'my-app';
       directory = await answer(
         prompts.text({
           message: 'Project directory',
@@ -142,17 +164,19 @@ Examples:
         }),
       );
     }
-    options.framework ??= interactive
-      ? await answer(
-          prompts.select({
-            message: type === 'plugin' ? 'Playground framework' : 'Framework',
-            options: Object.entries(adapters).map(([value, adapter]) => ({
-              value,
-              label: adapter.label,
-            })),
-          }),
-        )
-      : 'next';
+    // A skill package has no playground, so no framework to ask for.
+    options.framework ??=
+      interactive && sort !== 'skill'
+        ? await answer(
+            prompts.select({
+              message: type === 'plugin' ? 'Playground framework' : 'Framework',
+              options: Object.entries(adapters).map(([value, adapter]) => ({
+                value,
+                label: adapter.label,
+              })),
+            }),
+          )
+        : 'next';
     let selected =
       options.features === 'none'
         ? []
@@ -199,6 +223,7 @@ Examples:
     const plan = await planProject(directory, {
       ...options,
       type,
+      sort,
       features: selected,
       sample,
       items,
@@ -213,7 +238,13 @@ Examples:
     const summary = [
       `Project:   ${plan.target}`,
       ...(plan.existing ? [`Folder:    existing; the ${kind} is created in it${nextTo}`] : []),
-      `Type:      ${plan.type === 'plugin' ? `plugin package with a ${adapters[plan.framework].label} playground` : `${adapters[plan.framework].label} app`}`,
+      `Type:      ${
+        plan.type === 'app'
+          ? `${adapters[plan.framework].label} app`
+          : plan.sort === 'skill'
+            ? 'agent skill package (no playground)'
+            : `${plan.sort === 'theme' ? 'theme' : 'plugin'} package with a ${adapters[plan.framework].label} playground`
+      }`,
       ...(plan.type === 'plugin'
         ? [
             `Package:   ${plan.name} (plugin ID "${plan.pluginId}")`,
@@ -254,16 +285,30 @@ Examples:
     const steps = [
       ...(where === '.' ? [] : [`cd ${where}`]),
       ...(plan.install ? [] : [`${plan.packageManager} install`]),
-      runScript(plan.packageManager, 'dev'),
-      '',
+      ...(plan.sort === 'skill' ? [] : [runScript(plan.packageManager, 'dev')]),
+      ...(plan.sort === 'skill' ? [] : ['']),
       ...(plan.type === 'plugin'
         ? [
-            'Edit src/ — the playground reloads.',
-            'npm test        run the plugin tests',
-            'npm run build   build the package for npm',
+            ...{
+              feature: [
+                'Edit src/ — the playground reloads.',
+                'npm test        run the plugin tests',
+                'npm run build   build the package for npm',
+              ],
+              theme: [
+                `Edit src/themes/${plan.pluginId}.json — the playground offers it under Settings → Themes.`,
+                'npm run build   build the package for npm; checks the theme',
+              ],
+              skill: [
+                `Write src/skills/${plan.pluginId}/SKILL.md: its description says when an agent uses it.`,
+                'npm run build   build the package for npm; checks the skill',
+              ],
+            }[plan.sort],
             '',
-            'Its marketplace page is started in marketplace/. When the feature works:',
-            'npx bitakit marketplace shots   take the pictures at the standard sizes',
+            `Its marketplace page is started in marketplace/. When the ${plan.sort} works:`,
+            ...(plan.sort === 'skill'
+              ? []
+              : ['npx bitakit marketplace shots   take the pictures at the standard sizes']),
             'npx bitakit marketplace check   see what the page still lacks',
             'npx bitakit publish --dry-run   see the listing; sends nothing',
           ]

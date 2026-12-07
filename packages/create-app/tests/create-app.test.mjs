@@ -963,6 +963,149 @@ test("a plugin package's manifest has what npm and the marketplace show, and not
   assert.equal(manifest.devDependencies['@bitakit/cli'], '^0.3.12');
 });
 
+test('--plugin theme ships one theme file and a playground that offers it, and no sample feature', async (t) => {
+  const root = await workspace(t);
+  const plan = await planProject(path.join(root, 'ocean-theme'), {
+    type: 'plugin',
+    sort: 'theme',
+    install: false,
+  });
+  assert.equal(plan.sort, 'theme');
+  await createProject(plan, { run: scaffoldNext });
+  const manifest = JSON.parse(await read(plan.target, 'package.json'));
+  assert.deepEqual(manifest.workspaces, ['playground']);
+  assert.deepEqual(manifest.scripts, {
+    dev: 'npm run dev --workspace playground',
+    build: 'bitakit build',
+    typecheck: 'bitakit build --check',
+    prepublishOnly: 'bitakit build',
+    shots: 'bitakit marketplace shots',
+    'page:check': 'bitakit marketplace check',
+  });
+  // A theme has no code of its own: only the generated entry imports Core.
+  assert.deepEqual(manifest.peerDependencies, { '@bitakit/core': bitakitRange });
+  assert.equal(manifest.devDependencies['@bitakit/ui'], undefined);
+  assert.equal(manifest.devDependencies.playwright, playwrightVersion);
+  const theme = JSON.parse(await read(plan.target, 'src/themes/ocean-theme.json'));
+  assert.equal(theme.id, 'ocean-theme');
+  assert.equal(theme.name, 'Ocean theme');
+  assert.ok(theme.light.background && theme.dark.background);
+  for (const file of ['src/services', 'src/actions', 'src/ui', 'src/events.ts', 'tests'])
+    await missing(plan.target, file);
+  // The playground needs no sample data: Settings → Themes shows the theme.
+  await missing(plan.target, 'playground/src/setup.ts');
+  assert.match(
+    await read(plan.target, 'playground/bitakit.config.ts'),
+    /"ocean-theme": '\.\.\/src'/,
+  );
+  // Its page is a theme's from the start: the pictures are of Settings → Themes.
+  const { scenes } = JSON.parse(await read(plan.target, 'marketplace/shots.json'));
+  assert.equal(scenes[0].path, '/settings/theme');
+  assert.match(JSON.stringify(scenes[0].steps), /Ocean theme/);
+  assert.match(await read(plan.target, 'marketplace/README.md'), /\| Themes \| [^\n]*Ocean theme/);
+  const guide = await read(plan.target, 'AGENTS.md');
+  assert.match(guide, /^# Ocean theme \(`ocean-theme`\)\n\nOne BitaKit plugin that ships a theme/);
+  assert.match(
+    guide,
+    /Settings →\nThemes offers "Ocean theme" \(`plugin:ocean-theme:ocean-theme`\)/,
+  );
+  assert.match(guide, /`src\/themes\/<id>\.json` is one theme/);
+  assert.doesNotMatch(guide, /tests\/|sample data|src\/services/);
+  const readme = await read(plan.target, 'README.md');
+  assert.match(readme, /A \[BitaKit\]\([^)]+\) theme\. Apps with the App Shell/);
+  assert.match(readme, /npm run shots +# the pictures/);
+  assert.doesNotMatch(readme, /npm test/);
+});
+
+test('--plugin skill ships one SKILL.md and no playground, sample feature or pictures', async (t) => {
+  const root = await workspace(t);
+  const plan = await planProject(path.join(root, 'billing-guide'), {
+    type: 'plugin',
+    sort: 'skill',
+    install: false,
+  });
+  const calls = [];
+  await createProject(plan, {
+    run: async (command, args, cwd) => {
+      calls.push([command, ...args]);
+      await scaffoldNext(command, args, cwd);
+    },
+  });
+  // No playground: nothing is scaffolded.
+  assert.deepEqual(calls, []);
+  await missing(plan.target, 'playground');
+  const manifest = JSON.parse(await read(plan.target, 'package.json'));
+  assert.equal(manifest.workspaces, undefined);
+  assert.deepEqual(manifest.scripts, {
+    build: 'bitakit build',
+    typecheck: 'bitakit build --check',
+    prepublishOnly: 'bitakit build',
+    shots: 'bitakit marketplace shots',
+    'page:check': 'bitakit marketplace check',
+  });
+  assert.deepEqual(manifest.peerDependencies, { '@bitakit/core': bitakitRange });
+  for (const name of ['playwright', 'react', '@bitakit/ui', '@types/react'])
+    assert.equal(manifest.devDependencies[name], undefined, name);
+  assert.match(
+    await read(plan.target, 'src/skills/billing-guide/SKILL.md'),
+    /^---\nname: billing-guide\ndescription: /,
+  );
+  for (const file of ['src/services', 'src/actions', 'src/ui', 'tests'])
+    await missing(plan.target, file);
+  // A skill has no screen: its page starts without scenes.
+  assert.deepEqual(JSON.parse(await read(plan.target, 'marketplace/shots.json')), { scenes: [] });
+  const guide = await read(plan.target, 'AGENTS.md');
+  assert.match(
+    guide,
+    /ships the agent skill `billing-guide`\. In the app,\n`npx bitakit init --update-agent-files` copies it/,
+  );
+  assert.match(guide, /no playground: a skill has no screen/);
+  const readme = await read(plan.target, 'README.md');
+  assert.match(readme, /An agent skill for apps built with/);
+  assert.doesNotMatch(readme, /npm run dev|npm run shots +#/);
+  // The package's own skill and BitaKit's two are apart.
+  await exists(plan.target, '.agents/skills/bitakit-app-development/SKILL.md');
+  await missing(plan.target, '.agents/skills/billing-guide');
+});
+
+test('--plugin takes feature, theme or skill; a skill package needs a plugin ID that is a skill name', async (t) => {
+  const root = await workspace(t);
+  await assert.rejects(
+    planProject(path.join(root, 'x'), { type: 'plugin', sort: 'layout' }),
+    /--plugin takes feature, theme, skill or nothing \(a feature\); "layout" is none of them\. The directory comes first: create-app <directory> --plugin theme\./,
+  );
+  await assert.rejects(
+    planProject(path.join(root, `guide-${'x'.repeat(64)}`), { type: 'plugin', sort: 'skill' }),
+    /Invalid skill name\. A skill name has at most 64 characters\. The skill is named like the plugin ID/,
+  );
+  await assert.rejects(
+    planProject(path.join(root, 'app'), { sort: 'theme' }),
+    /--plugin theme creates a plugin package; it cannot make an app\./,
+  );
+  assert.equal((await planProject(path.join(root, 'notes'), { type: 'plugin' })).sort, 'feature');
+
+  const cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
+  const dry = (...args) =>
+    execa(process.execPath, [cli, ...args, '--dry-run', '--yes'], { cwd: root, reject: false });
+  assert.match(
+    (await dry('ocean', '--plugin', 'theme')).stdout,
+    /Type: +theme package with a Next\.js playground/,
+  );
+  assert.match(
+    (await dry('guide', '--plugin', 'skill')).stdout,
+    /Type: +agent skill package \(no playground\)/,
+  );
+  assert.match(
+    (await dry('notes', '--plugin')).stdout,
+    /Type: +plugin package with a Next\.js playground/,
+  );
+  // The directory comes first: a directory after --plugin is read as what the package ships.
+  const swapped = await dry('--plugin', 'notes');
+  assert.notEqual(swapped.exitCode, 0);
+  assert.match(swapped.stderr, /"notes" is none of them\. The directory comes first/);
+  await missing(root, 'ocean');
+});
+
 test("the generator's Playwright is the release this repository runs its browser checks with", () => {
   const preview = JSON.parse(
     readFileSync(new URL('../../../apps/todo-preview/package.json', import.meta.url), 'utf8'),
@@ -2117,7 +2260,7 @@ test('items add their packages, bring the features they need and are chosen for 
     '- Rail 1.2.0 (acme/rail): after installing, choose it with npx bitakit shell use @acme/bitakit-rail',
     '- Notes 0.4.0 (bitakit/notes)',
     '- Dock 2.0.0 (bitakit/dock): after installing, choose it with npx bitakit shell use @bitakit/dock --all',
-    'After installing, copy the agent skills the packages ship with npx bitakit init.',
+    'After installing, copy the agent skills the packages ship with npx bitakit init --update-agent-files.',
   ]);
 });
 

@@ -107,6 +107,8 @@ export {
   serverTestFile,
   starterFiles,
   serviceFile,
+  skillFile,
+  themeFile,
   titleOf,
   pascalOf,
   validateName,

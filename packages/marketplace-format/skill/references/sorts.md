@@ -71,9 +71,10 @@ nothing chooses one for the app.
   one scene per theme at `/settings/theme` whose steps choose the theme by its name, so the whole
   page, the frame and the live preview show it. Keep the steps when you rename a theme: they
   click its `name`.
-- **Remove the sample**: a package made with `create-app --plugin` starts with a sample page and
-  service. While a page is there the package is a `feature`; delete the sample's files (and the
-  sample data in `playground/src/setup.ts`) for a theme of its own.
+- **Start**: the generator with `--plugin theme` after the directory writes one theme file and a
+  playground without a sample feature, so the page is a `theme` from the start. A package made
+  with plain `--plugin` starts with a sample page and service; while a page is there it is a
+  `feature`: delete the sample's files (and the sample data in `playground/src/setup.ts`).
 - **Text**: say what the theme changes (colors, corners, fonts) in light and in dark, and in
   "How to use it" that people choose it under Settings → Themes. "What you get" lists the themes
   by name.
@@ -90,9 +91,10 @@ that installs the package, `npx bitakit init --update-agent-files` copies each s
 - **Pictures**: none are required, because a skill has no screen; the cover and the icon carry
   the card. `npx bitakit marketplace init` writes an empty scene list. A picture is welcome where
   it shows the result: a scene on `laptop` of a playground page made with the skill's help.
-- **Remove the sample**: a package made with `create-app --plugin` starts with a sample page and
-  service. While a page is there the package is a `feature`; delete the sample's files for a
-  skill of its own.
+- **Start**: the generator with `--plugin skill` after the directory writes one skill and no
+  playground or sample feature, so the page is a `skill` from the start. A package made with
+  plain `--plugin` starts with a sample page and service; while a page is there it is a
+  `feature`: delete the sample's files.
 - **Text**: say which tasks the skill helps an agent with and which agents read it. "How to use
   it" names the install and the copy command. "What you get" lists the skills by name.
 

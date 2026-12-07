@@ -27,22 +27,22 @@ npm create @bitakit/app@latest my-app
 
 The generator asks which framework and extras you want, creates `my-app` and installs everything with the package manager you started it with. It never overwrites an existing project or file. Switches answer the questions up front; with npm they follow a `--`, as in the examples below:
 
-| Switch               | What it does                                                                                                                |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `--framework <name>` | `next` or `tanstack` (TanStack Start is experimental)                                                                       |
-| `--features <list>`  | Comma-separated extras: `shell` (navigation frame, layouts), `preferences` (settings pages), `quick-search` (⌘K), or `none` |
-| `--sample`           | Adds the Todo sample: `todos` and an `activity` plugin that extends it; `--no-sample` leaves it out                         |
-| `--yes`              | Use the defaults for everything you did not set, without asking                                                             |
-| `--no-install`       | Write the files but do not install the dependencies                                                                         |
-| `--package-manager`  | `npm`, `pnpm`, `yarn` or `bun`: install with this one instead of the one that started the generator                         |
-| `--dry-run`          | Print what would be created, and whether in an existing folder, and change nothing                                          |
-| `--plugin`           | Create a standalone plugin package with a playground app instead of an app                                                  |
-| `--name <name>`      | With `--plugin`: the npm package name, such as `@acme/price-badge` (default: the folder name)                               |
-| `--summary <text>`   | With `--plugin`: one sentence that says what a person can do with it; the package description and the marketplace summary   |
-| `--repository <url>` | With `--plugin`: `repository` in `package.json`                                                                             |
-| `--homepage <url>`   | With `--plugin`: `homepage` in `package.json`, the documentation link of the marketplace page                               |
-| `--with <items>`     | Add items of the BitaKit marketplace to the app: comma-separated ids such as `acme/rail,acme/notes@1.2.0` (see below)       |
-| `--starter <id>`     | Start from a complete app of the BitaKit marketplace, such as `acme/storefront` (see below)                                 |
+| Switch               | What it does                                                                                                                                                    |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--framework <name>` | `next` or `tanstack` (TanStack Start is experimental)                                                                                                           |
+| `--features <list>`  | Comma-separated extras: `shell` (navigation frame, layouts), `preferences` (settings pages), `quick-search` (⌘K), or `none`                                     |
+| `--sample`           | Adds the Todo sample: `todos` and an `activity` plugin that extends it; `--no-sample` leaves it out                                                             |
+| `--yes`              | Use the defaults for everything you did not set, without asking                                                                                                 |
+| `--no-install`       | Write the files but do not install the dependencies                                                                                                             |
+| `--package-manager`  | `npm`, `pnpm`, `yarn` or `bun`: install with this one instead of the one that started the generator                                                             |
+| `--dry-run`          | Print what would be created, and whether in an existing folder, and change nothing                                                                              |
+| `--plugin [sort]`    | Create a standalone plugin package instead of an app: a feature with a playground app, or with `theme` or `skill` one that ships only a theme or an agent skill |
+| `--name <name>`      | With `--plugin`: the npm package name, such as `@acme/price-badge` (default: the folder name)                                                                   |
+| `--summary <text>`   | With `--plugin`: one sentence that says what a person can do with it; the package description and the marketplace summary                                       |
+| `--repository <url>` | With `--plugin`: `repository` in `package.json`                                                                                                                 |
+| `--homepage <url>`   | With `--plugin`: `homepage` in `package.json`, the documentation link of the marketplace page                                                                   |
+| `--with <items>`     | Add items of the BitaKit marketplace to the app: comma-separated ids such as `acme/rail,acme/notes@1.2.0` (see below)                                           |
+| `--starter <id>`     | Start from a complete app of the BitaKit marketplace, such as `acme/storefront` (see below)                                                                     |
 
 A minimal Next.js app, created without any questions:
 
@@ -60,6 +60,13 @@ A reusable plugin package with a playground app. Its package and playground form
 
 ```npm
 npm create @bitakit/app@latest my-plugin -- --plugin
+```
+
+A package that ships only a theme (`src/themes/<id>.json`, with the playground) or only an agent skill (`src/skills/<id>/SKILL.md`, no playground), without the sample feature; its marketplace page is a Theme's or a Skill's from the start:
+
+```npm
+npm create @bitakit/app@latest ocean-theme -- --plugin theme
+npm create @bitakit/app@latest billing-guide -- --plugin skill
 ```
 
 ### Add marketplace items

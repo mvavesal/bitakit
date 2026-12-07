@@ -62,7 +62,7 @@ the minimal app above needs no additional options.
 | `--with <items>`             | Add items of the BitaKit marketplace to the app: comma-separated ids such as `acme/rail,acme/notes@1.2.0`; may be repeated. See [Marketplace items](#marketplace-items). |
 | `--starter <id>`             | Start from a complete app of the BitaKit marketplace, such as `acme/storefront`. See [Starters](#starters).                                                              |
 | `--marketplace <url>`        | Another marketplace for `--starter` and `--with`. Default: `BITAKIT_MARKETPLACE_URL`, else `marketplace.bitakit.app`.                                                    |
-| `--plugin`                   | Create a standalone plugin package with a playground app instead of an app.                                                                                              |
+| `--plugin [sort]`            | Create a standalone plugin package instead of an app: a feature with a playground app, or with `theme` or `skill` one that ships only a theme or an agent skill.         |
 | `--name <name>`              | With `--plugin`: the npm package name, such as `@acme/price-badge`. Default: the folder name.                                                                            |
 | `--summary <text>`           | With `--plugin`: one sentence that says what a person can do with it: the package description and the marketplace summary.                                               |
 | `--repository <url>`         | With `--plugin`: `repository` in `package.json`.                                                                                                                         |
@@ -120,7 +120,7 @@ npx @bitakit/create-app my-app --with bitakit/layout-01,bitakit/scheduler
   command to run after installing.
 - The agent skills a package ships are copied into `.agents/skills/` and `.claude/skills/`
   after the install, beside BitaKit's own, and the closing message names them. With
-  `--no-install`, `npx bitakit init` copies them after installing.
+  `--no-install`, `npx bitakit init --update-agent-files` copies them after installing.
 - Installing runs the packages' scripts on your computer. For an item of a community publisher
   the generator asks first; outside a terminal it stops until you pass `--yes`.
 - At the end it prints what only a person can do: each item's setup steps, the permissions to
@@ -205,9 +205,27 @@ new app at the same path:
 ```sh
 npx @bitakit/create-app my-plugin --plugin
 npx @bitakit/create-app price-badge --plugin --name @acme/price-badge --summary "Show a price in the visitor's currency."
+npx @bitakit/create-app ocean-theme --plugin theme
+npx @bitakit/create-app billing-guide --plugin skill
 ```
 
-This creates a package with the same folders as a plugin inside an app (`src/services`, `src/actions`, `src/events.ts`, `src/ui/pages`), a headless test with `mountPlugin`, and a `playground/` app that discovers the plugin source with hot reload and shows the Inspector. `npm run dev` starts the playground, `npm test` runs the tests, `npm run typecheck` checks the types, and `npm run build` runs `bitakit build` to produce `dist/plugin.js`, the entry apps discover through `bitakit.plugin` in `package.json`. `--plugin` accepts `.` under the same rules as an app.
+`--plugin` alone starts a feature, the default described below. `--plugin theme` and
+`--plugin skill` start a package that ships nothing else, named like the plugin ID, and its
+marketplace page is a Theme's or a Skill's from the start:
+
+- **theme**: `src/themes/<id>.json` (colors in pairs, light and dark; the format is in
+  `@bitakit/shell`'s README) and the playground, where Settings → Themes offers it.
+  `npm run shots` photographs that page with the theme chosen. No sample feature, no tests.
+- **skill**: `src/skills/<id>/SKILL.md`, an agent skill in the open Agent Skills format, and no
+  playground: a skill has no screen and its page needs no pictures. Apps that install the
+  package copy the skill for their agents with `npx bitakit init --update-agent-files`; an app
+  created with `--with` gets it at once.
+
+`npm run build` checks the theme file or the skill. Add more with `npx bitakit add theme <id>`
+or `npx bitakit add skill <name>`; a theme or skill package becomes a feature when it gets a
+page.
+
+A feature package has the same folders as a plugin inside an app (`src/services`, `src/actions`, `src/events.ts`, `src/ui/pages`), a headless test with `mountPlugin`, and a `playground/` app that discovers the plugin source with hot reload and shows the Inspector. `npm run dev` starts the playground, `npm test` runs the tests, `npm run typecheck` checks the types, and `npm run build` runs `bitakit build` to produce `dist/plugin.js`, the entry apps discover through `bitakit.plugin` in `package.json`. `--plugin` accepts `.` under the same rules as an app.
 
 `--name` sets the npm name; a scoped name also sets `publishConfig.access` to `public`. The plugin ID comes from the name (`@acme/price-badge` gives `price-badge`); names that `bitakit add plugin` refuses (`settings`, `api`, `login`, `register`) are refused here too. `--summary` becomes the package description and the marketplace summary; a terminal asks for it once.
 

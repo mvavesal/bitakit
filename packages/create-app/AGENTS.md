@@ -42,10 +42,13 @@ npx @bitakit/create-app@latest <directory> --framework next --features <list|non
   Tell the user the printed "Before it works" steps. After the install the agent skills the
   packages ship are in `.agents/skills/` and `.claude/skills/` (a running agent session loads
   them only when it starts again). With `--no-install`, run the printed `shell use` command
-  and `npx bitakit init` after installing. `--dry-run` shows the plan.
+  and `npx bitakit init --update-agent-files` after installing. `--dry-run` shows the plan.
 - `--yes` skips prompts. Use `.` as the directory when the folder holds only `.git` and agent
   files; existing agent files are kept and merged.
-- `--plugin` creates a plugin package with a playground app; it always installs with npm. Pass
+- `--plugin` creates a plugin package with a playground app; it always installs with npm.
+  `--plugin theme` ships only `src/themes/<id>.json` (with the playground) and `--plugin skill`
+  only `src/skills/<id>/SKILL.md` (no playground); both are named like the plugin ID and have no
+  sample feature or tests. Put the directory first (`create-app <dir> --plugin theme`). Pass
   `--name <npm name>` (such as `@acme/price-badge`; the plugin ID comes from it) and
   `--summary "<one sentence>"`, which becomes the package description and the marketplace
   summary; `--repository <url>` and `--homepage <url>` fill those `package.json` fields. These

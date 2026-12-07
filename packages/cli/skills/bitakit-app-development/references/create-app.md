@@ -86,6 +86,10 @@ the activity feed. The other recipes extend this sample, with prerequisites name
 npx @bitakit/create-app@latest notes-plugin --plugin --framework next --yes
 ```
 
+`--plugin theme` (one theme file and the playground) and `--plugin skill` (one agent skill, no
+playground) start a package that ships only that, without the sample feature; the directory
+comes before `--plugin`.
+
 This creates a plugin with source under `src/`, its own `AGENTS.md` and Claude import, headless
 tests and a playground app. Follow its generated package guide: add contributions with
 `npx bitakit add action <name>` (no app plugin prefix), run `npm test`, `npm run typecheck`

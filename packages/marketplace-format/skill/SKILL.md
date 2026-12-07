@@ -35,6 +35,7 @@ the exact commands for the person.
 
 ```sh
 npm create @bitakit/app@latest price-badge -- --plugin   # package, playground, tests, the page
+#   ... -- --plugin theme   or   -- --plugin skill   # a package that ships only a theme or a skill
 npx bitakit marketplace init         # the same start of the page, in a package that exists
 # build the feature (skill bitakit-app-development); npm test; npx bitakit doctor
 npx bitakit marketplace shots --sheet   # pictures at the standard sizes, light and dark

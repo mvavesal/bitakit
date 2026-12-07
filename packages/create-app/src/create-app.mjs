@@ -12,7 +12,8 @@ import {
 import { resolveFeatures, defaultFeatures } from './features.mjs';
 import { next } from './adapters/next.mjs';
 import { tanstack } from './adapters/tanstack.mjs';
-import { createPluginPackage } from './plugin-package.mjs';
+import { skillNameSchema } from '@bitakit/marketplace-format';
+import { createPluginPackage, pluginSorts } from './plugin-package.mjs';
 import { writeProjectFiles } from './project-files.mjs';
 import { createInExistingFolder, existingFolder, failUnchanged } from './existing-folder.mjs';
 import { detectPackageManager, packageManagers } from './package-manager.mjs';
@@ -69,6 +70,9 @@ export async function planProject(directory, options = {}) {
     );
   }
   const pluginId = type === 'plugin' ? pluginIdOf(name) : undefined;
+  const sort = type === 'plugin' ? pluginSortOf(options.sort, pluginId) : undefined;
+  if (type !== 'plugin' && options.sort !== undefined)
+    throw new Error(`--plugin ${options.sort} creates a plugin package; it cannot make an app.`);
   const framework = options.framework ?? 'next';
   if (!Object.hasOwn(adapters, framework))
     throw new Error(
@@ -117,6 +121,7 @@ export async function planProject(directory, options = {}) {
     ...(type === 'plugin'
       ? {
           pluginId,
+          sort,
           summary: words(options.summary),
           repository: words(options.repository),
           homepage: address(options.homepage, '--homepage'),
@@ -169,6 +174,25 @@ function pluginIdOf(name) {
       `The plugin ID "${id}" is reserved for app routes (${[...reservedPluginNames].join(', ')}). ${from}`,
     );
   return id;
+}
+
+/**
+ * What a plugin package ships (`pluginSorts`; a feature unless named). A skill is named like the
+ * plugin ID, so that ID must also be a skill name (which is at most 64 characters). It is never
+ * one of BitaKit's own skills: those start with "bitakit-", which a plugin ID never does.
+ * Without a plugin ID only the sort is checked, as the command line does before it asks anything.
+ */
+export function pluginSortOf(sort = 'feature', pluginId) {
+  if (!pluginSorts.includes(sort))
+    throw new Error(
+      `--plugin takes ${pluginSorts.join(', ')} or nothing (a feature); "${sort}" is none of them. The directory comes first: create-app <directory> --plugin ${pluginSorts[1]}.`,
+    );
+  const checked = sort === 'skill' && pluginId !== undefined && skillNameSchema.safeParse(pluginId);
+  if (checked && !checked.success)
+    throw new Error(
+      `Invalid skill name. ${checked.error.issues[0].message} The skill is named like the plugin ID "${pluginId}"; choose a shorter package name.`,
+    );
+  return sort;
 }
 
 /**

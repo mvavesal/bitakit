@@ -13,6 +13,7 @@ import {
 import {
   artifactSchema,
   chooseCommand,
+  copySkillsCommand,
   installSteps,
   listingPermissionsSchema,
   pluginParts,
@@ -412,7 +413,7 @@ export function itemNextSteps(items, { selection, missing = [] } = {}) {
     // Skills are copied from the installed packages; without an install `init` does it later.
     ...(selection
       ? []
-      : ['After installing, copy the agent skills the packages ship with npx bitakit init.']),
+      : [`After installing, copy the agent skills the packages ship with ${copySkillsCommand}.`]),
     ...(before.length ? ['', 'Before it works:', ...before.map((step) => `- ${step}`)] : []),
   ];
 }
