@@ -36,6 +36,7 @@ import {
   parseItem,
   parseItems,
   readItems,
+  skillLines,
 } from '../src/items.mjs';
 import {
   bundledSkillFiles,
@@ -188,8 +189,14 @@ test('an empty folder becomes the app; scaffolding runs in a sibling and install
       if (command !== 'npm') await scaffoldNext(command, args);
     },
   });
-  // After the install the result also says what was chosen for marketplace items: nothing here.
-  assert.deepEqual(result, { target, kept: [], selection: { chosen: [], open: [] } });
+  // After the install the result also says what was chosen for marketplace items and which
+  // agent skills the installed packages brought: nothing here.
+  assert.deepEqual(result, {
+    target,
+    kept: [],
+    selection: { chosen: [], open: [] },
+    skills: { skills: [], problems: [] },
+  });
   // The scaffolder sees a new folder with the target's name next to the target.
   const staged = calls[0].args[1];
   assert.equal(path.basename(staged), 'here');
@@ -1908,6 +1915,18 @@ async function installLayoutPackages(root) {
       JSON.stringify({ version: 1, pluginId: id, definitions: [], unresolved: [], contributions }),
     );
   }
+  // Once an item is chosen, the app's bitakit.config.ts imports @bitakit/discovery, as installed.
+  await symlink(
+    fileURLToPath(new URL('../../discovery', import.meta.url)),
+    path.join(root, 'node_modules/@bitakit/discovery'),
+  );
+  // The rail ships an agent skill beside its entry, as `bitakit build` leaves it.
+  const skill = path.join(root, 'node_modules/@acme/bitakit-rail/skills/acme-rail');
+  await mkdir(skill, { recursive: true });
+  await writeFile(
+    path.join(skill, 'SKILL.md'),
+    '---\nname: acme-rail\ndescription: Use when arranging the rail layout.\n---\n\n# Rail\n',
+  );
 }
 
 test('--with names items once with commas or repeated; every item is read and checked first', async (t) => {
@@ -2016,7 +2035,7 @@ test('items add their packages, bring the features they need and are chosen for 
   await missing(root, 'app');
 
   const commands = [];
-  const { selection } = await createProject(plan, {
+  const { selection, skills } = await createProject(plan, {
     run: async (command, args, cwd) => {
       if (args[0] !== 'install') return scaffoldNext(command, args);
       commands.push([command, args, cwd]);
@@ -2052,6 +2071,31 @@ test('items add their packages, bring the features they need and are chosen for 
   assert.match(config, /'layout\.app': 'rail:default'/);
   assert.match(config, /'layout\.auth': 'dock:split'/);
 
+  // The agent skill an item's package ships is copied for coding agents after the install.
+  assert.deepEqual(
+    skills.skills.map(({ file, change, source }) => [path.relative(target, file), change, source]),
+    [
+      ['.agents/skills/acme-rail/SKILL.md', 'installed', '@acme/bitakit-rail'],
+      ['.claude/skills/acme-rail/SKILL.md', 'installed', '@acme/bitakit-rail'],
+    ],
+  );
+  assert.match(await read(target, '.claude/skills/acme-rail/SKILL.md'), /# Rail/);
+  assert.deepEqual(skillLines(skills), [
+    'Agent skills from the packages (in .agents/skills/ and .claude/skills/):',
+    '- acme-rail (@acme/bitakit-rail)',
+  ]);
+  assert.deepEqual(
+    skillLines({
+      skills: [],
+      problems: [
+        { file: 'a/.agents/skills/x/SKILL.md', reason: 'the skill "x" comes from @a/x and @b/x.' },
+        { file: 'a/.claude/skills/x/SKILL.md', reason: 'the skill "x" comes from @a/x and @b/x.' },
+      ],
+    }),
+    ['Agent skills not copied:', '- the skill "x" comes from @a/x and @b/x.'],
+  );
+  assert.deepEqual(skillLines(undefined), []);
+
   assert.deepEqual(
     itemNextSteps(items, { selection, missing: [{ item: items[1], plugin: 'mailer' }] }),
     [
@@ -2067,12 +2111,13 @@ test('items add their packages, bring the features they need and are chosen for 
       "- Notes: grant the permissions it adds to roles in your app's roles.ts (notes: read, write)",
     ],
   );
-  // Without an install nothing is chosen yet: the commands are for afterwards.
-  assert.deepEqual(itemNextSteps(items.slice(0, 3)).slice(0, 4), [
+  // Without an install nothing is chosen or copied yet: the commands are for afterwards.
+  assert.deepEqual(itemNextSteps(items.slice(0, 3)).slice(0, 5), [
     'From the marketplace:',
     '- Rail 1.2.0 (acme/rail): after installing, choose it with npx bitakit shell use @acme/bitakit-rail',
     '- Notes 0.4.0 (bitakit/notes)',
     '- Dock 2.0.0 (bitakit/dock): after installing, choose it with npx bitakit shell use @bitakit/dock --all',
+    'After installing, copy the agent skills the packages ship with npx bitakit init.',
   ]);
 });
 

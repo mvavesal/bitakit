@@ -118,6 +118,9 @@ npx @bitakit/create-app my-app --with bitakit/layout-01,bitakit/scheduler
   one part all are installed, the first one named is chosen, and the closing message names the
   command that switches. With `--no-install` nothing is chosen yet; the message names the
   command to run after installing.
+- The agent skills a package ships are copied into `.agents/skills/` and `.claude/skills/`
+  after the install, beside BitaKit's own, and the closing message names them. With
+  `--no-install`, `npx bitakit init` copies them after installing.
 - Installing runs the packages' scripts on your computer. For an item of a community publisher
   the generator asks first; outside a terminal it stops until you pass `--yes`.
 - At the end it prints what only a person can do: each item's setup steps, the permissions to

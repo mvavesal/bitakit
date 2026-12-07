@@ -53,7 +53,9 @@ and chooses a layout or sign-in look in `bitakit.config.ts` after the install; t
 named gets a part, and the output names `npx bitakit shell use <package>` for the others. A
 community publisher's item is created outside a terminal only with `--yes`: tell the user the
 publisher and pass it only for items they asked for. Tell them the printed "Before it works"
-steps. A Starter goes to `--starter`; an Instant item installs from the Marketplace page of its
+steps. The agent skills the packages ship are copied into `.agents/skills/` and
+`.claude/skills/` after the install; this session loads them only when it starts again. A
+Starter goes to `--starter`; an Instant item installs from the Marketplace page of its
 product's app. In an existing app, install an item with the commands its marketplace page
 shows instead.
 

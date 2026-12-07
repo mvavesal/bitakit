@@ -7,6 +7,7 @@ import {
   reservedPluginNames,
   sampleFiles,
   validateName as validatePluginId,
+  writePackageSkills,
 } from '@bitakit/cli';
 import { resolveFeatures, defaultFeatures } from './features.mjs';
 import { next } from './adapters/next.mjs';
@@ -174,8 +175,9 @@ function pluginIdOf(name) {
  * Creates an app or a standalone plugin package, in a new directory or an existing folder.
  * Resolves to the target and, for an existing folder, the generated paths left out because the
  * user's own version stays (`kept`), and after an install `selection`: what `chooseItems` chose
- * for the replaceable parts the marketplace items (`plan.items`) fill and what it left open.
- * An error raised before anything was written to the destination has
+ * for the replaceable parts the marketplace items (`plan.items`) fill and what it left open, and
+ * for an app `skills`: what `writePackageSkills` answered for the agent skills its installed
+ * packages ship. An error raised before anything was written to the destination has
  * `targetUnchanged: true`.
  */
 export async function createProject(plan, options = {}) {
@@ -208,7 +210,11 @@ export async function createProject(plan, options = {}) {
   }
   // An item's candidates are read from its installed package, so choosing follows the install.
   const selection = plan.install ? await chooseItems(plan.target, plan.items) : undefined;
-  return { target: plan.target, kept, selection };
+  // The agent skills the installed packages ship, beside BitaKit's own; they too are read from
+  // the installed packages. `bitakit init` copies them into an app created without an install.
+  const skills =
+    plan.install && plan.type !== 'plugin' ? await writePackageSkills(plan.target) : undefined;
+  return { target: plan.target, kept, selection, skills };
 }
 
 /** Native framework files first, then only the selected BitaKit composition. */

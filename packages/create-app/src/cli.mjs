@@ -7,7 +7,14 @@ import { createProject, planProject, adapters } from './create-app.mjs';
 import { features, defaultFeatures } from './features.mjs';
 import { packageManagers, runScript } from './package-manager.mjs';
 import { downloadStarter, readStarterItem } from './starter.mjs';
-import { communityWarning, itemNextSteps, itemSummary, missingNeeds, readItems } from './items.mjs';
+import {
+  communityWarning,
+  itemNextSteps,
+  itemSummary,
+  missingNeeds,
+  readItems,
+  skillLines,
+} from './items.mjs';
 import { bitakitIdentity } from '@bitakit/cli';
 
 const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
@@ -235,7 +242,8 @@ Examples:
       if (interactive) prompts.log.info(staging);
       else console.log(staging);
     }
-    const { kept, selection } = await create(plan, { packagesDir: options.packagesDir });
+    const { kept, selection, skills } = await create(plan, { packagesDir: options.packagesDir });
+    const copiedSkills = skillLines(skills);
     const where = path.relative(process.cwd(), plan.target) || '.';
     const notes = [
       ...(plan.existing ? [`The ${kind} is in ${plan.target}.`] : []),
@@ -267,6 +275,7 @@ Examples:
       ...(plan.template?.next.length ? ['', ...plan.template.next] : []),
       // What each marketplace item was chosen for, and the steps only a person can do.
       ...(items.length ? ['', ...itemNextSteps(items, { selection, missing })] : []),
+      ...(copiedSkills.length ? ['', ...copiedSkills] : []),
       // A running agent session lists only the rules and skills that existed when it started.
       ...(plan.existing
         ? [

@@ -409,6 +409,40 @@ export function itemNextSteps(items, { selection, missing = [] } = {}) {
   return [
     'From the marketplace:',
     ...lines,
+    // Skills are copied from the installed packages; without an install `init` does it later.
+    ...(selection
+      ? []
+      : ['After installing, copy the agent skills the packages ship with npx bitakit init.']),
     ...(before.length ? ['', 'Before it works:', ...before.map((step) => `- ${step}`)] : []),
+  ];
+}
+
+/**
+ * The closing lines about the agent skills the app's installed packages ship, from what
+ * `writePackageSkills` answered: the skills copied for coding agents with the package each came
+ * from, and why a skill was not copied (a clash of two packages, a skill that cannot be read).
+ * Empty when there is nothing to say.
+ */
+export function skillLines(result) {
+  if (!result) return [];
+  const copied = new Map();
+  for (const skill of result.skills)
+    if (skill.change === 'installed') copied.set(skill.skill, skill.source);
+  // A problem is reported per copy (`.agents/skills/`, `.claude/skills/`); say each once.
+  const problems = [...new Set(result.problems.map((problem) => problem.reason))];
+  return [
+    ...(copied.size
+      ? [
+          'Agent skills from the packages (in .agents/skills/ and .claude/skills/):',
+          ...[...copied].map(([name, source]) => `- ${name} (${source})`),
+        ]
+      : []),
+    ...(problems.length
+      ? [
+          ...(copied.size ? [''] : []),
+          'Agent skills not copied:',
+          ...problems.map((reason) => `- ${reason}`),
+        ]
+      : []),
   ];
 }

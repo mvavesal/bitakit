@@ -39,8 +39,10 @@ npx @bitakit/create-app@latest <directory> --framework next --features <list|non
   `--starter`), an Instant item of a product's app, and `--starter` or `--plugin` beside it; it
   works with `--template`. A community publisher's item is created outside a terminal only with
   `--yes`, as for a starter: pass it only for items the user asked for and name the publisher.
-  Tell the user the printed "Before it works" steps. With `--no-install`, run the printed
-  `shell use` command after installing. `--dry-run` shows the plan.
+  Tell the user the printed "Before it works" steps. After the install the agent skills the
+  packages ship are in `.agents/skills/` and `.claude/skills/` (a running agent session loads
+  them only when it starts again). With `--no-install`, run the printed `shell use` command
+  and `npx bitakit init` after installing. `--dry-run` shows the plan.
 - `--yes` skips prompts. Use `.` as the directory when the folder holds only `.git` and agent
   files; existing agent files are kept and merged.
 - `--plugin` creates a plugin package with a playground app; it always installs with npm. Pass
