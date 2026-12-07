@@ -6,6 +6,10 @@ import {
   generatedBlocks,
   packageProvides,
   providesSchema,
+  reservedSkillNames,
+  skillFrontmatterSchema,
+  skillLimits,
+  skillNameSchema,
   whatYouGetTable,
 } from '@bitakit/marketplace-format';
 
@@ -40,6 +44,7 @@ const full = {
     { id: 'price-badge.sync' },
   ],
   themes: [{ id: 'receipt', name: 'Receipt paper' }],
+  skills: [{ name: 'price-badge-pricing', description: 'Use when changing how prices are shown.' }],
   unresolved: [],
 };
 const record = providesSchema.parse(full);
@@ -59,6 +64,7 @@ test('a build record is read with defaults; fields of a newer build are ignored'
     events: [],
     operations: [],
     themes: [],
+    skills: [],
     unresolved: [],
   });
   const newer = providesSchema.safeParse({
@@ -83,6 +89,8 @@ test('what is not a record is refused with one sentence', () => {
     { version: 1, pluginId: 'notes', operations: [{ id: 'notes.save', access: 'admin' }] },
     { version: 1, pluginId: 'notes', themes: [{ id: 'ocean' }] },
     { version: 1, pluginId: 'notes', themes: [{ id: 'ocean', name: '' }] },
+    { version: 1, pluginId: 'notes', skills: [{ name: 'Notes', description: 'Use it.' }] },
+    { version: 1, pluginId: 'notes', skills: [{ name: 'notes', description: '' }] },
   ]) {
     assert.equal(providesSchema.safeParse(bad).success, false, JSON.stringify(bad));
     assert.deepEqual(packageProvides(bad), {
@@ -105,6 +113,7 @@ test('"What you get": one row per kind of thing, only the kinds the package has'
       '| Slots it fills | `shell.header.end`, `layout.app` |',
       '| Events | `price-badge.changed` |',
       '| Themes | Receipt paper (`receipt`) |',
+      '| Agent skills | `price-badge-pricing` |',
       '| Server operations | `price-badge.rates` (public), `price-badge.save` (prices: update, delete), `price-badge.sync` |',
     ].join('\n'),
   );
@@ -314,4 +323,38 @@ test('a doubled or stray marker leaves the block alone: author text is never rem
     ),
   );
   assert.equal(result.text.includes(whatYouGetTable(record)), false);
+});
+
+test('an agent skill is named as the Agent Skills format spells it and says when to use it', () => {
+  for (const name of ['acme-billing', 'notes', 'v2-export', 'a'.repeat(skillLimits.name)])
+    assert.equal(skillNameSchema.safeParse(name).success, true, name);
+  for (const name of [
+    '',
+    'Acme',
+    'acme_billing',
+    '-acme',
+    'acme-',
+    'acme--billing',
+    'a'.repeat(skillLimits.name + 1),
+  ])
+    assert.equal(skillNameSchema.safeParse(name).success, false, name);
+  // Other fields of the format pass through; the description is trimmed and required.
+  assert.deepEqual(
+    skillFrontmatterSchema.parse({
+      name: 'acme-billing',
+      description: ' Use when changing invoices. ',
+      license: 'MIT',
+    }),
+    { name: 'acme-billing', description: 'Use when changing invoices.', license: 'MIT' },
+  );
+  assert.equal(skillFrontmatterSchema.safeParse({ name: 'acme-billing' }).success, false);
+  assert.equal(
+    skillFrontmatterSchema.safeParse({
+      name: 'acme-billing',
+      description: 'x'.repeat(skillLimits.description + 1),
+    }).success,
+    false,
+  );
+  // BitaKit's own skills keep their names.
+  assert.deepEqual(reservedSkillNames, ['bitakit-app-development', 'bitakit-plugin-publishing']);
 });

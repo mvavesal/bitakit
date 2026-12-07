@@ -36,8 +36,8 @@ export const starterFormat = 'bitakit.starter@1';
 
 /**
  * The kinds BitaKit itself owns. They are always available and need no approval. A plugin counts
- * the replaceable parts of an app it fills (`pluginParts`: frames and screens) and the themes it
- * ships (`pluginContents`).
+ * the replaceable parts of an app it fills (`pluginParts`: frames and screens), the themes and
+ * the agent skills it ships (`pluginContents`).
  */
 export const bitakitKinds: readonly Kind[] = Object.freeze([
   kindSchema.parse({

@@ -84,6 +84,7 @@ spellings declare the same IDs. The other kinds are always one file per plugin.
 | manifest            | one        | `plugin.config.ts`: dependencies, metadata, id, entries    |                          |
 | translations        | per locale | `locales/<lang>.json` with `{ "<id>": { ... } }`           |                          |
 | themes (with Shell) | many       | `themes/<theme>.json` (`id`, `name`, light/dark tokens)    | `plugin:<id>:<theme>`    |
+| agent skills        | many       | `skills/<name>/SKILL.md` (+ `references/`), Agent Skills   | `<name>` (global)        |
 
 React files stay under `ui/` (the only place that imports React), with the same rule inside:
 `ui/pages/<path>.tsx` (`/<id>/<path>`, `[param]` segments, `export const layout`),
@@ -1116,7 +1117,18 @@ the file on failure). Their keys are `plugin:<pluginId>:<id>`, so equal ids from
 never collide. An installed theme is offered under Settings → Themes, never selected by itself.
 `bitakit add theme <id>` writes the starter file in the app, an app plugin or a plugin package; the
 provides record lists the themes, and a package with themes but no pages or parts is page sort
-`theme` in the marketplace. Appearance uses standard controls and react-colorful for palette editing. Source file collection is build-time; personal persistence and switching are runtime.
+`theme` in the marketplace.
+
+Agent skills follow the same path without a runtime role: a plugin ships `skills/<name>/SKILL.md`
+(Agent Skills frontmatter `name` = folder, `description`; no `metadata`, the install stamp owns
+it). Discovery only lists them (`describeModule().skills`, `describeBitaKit().packageSkills` from
+`dist/skills/` beside a package's entry); generation never reads them. `bitakit build` checks and
+copies them, the provides record lists them, and a package with skills and nothing else is sort
+`skill` (no pictures required). The CLI's one copier (`agent-skill.mjs`: `writeSkill`, the stamp
+with `bitakit-source`) installs BitaKit's and the packages' skills; `writePackageSkills(root, {
+update })` runs from `bitakit init [--update-agent-files]` and is the entry for the app generator,
+never on dev or build. Edited copies and copies stamped by another source are kept; two sources
+with one name install neither. Appearance uses standard controls and react-colorful for palette editing. Source file collection is build-time; personal persistence and switching are runtime.
 Theme files exchanged as downloads, imports or agent output go through `parseThemeFile`
 (`themeFileSchema`): known token names from the generated `themeDefaults` only, and values without
 resource-loading functions (`url(`, image functions), escapes, `;`, braces, `<`, `>` or `@`. Keep

@@ -51,6 +51,8 @@ export async function installedContributions(
   const unresolvedSlots = [];
   /** The theme files of selected plugin packages, by plugin entry (`themes/` beside the entry). */
   const themes = {};
+  /** The agent skill folders of selected plugin packages (`skills/<name>/` beside the entry). */
+  const skills = [];
   const metadataWarnings = [];
   const packageWarnings = [];
   const visited = new Set();
@@ -219,6 +221,31 @@ export async function installedContributions(
           },
         );
         if (found.length) themes[plugin] = found;
+        // Agent skills: every folder of `skills/` that holds a SKILL.md. Only listed here; the
+        // CLI reads and copies them when asked (`bitakit init --update-agent-files`).
+        const skillFolder = path.join(path.dirname(entryFile), 'skills');
+        const entries = await readdir(skillFolder, { withFileTypes: true }).catch((error) => {
+          if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return [];
+          throw error;
+        });
+        for (const entry of entries
+          .filter((item) => item.isDirectory())
+          .sort((a, b) => a.name.localeCompare(b.name))) {
+          const directory = path.join(skillFolder, entry.name);
+          const hasSkill = await readFile(path.join(directory, 'SKILL.md'), 'utf8').then(
+            () => true,
+            () => false,
+          );
+          if (hasSkill)
+            skills.push({
+              name: entry.name,
+              directory,
+              plugin,
+              pluginId,
+              package: canonicalName,
+              version: installed.version ?? null,
+            });
+        }
       }
       if (selected && metadata.configuration) configurations[plugin] = metadata.configuration;
       // Plugin IDs the package plugin depends on at runtime; the generator adds them to the plugin.
@@ -304,6 +331,7 @@ export async function installedContributions(
     slotContributions,
     unresolvedSlots,
     themes,
+    skills,
     warnings: [...metadataWarnings, ...packageWarnings],
     metadataWarnings,
     packageWarnings,

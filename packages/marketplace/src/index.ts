@@ -12,6 +12,7 @@ export {
   categorySchema,
   chooseCommand,
   containsId,
+  copySkillsCommand,
   formatId,
   installSteps,
   installWayIds,

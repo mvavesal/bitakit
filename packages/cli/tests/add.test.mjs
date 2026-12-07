@@ -11,6 +11,7 @@ import {
   findProject,
   packagePluginId,
   pluginFiles,
+  readSkillDefinition,
   sampleFiles,
 } from '../src/index.mjs';
 import { exists } from '../src/project.mjs';
@@ -569,6 +570,58 @@ test('add layout writes a layout.<family> candidate for the app, an app plugin o
   );
   const packaged = await addContribution('layout', 'onboarding/steps', { cwd: pkg });
   assert.deepEqual(relative(pkg, packaged.created), ['src/ui/layouts/onboarding/steps.tsx']);
+});
+
+test('add skill writes a starter agent skill into a plugin package or an app plugin', async (t) => {
+  const pkg = await project(
+    {
+      'package.json': {
+        name: '@acme/bitakit-billing',
+        bitakit: { plugin: './plugin', id: 'billing' },
+        peerDependencies: { '@bitakit/core': '^0.2.0' },
+      },
+      'src/services/list.ts': 'export default defineService(() => ({}));\n',
+    },
+    t,
+  );
+  const packaged = await addContribution('skill', 'acme-billing', { cwd: pkg });
+  assert.deepEqual(relative(pkg, packaged.created), ['src/skills/acme-billing/SKILL.md']);
+  // The starter is the Agent Skills format the build and the copy read.
+  assert.deepEqual(await readSkillDefinition(path.join(pkg, 'src/skills/acme-billing')), {
+    name: 'acme-billing',
+    description:
+      'What this skill helps with, and when an agent should use it (a task, a file, a command).',
+  });
+  assert.match(await read(pkg, 'src/skills/acme-billing/SKILL.md'), /^# Acme billing$/m);
+  await assert.rejects(
+    addContribution('skill', 'acme-billing', { cwd: pkg }),
+    /already exists\. Nothing was changed/,
+  );
+  await assert.rejects(
+    addContribution('skill', 'other', { cwd: pkg, plugin: 'brand' }),
+    /without --plugin/,
+  );
+  for (const name of ['Acme', 'acme--billing', 'acme_billing'])
+    await assert.rejects(
+      addContribution('skill', name, { cwd: pkg }),
+      new RegExp(`Invalid skill name "${name}"`),
+    );
+  await assert.rejects(
+    addContribution('skill', 'bitakit-app-development', { cwd: pkg }),
+    /BitaKit installs itself/,
+  );
+
+  const root = await project(nextApp(), t);
+  await assert.rejects(
+    addContribution('skill', 'brand-voice', { cwd: root }),
+    /name the plugin that ships the skill: bitakit add skill brand-voice --plugin <id>/,
+  );
+  await addPlugin('brand', { cwd: root });
+  const plugin = await addContribution('skill', 'brand-voice', { cwd: root, plugin: 'brand' });
+  assert.deepEqual(relative(root, plugin.created), [
+    'src/plugins/brand/skills/brand-voice/SKILL.md',
+  ]);
+  assert.equal(plugin.plugin, 'brand');
 });
 
 test('add theme writes a starter theme for the app, an app plugin or a package', async (t) => {

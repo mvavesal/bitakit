@@ -7,6 +7,7 @@ import {
   describeDefinitions,
   describeModule,
 } from '@bitakit/discovery';
+import { reservedSkillNames, skillNameSchema } from '@bitakit/marketplace-format';
 import { exists, findProject } from './project.mjs';
 import { appPluginAgentRules, claudeFileFor } from './agent-rules.mjs';
 import { providedKeys } from './doctor.mjs';
@@ -34,6 +35,7 @@ import {
   serviceFile,
   starterFiles,
   testFile,
+  skillFile,
   themeFile,
   titleOf,
   validateName,
@@ -113,6 +115,7 @@ export const contributionKinds = [
   'settings-page',
   'layout',
   'theme',
+  'skill',
   'slot',
   'slot-definition',
   'dialog',
@@ -154,6 +157,7 @@ export async function addContribution(
   if (kind === 'test') return addTest(project, target);
   if (kind === 'layout') return addLayout(project, target, layoutPlugin);
   if (kind === 'theme') return addTheme(project, target, layoutPlugin);
+  if (kind === 'skill') return addSkill(project, target, layoutPlugin);
   const single = Object.hasOwn(singleFile, kind);
   const example = single
     ? `bitakit add ${kind} notes`
@@ -461,6 +465,47 @@ async function addTheme(project, id, plugin) {
     plugin: project.kind === 'plugin' ? project.pluginId : plugin,
     path: undefined,
     name: titleOf(id),
+  };
+}
+
+/**
+ * `bitakit add skill <name>`: a starter agent skill, `skills/<name>/SKILL.md`, in the open Agent
+ * Skills format. Inside a plugin package it goes into the package's `src/skills/`, which
+ * `bitakit build` ships in `dist/skills/`; in an app it belongs to an existing app plugin
+ * (`--plugin`). `bitakit init --update-agent-files` copies it into the app's `.agents/skills/`
+ * and `.claude/skills/`. The name is the folder's and the frontmatter's.
+ */
+async function addSkill(project, name, plugin) {
+  if (!name) throw new Error('Name the skill, for example "bitakit add skill acme-billing".');
+  const checked = skillNameSchema.safeParse(name);
+  if (!checked.success)
+    throw new Error(`Invalid skill name "${name}". ${checked.error.issues[0].message}`);
+  if (reservedSkillNames.includes(name))
+    throw new Error(`"${name}" is the name of a skill BitaKit installs itself; choose another.`);
+  let root;
+  if (project.kind === 'plugin') {
+    if (plugin)
+      throw new Error('Inside a plugin package, run "bitakit add skill" without --plugin.');
+    root = project.moduleRoot;
+  } else if (plugin) {
+    validateName(plugin, 'plugin name');
+    root = path.join(project.pluginsDirectory, plugin);
+    if (!(await exists(root)))
+      throw new Error(
+        `There is no plugin "${plugin}". Create it first: bitakit add plugin ${plugin}.`,
+      );
+  } else
+    throw new Error(
+      `In an app, name the plugin that ships the skill: bitakit add skill ${name} --plugin <id>. A skill of the app itself goes straight into .agents/skills/${name}/ and .claude/skills/${name}/.`,
+    );
+  const created = await writeNewFiles(root, { [`skills/${name}/SKILL.md`]: skillFile(name) });
+  return {
+    project,
+    created,
+    id: name,
+    plugin: project.kind === 'plugin' ? project.pluginId : plugin,
+    path: undefined,
+    name,
   };
 }
 

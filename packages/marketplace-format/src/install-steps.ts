@@ -36,6 +36,12 @@ export type InstallSteps = {
   readonly needs: InstallStepsItem['needs'];
 };
 
+/**
+ * The command that copies the agent skills of an app's installed packages into its
+ * `.agents/skills/` and `.claude/skills/` folders, keeping a copy someone edited.
+ */
+export const copySkillsCommand = 'npx bitakit init --update-agent-files';
+
 /** The npm command that adds a package at one version. */
 export const npmInstallCommand = ({ name, version }: { name: string; version: string }) =>
   `npm install ${name}@${version}`;
@@ -89,12 +95,15 @@ export function installSteps(item: InstallStepsItem): InstallSteps {
       choose !== undefined &&
       item.contains.some((entry) => isPluginPart(entry.id) && entry.count > 1);
     const themes = item.contains.find((entry) => entry.id === 'themes')?.count ?? 0;
+    const skills = item.contains.find((entry) => entry.id === 'skills')?.count ?? 0;
+    // Agent skills reach an app's agent folders only through this command, never by installing.
+    const copySkills = skills ? [copySkillsCommand] : [];
     const plugins = item.needs.plugins.map((plugin) =>
       plugin.name ? `${plugin.name} (${plugin.id})` : plugin.id,
     );
     return {
       ...base,
-      commands: choose ? [add, choose] : [add],
+      commands: [add, ...(choose ? [choose] : []), ...copySkills],
       steps: [
         ...(plugins.length ? [`It needs these plugins in the app: ${plugins.join(', ')}.`] : []),
         `Add it to your app: ${add}`,
@@ -109,6 +118,11 @@ export function installSteps(item: InstallStepsItem): InstallSteps {
               `Choose it for your app: ${choose}${
                 variants ? ' (where it offers several variants, the command names them)' : ''
               }`,
+            ]
+          : []),
+        ...(skills
+          ? [
+              `Copy ${skills === 1 ? 'its agent skill' : 'its agent skills'} for coding agents: ${copySkillsCommand} (into .agents/skills and .claude/skills; a copy you edited is kept).`,
             ]
           : []),
         'Build and deploy your app.',

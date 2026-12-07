@@ -443,6 +443,39 @@ export default defineSettings({
 `;
 }
 
+/**
+ * A starter agent skill (`skills/<name>/SKILL.md`) in the open Agent Skills format: the
+ * frontmatter an agent loads it by (`name`, the folder's name, and `description`, which says when
+ * to use it) and a short outline to replace. Longer material goes into `references/<topic>.md`
+ * beside it, linked from the text.
+ */
+export function skillFile(name) {
+  return `---
+name: ${name}
+description: What this skill helps with, and when an agent should use it (a task, a file, a command).
+---
+
+# ${titleOf(name)}
+
+One paragraph: what an agent can do with this skill and what it must know before it starts.
+
+## When to use it
+
+- A task this skill covers, in the words a person would ask for it
+- The files or commands that show the task is at hand
+
+## Steps
+
+1. The first thing to do, with the exact command or file
+2. The check that proves it worked
+
+## More
+
+Put longer material into \`references/<topic>.md\` beside this file and link it here, so an agent
+reads it only when it needs it.
+`;
+}
+
 /** Where `@bitakit/shell` publishes the JSON Schema of theme files (its `themeFileSchemaUrl`). */
 export const themeSchemaUrl = 'https://unpkg.com/@bitakit/shell/dist/theme.schema.json';
 

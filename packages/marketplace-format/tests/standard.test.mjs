@@ -85,6 +85,7 @@ test('the picture set of each sort, by the scene position', () => {
     'sign-in',
     'error-pages',
     'theme',
+    'skill',
     'headless',
     'starter',
   ]);
@@ -106,13 +107,16 @@ test('the picture set of each sort, by the scene position', () => {
   assert.deepEqual(standardShots('theme', 0), ['laptop', 'laptop-dark', 'phone', 'phone-dark']);
   assert.deepEqual(standardShots('theme', 1), ['laptop']);
   assert.equal(pictureSets.theme.label, 'Theme');
+  // A skill has no screen: its page shows the cover and the text; pictures are optional.
+  assert.equal(pictureSets.skill.label, 'Skill');
+  assert.deepEqual(pictureSets.skill.requires, { pictures: false, phone: false, dark: false });
   assert.deepEqual(standardShots('headless', 0), ['laptop']);
   for (const sort of itemSorts) {
     const { requires, label } = pictureSets[sort];
     assert.ok(label, sort);
     assert.deepEqual(
       requires,
-      sort === 'headless'
+      sort === 'headless' || sort === 'skill'
         ? { pictures: false, phone: false, dark: false }
         : { pictures: true, phone: true, dark: true },
       sort,
@@ -141,6 +145,13 @@ test('the sort is read from what a package ships, most specific first', () => {
   assert.equal(itemSortOf({ themes: 1, fills: ['screen.sign-in'] }), 'sign-in');
   assert.equal(itemSortOf({ themes: 1, starter: true }), 'starter');
   assert.equal(itemSortOf({ themes: 0 }), 'headless');
+  // Skills and nothing else make a skill; anything with a screen or a theme keeps its sort.
+  assert.equal(itemSortOf({ skills: 1 }), 'skill');
+  assert.equal(itemSortOf({ skills: 2, fills: ['shell.header.end'] }), 'skill');
+  assert.equal(itemSortOf({ skills: 1, pages: 1 }), 'feature');
+  assert.equal(itemSortOf({ skills: 1, themes: 1 }), 'theme');
+  assert.equal(itemSortOf({ skills: 1, fills: ['layout.app'] }), 'app-layout');
+  assert.equal(itemSortOf({ skills: 0 }), 'headless');
   assert.equal(itemSortOf({ fills: ['layout.app'] }), 'app-layout');
   assert.equal(itemSortOf({ fills: ['layout.auth'] }), 'sign-in');
   for (const screen of [

@@ -56,7 +56,8 @@ export const listingSchema = z.strictObject({
   permissions: listingPermissionsSchema.optional(),
   /**
    * What is inside, by the kind's contains ids, with counts. For a package these are the
-   * replaceable parts it fills (`pluginParts`) and the themes it ships (`themes`), as its build
+   * replaceable parts it fills (`pluginParts`), the themes (`themes`) and the agent skills
+   * (`skills`) it ships, as its build
    * records them: the marketplace fills the field from the package (`packageContains`) and
    * refuses one that differs.
    */

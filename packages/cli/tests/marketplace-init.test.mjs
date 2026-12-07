@@ -534,6 +534,27 @@ test('a theme package is the sort theme: its pictures show the theme chosen unde
   assert.match(await read(root, 'marketplace/README.md'), /\| Themes +\| Ocean \(`ocean`\)/);
 });
 
+test('a skill package is the sort skill: no scene to photograph, its skills in "What you get"', async (t) => {
+  const root = await project(
+    {
+      'package.json': {
+        name: 'bitakit-billing-skills',
+        description: 'Teach coding agents how Acme billing works.',
+        bitakit: { plugin: './plugin' },
+      },
+      'src/skills/acme-billing/SKILL.md':
+        '---\nname: acme-billing\ndescription: Use when changing invoices.\n---\n\n# Billing\n',
+    },
+    t,
+  );
+  const result = await initMarketplacePage({ cwd: root });
+  assert.equal(result.sort, 'skill');
+  assert.deepEqual(await json(root, 'marketplace/shots.json'), { scenes: [] });
+  assert.ok(!result.next.some((command) => /marketplace shots/.test(command)));
+  assert.match(await read(root, 'marketplace/README.md'), /\| Agent skills +\| `acme-billing` +\|/);
+  assert.match(formatInit(result)[0], /^Marketplace page · Skill$/);
+});
+
 test('--update replaces a skill copy nobody edited and keeps an edited one', async (t) => {
   const root = await project(pluginPackage(), t);
   const older = publishingSkillSource().map(([file, content]) => [

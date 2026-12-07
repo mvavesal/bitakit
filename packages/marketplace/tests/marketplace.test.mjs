@@ -4,6 +4,7 @@ import {
   bitakitKinds,
   checkCatalog,
   chooseCommand,
+  copySkillsCommand,
   findItems,
   installSteps,
   installWays,
@@ -596,11 +597,15 @@ const slotRecord = (contributions) => ({
 test('a package counts the replaceable parts it fills, read from its build', () => {
   assert.deepEqual(
     bitakitKinds.find((kind) => kind.id === 'bitakit.plugin').contains,
-    [...pluginParts, { id: 'themes', label: 'Themes' }].map(({ id, label }) => ({ id, label })),
+    [
+      ...pluginParts,
+      { id: 'themes', label: 'Themes' },
+      { id: 'skills', label: 'Agent skills' },
+    ].map(({ id, label }) => ({ id, label })),
   );
   assert.deepEqual(
     pluginContents.map(({ id }) => id),
-    [...pluginParts.map(({ id }) => id), 'themes'],
+    [...pluginParts.map(({ id }) => id), 'themes', 'skills'],
   );
   assert.deepEqual(
     packageContains(
@@ -643,6 +648,19 @@ test('a package counts the replaceable parts it fills, read from its build', () 
     },
   );
   assert.deepEqual(packageContains(slotRecord(), { ...provides, themes: [] }), { contains: [] });
+  // Its agent skills too, after the themes.
+  assert.deepEqual(
+    packageContains(slotRecord(), {
+      ...provides,
+      skills: [{ name: 'aurora-colors', description: 'Use when choosing Aurora colors.' }],
+    }),
+    {
+      contains: [
+        { id: 'themes', count: 2 },
+        { id: 'skills', count: 1 },
+      ],
+    },
+  );
   assert.match(
     packageContains(slotRecord(), { version: 1 }).error,
     /dist\/plugin\.provides\.json is not a provides record/,
@@ -894,6 +912,23 @@ test('install steps: a package, one that fills app parts, a starter and an Insta
     'Choose one of its themes under Settings → Themes; it is offered there, not applied by itself.',
   ]);
   assert.doesNotMatch(theme.steps.join('\n'), /variants/);
+
+  // A package with agent skills: installing does not copy them; one command does.
+  const skills = installSteps(
+    item({
+      artifact: { type: 'npm', name: '@acme/billing-skills', version: '1.0.0' },
+      contains: [{ id: 'skills', count: 1 }],
+    }),
+  );
+  assert.equal(copySkillsCommand, 'npx bitakit init --update-agent-files');
+  assert.deepEqual(skills.commands, [
+    'npm install @acme/billing-skills@1.0.0',
+    'npx bitakit init --update-agent-files',
+  ]);
+  assert.deepEqual(skills.steps.slice(-2), [
+    'Copy its agent skill for coding agents: npx bitakit init --update-agent-files (into .agents/skills and .claude/skills; a copy you edited is kept).',
+    'Build and deploy your app.',
+  ]);
 
   const starter = installSteps(item({ id: 'acme/shop', kind: { installWay: 'create' } }));
   assert.deepEqual(starter.commands, [

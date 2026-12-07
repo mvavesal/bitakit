@@ -1,6 +1,6 @@
 # Sorts of item: what each one needs
 
-The page standard tells seven sorts of item apart, because a layout is shown differently from a
+The page standard tells eight sorts of item apart, because a layout is shown differently from a
 service. The sort is read from what the package ships; you never type it.
 `npx bitakit marketplace check --json` and `npx bitakit marketplace shots --json` answer it as
 `sort`.
@@ -17,11 +17,12 @@ The first line that fits decides:
 | `error-pages` | Error pages          | Fills the error frame `layout.error` or one of `screen.not-found`, `screen.error`, `screen.forbidden`  |
 | `feature`     | Feature with pages   | Has a page of its own or a settings page                                                               |
 | `theme`       | Theme                | Has no page and ships a theme in `themes/<id>.json`                                                    |
+| `skill`       | Skill                | Has no page and no theme, and ships an agent skill in `skills/<name>/SKILL.md`                         |
 | `headless`    | No screen of its own | Has no page: a service, an adapter, server operations                                                  |
 
 A sort that looks wrong means the package ships something else than you think: a `feature`
-without a page file is `headless`, and a package that ships a theme beside a page stays a
-`feature`. Fix the package, not the page.
+without a page file is `headless`, and a package that ships a theme or a skill beside a page
+stays a `feature` (its "What you get" table names them). Fix the package, not the page.
 
 ## Feature with pages (`feature`)
 
@@ -76,6 +77,24 @@ nothing chooses one for the app.
 - **Text**: say what the theme changes (colors, corners, fonts) in light and in dark, and in
   "How to use it" that people choose it under Settings → Themes. "What you get" lists the themes
   by name.
+
+## Skill (`skill`)
+
+A skill package ships one or more agent skills for coding agents in
+`src/skills/<name>/SKILL.md`, each with the reference files it links (start one with
+`npx bitakit add skill <name>`). The frontmatter's `name` matches the folder and `description`
+says when an agent should use it. `npx bitakit build` copies them to `dist/skills/`; in an app
+that installs the package, `npx bitakit init --update-agent-files` copies each skill into
+`.agents/skills/<name>/` and `.claude/skills/<name>/` and keeps a copy someone edited.
+
+- **Pictures**: none are required, because a skill has no screen; the cover and the icon carry
+  the card. `npx bitakit marketplace init` writes an empty scene list. A picture is welcome where
+  it shows the result: a scene on `laptop` of a playground page made with the skill's help.
+- **Remove the sample**: a package made with `create-app --plugin` starts with a sample page and
+  service. While a page is there the package is a `feature`; delete the sample's files for a
+  skill of its own.
+- **Text**: say which tasks the skill helps an agent with and which agents read it. "How to use
+  it" names the install and the copy command. "What you get" lists the skills by name.
 
 ## No screen of its own (`headless`)
 

@@ -28,12 +28,15 @@ export const pluginParts = Object.freeze([
 
 /**
  * Everything a `bitakit.plugin` listing counts in `contains`: the replaceable parts
- * (`pluginParts`) and, last, `themes`, the themes a package ships (`themes/<id>.json`) for
- * Settings → Themes. Themes are no part: nothing chooses them in an app, people do.
+ * (`pluginParts`), then `themes`, the themes a package ships (`themes/<id>.json`) for
+ * Settings → Themes, and `skills`, the agent skills it ships (`skills/<name>/SKILL.md`) for coding
+ * agents. Neither is a part: nothing chooses them in an app; people pick a theme, and
+ * `bitakit init --update-agent-files` copies the skills.
  */
 export const pluginContents = Object.freeze([
   ...pluginParts,
   { id: 'themes', label: 'Themes' },
+  { id: 'skills', label: 'Agent skills' },
 ] as const);
 
 /** The part that frames every normal page of an app: what `bitakit shell use` chooses by default. */
@@ -64,10 +67,10 @@ export type SlotManifest = z.output<typeof slotManifestSchema>;
 /**
  * A listing's `contains` from a package's build records: from `dist/plugin.slots.json`, for each
  * replaceable part (`pluginParts`) the number of candidates the package ships for it, in the
- * parts' order; from `dist/plugin.provides.json` (`provides`, optional), the number of themes it
- * ships as `themes`, last. What it puts into other slots is not counted. A slot record without
+ * parts' order; from `dist/plugin.provides.json` (`provides`, optional), the numbers of themes and
+ * agent skills it ships as `themes` and `skills`, last. What it puts into other slots is not counted. A slot record without
  * the list (an older build) says the package fills nothing; a package without a provides record
- * (an older build) counts no themes. An error when a file is not such a record. Never written by
+ * (an older build) counts neither. An error when a file is not such a record. Never written by
  * hand: the marketplace reads both from the package.
  */
 export function packageContains(
@@ -83,12 +86,14 @@ export function packageContains(
   for (const { slot } of parsed.data.contributions ?? [])
     if (partOrder.has(slot)) counts.set(slot, (counts.get(slot) ?? 0) + 1);
   const themes = offered?.data.themes.length ?? 0;
+  const skills = offered?.data.skills.length ?? 0;
   return {
     contains: [
       ...[...counts]
         .sort(([a], [b]) => partOrder.get(a)! - partOrder.get(b)!)
         .map(([id, count]) => ({ id, count })),
       ...(themes ? [{ id: 'themes', count: themes }] : []),
+      ...(skills ? [{ id: 'skills', count: skills }] : []),
     ],
   };
 }

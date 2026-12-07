@@ -799,6 +799,7 @@ export const describeBitaKit = async (...args) => {
     'tar',
     'image-size',
     'jsonc-parser',
+    'yaml',
   ])
     await symlink(
       path.join(repo, 'node_modules', name),

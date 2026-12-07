@@ -1100,6 +1100,7 @@ test('describeBitaKit and describeModule summarize modules, packages and warning
       'styles',
       'slotDeclarations',
       'slotContributions',
+      'packageSkills',
       'unresolvedSlots',
       'slots',
       'choose',
@@ -1185,6 +1186,7 @@ test('describeBitaKit and describeModule summarize modules, packages and warning
       'services',
       'settings',
       'setup',
+      'skills',
       'slotDefinitions',
       'slots',
       'themes',
@@ -1743,6 +1745,61 @@ test('plugins and plugin packages ship themes in themes/<id>.json; Shell gets th
     assert.deepEqual(
       module.themes.map((file) => path.relative(root, file)),
       [path.join('src/plugins/brand/themes/ocean.json')],
+    );
+  }));
+
+test('plugins and plugin packages ship agent skills in skills/<name>/; discovery only lists them', async () =>
+  fixture(async (root, put) => {
+    const skill = (name) => `---\nname: ${name}\ndescription: Use it.\n---\n\n# ${name}\n`;
+    await put('package.json', JSON.stringify({ dependencies: { '@acme/billing': '1.2.0' } }));
+    // A built package: `bitakit build` copies src/skills to dist/skills beside the entry.
+    await put(
+      'node_modules/@acme/billing/package.json',
+      JSON.stringify({
+        name: '@acme/billing',
+        version: '1.2.0',
+        exports: { './package.json': './package.json', './plugin': './dist/plugin.js' },
+        bitakit: { plugin: './plugin', id: 'billing' },
+      }),
+    );
+    await put(
+      'node_modules/@acme/billing/dist/plugin.js',
+      'export default () => ({ id: "billing" });',
+    );
+    await put(
+      'node_modules/@acme/billing/dist/skills/acme-billing/SKILL.md',
+      skill('acme-billing'),
+    );
+    await put('node_modules/@acme/billing/dist/skills/acme-billing/references/api.md', '# API\n');
+    // A folder without SKILL.md is no skill.
+    await put('node_modules/@acme/billing/dist/skills/notes/README.md', '# Notes\n');
+    await put('src/plugins/brand/actions/hello.ts', 'export default {};');
+    await put('src/plugins/brand/skills/brand-voice/SKILL.md', skill('brand-voice'));
+    await put('src/plugins/brand/skills/brand-voice/references/tone.md', '# Tone\n');
+
+    const description = await describeBitaKit(root, { packageMetadataOnly: true });
+    assert.deepEqual(description.packageSkills, [
+      {
+        name: 'acme-billing',
+        directory: path.join(
+          await realpath(root),
+          'node_modules/@acme/billing/dist/skills/acme-billing',
+        ),
+        plugin: '@acme/billing/plugin',
+        pluginId: 'billing',
+        package: '@acme/billing',
+        version: '1.2.0',
+      },
+    ]);
+    // Generation does not read them: a skill is for agents, not for the running app.
+    const result = await generateBitaKit(root, { quiet: true });
+    assert.doesNotMatch(await readFile(result.generated, 'utf8'), /acme-billing|brand-voice/);
+
+    // describeModule lists a module's SKILL.md files; reference files belong to their skill.
+    const module = await describeModule(path.join(root, 'src/plugins/brand'));
+    assert.deepEqual(
+      module.skills.map((file) => path.relative(root, file)),
+      [path.join('src/plugins/brand/skills/brand-voice/SKILL.md')],
     );
   }));
 

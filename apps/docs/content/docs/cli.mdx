@@ -176,9 +176,12 @@ npx bitakit init --update-agent-files
 | A copy equal to this version's skill   | Reported as up to date                                                                 |
 | An unedited copy from an older version | Its BitaKit files are replaced, files you added stay; reported as `updated from <old>` |
 | A copy you edited                      | Kept; delete its folder and run again to take the new version                          |
+| A copy another package installed       | Kept; it belongs to that package                                                       |
 | The BitaKit block in `AGENTS.md`       | Replaced with the current rules; text outside the block is kept                        |
 
-The installed `SKILL.md` records the version and a checksum of its files in its frontmatter `metadata`, which is how `init` tells an unedited copy from an edited one. Keep your own rules above or below the BitaKit block in `AGENTS.md`; the block belongs to BitaKit. `npx bitakit doctor` warns when a copy is missing or older than the installed CLI, when the two copies differ, or when the block differs from the current rules.
+The installed `SKILL.md` records the version and a checksum of its files in its frontmatter `metadata`, which is how `init` tells an unedited copy from an edited one.
+
+The same command copies the agent skills your plugins ship: each installed plugin package's `dist/skills/<name>/` and each enabled app plugin's `skills/<name>/` goes into `.agents/skills/<name>/` and `.claude/skills/<name>/`, stamped with the package's name and version, by the rules of the table. When two packages ship a skill of the same name, neither is copied and `init` names both. Installing a package copies nothing by itself, and neither does `dev` or a build: run `npx bitakit init --update-agent-files` after `npm install`. Keep your own rules above or below the BitaKit block in `AGENTS.md`; the block belongs to BitaKit. `npx bitakit doctor` warns when a copy is missing or older than the installed CLI, when the two copies differ, or when the block differs from the current rules.
 
 ## Add a feature or a file
 
@@ -226,6 +229,7 @@ The `--example` and `--minimal` templates already declare events; do not add tha
 | `settings`        | `<plugin>`             | `settings.ts`                                                                       | User settings and a generated settings page                                |
 | `layout`          | `<family>[/<variant>]` | `src/layouts/<family>[/<variant>].tsx`, or a plugin's `ui/layouts/` with `--plugin` | A candidate for `layout.<family>`; pages opt in with `export const layout` |
 | `theme`           | `<id>`                 | `src/themes/<id>.json`, or a plugin's `themes/<id>.json` with `--plugin`            | A theme people choose under Settings → Themes (with `@bitakit/shell`)      |
+| `skill`           | `<name>`               | A plugin's `skills/<name>/SKILL.md` with `--plugin`, or a package's `src/skills/`   | An agent skill for coding agents, copied by `init --update-agent-files`    |
 | `test`            | `<plugin>`             | `tests/<plugin>.test.ts`                                                            | A headless test at the app root that mounts the plugin                     |
 
 In an app, `add test` writes a headless test for an existing plugin at the app root:
@@ -359,6 +363,10 @@ Only published operations that declare `expose: true` are served and known to `r
 
 A package can ship themes: `npx bitakit add theme ocean` writes `src/themes/ocean.json` with paired light and dark colors (the format is in the [theming reference](/docs/reference/theming)). `bitakit build` copies it to `dist/themes/` and lists it in `dist/plugin.provides.json`. An app with `@bitakit/shell` that installs the package offers it under Settings → Themes next to its own themes, keyed `plugin:<plugin id>:ocean`, so themes of different packages never collide. Installing never selects a theme; people choose it. A package that ships themes and no page (delete the sample page and service a `--plugin` package starts with) is a Theme on the marketplace.
 
+### A skill package
+
+A package can ship agent skills for coding agents: `npx bitakit add skill acme-billing` writes `src/skills/acme-billing/SKILL.md` in the open Agent Skills format, with the frontmatter `name` (the folder's name) and `description` (what it helps with and when an agent should use it) and an outline to replace. Longer material goes into `references/<topic>.md` beside it. `bitakit build` checks the frontmatter, copies each skill folder to `dist/skills/` and lists the skills in `dist/plugin.provides.json`. An app that installs the package gets them with `npx bitakit init --update-agent-files` (see [Keep agent files current](#keep-agent-files-current)). A package that ships skills and nothing else is a Skill on the marketplace; its page needs no pictures. A feature that also ships a skill stays a feature, and its "What you get" table names the skill.
+
 ## Make the marketplace page
 
 A package's `marketplace/` folder is its page on a BitaKit marketplace: the text, the icon, the cover and the pictures. Three commands build it. None of them sends anything, and none needs a key:
@@ -375,14 +383,14 @@ A package made with `npm create @bitakit/app@latest <dir> -- --plugin` starts wi
 
 `bitakit marketplace init` writes what is missing and never overwrites a file you may have edited:
 
-| It writes                            | What it is                                                                                                                      |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `marketplace/listing.json`           | `title` and `summary`, the fields you write yourself                                                                            |
-| `marketplace/README.md`              | The page's text as an outline: what it does, what you get, set it up, how to use it                                             |
-| `marketplace/shots.json`             | The scene list for the pictures: the package's page and its settings page; for a theme, Settings → Themes with the theme chosen |
-| `.agents/skills/`, `.claude/skills/` | The skills `bitakit-app-development` and `bitakit-plugin-publishing` for coding agents                                          |
-| `.mcp.json`                          | The marketplace's MCP server, so an agent can search it; other servers in the file stay                                         |
-| The scripts `shots` and `page:check` | `bitakit marketplace shots` and `bitakit marketplace check`, when `package.json` has neither                                    |
+| It writes                            | What it is                                                                                                                                        |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `marketplace/listing.json`           | `title` and `summary`, the fields you write yourself                                                                                              |
+| `marketplace/README.md`              | The page's text as an outline: what it does, what you get, set it up, how to use it                                                               |
+| `marketplace/shots.json`             | The scene list for the pictures: the package's page and its settings page; for a theme, Settings → Themes with the theme chosen; none for a skill |
+| `.agents/skills/`, `.claude/skills/` | The skills `bitakit-app-development` and `bitakit-plugin-publishing` for coding agents                                                            |
+| `.mcp.json`                          | The marketplace's MCP server, so an agent can search it; other servers in the file stay                                                           |
+| The scripts `shots` and `page:check` | `bitakit marketplace shots` and `bitakit marketplace check`, when `package.json` has neither                                                      |
 
 The "What you get" and "Configuration" tables of the text are generated from the package's own files (pages, Actions, settings, slots, events, server operations), each between its own pair of markers: `<!-- BEGIN:bitakit-provides -->` … `<!-- END:bitakit-provides -->` and `<!-- BEGIN:bitakit-configuration -->` … `<!-- END:bitakit-configuration -->`. `init` and `check` refresh them, unless a source file is not written as literals (the check then says `tables-not-refreshed` and leaves the tables as they are); write your own words outside the markers. In a folder that is neither a plugin package nor an app, `init` writes nothing and exits with 1: an app without a framework dependency of its own is marked with `"kind": "bitakit.starter"` in `marketplace/listing.json`. `--update` also replaces skill copies that nobody edited with the current ones.
 

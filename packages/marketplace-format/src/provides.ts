@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { permissionRecordSchema } from './listing-permissions.js';
+import { skillNameSchema } from './skills.js';
 
 // What a package offers, as its build records it (`dist/plugin.provides.json`, version 1) next to
 // `plugin.slots.json` and `plugin.permissions.json`: pages, Actions, services, settings, configs,
-// slots, events, server operations and themes. Read statically from the source, never by running it, so
+// slots, events, server operations, themes and agent skills. Read statically from the source, never by running it, so
 // a tool can show what an item brings without installing it. Lenient on purpose (plain objects):
 // a newer build may add fields an older reader ignores.
 
@@ -67,6 +68,12 @@ export const providesSchema = z.object({
    * Settings → Themes; `name` is what people choose.
    */
   themes: z.array(z.object({ id, name: z.string().min(1) })).default([]),
+  /**
+   * The agent skills it ships (`skills/<name>/SKILL.md`), which `bitakit init
+   * --update-agent-files` copies into an app for coding agents: the frontmatter's `name` and
+   * `description`.
+   */
+  skills: z.array(z.object({ name: skillNameSchema, description: z.string().min(1) })).default([]),
   /** Source files whose content the build could not read statically; the record lacks them. */
   unresolved: z.array(z.string()).default([]),
 });
@@ -153,6 +160,10 @@ export function whatYouGetTable(record: ProvidesRecord): string | undefined {
   row(
     'Themes',
     record.themes.map((theme) => `${theme.name} (${code(theme.id)})`),
+  );
+  row(
+    'Agent skills',
+    record.skills.map((skill) => code(skill.name)),
   );
   row(
     'Server operations',

@@ -32,6 +32,7 @@ scene of the list is the main scene.
 | `sign-in`     | `laptop`, `laptop-dark`, `phone`               | `laptop`           | pictures, a phone, a dark |
 | `error-pages` | by position, see below                         | `laptop`           | pictures, a phone, a dark |
 | `theme`       | `laptop`, `laptop-dark`, `phone`, `phone-dark` | `laptop`           | pictures, a phone, a dark |
+| `skill`       | `laptop`                                       | `laptop`           | nothing                   |
 | `headless`    | `laptop`                                       | `laptop`           | nothing                   |
 | `starter`     | `laptop`, `laptop-dark`, `phone`               | `laptop`           | pictures, a phone, a dark |
 

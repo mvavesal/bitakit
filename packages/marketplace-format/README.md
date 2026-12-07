@@ -54,6 +54,7 @@ const sort = itemSortOf({ fills: ['shell.navigation'], pages: 1 }); // 'feature'
 standardShots(sort, 0); // ['laptop', 'laptop-dark', 'tablet', 'phone']
 standardShots(sort, 1); // ['laptop']
 itemSortOf({ themes: 1 }); // 'theme'
+itemSortOf({ skills: 1 }); // 'skill'
 ```
 
 | Size     | Window      | Scale |
@@ -127,6 +128,8 @@ for (const { name, level, message, fix } of findings)
 - `providesSchema`, `whatYouGetTable`, `configurationTable`, `fillGeneratedBlocks`: what a
   package offers, and the two tables of a page text that are generated from it between
   `generatedBlocks` markers.
+- `skillNameSchema`, `skillFrontmatterSchema`, `skillLimits`, `reservedSkillNames`: the agent
+  skills a package ships (`skills/<name>/SKILL.md`, the Agent Skills format).
 - `pageOutline`, `howToOutline`, `listingSkeleton`: the skeletons of an item's documents.
 - `publishingSkillFiles`, `guideTopics`: the publishing guide as files and by topic. The texts
   are the Markdown files in this package's `skill/` folder.

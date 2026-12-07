@@ -18,6 +18,7 @@ checks a project. It also ships the `bitakit-app-development` skill, which `crea
 | `npx bitakit add events\|settings\|settings-page <plugin>`      | The plugin's single file of that kind                                                                 |
 | `npx bitakit add layout <family>[/<variant>]`                   | A candidate for `layout.<family>` (`--plugin <id>` for a plugin)                                      |
 | `npx bitakit add theme <id>`                                    | `themes/<id>.json` for Settings → Themes: app, plugin (`--plugin <id>`) or plugin package             |
+| `npx bitakit add skill <name>`                                  | `skills/<name>/SKILL.md`, an agent skill: plugin package, or app plugin with `--plugin <id>`          |
 | `npx bitakit add test <plugin>`                                 | A headless test, plus the setup commands it still needs                                               |
 | `npx bitakit info --json`                                       | Plugins, services, Actions, events, settings, pages; server entries as `server:<id>`                  |
 | `npx bitakit slots [--json]`                                    | Every slot, its owner, contributions and, for replaceable parts, what renders                         |
@@ -31,7 +32,7 @@ checks a project. It also ships the `bitakit-app-development` skill, which `crea
 | `npx bitakit publish --starter --dry-run [--json]`              | In an app: the listing and every file of the Starter archive it would hand in; sends nothing          |
 | `npx bitakit whoami --json`, `marketplace status --json`        | Which publishers this computer publishes for; what was handed in and the reviewer's notes             |
 | `npx bitakit marketplace pull --dry-run --json`                 | What pulling the item's page from the marketplace would write and remove in `marketplace/`            |
-| `npx bitakit init --update-agent-files`                         | Refreshes AGENTS.md's BitaKit block and unedited skill copies                                         |
+| `npx bitakit init --update-agent-files`                         | Refreshes AGENTS.md's BitaKit block and unedited skill copies; copies installed packages' skills      |
 
 `add` never overwrites a file. Run `npm run typecheck` and `npx bitakit doctor` after changes;
 doctor exits 1 on errors and names the fix.
@@ -234,3 +235,13 @@ The build copies `src/themes/*.json` to `dist/themes/`, where apps find them; a 
 no JSON object with an `id` and a `name` fails the build. A package with themes and no page is a
 `theme` on the marketplace: `marketplace init` then writes one scene per theme that chooses it
 under Settings → Themes.
+
+Agent skills a plugin ships live in `skills/<name>/SKILL.md` (a package's `src/skills/`), in the
+Agent Skills format: frontmatter `name` equal to the folder and a `description`, no `metadata`
+(the install stamp goes there). The build checks them, copies each folder to `dist/skills/` and
+lists them (name and description) in the provides record; a package with skills and nothing else
+is a `skill` on the marketplace, with no pictures required. In an app,
+`npx bitakit init --update-agent-files` copies the skills of installed packages and enabled app
+plugins into `.agents/skills/<name>/` and `.claude/skills/<name>/`; an edited copy and a copy
+from another source are kept, and two packages with the same skill name are reported, not
+copied. Installing alone copies nothing. Tools call `writePackageSkills(root, { update })`.

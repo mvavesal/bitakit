@@ -34,7 +34,9 @@ project; elsewhere add it with
 - Follow `catalog_install` (or the item's Install dialog) in order: the plugins it needs, then
   `npm install <name>@<version>`, its setup, the permissions it adds granted in the app's
   `roles.ts` (see [roles-and-permissions.md](roles-and-permissions.md)), for a frame or screen
-  the `npx bitakit shell use …` command it gives, then build.
+  the `npx bitakit shell use …` command it gives, for an item with agent skills
+  `npx bitakit init --update-agent-files` (it copies them into `.agents/skills/` and
+  `.claude/skills/`), then build.
 - Then read the package's own `AGENTS.md` in `node_modules/<name>`, run `npx bitakit doctor` and
   the checks of [testing-and-preview.md](testing-and-preview.md).
 - Items whose type is Instant are installed by people from the Marketplace page of their app, not

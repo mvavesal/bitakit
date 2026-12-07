@@ -87,6 +87,15 @@ kept and reported; delete its folder and run the command again to take the new v
 warns when a copy is missing or older than the installed CLI, when the two copies differ, or when
 the `AGENTS.md` block differs from the current rules.
 
+The same command copies the agent skills your plugins ship: every installed plugin package's
+`dist/skills/<name>/` and every enabled app plugin's `skills/<name>/` go into
+`.agents/skills/<name>/` and `.claude/skills/<name>/`, stamped with the package's version and
+name. The same rules hold: a missing copy is written (plain `bitakit init` does that too), an
+unedited one follows a newer package with `--update-agent-files`, and an edited copy or one
+another package installed is kept. When two packages ship a skill of the same name, neither is
+copied and the command names both. Installing a package never copies its skills by itself, and
+neither does `dev` or a build: run the command after `npm install`.
+
 ## Add a feature
 
 ```sh
@@ -115,12 +124,22 @@ npx bitakit add layout auth/split           # src/layouts/auth/split.tsx → a c
 npx bitakit add layout auth --plugin brand  # src/plugins/brand/ui/layouts/auth.tsx
 npx bitakit add theme ocean                 # src/themes/ocean.json      → app:ocean under Settings → Themes
 npx bitakit add theme ocean --plugin brand  # src/plugins/brand/themes/ocean.json → plugin:brand:ocean
+npx bitakit add skill brand-voice --plugin brand # src/plugins/brand/skills/brand-voice/SKILL.md
 ```
 
 A theme file holds `$schema`, the id, a name and paired light and dark colors; tokens it leaves
 out inherit the central theme (`@bitakit/shell`'s README, "Theme files"). Inside a plugin package
 `add theme ocean` writes `src/themes/ocean.json`; `bitakit build` ships it in `dist/themes/`, and
 apps with Shell that install the package offer it under Settings → Themes. Nothing selects it.
+
+`add skill <name>` writes an agent skill for coding agents in the open Agent Skills format:
+`SKILL.md` with the frontmatter `name` (lowercase words joined by `-`, the folder's name) and
+`description` (what it helps with and when to use it), and a short outline to replace. Inside a
+plugin package it goes into `src/skills/<name>/`, which `bitakit build` ships in `dist/skills/`;
+in an app it belongs to a plugin (`--plugin <id>`). Put longer material into
+`references/<topic>.md` beside it. Leave `metadata` out of the frontmatter: the copy into an app
+writes its install stamp there. `bitakit init --update-agent-files` copies the skill into an
+app's agent folders.
 
 The file path decides the ID; nested names such as `notes/team/invite` create
 `actions/team/invite.ts` with the ID `notes.team.invite`. Existing files are never overwritten.
@@ -360,8 +379,10 @@ export fails the build: the name is reserved for `definePermissions`.
 The third record is `dist/plugin.provides.json` (version 1): what the package offers, read from
 its files: pages and the settings page, Actions with their titles, services, settings with
 their defaults, configs, the slots it defines and fills, events, server operations with their
-`access`, and the themes of `src/themes/*.json` (id and name; the build copies the files to
-`dist/themes/`). `unresolved` names the files whose values are not literals. The page commands
+`access`, the themes of `src/themes/*.json` (id and name; the build copies the files to
+`dist/themes/`) and the agent skills of `src/skills/<name>/SKILL.md` (name and description; the
+build copies each folder to `dist/skills/`). A package with skills and nothing else is a `skill`
+on the marketplace: its page needs no pictures. `unresolved` names the files whose values are not literals. The page commands
 below make the "What you get" and "Configuration" tables of a marketplace page from the same
 facts.
 

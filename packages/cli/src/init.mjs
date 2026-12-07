@@ -8,6 +8,7 @@ import {
   refreshAgentRules,
 } from './agent-rules.mjs';
 import { cliVersion, writeAppDevelopmentSkills } from './agent-skill.mjs';
+import { writePackageSkills } from './package-skills.mjs';
 import { exists, findProject } from './project.mjs';
 import { appRoutes, catchAllRoute, rootLayouts, shellGroup } from './routes.mjs';
 
@@ -127,9 +128,10 @@ function wrapLayout(source, fileName, specifier, framework) {
  * Vite plugin, the provider in the root layout, the catch-all route for plugin pages, the
  * `.gitignore` entry and the agent rules in `AGENTS.md` (the same block create-app writes), which
  * `CLAUDE.md` imports.
- * Files that already carry the wiring are never touched. With `updateAgentFiles`, the BitaKit
- * block of `AGENTS.md` is replaced with the current rules and unedited skill copies are updated
- * (see `writeAppDevelopmentSkills`); edited copies are kept.
+ * Files that already carry the wiring are never touched. The agent skills of the app's plugins
+ * and installed plugin packages are copied beside BitaKit's own (`writePackageSkills`). With
+ * `updateAgentFiles`, the BitaKit block of `AGENTS.md` is replaced with the current rules and
+ * unedited skill copies are updated (see `writeAppDevelopmentSkills`); edited copies are kept.
  * Returns `written` (absolute paths; `created` is false for an edited file; `note` says what an
  * update changed), `skipped` with the reason for each, and the BitaKit packages the app still has
  * to install.
@@ -264,10 +266,13 @@ export async function initProject({ cwd, updateAgentFiles = false } = {}) {
   if (claudeNext === claude) skip(claudeFile, 'already imports AGENTS.md');
   else await put(claudeFile, claudeNext, claude === undefined);
 
-  for (const skill of await writeAppDevelopmentSkills(project.root, {
-    update: updateAgentFiles,
-  })) {
-    if (skill.change === 'installed') written.push({ file: skill.file, created: true });
+  const report = (skill, release, source) => {
+    if (skill.change === 'installed')
+      written.push({
+        file: skill.file,
+        created: true,
+        ...(source ? { note: `from ${source}` } : {}),
+      });
     else if (skill.change)
       written.push({
         file: skill.file,
@@ -275,10 +280,18 @@ export async function initProject({ cwd, updateAgentFiles = false } = {}) {
         note:
           skill.change === 'updated'
             ? `updated from ${skill.version}`
-            : `up to date; stamped with ${cliVersion}`,
+            : `up to date; stamped with ${release}`,
       });
-    else skip(skill.file, skillReason(skill, updateAgentFiles));
-  }
+    else skip(skill.file, skillReason(skill, updateAgentFiles, release, source));
+  };
+  for (const skill of await writeAppDevelopmentSkills(project.root, {
+    update: updateAgentFiles,
+  }))
+    report(skill, cliVersion);
+  // The agent skills the app's plugins and installed plugin packages ship, beside BitaKit's own.
+  const packageSkills = await writePackageSkills(project.root, { update: updateAgentFiles });
+  for (const skill of packageSkills.skills) report(skill, skill.shipped, skill.source);
+  for (const problem of packageSkills.problems) skip(problem.file, problem.reason);
 
   const install = [
     '@bitakit/core',
@@ -292,14 +305,22 @@ export async function initProject({ cwd, updateAgentFiles = false } = {}) {
   return { project, written, skipped, install, installDev };
 }
 
-/** Why `init` left an existing skill copy alone. */
-function skillReason(skill, update) {
+/**
+ * Why `init` left an existing skill copy alone: `release` is the version it would install and
+ * `source` the package that ships it (none for BitaKit's own skill).
+ */
+function skillReason(skill, update, release, source) {
+  const from = source ?? '@bitakit/cli';
+  if (skill.state === 'other')
+    return `installed from ${skill.from}, not from ${from}; kept. Delete its folder and run again to get ${from}'s skill`;
   if (!update)
     return skill.state === 'outdated'
-      ? `already exists; preserved; --update-agent-files updates it from ${skill.version} to ${cliVersion}`
+      ? `already exists; preserved; --update-agent-files updates it from ${skill.version} to ${release}`
       : 'already exists; preserved';
   if (skill.state === 'current') return 'up to date';
   if (skill.state === 'newer')
-    return `from @bitakit/cli ${skill.version}, newer than this CLI; kept`;
-  return `edited locally; kept. Delete its folder and run again to get ${cliVersion}`;
+    return source
+      ? `from ${source} ${skill.version}, newer than ${release}; kept`
+      : `from @bitakit/cli ${skill.version}, newer than this CLI; kept`;
+  return `edited locally; kept. Delete its folder and run again to get ${source ? `${source} ${release}` : release}`;
 }

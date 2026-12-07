@@ -90,6 +90,7 @@ test('the build record schema: lenient, version 1', () => {
     'events',
     'operations',
     'themes',
+    'skills',
     'unresolved',
   ]);
   assert.deepEqual(Object.keys(provides.properties.slots.properties), ['defines', 'fills']);

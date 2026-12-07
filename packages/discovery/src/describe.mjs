@@ -300,6 +300,13 @@ export async function describeBitaKit(
      * Packages built before the sidecar listed them are missing here and attach at runtime only.
      */
     slotContributions: installed.slotContributions ?? [],
+    /**
+     * The agent skills selected packages ship (`skills/<name>/SKILL.md` beside their entry, which
+     * `bitakit build` copies from the package's `src/skills/`): `name` is the folder name and
+     * `directory` the absolute folder. Nothing reads or runs them here; `bitakit init
+     * --update-agent-files` copies them into the app's agent folders.
+     */
+    packageSkills: installed.skills ?? [],
     unresolvedSlots,
     /** Slot names layouts render: `@bitakit/ui`'s app bar, package manifests and `bitakit.config.ts`. */
     slots: [
@@ -332,13 +339,19 @@ export async function describeModule(directory, { kinds = [] } = {}) {
   const setup = list.find((file) => file === path.join(base, 'setup.ts'));
   const jsonIn = (folder) =>
     list.filter((file) => path.dirname(file) === path.join(base, folder) && file.endsWith('.json'));
-  // `locales/<lang>.json` and `themes/<id>.json`: data a plugin package ships beside its code.
+  // `locales/<lang>.json` and `themes/<id>.json`: data a plugin package ships beside its code;
+  // `skills/<name>/SKILL.md`: the agent skills it ships for coding agents (with their files).
   return {
     directory: base,
     ...entries,
     setup,
     locales: jsonIn('locales'),
     themes: jsonIn('themes'),
+    skills: list.filter(
+      (file) =>
+        path.basename(file) === 'SKILL.md' &&
+        path.dirname(path.dirname(file)) === path.join(base, 'skills'),
+    ),
     warnings,
   };
 }

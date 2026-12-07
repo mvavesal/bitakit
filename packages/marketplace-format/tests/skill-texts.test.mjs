@@ -183,6 +183,7 @@ test('sorts.md: every sort with its name, how it is read and its own pictures', 
     fills: ['layout.app', 'layout.auth', 'layout.error'],
     pages: 1,
     themes: 1,
+    skills: 1,
   };
   const decided = [];
   for (const sort of order) {
@@ -194,6 +195,7 @@ test('sorts.md: every sort with its name, how it is read and its own pictures', 
     );
     if (decided.includes('feature')) item.pages = 0;
     if (decided.includes('theme')) item.themes = 0;
+    if (decided.includes('skill')) item.skills = 0;
     assert.equal(itemSortOf(item), sort, `after ${decided.join(', ') || 'nothing'}`);
     decided.push(sort);
   }

@@ -19,6 +19,7 @@ only need its file conventions and `bitakit.config.ts`.
 | `src/plugins/brand/ui/layouts/auth/brand.tsx`        | A plugin's candidate for `layout.auth`                    |
 | `src/themes/<id>.json`                               | An app theme (with `@bitakit/shell`)                      |
 | `src/plugins/brand/themes/<id>.json`                 | A plugin's theme (with `@bitakit/shell`)                  |
+| `src/plugins/brand/skills/<name>/SKILL.md`           | A plugin's agent skill (listed, never run)                |
 | `src/plugins/notes/server/actions/add.ts`            | Server Action `notes.add` (`server:notes.add` in tools)   |
 | `src/plugins/notes/server/services/store.ts`         | Server service `notes.store`                              |
 | `src/server/services/request-context.ts`             | The app's server service `request-context`                |

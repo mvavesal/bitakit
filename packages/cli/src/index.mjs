@@ -22,9 +22,13 @@ export {
   publishingSkillPaths,
   publishingSkillSource,
   readSkillFiles,
+  skillPaths,
   writeAppDevelopmentSkills,
   writePublishingSkills,
+  writeSkill,
 } from './agent-skill.mjs';
+export { writePackageSkills } from './package-skills.mjs';
+export { readSkillDefinition, readSkillFolder } from './skill-source.mjs';
 export { buildPlugin } from './build.mjs';
 export { doctor } from './doctor.mjs';
 export {
