@@ -1,5 +1,26 @@
 # @bitakit/create-app
 
+## 0.3.5
+
+### Patch Changes
+
+- ed0f617: `--plugin` writes a package that is ready for its marketplace page: the page skeleton and scene list, sample data in the playground, the scripts `shots` and `page:check`, Playwright as a dev dependency, both agent skills and the marketplace's MCP config at the package root, and `README.md`, `AGENTS.md` and `CLAUDE.md` in `files`. New options for `--plugin`: `--name @scope/name`, `--summary`, `--repository` and `--homepage`. Plugin names that `bitakit add plugin` refuses are refused here too.
+- 7610f8d: `create-app <directory> --plugin theme` and `--plugin skill` start a plugin package that ships only a theme (`src/themes/<id>.json`, with the playground that offers it under Settings → Themes) or only an agent skill (`src/skills/<id>/SKILL.md`, without a playground), named like the plugin ID and without the sample feature, so its marketplace page is a Theme's or a Skill's from the start. `--plugin` alone still starts a feature package, and the first question of an interactive run offers all three. `@bitakit/cli` exports `themeFile` and `skillFile`, the starter files of `bitakit add theme` and `bitakit add skill`; the publishing skill names the two starts.
+- 8689eba: New option `--with <items>`: adds items of the BitaKit marketplace to the app being created, such as `--with bitakit/layout-01,bitakit/scheduler`. One option for every kind of item; the ids are comma-separated and the option may be repeated. The generator reads and checks every item before anything is written, adds each npm package at the version its listing names, adds the feature an item is or needs, chooses an item for the replaceable parts it fills in `bitakit.config.ts`, and copies the agent skills the installed packages ship into `.agents/skills/` and `.claude/skills/`. A community publisher's item needs a yes, or `--yes` outside a terminal. `--with` works with `--template` and cannot be combined with `--starter` or `--plugin`. `--starter` and `--with` now read an item the same way: `--starter` with an item that is a package says to use `--with`, and a mistyped id is called a marketplace item, not a starter.
+- Updated dependencies [ed0f617]
+- Updated dependencies [8689eba]
+- Updated dependencies [7610f8d]
+- Updated dependencies [ed0f617]
+- Updated dependencies [c84d957]
+- Updated dependencies [c84d957]
+- Updated dependencies [c84d957]
+- Updated dependencies [808a60e]
+- Updated dependencies [808a60e]
+- Updated dependencies [808a60e]
+  - @bitakit/cli@0.3.12
+  - @bitakit/marketplace-format@0.3.1
+  - @bitakit/discovery@0.3.7
+
 ## 0.3.4
 
 ### Patch Changes

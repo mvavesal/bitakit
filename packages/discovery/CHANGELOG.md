@@ -1,5 +1,12 @@
 # @bitakit/discovery
 
+## 0.3.7
+
+### Patch Changes
+
+- c84d957: `describeModule` lists a plugin's agent skills (`skills/<name>/SKILL.md`), and `describeBitaKit` returns `packageSkills`: the skill folders installed plugin packages ship beside their built entry (`dist/skills/<name>/`), with the package name and version. Discovery only lists them; generation never reads them.
+- 808a60e: Plugins ship themes in `themes/<id>.json`, like `locales/<lang>.json`: an app plugin in `src/plugins/<id>/themes/`, an installed plugin package in `themes/` beside its built entry (`dist/themes/`). With `@bitakit/shell` installed, discovery passes them to Shell's new `pluginThemes` option by plugin ID (enabled plugins and startup packages only). A theme file that is not JSON, lacks a string `id` or `name`, or repeats an `id` within its plugin fails generation with the file name; app themes get the same check. `describeModule` lists a module's `themes` beside its `locales`, and `readThemeFiles` is exported for tools.
+
 ## 0.3.6
 
 ### Patch Changes

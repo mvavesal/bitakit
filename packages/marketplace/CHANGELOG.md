@@ -1,5 +1,18 @@
 # @bitakit/marketplace
 
+## 0.3.9
+
+### Patch Changes
+
+- ed0f617: The format (listings, pages, products, kinds, curation, starter rules, install steps) moved to the new `@bitakit/marketplace-format`, which this package depends on and re-exports: every existing import from `@bitakit/marketplace` keeps working.
+- c84d957: Re-exports `copySkillsCommand`, and the `bitakit.plugin` kind now also counts `skills`, the agent skills a package ships, so a catalog accepts, shows and filters listings that contain skills.
+- 808a60e: Re-exports `pluginContents`: the `bitakit.plugin` kind now also counts `themes`, the themes a package ships, so a catalog accepts, shows and filters listings that contain themes.
+- Updated dependencies [7610f8d]
+- Updated dependencies [ed0f617]
+- Updated dependencies [c84d957]
+- Updated dependencies [808a60e]
+  - @bitakit/marketplace-format@0.3.1
+
 ## 0.3.8
 
 ### Patch Changes

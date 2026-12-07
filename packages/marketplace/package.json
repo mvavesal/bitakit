@@ -1,6 +1,6 @@
 {
   "name": "@bitakit/marketplace",
-  "version": "0.3.8",
+  "version": "0.3.9",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -42,7 +42,7 @@
     "prepack": "npm run build"
   },
   "dependencies": {
-    "@bitakit/marketplace-format": "^0.3.0",
+    "@bitakit/marketplace-format": "^0.3.1",
     "@tailwindcss/typography": "^0.5.20",
     "nuqs": "^2.10.1",
     "react-markdown": "^10.1.0",
@@ -52,9 +52,9 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@bitakit/cli": "^0.3.10",
+    "@bitakit/cli": "^0.3.12",
     "@bitakit/core": "^0.3.9",
-    "@bitakit/discovery": "^0.3.6",
+    "@bitakit/discovery": "^0.3.7",
     "@bitakit/ui": "^0.3.7",
     "@types/react": "^19",
     "@types/semver": "^7.7.0",
