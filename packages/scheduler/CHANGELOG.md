@@ -1,5 +1,11 @@
 # @bitakit/scheduler
 
+## 0.3.6
+
+### Patch Changes
+
+- 9e8b6ed: READMEs link to the public handbook and source instead of repository paths, so the links work on npm and the marketplace.
+
 ## 0.3.5
 
 ### Patch Changes

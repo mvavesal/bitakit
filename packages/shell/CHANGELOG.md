@@ -1,5 +1,11 @@
 # @bitakit/shell
 
+## 0.3.8
+
+### Patch Changes
+
+- 9e8b6ed: READMEs link to the public handbook and source instead of repository paths, so the links work on npm and the marketplace.
+
 ## 0.3.7
 
 ### Patch Changes

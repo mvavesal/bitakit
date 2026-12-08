@@ -1,5 +1,11 @@
 # @bitakit/marketplace-format
 
+## 0.3.2
+
+### Patch Changes
+
+- 4ad2c4f: The page check names relative links that point at files the listing does not have (`text-link-relative`): a marketplace shows them as plain text. The skill's page-text guide says to link to the handbook or GitHub instead.
+
 ## 0.3.1
 
 ### Patch Changes

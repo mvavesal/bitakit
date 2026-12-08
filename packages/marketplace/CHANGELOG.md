@@ -1,5 +1,13 @@
 # @bitakit/marketplace
 
+## 0.3.12
+
+### Patch Changes
+
+- dc08a39: READMEs read better: code blocks are highlighted by their language, show its name and have a Copy button, in the theme's radius; tables sit in a rounded frame; GitHub's `> [!NOTE]` notes render as callouts; headings get GitHub's ids so `#section` links work; links to other sites open in a new tab and relative links to the listing's own files work. The install, update and uninstall dialogs are a wider vertical stepper with numbered steps and highlighted commands to copy.
+- Updated dependencies [4ad2c4f]
+  - @bitakit/marketplace-format@0.3.2
+
 ## 0.3.11
 
 ### Patch Changes

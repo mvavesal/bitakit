@@ -1,5 +1,13 @@
 # @bitakit/quick-search
 
+## 0.3.4
+
+### Patch Changes
+
+- 9e8b6ed: READMEs link to the public handbook and source instead of repository paths, so the links work on npm and the marketplace.
+- Updated dependencies [9e8b6ed]
+  - @bitakit/app-preferences@0.3.5
+
 ## 0.3.3
 
 ### Patch Changes
