@@ -55,6 +55,8 @@ export type PageText = {
   readonly html: readonly string[];
   /** The content of its code blocks and inline code. */
   readonly code: readonly string[];
+  /** The addresses its links go to, as written: inline ones and those written by reference. */
+  readonly links: readonly string[];
 };
 
 /** Reads a Markdown page text. */
@@ -64,6 +66,7 @@ export function readPageText(markdown: string): PageText {
   const images: string[] = [];
   const html: string[] = [];
   const code: string[] = [];
+  const links: string[] = [];
   // Comments only: HTML between two comments of one block is still HTML.
   const isComment = (value: string) => value.replace(/<!--[\s\S]*?-->/g, '').trim() === '';
   // `![alt][label]` shows the picture its definition (`[label]: address`) names. A definition
@@ -81,6 +84,11 @@ export function readPageText(markdown: string): PageText {
     if (node.type === 'imageReference' && node.identifier) {
       const url = definitions.get(node.identifier);
       if (url) images.push(url);
+    }
+    if (node.type === 'link' && node.url) links.push(node.url);
+    if (node.type === 'linkReference' && node.identifier) {
+      const url = definitions.get(node.identifier);
+      if (url) links.push(url);
     }
     if (node.type === 'html' && node.value && !isComment(node.value)) html.push(node.value);
     if ((node.type === 'code' || node.type === 'inlineCode') && node.value) code.push(node.value);
@@ -104,5 +112,6 @@ export function readPageText(markdown: string): PageText {
     images,
     html,
     code,
+    links,
   };
 }

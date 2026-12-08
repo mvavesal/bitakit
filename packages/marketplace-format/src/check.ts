@@ -169,6 +169,12 @@ export const findingCatalog = Object.freeze({
       "The page text shows a picture the listing does not name; a marketplace shows only the listing's pictures.",
     fix: 'Use a picture of marketplace/screenshots/ (written as screenshots/<file>), or remove it from the text.',
   },
+  'text-link-relative': {
+    level: 'standard',
+    about:
+      'The page text links to a file by a relative path; a marketplace has no such file, so the link shows as plain text.',
+    fix: "Link to an https address (the handbook, or the file's source on GitHub), or to one of the listing's pictures.",
+  },
   'text-raw-html': {
     level: 'standard',
     about: 'The page text holds raw HTML, which a marketplace drops.',
@@ -496,6 +502,21 @@ export function checkItemPage(input: PageCheckInput): PageCheck {
           ? `The page text shows the icon (${image}); a marketplace's page text shows only the cover and the listing's pictures.`
           : `The page text shows ${image}, which the listing does not name; a marketplace shows only the listing's pictures.`,
         [image],
+      );
+    // A relative link opens only one of the listing's own files; any other path is a file of the
+    // repository the marketplace does not have.
+    const relative = (url: string) =>
+      !/^[a-z][a-z\d+.-]*:/i.test(url) && !url.startsWith('#') && !url.startsWith('/');
+    const dead = [
+      ...new Set(
+        page.links.filter((url) => relative(url) && !listed.has(local(url.split('#')[0]!))),
+      ),
+    ];
+    for (const url of dead)
+      add(
+        'text-link-relative',
+        `The page text links to ${url}, a file the listing does not have; it shows as plain text.`,
+        [url],
       );
     if (page.html.length) add('text-raw-html');
     if (page.code.some((code) => installCommand.test(code))) add('text-repeats-install');

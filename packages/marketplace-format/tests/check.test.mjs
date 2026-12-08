@@ -183,6 +183,14 @@ const cases = {
   'text-picture-not-listed': withListing((_, input) => {
     input.text = { content: pageText(undefined, '![A diagram](docs/diagram.png)') };
   }),
+  'text-link-relative': withListing((_, input) => {
+    input.text = {
+      content: pageText(
+        undefined,
+        'See [the guide](docs/guide.md), [the handbook](https://example.com/docs) and [below](#support).',
+      ),
+    };
+  }),
   'text-raw-html': withListing((_, input) => {
     input.text = { content: pageText(undefined, '<p align="center">Centered</p>') };
   }),
@@ -290,6 +298,8 @@ test('messages say what is wrong here; files name what a finding is about', () =
   assert.match(message('text-long'), /^The page text has \d+ characters; at most 6000\.$/);
   assert.match(message('text-picture-not-listed'), /^The page text shows docs\/diagram\.png,/);
   assert.deepEqual(files('text-picture-not-listed'), ['docs/diagram.png']);
+  assert.match(message('text-link-relative'), /^The page text links to docs\/guide\.md,/);
+  assert.deepEqual(files('text-link-relative'), ['docs/guide.md'], 'only the relative link counts');
   assert.equal(
     message('tables-not-refreshed'),
     'The tables of what the package offers were not refreshed: src/settings.ts is not written as literals.',
