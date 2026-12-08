@@ -60,6 +60,8 @@ import { shownInstall } from './install-badge.js';
 import { ItemCard } from './item-card.js';
 import { ItemTypeIcon } from './item-type.js';
 import { Gallery, ItemIcon, itemPictures, itemVideos } from './media.js';
+import { CodeBlock } from './code-block.js';
+import { useCopy } from './copy.js';
 import { MarkdownText } from './text.js';
 import { TrustBadge } from './trust-badge.js';
 
@@ -536,22 +538,6 @@ type NpmArtifact = { name: string; version: string };
 const npmPage = ({ name, version }: NpmArtifact) =>
   `https://www.npmjs.com/package/${name}/v/${encodeURIComponent(version)}`;
 
-/** Copies text to the clipboard; `copied` stays true for two seconds after. */
-function useCopy() {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  const copy = (text: string) =>
-    navigator.clipboard.writeText(text).then(
-      () => setCopied(true),
-      () => setCopied(false),
-    );
-  return { copied, copy };
-}
-
 /** The menu's copy entry; it stays open and says "Copied" once the command is copied. */
 function CopyCommandItem({
   command,
@@ -574,31 +560,61 @@ function CopyCommandItem({
   );
 }
 
-/** A command to read and copy: it wraps inside the dialog and has its own copy button. */
-function CommandLine({ command, label = 'Copy the command' }: { command: string; label?: string }) {
-  const { copied, copy } = useCopy();
+/** One step of the dialog: what to do, a line that explains it, and a command to copy. */
+type Step = {
+  title: ReactNode;
+  text?: ReactNode;
+  command?: { text: string; label: string };
+};
+
+/**
+ * Steps as a vertical stepper: a numbered circle per step on a line that joins them, the step's
+ * title and text beside it, and its command as a terminal block to copy, highlighted.
+ */
+function Stepper({ steps }: { steps: readonly Step[] }) {
   return (
-    <span className="mt-2 flex items-center gap-2 rounded-lg bg-muted py-1 ps-3 pe-1">
-      <code className="min-w-0 flex-1 py-1 font-mono text-xs wrap-anywhere">{command}</code>
-      <Button
-        size="icon-sm"
-        variant="ghost"
-        aria-label={copied ? 'Copied' : label}
-        onClick={() => void copy(command)}
-      >
-        {copied ? <TickCircle aria-hidden="true" /> : <Copy aria-hidden="true" />}
-      </Button>
-    </span>
+    <ol className="flex min-w-0 flex-col">
+      {steps.map((step, index) => (
+        <li key={index} className="relative flex min-w-0 gap-4 pb-6 last:pb-0">
+          {index < steps.length - 1 && (
+            <span
+              aria-hidden="true"
+              className="absolute start-3.5 top-9 bottom-2 w-px bg-muted-foreground/30"
+            />
+          )}
+          <span
+            aria-hidden="true"
+            className="flex size-7 shrink-0 items-center justify-center rounded-full border bg-muted text-xs font-semibold tabular-nums"
+          >
+            {index + 1}
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5 pt-0.5">
+            <p className="text-sm font-medium">{step.title}</p>
+            {step.text && <div className="text-sm text-muted-foreground">{step.text}</div>}
+            {step.command && (
+              <div className="mt-1.5">
+                <CodeBlock
+                  code={step.command.text}
+                  language="shell"
+                  label="Terminal"
+                  copyLabel={step.command.label}
+                />
+              </div>
+            )}
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }
 
 /**
- * The steps where this page cannot act by itself, as a dialog. A package is added to the app's
- * code, updated or removed, then the app is built; its added permissions are granted to (or taken
- * from) the app's roles, and one that fills replaceable parts of the app (a frame, a sign-in
- * frame, screens) is chosen for them with `chooseCommand`. An Instant item installs from the
- * Marketplace page of the product's app, without a build. A starter is created on a developer's
- * computer with one command.
+ * The steps where this page cannot act by itself, as a dialog with a vertical stepper. A package
+ * is added to the app's code, updated or removed, then the app is built; its added permissions
+ * are granted to (or taken from) the app's roles, and one that fills replaceable parts of the app
+ * (a frame, a sign-in frame, screens) is chosen for them with `chooseCommand`. An Instant item
+ * installs from the Marketplace page of the product's app, without a build. A starter is created
+ * on a developer's computer with one command.
  */
 function StepsDialog({
   item,
@@ -618,32 +634,110 @@ function StepsDialog({
   const choose = chooseCommand(item);
   const variants = choose !== undefined && item.contains.some((entry) => entry.count > 1);
   const create = item.kind.installWay === 'create' ? starterCommand(item) : undefined;
-  const command = create
-    ? create
-    : npm && (kind === 'uninstall' ? `npm uninstall ${npm.name}` : npmInstallCommand(npm));
   const texts = {
     install: {
       title: `Install ${item.title}`,
       description: "A package adds code to your app, so it's installed with a build.",
-      command: 'Add it to your app:',
-      permissions: "Grant the permissions it adds to roles in your app's",
+      command: 'Add it to your app',
+      permissions: 'Grant the permissions it adds',
+      permissionsText: "Add them to the roles that should have them, in your app's",
     },
     update: {
       title: `Update ${item.title}`,
       description: "An update changes your app's code, so it comes with a build.",
-      command: 'Update it in your app:',
-      permissions: "Grant the permissions it adds to roles in your app's",
+      command: 'Update it in your app',
+      permissions: 'Grant the permissions it adds',
+      permissionsText: "Add them to the roles that should have them, in your app's",
     },
     uninstall: {
       title: `Uninstall ${item.title}`,
       description: "A package's code is part of your app, so it's removed with a build.",
-      command: 'Remove it from your app:',
-      permissions: "Take its permissions out of the roles in your app's",
+      command: 'Remove it from your app',
+      permissions: 'Take its permissions back',
+      permissionsText: "Remove them from the roles in your app's",
     },
   }[kind];
+  const inTerminal = "In a terminal, in your app's folder:";
+  const steps: Step[] = create
+    ? [
+        {
+          title: 'Create your app',
+          text: 'In a terminal, in the folder where you keep your projects:',
+          command: { text: create, label: 'Copy the command' },
+        },
+        { title: 'Answer its questions', text: 'They fill in the settings the app needs.' },
+        { title: 'Start the app', text: 'With the command it prints at the end.' },
+      ]
+    : npm
+      ? [
+          {
+            title: texts.command,
+            text: inTerminal,
+            command: {
+              text: kind === 'uninstall' ? `npm uninstall ${npm.name}` : npmInstallCommand(npm),
+              label: 'Copy the command',
+            },
+          },
+          ...(permissions.length
+            ? [
+                {
+                  title: texts.permissions,
+                  text: (
+                    <>
+                      {texts.permissionsText}{' '}
+                      <code className="font-mono text-foreground">roles.ts</code>:
+                      <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                        {permissions.map((permission) => (
+                          <li
+                            key={permission}
+                            className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground"
+                          >
+                            {permission}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  ),
+                },
+              ]
+            : []),
+          ...(choose && kind === 'install'
+            ? [
+                {
+                  title: 'Choose it for your app',
+                  text: variants
+                    ? 'Where it offers several variants, the command names them.'
+                    : 'It takes the place of the part it fills.',
+                  command: { text: choose, label: 'Copy the command that chooses it' },
+                },
+              ]
+            : []),
+          ...(choose && kind === 'uninstall'
+            ? [
+                {
+                  title: 'Remove it from your choices',
+                  text: (
+                    <>
+                      Remove its entries from{' '}
+                      <code className="font-mono text-foreground">choose</code> in your app&apos;s{' '}
+                      <code className="font-mono text-foreground">bitakit.config.ts</code>.
+                    </>
+                  ),
+                },
+              ]
+            : []),
+          { title: 'Build and deploy your app', text: 'The change is live with your next deploy.' },
+        ]
+      : [
+          { title: `Open Marketplace in ${productApp(item)}` },
+          {
+            title: `Find ${item.title} and choose Install`,
+            text: 'It installs while the app runs, no build needed.',
+          },
+        ];
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent>
+      <DialogContent className="gap-6 sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>
             {create ? `Start from ${item.title}` : npm ? texts.title : `Install ${item.title}`}
@@ -656,53 +750,7 @@ function StepsDialog({
                 : `An Instant item installs while ${product} runs, no build needed.`}
           </DialogDescription>
         </DialogHeader>
-        {command ? (
-          <ol className="flex min-w-0 list-decimal flex-col gap-3 ps-5 text-sm">
-            {/* A flex list item would lose its number, so the command sits in a block of its own.
-                A long command wraps inside the dialog: it is read before it is copied. */}
-            <li className="min-w-0">
-              {create ? 'Create your app in a terminal:' : texts.command}
-              <CommandLine command={command} />
-            </li>
-            {create ? (
-              <>
-                <li>Answer its questions: they fill in the settings the app needs.</li>
-                <li>Start the app with the command it prints.</li>
-              </>
-            ) : (
-              <>
-                {permissions.length > 0 && (
-                  <li>
-                    {texts.permissions} <code>roles.ts</code>: {permissions.join('; ')}.
-                  </li>
-                )}
-                {choose && kind === 'install' && (
-                  <li className="min-w-0">
-                    Choose it for your app:
-                    <CommandLine command={choose} label="Copy the command that chooses it" />
-                    {variants && (
-                      <span className="mt-2 block text-muted-foreground">
-                        Where it offers several variants, the command names them.
-                      </span>
-                    )}
-                  </li>
-                )}
-                {choose && kind === 'uninstall' && (
-                  <li>
-                    Remove its entries from <code>choose</code> in your app&apos;s{' '}
-                    <code>bitakit.config.ts</code>.
-                  </li>
-                )}
-                <li>Build and deploy your app.</li>
-              </>
-            )}
-          </ol>
-        ) : (
-          <ol className="flex list-decimal flex-col gap-2 ps-5 text-sm">
-            <li>Open Marketplace in {productApp(item)}.</li>
-            <li>Find {item.title} and choose Install.</li>
-          </ol>
-        )}
+        <Stepper steps={steps} />
         <DialogFooter>
           <DialogClose asChild>
             <Button>Done</Button>

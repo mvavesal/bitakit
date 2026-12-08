@@ -204,7 +204,10 @@ in front of two same-size warm parcels, amber and apricot, tucked behind it, on 
 gradient with fixed colours) on its card and banner, and its page has no Preview section; never ship a stand-in
 picture for it. Docs links open in a new tab. A
 README shows only pictures its listing names (`cover`, `images`); other images render as their alt
-text.
+text. Code in a README or a steps dialog is a `CodeBlock` (`code-block.tsx`, highlighted by
+`highlight.ts` with lowlight and a fixed set of languages, colors as utility classes with dark
+variants); never a bare `<pre>`. The steps dialogs are one `Stepper` of steps with a title, a text
+and a command; keep new steps in that shape.
 
 ## In-app plugin
 

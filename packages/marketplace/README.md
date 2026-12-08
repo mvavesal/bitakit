@@ -204,8 +204,15 @@ nuqs parsers of the filter URLs.
   other looks of its category: up to ten cards in a row that scrolls sideways. Once the head
   has scrolled away, a bar of frosted glass stays at the top of the screen with the way back,
   the item's icon and name, and its main button.
-- `MarkdownText`: READMEs with GitHub's additions (tables, task lists, strikethrough); a wide
-  table scrolls sideways.
+- `MarkdownText`: READMEs with GitHub's additions (tables, task lists, strikethrough and the
+  `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]` notes). Code blocks are
+  highlighted by their language, with its name and a Copy button (`CodeBlock`); a wide table
+  scrolls sideways in a rounded frame; headings get GitHub's ids, so `#section` links work; a
+  link to another site opens in a new tab, a relative one works when it names one of the
+  listing's files.
+
+The steps dialogs are a vertical stepper: a numbered circle per step, its title and text, and its
+command as a highlighted terminal block with a Copy button.
 
 Every item has one main button at the head's right edge. It follows the app's install state:
 **Install**, **Update to** the newer version, or **Uninstall** once the item is installed and
