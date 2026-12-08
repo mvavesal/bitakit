@@ -105,6 +105,7 @@ export {
   type ItemFilters,
   type ItemsView,
   type ProductCard,
+  type PublisherProfile,
   type Scope,
 } from './catalog-views.js';
 export {
@@ -118,6 +119,7 @@ export {
   type ItemQuery,
   type ItemsAnswer,
   type ProductsAnswer,
+  type PublisherAnswer,
 } from './api.js';
 export {
   installedView,

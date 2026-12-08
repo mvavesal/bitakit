@@ -948,3 +948,26 @@ test('install steps: a package, one that fills app parts, a starter and an Insta
     'Open Marketplace in your BitaKit app.',
   );
 });
+
+test('a publisher filter lists only its items; the API names the filter and the profile', async () => {
+  const resolved = checkCatalog(catalog()).catalog;
+  const all = findItems(resolved, { starters: true }).items;
+  const publisher = all[0].publisher;
+  const own = findItems(resolved, { starters: true, publisher }).items;
+  assert.ok(own.length > 0);
+  assert.ok(own.every((card) => card.publisher === publisher));
+  assert.deepEqual(findItems(resolved, { publisher: 'nobody' }).items, []);
+  const { apiPaths, createCatalogClient } = await import('../dist/index.js');
+  assert.equal(apiPaths.items({ publisher: 'acme', q: 'x' }), '/v1/items?publisher=acme&q=x');
+  assert.equal(apiPaths.publisher('acme'), '/v1/publishers/acme');
+  const asked = [];
+  const client = createCatalogClient({
+    url: 'https://marketplace.example',
+    fetch: async (url) => {
+      asked.push(String(url));
+      return new Response(JSON.stringify({ publisher: { id: 'acme' } }), { status: 200 });
+    },
+  });
+  assert.equal((await client.publisher('acme')).publisher.id, 'acme');
+  assert.deepEqual(asked, ['https://marketplace.example/v1/publishers/acme']);
+});

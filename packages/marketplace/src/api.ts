@@ -1,13 +1,22 @@
 // The marketplace's public, read-only HTTP API, version 1: its paths, its answers and a small client.
 // The marketplace app serves it; an app's marketplace plugin reads it on the server. JSON only, GET
 // only, cacheable; the file route serves the files a listing names.
-import type { ItemDetail, ItemFilters, ItemsView, ProductCard, Scope } from './catalog-views.js';
+import type {
+  ItemDetail,
+  ItemFilters,
+  ItemsView,
+  ProductCard,
+  PublisherProfile,
+  Scope,
+} from './catalog-views.js';
 import type { Listing } from '@bitakit/marketplace-format';
 
 export type ProductsAnswer = { readonly products: ProductCard[] };
 export type ItemsAnswer = ItemsView;
 /** One item version: what pages show, its README text when it has one, and its listing record. */
 export type ItemAnswer = ItemDetail & { readonly readme: string | null; readonly listing: Listing };
+/** A publisher's public profile (`/v1/publishers/<id>`). */
+export type PublisherAnswer = { readonly publisher: PublisherProfile };
 /** What `/v1/items` accepts; the same keys as the marketplace's own filter URLs. */
 export type ItemQuery = ItemFilters;
 
@@ -25,6 +34,7 @@ export const apiPaths = {
     if (query.packages === false) search.set('packages', 'false');
     if (query.starters === true) search.set('starters', 'true');
     if (query.scope && query.scope !== 'all') search.set('scope', query.scope);
+    if (query.publisher) search.set('publisher', query.publisher);
     // Lists are comma-separated, as nuqs writes them; ids never contain commas.
     for (const key of ['installWay', 'kind', 'category', 'contains'] as const)
       if (query[key]?.length) search.set(key, query[key]!.join(','));
@@ -34,6 +44,7 @@ export const apiPaths = {
   },
   item: (id: string, version?: string) =>
     `/v1/items/${encodeId(id)}${version ? `?version=${encodeURIComponent(version)}` : ''}`,
+  publisher: (id: string) => `/v1/publishers/${encodeURIComponent(id)}`,
   /** A file the listing names (README, images, the artifact). */
   file: (id: string, version: string, name: string) =>
     `/files/${encodeId(id)}/${encodeURIComponent(version)}/${name.split('/').map(encodeURIComponent).join('/')}`,
@@ -58,6 +69,8 @@ export type CatalogClient = {
   items(query?: ItemQuery, signal?: AbortSignal): Promise<ItemsAnswer>;
   /** Fails with a `CatalogRequestError` (`NOT_FOUND`) for an unknown item or version. */
   item(id: string, version?: string, signal?: AbortSignal): Promise<ItemAnswer>;
+  /** Fails with a `CatalogRequestError` (`NOT_FOUND`) for a publisher with no profile and no items. */
+  publisher(id: string, signal?: AbortSignal): Promise<PublisherAnswer>;
   /** The listing's artifact file, checked against its sha256; npm artifacts have no file. */
   artifact(listing: Listing, signal?: AbortSignal): Promise<Uint8Array>;
 };
@@ -90,6 +103,7 @@ export function createCatalogClient(options: { url: string; fetch?: typeof fetch
     products: (signal) => json(apiPaths.products(), signal),
     items: (query, signal) => json(apiPaths.items(query), signal),
     item: (id, version, signal) => json(apiPaths.item(id, version), signal),
+    publisher: (id, signal) => json(apiPaths.publisher(id), signal),
     async artifact(listing, signal) {
       if (listing.artifact.type !== 'file')
         throw new Error(`${listing.id} ${listing.version} is an npm package, not a file.`);

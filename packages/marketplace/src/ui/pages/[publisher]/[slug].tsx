@@ -35,6 +35,24 @@ export default function MarketplaceItemPage({
   useEffect(() => {
     void browse?.item(id, version ?? undefined);
   }, [browse, id, version]);
+  const more = useServiceState('marketplace.browse', (state) => state.more, { key: '', items: [] });
+  useEffect(() => {
+    void browse?.more(params.publisher);
+  }, [browse, params.publisher]);
+  const publisherHref = `/marketplace/${encodeURIComponent(params.publisher)}`;
+  const moreRow = useMemo(
+    () =>
+      more.key === params.publisher
+        ? {
+            title: `More from ${params.publisher}`,
+            items: more.items
+              .filter((entry) => entry.id !== id)
+              .map((entry) => withPackageState(entry, packages)),
+            href: publisherHref,
+          }
+        : undefined,
+    [more, params.publisher, id, packages, publisherHref],
+  );
   if (!item.data)
     return item.status === 'error' ? (
       <p role="alert" className="text-sm text-destructive">
@@ -50,6 +68,8 @@ export default function MarketplaceItemPage({
       back={{ href: '/marketplace', label: 'Marketplace' }}
       basePath="/marketplace"
       listHref="/marketplace"
+      publisherHref={publisherHref}
+      more={moreRow}
       filesBase={browse?.url}
       download={browse?.download(data)}
       install={browse?.served ? <MainButton item={data} /> : undefined}

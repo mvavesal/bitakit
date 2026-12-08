@@ -23,6 +23,7 @@ export default function MarketplacePage() {
   const browse = useService('marketplace.browse');
   const list = useServiceState('marketplace.browse', (state) => state.list, {
     view: null,
+    key: '',
     status: 'loading' as const,
     error: '',
   });
