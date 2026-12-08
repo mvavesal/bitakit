@@ -201,7 +201,7 @@ export function ItemDetail({
           </div>
         </header>
       </div>
-      <Facts item={item} page={page} />
+      <Facts item={item} page={page} publisherHref={publisherHref} />
       {previews.length > 0 && (
         <Section
           title="Preview"
@@ -726,7 +726,15 @@ const typeCaptions: Record<InstallWay, string> = {
  * The key facts as one row of six from xl, two rows of three below it. Lines run only between
  * facts and between the two rows, never around the outside.
  */
-function Facts({ item, page }: { item: ItemPageData; page: string }) {
+function Facts({
+  item,
+  page,
+  publisherHref,
+}: {
+  item: ItemPageData;
+  page: string;
+  publisherHref?: string;
+}) {
   const general = item.product.id === '*';
   const starter = item.kind.installWay === 'create';
   const parts = item.contains.reduce((total, entry) => total + entry.count, 0);
@@ -772,7 +780,7 @@ function Facts({ item, page }: { item: ItemPageData; page: string }) {
         },
     {
       label: 'Publisher',
-      value: item.publisher,
+      value: <PublisherName item={item} href={publisherHref} />,
       caption: item.trust === 'official' ? 'Official' : 'Community',
     },
   ];
