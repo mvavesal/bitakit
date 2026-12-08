@@ -251,7 +251,12 @@ test('without published operations the page reads the public API for its own pro
   assert.equal(browse.served, false);
   assert.equal(browse.url, 'https://m.example');
   await browse.list({ category: ['email'] });
-  assert.deepEqual(browse.state.get().list, { view: answer, status: 'ready', error: '' });
+  assert.deepEqual(browse.state.get().list, {
+    view: answer,
+    key: '{"category":["email"]}',
+    status: 'ready',
+    error: '',
+  });
   await browse.item('knightcms/shop-returns');
   const item = browse.state.get().item.data;
   assert.equal(item.id, 'knightcms/shop-returns');
@@ -320,7 +325,12 @@ test('with published operations the page calls them, never the marketplace itsel
   const browse = runtime.services.marketplace.browse;
   assert.equal(browse.served, true);
   await browse.list({ q: 'shop' });
-  assert.deepEqual(browse.state.get().list, { view, status: 'ready', error: '' });
+  assert.deepEqual(browse.state.get().list, {
+    view,
+    key: '{"q":"shop"}',
+    status: 'ready',
+    error: '',
+  });
   assert.deepEqual(await browse.uninstall({ id: 'knightcms/shop-returns' }), {
     href: null,
     message: 'Removed.',

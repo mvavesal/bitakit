@@ -26,6 +26,7 @@ export default defineAction({
       category: ids,
       contains: ids,
       q: z.string().max(200).optional(),
+      publisher: z.string().min(1).max(100).optional(),
       status: z.enum(installFilters).optional(),
     })
     .default({}),

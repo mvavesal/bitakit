@@ -13,5 +13,6 @@ export { TrustBadge } from './trust-badge.js';
 export { CoverPlaceholder } from './cover-placeholder.js';
 export { fileUrl, Gallery, ItemCover, ItemIcon, Monogram } from './media.js';
 export { ProductCard } from './product-card.js';
+export { PublisherHead } from './publisher-head.js';
 export { MarkdownText, type MarkdownFiles } from './text.js';
 export { PictureViewer, type ViewedPicture } from './picture-viewer.js';

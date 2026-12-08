@@ -30,6 +30,11 @@ export type ItemFilters = {
    */
   starters?: boolean;
   scope?: Scope;
+  /**
+   * A publisher's id (the prefix of its items' ids): only its items, as its page lists them. Set by
+   * that page, never by a person's filter.
+   */
+  publisher?: string;
   /** The item types (`installWays`) a person picked. */
   installWay?: readonly InstallWay[];
   kind?: readonly string[];
@@ -81,6 +86,24 @@ export type ItemsView = {
      */
     install?: Facet[];
   };
+};
+/**
+ * A publisher's public profile, for its page (`/v1/publishers/<id>`): who it is, what it writes
+ * about itself and how many items the marketplace shows for it.
+ */
+export type PublisherProfile = {
+  /** The publisher's id: its organization's slug and the prefix of its items' ids. */
+  id: string;
+  name: string;
+  /** The address of its organization's logo, if it has one. */
+  logo: string | null;
+  trust: Trust;
+  /** A few sentences the publisher writes about itself: plain text, paragraphs by blank lines. */
+  bio: string | null;
+  /** Its website, an https address. */
+  website: string | null;
+  /** How many items the marketplace shows for it, in every product. */
+  items: number;
 };
 export type ProductCard = {
   id: string;
@@ -216,7 +239,8 @@ export function findItems(catalog: Catalog, filters: ItemFilters = {}): ItemsVie
       filters.product ? productOf(card) === filters.product || productOf(card) === general : true,
     )
     .filter((card) => filters.packages !== false || card.kind.installWay !== 'build')
-    .filter((card) => filters.starters === true || card.kind.installWay !== 'create');
+    .filter((card) => filters.starters === true || card.kind.installWay !== 'create')
+    .filter((card) => !filters.publisher || card.publisher === filters.publisher);
   const searched = base.filter((card) => {
     if (!words.length) return true;
     const text = lower(
@@ -260,7 +284,7 @@ export function findItems(catalog: Catalog, filters: ItemFilters = {}): ItemsVie
     );
   const productName = filters.product
     ? (catalog.products.find((product) => product.id === filters.product)?.name ?? filters.product)
-    : 'A product';
+    : 'a product';
   return {
     items,
     facets: {

@@ -99,7 +99,9 @@ const relatedLimit = 10;
  * categories link there, filtered. `report` sits at the end of the Information section (the
  * marketplace's Report a problem). `related` adds a last section of items like this one: up to
  * ten cards in a row that scrolls sideways, linking to `<basePath>/<publisher>/<slug>`,
- * with "See all" when it has an `href`; without items there is no section. Once the head has
+ * with "See all" when it has an `href`; without items there is no section. `more` adds the same
+ * kind of row before it for the publisher's other items ("More from …"), and `publisherHref`, the
+ * publisher's page, links the publisher's name in the head and in Information. Once the head has
  * scrolled away, a bar of frosted glass stays at the top of the screen with the way back, the
  * item's name and its main button. All props but `install`, `uninstall` and `report` are plain
  * data, so a server page can render it.
@@ -115,6 +117,8 @@ export function ItemDetail({
   uninstall,
   report,
   related,
+  more,
+  publisherHref,
 }: {
   item: ItemPageData;
   back: { href: string; label: string };
@@ -126,6 +130,8 @@ export function ItemDetail({
   uninstall?: ReactNode;
   report?: ReactNode;
   related?: RelatedItems;
+  more?: RelatedItems;
+  publisherHref?: string;
 }) {
   const page = `${basePath}/${item.id}`;
   const readme = item.readme && withoutTitle(item.readme, item.title);
@@ -139,7 +145,6 @@ export function ItemDetail({
   const starter = item.kind.installWay === 'create';
   const head = useRef<HTMLElement>(null);
   const headGone = useScrolledAway(head, barSpace);
-  const shownRelated = related?.items.slice(0, relatedLimit) ?? [];
   return (
     <article className="flex flex-col gap-10">
       <ItemBar item={item} back={back} filesBase={filesBase} shown={headGone}>
@@ -177,7 +182,7 @@ export function ItemDetail({
             </p>
             <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground sm:col-span-2">
               <span>
-                {item.publisher} · {item.kind.label}
+                <PublisherName item={item} href={publisherHref} /> · {item.kind.label}
                 {/* A starter that connects to no product is an app of its own. */}
                 {general && starter
                   ? ''
@@ -236,48 +241,71 @@ export function ItemDetail({
       <Requirements item={item} />
       <Permissions item={item} />
       <Section title="Information">
-        <Information item={item} page={page} listHref={listHref} />
+        <Information item={item} page={page} listHref={listHref} publisherHref={publisherHref} />
         {report}
       </Section>
-      {related && shownRelated.length > 0 && (
-        <Section
-          title={related.title}
-          action={
-            related.href ? (
-              <Button asChild variant="link" className="px-0">
-                <Link href={related.href}>See all</Link>
-              </Button>
-            ) : undefined
-          }
-        >
-          {/* Like `ItemGrid`, the row's own width decides how many cards fit (one, two from
-              32rem, three from 56rem), never the screen's: beside a sidebar a laptop screen has
-              room for two. */}
-          <Carousel
-            opts={{ align: 'start' }}
-            aria-label="Items"
-            className={`@container ${carouselRoom.root}`}
-          >
-            <CarouselContent className={carouselRoom.content}>
-              {shownRelated.map((entry) => (
-                <CarouselItem
-                  key={entry.id}
-                  className={`grid basis-[85%] @lg:basis-[46%] @4xl:basis-[31%] ${carouselRoom.item}`}
-                >
-                  <ItemCard item={entry} href={`${basePath}/${entry.id}`} filesBase={filesBase} />
-                </CarouselItem>
-              ))}
-            </CarouselContent>
-            {shownRelated.length > 1 && (
-              <>
-                <CarouselPrevious className={carouselRoom.previous} />
-                <CarouselNext className={carouselRoom.next} />
-              </>
-            )}
-          </Carousel>
-        </Section>
+      {more && (
+        <RelatedRow row={more} basePath={basePath} filesBase={filesBase} label="More from" />
       )}
+      {related && <RelatedRow row={related} basePath={basePath} filesBase={filesBase} />}
     </article>
+  );
+}
+
+/**
+ * A last section of item cards: up to ten in a row that scrolls sideways, linking to
+ * `<basePath>/<publisher>/<slug>`, with "See all" when the row has an `href`. Nothing without cards.
+ */
+function RelatedRow({
+  row,
+  basePath,
+  filesBase,
+  label = 'Items',
+}: {
+  row: RelatedItems;
+  basePath: string;
+  filesBase: string;
+  label?: string;
+}) {
+  const shown = row.items.slice(0, relatedLimit);
+  if (!shown.length) return null;
+  return (
+    <Section
+      title={row.title}
+      action={
+        row.href ? (
+          <Button asChild variant="link" className="px-0">
+            <Link href={row.href}>See all</Link>
+          </Button>
+        ) : undefined
+      }
+    >
+      {/* Like `ItemGrid`, the row's own width decides how many cards fit (one, two from
+          32rem, three from 56rem), never the screen's: beside a sidebar a laptop screen has
+          room for two. */}
+      <Carousel
+        opts={{ align: 'start' }}
+        aria-label={label}
+        className={`@container ${carouselRoom.root}`}
+      >
+        <CarouselContent className={carouselRoom.content}>
+          {shown.map((entry) => (
+            <CarouselItem
+              key={entry.id}
+              className={`grid basis-[85%] @lg:basis-[46%] @4xl:basis-[31%] ${carouselRoom.item}`}
+            >
+              <ItemCard item={entry} href={`${basePath}/${entry.id}`} filesBase={filesBase} />
+            </CarouselItem>
+          ))}
+        </CarouselContent>
+        {shown.length > 1 && (
+          <>
+            <CarouselPrevious className={carouselRoom.previous} />
+            <CarouselNext className={carouselRoom.next} />
+          </>
+        )}
+      </Carousel>
+    </Section>
   );
 }
 
@@ -785,10 +813,12 @@ function Information({
   item,
   page,
   listHref,
+  publisherHref,
 }: {
   item: ItemPageData;
   page: string;
   listHref?: string;
+  publisherHref?: string;
 }) {
   const type = installWays[item.kind.installWay];
   const installed = installedText(item);
@@ -797,7 +827,8 @@ function Information({
   return (
     <dl className="grid gap-x-8 gap-y-6 text-sm sm:grid-cols-2 lg:grid-cols-3">
       <Pair label="Publisher">
-        {item.publisher} · {item.trust === 'official' ? 'Official' : 'Community'}
+        <PublisherName item={item} href={publisherHref} /> ·{' '}
+        {item.trust === 'official' ? 'Official' : 'Community'}
       </Pair>
       <Pair label="Type">
         {type.label}
@@ -1081,4 +1112,15 @@ function withoutTitle(readme: string, title: string) {
   return match && match[1]!.trim().toLowerCase() === title.trim().toLowerCase()
     ? readme.slice(match[0].length)
     : readme;
+}
+
+/** The publisher's id, a link to its page when the host names one. */
+function PublisherName({ item, href }: { item: ItemPageData; href?: string }) {
+  return href ? (
+    <Link href={href} className="font-medium text-foreground underline-offset-4 hover:underline">
+      {item.publisher}
+    </Link>
+  ) : (
+    <>{item.publisher}</>
+  );
 }

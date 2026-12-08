@@ -1,14 +1,19 @@
 import { defineService } from '@bitakit/core';
 import { apiPaths, createCatalogClient, defaultMarketplaceUrl } from '../api.js';
-import type { ItemsView } from '../catalog-views.js';
+import type { ItemCard, ItemsView, PublisherProfile } from '../catalog-views.js';
 import type { InstallWay } from '@bitakit/marketplace-format';
 import { withPackageState, type InstalledPackage } from '../installed.js';
 import type { ItemPageData } from '../ui/components/item-detail.js';
 
 type Status = 'idle' | 'loading' | 'ready' | 'error';
 type State = {
-  list: { view: ItemsView | null; status: Status; error: string };
+  /** The last list asked for; `key` is its query (JSON), so a page can tell its own list. */
+  list: { view: ItemsView | null; key: string; status: Status; error: string };
   item: { data: ItemPageData | null; key: string; status: Status; error: string };
+  /** The open publisher page's profile. */
+  publisher: { data: PublisherProfile | null; key: string; status: Status; error: string };
+  /** A publisher's items for the "More from" row of an item page; empty while loading or failed. */
+  more: { key: string; items: ItemCard[] };
   /** How many items have an update; the badge of `marketplace.open`. */
   updates: { count: number; status: Status };
 };
@@ -19,6 +24,8 @@ export type ListQuery = {
   category?: string[];
   contains?: string[];
   q?: string;
+  /** Only this publisher's items (its page and the "More from" row). */
+  publisher?: string;
 };
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -38,8 +45,10 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
  */
 export default defineService(({ store, remote, config, application }) => {
   const state = store<State>({
-    list: { view: null, status: 'idle', error: '' },
+    list: { view: null, key: '', status: 'idle', error: '' },
     item: { data: null, key: '', status: 'idle', error: '' },
+    publisher: { data: null, key: '', status: 'idle', error: '' },
+    more: { key: '', items: [] },
     updates: { count: 0, status: 'idle' },
   });
   // `remote` holds only the operations the app publishes; an app without any gets a stand-in
@@ -69,21 +78,72 @@ export default defineService(({ store, remote, config, application }) => {
     return data;
   };
 
-  async function list(query: ListQuery = {}) {
-    const run = ++listRun;
+  const readPublisher = async (id: string): Promise<PublisherProfile> =>
+    catalog ? (await catalog.publisher(id)).publisher : remote.marketplace.publisher({ id });
+  let publisherRun = 0;
+  let moreRun = 0;
+
+  /** Reads a publisher's profile into `state.publisher`, for its page; a newer call wins. */
+  async function publisher(id: string) {
+    const run = ++publisherRun;
     state.set((current) => ({
       ...current,
-      list: { ...current.list, status: 'loading', error: '' },
+      publisher: {
+        data: current.publisher.key === id ? current.publisher.data : null,
+        key: id,
+        status: 'loading',
+        error: '',
+      },
+    }));
+    try {
+      const data = await readPublisher(id);
+      if (run === publisherRun)
+        state.set((current) => ({
+          ...current,
+          publisher: { data, key: id, status: 'ready', error: '' },
+        }));
+    } catch (error) {
+      if (run === publisherRun)
+        state.set((current) => ({
+          ...current,
+          publisher: { data: null, key: id, status: 'error', error: message(error) },
+        }));
+    }
+  }
+
+  /**
+   * Reads a publisher's items into `state.more`, for the "More from" row of an item page. Apart
+   * from `list`, so the marketplace's list stays as it was; a failure leaves the row out.
+   */
+  async function more(id: string) {
+    const run = ++moreRun;
+    if (state.get().more.key !== id)
+      state.set((current) => ({ ...current, more: { key: id, items: [] } }));
+    try {
+      const view = await readList({ publisher: id });
+      if (run === moreRun)
+        state.set((current) => ({ ...current, more: { key: id, items: view.items } }));
+    } catch {
+      if (run === moreRun) state.set((current) => ({ ...current, more: { key: id, items: [] } }));
+    }
+  }
+
+  async function list(query: ListQuery = {}) {
+    const run = ++listRun;
+    const key = JSON.stringify(query);
+    state.set((current) => ({
+      ...current,
+      list: { ...current.list, key, status: 'loading', error: '' },
     }));
     try {
       const view = await readList(query);
       if (run === listRun)
-        state.set((current) => ({ ...current, list: { view, status: 'ready', error: '' } }));
+        state.set((current) => ({ ...current, list: { view, key, status: 'ready', error: '' } }));
     } catch (error) {
       if (run === listRun)
         state.set((current) => ({
           ...current,
-          list: { ...current.list, status: 'error', error: message(error) },
+          list: { ...current.list, key, status: 'error', error: message(error) },
         }));
     }
   }
@@ -180,5 +240,17 @@ export default defineService(({ store, remote, config, application }) => {
       ? new URL(apiPaths.file(data.id, data.version, data.artifact.path), url).href
       : undefined;
 
-  return { state, served, url, list, item, install, uninstall, download, checkUpdates };
+  return {
+    state,
+    served,
+    url,
+    list,
+    item,
+    publisher,
+    more,
+    install,
+    uninstall,
+    download,
+    checkUpdates,
+  };
 });
