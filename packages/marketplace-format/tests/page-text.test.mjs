@@ -246,5 +246,12 @@ test('code is collected from blocks and from inline code', () => {
 });
 
 test('an empty text has nothing', () => {
-  assert.deepEqual(readPageText(''), { length: 0, sections: {}, images: [], html: [], code: [], links: [] });
+  assert.deepEqual(readPageText(''), {
+    length: 0,
+    sections: {},
+    images: [],
+    html: [],
+    code: [],
+    links: [],
+  });
 });
