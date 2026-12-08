@@ -284,7 +284,7 @@ export function findItems(catalog: Catalog, filters: ItemFilters = {}): ItemsVie
     );
   const productName = filters.product
     ? (catalog.products.find((product) => product.id === filters.product)?.name ?? filters.product)
-    : 'A product';
+    : 'a product';
   return {
     items,
     facets: {
