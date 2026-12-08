@@ -100,6 +100,9 @@ but a note or an empty generated block counts as missing (`text-section-missing:
   (`![alt][name]`) counts like an inline one.
 - No raw HTML; the marketplace drops it (`text-raw-html`). Markdown tables, lists and links
   render.
+- Links go to https addresses (the handbook, the source on GitHub) or `#section` headings. A
+  relative path opens only one of the listing's pictures; any other one shows as plain text
+  (`text-link-relative`).
 - "Set it up" and the listing's setup steps go together: steps in the listing need the section
   with its explanation under the heading (`text-section-missing:set-it-up`), and the section
   needs steps in the listing (`setup-undeclared`). See [listing.md](listing.md).

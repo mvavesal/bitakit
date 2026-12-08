@@ -12,13 +12,13 @@ npm install @bitakit/quick-search
 Package discovery registers the plugin, typed `quick-search.sources` data slot, translations
 and theme-based stylesheet. Pages, Settings and plugin destinations are included by default.
 Plugin contributions can search their own data without editing Quick Search or host wiring.
-The complete guide is in the repository's `apps/docs/content/docs/reference/quick-search.mdx`.
+The complete guide: [Quick Search reference](https://bitakit.app/docs/reference/quick-search).
 
 ## Add a source
 
 Check the installed package's `./sources` declarations and `bitakit slots --json` before using
 the source contract; older versions only enumerate navigation Actions. The shipped
-[setup example](examples/catalog/setup.ts) includes the optional-integration availability guard
+[setup example](https://github.com/mvavesal/bitakit/blob/main/packages/quick-search/examples/catalog/setup.ts) includes the optional-integration availability guard
 and attachment cleanup.
 
 From your plugin's `setup.ts`, attach a `SearchSource` (type import from
@@ -113,13 +113,8 @@ utilities; workspace CSS discovery must not conceal a missing source declaration
 
 When adding a source, typecheck the contributing plugin, run `bitakit doctor`, then check its
 Settings switches, temporary categories, slow/failed requests, history restoration, plugin
-removal and identity changes in the app. The local `examples/catalog` fixture needs no domain
-backend. The repository's `apps/todo-preview` demonstrates real tasks through the existing
-authorized Todo service; its own README documents that preview's setup and checks.
-
-Run `npm test --workspace @bitakit/quick-search`. The repository's
-`node scripts/verify-generated.mjs --only next-search --keep` checks the shipped example in a
-packed Next.js host in development and production, including Settings, history and responsive UI.
+removal and identity changes in the app. The shipped `examples/catalog` fixture needs no domain
+backend.
 
 The settings page uses shared compact Card/Item groups: search sources form one group;
 result-source display and history preferences form another. Controls keep the existing

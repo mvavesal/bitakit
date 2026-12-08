@@ -555,8 +555,8 @@ no ShellProvider is required. They inherit the shared theme.
 
 ### Theme library foundation
 
-Developer handbook: [Themes and appearance](../../apps/docs/content/docs/concepts/theming.mdx)
-starts with one JSON file; [Theme reference](../../apps/docs/content/docs/reference/theming.mdx)
+Developer handbook: [Themes and appearance](https://bitakit.app/docs/concepts/theming)
+starts with one JSON file; [Theme reference](https://bitakit.app/docs/reference/theming)
 covers the manager, Actions, persistence and CSS integration.
 
 The ordinary `themes` service provides `list`, `active`, `select` and `saveCopy`.
@@ -668,7 +668,7 @@ App Preferences additionally owns `navigation.header`, `navigation.group.before/
 page access boundary. Navigation-shell regions are not protected by an individual page boundary.
 No second Settings catalog, store, route registry or layout engine is introduced.
 
-Progressive examples and the full region table: `apps/docs/content/docs/reference/layouts.mdx`.
+Progressive examples and the full region table: [Layouts reference](https://bitakit.app/docs/reference/layouts).
 
 Content width is the user setting `shell.contentWidth`: `contained` (default) keeps the existing
 centered `max-w-6xl` surface; `full` uses the available content area. Shell projects it as

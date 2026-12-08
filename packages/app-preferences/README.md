@@ -417,7 +417,7 @@ App Preferences additionally owns `navigation.header`, `navigation.group.before/
 page access boundary. Navigation-shell regions are not protected by an individual page boundary.
 No second Settings catalog, store, route registry or layout engine is introduced.
 
-Progressive examples and the full region table: `apps/docs/content/docs/reference/layouts.mdx`.
+Progressive examples and the full region table: [Layouts reference](https://bitakit.app/docs/reference/layouts).
 
 ### Session plugin controls
 
@@ -442,7 +442,7 @@ bundles, General purpose and Not assigned. `pluginBundle` filters those sections
 with search, tags and status; all controls round-trip through nuqs and detail/back navigation.
 Repeated rows share one runtime ID and switch. Section counts count appearances; the total
 counts distinct plugins. The host's `bundles` labels and Core inventory are the only grouping
-inputs. See the [metadata reference](../../apps/docs/content/docs/reference/plugin-metadata.mdx).
+inputs. See the [metadata reference](https://bitakit.app/docs/reference/plugin-metadata).
 
 Settings navigation category headings are independent Radix Collapsible triggers. Groups start
 open, preserve the existing heading and link styling, and hide their entries and group extension

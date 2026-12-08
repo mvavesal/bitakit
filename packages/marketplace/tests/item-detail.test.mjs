@@ -90,19 +90,29 @@ const button = (root, name) =>
   [...root.querySelectorAll('button')].find(
     (entry) => !entry.closest('[inert]') && entry.textContent.trim() === name,
   );
+// Each step of the dialog's stepper: its title, then its command when it has one.
 const steps = () =>
-  [...document.querySelectorAll('[role="dialog"] ol > li')].map((entry) =>
-    entry.textContent.replace(/\s+/g, ' ').trim(),
+  [...document.querySelectorAll('[role="dialog"] ol > li')].map((entry) => {
+    const command = entry.querySelector('pre')?.textContent;
+    return [entry.querySelector('p').textContent, ...(command ? [command] : [])];
+  });
+const texts = () =>
+  [...document.querySelectorAll('[role="dialog"] ol > li')].map(
+    (entry) => entry.querySelector('p + div')?.textContent ?? '',
   );
 
 test("a shell's Install dialog adds the command that chooses it, between installing and building", async (t) => {
   const page = await mount(t, pageData([{ id: 'layout.app', count: 1 }]));
   await press(button(page, 'Install'));
   assert.deepEqual(steps(), [
-    'Add it to your app:npm install @bitakit/icon-rail-layout@0.3.1',
-    'Choose it for your app:npx bitakit shell use @bitakit/icon-rail-layout',
-    'Build and deploy your app.',
+    ['Add it to your app', 'npm install @bitakit/icon-rail-layout@0.3.1'],
+    ['Choose it for your app', 'npx bitakit shell use @bitakit/icon-rail-layout'],
+    ['Build and deploy your app'],
   ]);
+  // The commands are highlighted: the program, then the package it names.
+  const first = document.querySelector('[role="dialog"] ol pre');
+  assert.equal(first.querySelector('span').textContent, 'npm');
+  assert.ok(first.querySelector('span').className.includes('text-violet-700'));
   const copies = [...document.querySelectorAll('[role="dialog"] ol button')].map((entry) =>
     entry.getAttribute('aria-label'),
   );
@@ -119,18 +129,19 @@ test('a set is chosen in every part it fills, and variants are named by the comm
   );
   await press(button(page, 'Install'));
   assert.deepEqual(steps(), [
-    'Add it to your app:npm install @bitakit/icon-rail-layout@0.3.1',
-    'Choose it for your app:npx bitakit shell use @bitakit/icon-rail-layout --allWhere it offers several variants, the command names them.',
-    'Build and deploy your app.',
+    ['Add it to your app', 'npm install @bitakit/icon-rail-layout@0.3.1'],
+    ['Choose it for your app', 'npx bitakit shell use @bitakit/icon-rail-layout --all'],
+    ['Build and deploy your app'],
   ]);
+  assert.equal(texts()[1], 'Where it offers several variants, the command names them.');
 });
 
 test('a package that fills no part keeps its two steps', async (t) => {
   const page = await mount(t, pageData([]));
   await press(button(page, 'Install'));
   assert.deepEqual(steps(), [
-    'Add it to your app:npm install @bitakit/icon-rail-layout@0.3.1',
-    'Build and deploy your app.',
+    ['Add it to your app', 'npm install @bitakit/icon-rail-layout@0.3.1'],
+    ['Build and deploy your app'],
   ]);
 });
 
@@ -164,12 +175,80 @@ test('a README table renders as a table that scrolls sideways when it is wide', 
   );
   const table = page.querySelector('table');
   assert.ok(table, 'the table renders');
-  assert.equal(table.parentElement.className, 'overflow-x-auto');
+  assert.ok(table.parentElement.className.split(' ').includes('overflow-x-auto'));
   assert.deepEqual(
     [...table.querySelectorAll('tr')].map((row) => row.textContent),
     ['SlotContent', 'shell.brandThe logo'],
   );
   assert.ok(!page.textContent.includes('| Slot |'), 'no pipes left as text');
+});
+
+test('a README code block is highlighted by its language and has a Copy button', async (t) => {
+  const page = await mount(
+    t,
+    pictured(
+      '# Rail\n\n```ts\nconst rail = true; // on\n```\n\n```\nplain text\n```\n\nUse `inline` code.\n',
+    ),
+  );
+  const [typed, plain] = page.querySelectorAll('pre');
+  assert.equal(typed.textContent, 'const rail = true; // on');
+  const frame = typed.parentElement;
+  assert.equal(frame.querySelector('span').textContent, 'TypeScript', 'it names the language');
+  assert.equal(frame.querySelector('button').getAttribute('aria-label'), 'Copy the code');
+  const keyword = [...typed.querySelectorAll('span')].find((span) => span.textContent === 'const');
+  assert.ok(keyword?.className.includes('text-rose-600'), 'keywords are colored');
+  const comment = [...typed.querySelectorAll('span')].find((span) => span.textContent === '// on');
+  assert.ok(comment?.className.includes('text-muted-foreground'), 'comments are quiet');
+  assert.equal(plain.textContent, 'plain text');
+  assert.equal(plain.querySelectorAll('span').length, 0, 'without a language it stays plain');
+  assert.equal(page.querySelector('p code').textContent, 'inline', 'inline code is no block');
+});
+
+test('README notes, heading ids and links', async (t) => {
+  const page = await mount(
+    t,
+    pictured(
+      [
+        '## Getting started',
+        '',
+        '> [!WARNING]',
+        '> Back up first.',
+        '',
+        '> A plain quote.',
+        '',
+        '[Docs](https://example.com/docs), [below](#getting-started), [guide](docs/guide.md) and [the picture](screenshots/dark.png).',
+        '',
+        '## Getting started',
+      ].join('\n'),
+    ),
+  );
+  assert.deepEqual(
+    [...page.querySelectorAll('article h2[id]')].map((heading) => heading.id),
+    ['getting-started', 'getting-started-1'],
+  );
+  const note = page.querySelector('[role="note"]');
+  assert.ok(note, 'the note renders');
+  assert.equal(note.textContent.replace(/\n/g, ''), 'WarningBack up first.');
+  assert.equal(page.querySelector('blockquote').textContent.trim(), 'A plain quote.');
+  const links = [...page.querySelectorAll('article a')].filter((link) =>
+    ['Docs', 'below', 'the picture'].some((name) => link.textContent.startsWith(name)),
+  );
+  const external = links.find((link) => link.textContent.startsWith('Docs'));
+  assert.equal(external.getAttribute('target'), '_blank');
+  assert.match(external.getAttribute('rel'), /noopener/);
+  assert.ok(external.textContent.includes('(opens in a new tab)'));
+  assert.equal(
+    links.find((link) => link.textContent === 'below').getAttribute('href'),
+    '#getting-started',
+  );
+  assert.match(
+    links.find((link) => link.textContent === 'the picture').getAttribute('href'),
+    /screenshots\/dark\.png$/,
+  );
+  assert.ok(
+    ![...page.querySelectorAll('a')].some((link) => link.textContent === 'guide'),
+    'a relative link to a file the listing does not have is plain text',
+  );
 });
 
 test('a preview picture opens at full size, the others an arrow away', async (t) => {
