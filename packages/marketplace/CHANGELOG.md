@@ -1,5 +1,12 @@
 # @bitakit/marketplace
 
+## 0.3.11
+
+### Patch Changes
+
+- b6cff40: The item page's Publisher fact links to the publisher's page too (`publisherHref`), like its name in the head and
+  in Information.
+
 ## 0.3.10
 
 ### Patch Changes
