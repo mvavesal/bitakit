@@ -5,9 +5,9 @@
 UI-free, in-process scheduling for BitaKit. Tasks are executable feature code; schedules and
 sources are data. Croner owns cron/date/timezone scheduling in Node and browsers.
 
-Read [AGENTS.md](./AGENTS.md) for the complete package contract, source lifecycle, discovery,
-manual server composition and tracing. Runnable examples live in `examples/`; after building,
-run `node packages/scheduler/examples/server/main.ts --once` from the repository root.
+Read [AGENTS.md](https://github.com/mvavesal/bitakit/blob/main/packages/scheduler/AGENTS.md) for the complete package contract, source lifecycle,
+discovery, manual server composition and tracing. Runnable examples live in
+[`examples/`](https://github.com/mvavesal/bitakit/tree/main/packages/scheduler/examples).
 
 Source responsibilities: `define.ts` declares tasks/schedules; `discovered.ts` adapts the shared
 contribution expansion; `engine.ts` owns execution and reconciliation; `sources.ts` reads data
