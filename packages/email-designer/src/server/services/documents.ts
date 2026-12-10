@@ -271,7 +271,8 @@ function create({ services, config }: ServiceContext) {
       await move(db, await found(db, kind, id, locale), version, { archivedAt: new Date() });
     },
   };
-  return store;
+  // `defaultLocale` is beside the contract: the language a new document gets when the caller names none.
+  return { ...store, defaultLocale };
 }
 
 export type EmailDocuments = ReturnType<typeof create>;

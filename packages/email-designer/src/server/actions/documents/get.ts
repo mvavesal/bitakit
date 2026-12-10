@@ -7,7 +7,11 @@ import { answer, at } from '../-shared.js';
 export default defineAction({
   access: { permission: readEmails },
   expose: true,
-  input: z.strictObject(at),
+  input: z.strictObject({ ...at, locale: at.locale.optional() }),
+  // Without a language: the plugin's default one (`defaultLocale`); the answer says which it is.
   execute: ({ input, ctx, services }) =>
-    answer(() => services['email-designer'].documents.get(ctx, input.kind, input.id, input.locale)),
+    answer(() => {
+      const documents = services['email-designer'].documents;
+      return documents.get(ctx, input.kind, input.id, input.locale ?? documents.defaultLocale());
+    }),
 });

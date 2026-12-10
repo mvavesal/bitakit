@@ -26,6 +26,10 @@
       "types": "./dist/steps.d.ts",
       "default": "./dist/steps.js"
     },
+    "./standard": {
+      "types": "./dist/standard.d.ts",
+      "default": "./dist/standard.js"
+    },
     "./blocks": {
       "types": "./dist/blocks/index.d.ts",
       "default": "./dist/blocks/index.js"

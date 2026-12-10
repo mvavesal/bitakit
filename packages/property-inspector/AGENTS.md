@@ -36,6 +36,22 @@ import { InspectorProvider, PropertyInspector, plainKit } from '@bitakit/propert
 The host hands the inspector a kit (`InspectorKit`): its own inputs, switches and selects, so the
 inspector looks like the rest of the app. `plainKit` is a kit of plain HTML controls to start with.
 
+An app built on `@bitakit/ui` needs neither: `@bitakit/property-inspector/standard` brings
+`standardInspectorKit` (the app's own inputs, switches, selects and tooltips) and
+`StandardInspectorProvider`, which also reads the registry, the open inspectors and the property
+tools for you:
+
+```tsx
+import { StandardInspectorProvider } from '@bitakit/property-inspector/standard';
+
+<StandardInspectorProvider locale="en">
+  {/* … <PropertyInspector /> … */}
+</StandardInspectorProvider>;
+```
+
+Its number, colour and date controls are simple ones; a host with richer ones passes
+`kit={{ ...standardInspectorKit, NumberInput, ColorInput, DateInput }}`.
+
 ## Services and slot
 
 - `property-inspector.registry` (`inspectorRegistry`): the app's one registry.

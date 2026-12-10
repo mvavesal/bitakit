@@ -36,6 +36,7 @@ export {
 
 export * from './components/primitives/item.js';
 export * from './components/primitives/card.js';
+export * from './components/primitives/card-surface.js';
 export * from './components/primitives/carousel.js';
 
 // Shared screen parts (moved from KnightCMS, 2026-12): surfaces, choices, states, details and the

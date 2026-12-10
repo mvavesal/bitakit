@@ -21,6 +21,10 @@
       "types": "./dist/react/index.d.ts",
       "default": "./dist/react/index.js"
     },
+    "./standard": {
+      "types": "./dist/react/standard.d.ts",
+      "default": "./dist/react/standard.js"
+    },
     "./plugin": {
       "types": "./dist/plugin.d.ts",
       "default": "./dist/plugin.js"
@@ -41,11 +45,14 @@
     "styles": "./styles.css"
   },
   "dependencies": {
+    "cn": "^0.3.0",
+    "reicon-react": "1.2.5",
     "zod": "^4.0.0"
   },
   "peerDependencies": {
     "@bitakit/core": "^0.3.8",
     "@bitakit/discovery": "^0.3.7",
+    "@bitakit/ui": "^0.3.7",
     "react": "^19.0.0"
   },
   "peerDependenciesMeta": {

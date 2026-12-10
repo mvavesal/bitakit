@@ -203,9 +203,12 @@ export function EmailDesigner({
   sharedIn,
   onEditShared,
   areas = true,
+  keepComponents = true,
 }: {
   /** False while a component is edited: a component is one piece without header, body and footer areas of its own. */
   areas?: boolean;
+  /** False where a saved component has no place to stay: keeping a block as a component is not offered. */
+  keepComponents?: boolean;
   onSession?(session: EmailDesignerSession | null): void;
   /** The workspace's default header and footer components (2026-11-11): an email that uses them shows them linked in that
    *  area; `onEditShared` opens the component. Absent while a component itself is edited. */
@@ -1107,7 +1110,7 @@ export function EmailDesigner({
               <DocumentCopy />
             </Button>
           </Kit.Tooltip>
-          {!link && (
+          {!link && keepComponents && (
             <Kit.Tooltip label={say('saveComponent')}>
               <Button
                 type="button"
@@ -1322,15 +1325,17 @@ export function EmailDesigner({
                   >
                     <DocumentCopy />
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={say('saveComponent')}
-                    title={say('saveComponent')}
-                    onClick={() => setSaving(structuredClone(block))}
-                  >
-                    <Floppy />
-                  </Button>
+                  {keepComponents && (
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={say('saveComponent')}
+                      title={say('saveComponent')}
+                      onClick={() => setSaving(structuredClone(block))}
+                    >
+                      <Floppy />
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     size="icon-xs"

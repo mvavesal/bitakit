@@ -8,6 +8,10 @@ with versions, languages and publishing, the rendering to HTML and the sending.
 server: { publish: ['email-designer.*'] },
 ```
 
+Installed, the app has the pages `/email-designer` (the list) and `/email-designer/<id>` (the
+designer). Each is a replaceable part: a file `src/ui/slots/email-designer.list.tsx` or
+`src/ui/slots/email-designer.editor.tsx` draws your own instead.
+
 ```ts
 // a published email, filled and sent: POST /api/rpc/email-designer.send
 { template: '<id>', locale: 'en', values: { name: 'Ada' }, to: ['ada@example.com'] }

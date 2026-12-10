@@ -79,6 +79,16 @@ Shared screen parts, also from `@bitakit/ui/components` (use these before buildi
 
 Their own texts (Close, Copy, Show more) are in this package's `locales`, like the dialog's.
 
+**A designer screen** (a canvas with a toolbar and a properties panel beside it) is built from
+`@bitakit/ui/designer`, an entry of its own so other screens do not load drag and drop:
+`DesignerFrame` (toolbar, canvas, a resizable properties panel that becomes a drawer on narrow
+screens, full screen; `useDesignerProperties()` and `useDesignerFullscreenToggle()` inside it),
+`DesignerToolbar`, `DesignerPropertyPanel` and `DesignerPropertyHead`, `SelectionFrame` (the
+outline of the selected thing), `DesignerFloatingToolbar`, `DesignerInsertButton`, and `Sortable`,
+`SortableItem`, `SortableItemHandle`, `SortableOverlay` for reordering by drag and drop. Cards and
+list frames share one look: `cardSurface` and `cardInteractive` from `@bitakit/ui/components`
+(class names, for browser-side code).
+
 ## Testing
 
 `renderWithBitaKit(element, { plugins, config, services })` from `@bitakit/ui/testing` mounts the

@@ -21,9 +21,40 @@ and, to send, an email provider.
 | `@bitakit/email-designer/blocks`    | `standardBlocks`, and `block()` to write a block like them                |
 | `@bitakit/email-designer/templates` | `standardTemplates`                                                       |
 | `@bitakit/email-designer/render`    | server only: `renderEmail`, `publishedEmail`, `filledEmail`               |
+| `@bitakit/email-designer/standard`  | the ready screens and their parts, to build a screen of your own from     |
 
 A saved email names its blocks by id (`email-blocks.heading`, …). These ids never change, so an
 email designed in one app opens in another.
+
+## The ready screens
+
+An app that installs the package gets two pages without writing one:
+
+- `/email-designer`: the list (search, status, "New email" from one of the starting emails);
+- `/email-designer/<id>`: the designer (canvas, properties, Save, Publish, Preview, and in the
+  … menu "Send a test email", "Unpublish" and "Archive").
+
+The action `email-designer.open` ("Emails") links to the list. It has no place of its own: the app
+puts it where it wants it, for example with an Action of its own
+(`href: '/email-designer'`, `slots: ['shell.navigation']`).
+
+**Each screen is a replaceable part.** One file in the app, or in any plugin, replaces it; nothing
+else changes:
+
+| File                                     | Replaces     | Receives                           |
+| ---------------------------------------- | ------------ | ---------------------------------- |
+| `src/ui/slots/email-designer.list.tsx`   | the list     | nothing                            |
+| `src/ui/slots/email-designer.editor.tsx` | the designer | `payload: { documentId, locale? }` |
+
+`npx bitakit slots` shows who draws each part. A replacement builds on the same pieces
+(`@bitakit/email-designer/standard`): `EmailList`, `EmailEditor`, `EmailStatus`, `emailPath`,
+`emailName`, and `useStandardDesignerKit()` (the frame, panels, block picker and drag and drop the
+canvas needs, drawn with `@bitakit/ui`). The browser reaches the operations below through the
+client service `email-designer.emails` (`list`, `get`, `create`, `save`, `publish`, `archive`,
+`history`, `restore`, `preview`, `send`); it needs them published.
+
+`EmailDesigner` takes `keepComponents={false}` where a saved component has no place to stay: the
+ready designer sets it, because it has no component library yet.
 
 ## A plugin adds a block or a starting email
 
@@ -55,7 +86,7 @@ Refusals carry `reason`: `EMAIL_NOT_FOUND`, `EMAIL_NOT_PUBLISHED`, `EMAIL_VALIDA
 missing placeholders), `EMAIL_CONFLICT`, `EMAIL_MAIL_FAILED`.
 
 Settings (`configOverrides['email-designer']`): `defaultLocale` (default `en`) is the language a
-list without one means.
+list, a `create` or a `get` without one means.
 
 ## An app that already keeps documents elsewhere
 
@@ -72,8 +103,10 @@ English texts for the keys the designer and the blocks ask for (`say(key)`).
 
 ## Open points
 
-- The canvas needs a host kit (`DesignerKit`: frame, panels, picker, drag and drop). The package
-  brings none yet, so there is no ready screen for an app without one.
+- The ready screens handle emails in one language (`defaultLocale`), and have no pages for
+  components and looks, no media library and no icon picker yet; number, colour and date
+  properties use plain controls. An app that needs more replaces a part or passes its own
+  `DesignerKit` to `EmailDesigner`.
 - The server renders with the standard blocks; a block another plugin adds is known to the canvas
   only.
 - `send` is one email per address (no cc or bcc: `@bitakit/email` has none).

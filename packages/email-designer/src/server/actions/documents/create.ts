@@ -7,7 +7,16 @@ import { answer, at, data, kind } from '../-shared.js';
 export default defineAction({
   access: { permission: editEmails },
   expose: true,
-  input: z.strictObject({ kind, locale: at.locale, data, documentId: at.id.optional() }),
-  execute: ({ input: { kind, ...input }, ctx, services }) =>
-    answer(() => services['email-designer'].documents.create(ctx, kind, input)),
+  input: z.strictObject({
+    kind,
+    locale: at.locale.optional(),
+    data,
+    documentId: at.id.optional(),
+  }),
+  // Without a language the document gets the plugin's default one (`defaultLocale`).
+  execute: ({ input: { kind, locale, ...input }, ctx, services }) =>
+    answer(() => {
+      const documents = services['email-designer'].documents;
+      return documents.create(ctx, kind, { ...input, locale: locale ?? documents.defaultLocale() });
+    }),
 });
