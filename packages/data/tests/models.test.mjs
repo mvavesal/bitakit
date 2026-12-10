@@ -318,9 +318,17 @@ type Stamp {
 test('a model says whose rows it holds in one line, and the build writes its access rules', async (t) => {
   const { root, modules, shown } = await project({
     'src/plugins/notes/server/models/note.zmodel': owned,
+    'src/plugins/notes/server/models/key.zmodel':
+      'model Key {\n  id    String @id\n  value String\n  @@server\n}\n',
   });
   t.after(() => rm(root, { recursive: true, force: true }));
   const result = await generateData({ root, directory: path.join(root, 'src'), modules });
+  // A table with the @@server line is refused to every request; trusted code holds it.
+  assert.equal(result.tables.Key.server, true);
+  assert.equal(
+    await readFile(path.join(root, 'src/bitakit.gen.data/models/notes/key.zmodel'), 'utf8'),
+    "model Key {\n  id    String @id\n  value String\n  @@meta('bitakit.server', 'true')\n@@deny('all', true) }\n",
+  );
   // The table record says which field and column hold the two ids; a table without a line has none.
   assert.deepEqual(result.tables.Note.rowOwner, { field: 'ownerId', column: 'ownerId' });
   assert.equal(result.tables.Note.rowPerson, undefined);
@@ -369,11 +377,11 @@ test('a model says whose rows it holds in one line, and the build writes its acc
 
   // An app with its own auth type says how it names the two ids, per table.
   const { files } = await readModels(await collectModels(modules), shown);
-  const [own] = ruledModels(files, (table) =>
+  const own = ruledModels(files, (table) =>
     table === 'drafts'
       ? { owner: 'auth().workspaceId', person: 'auth().id' }
       : { owner: 'auth().organizationId' },
-  );
+  ).find((file) => file.file.endsWith('note.zmodel'));
   assert.match(
     own.text,
     /ownerId String @default\(auth\(\)\.organizationId\) \/\/ the organization/,
@@ -406,6 +414,15 @@ test('the owner line is checked, and a model file writes no access rule of its o
     t.after(() => rm(root, { recursive: true, force: true }));
     await assert.rejects(async () => readModels(await collectModels(modules), shown), message);
   };
+  await check(
+    '  ownerId String\n  @@server(ownerId)',
+    /Note: @@server takes no field\. It says that no request reaches the table/,
+  );
+  await check('  ownerId String\n  @@owner(ownerId)\n  @@server', /Note: @@server stands alone/);
+  await check(
+    '  key Key @relation(fields: [keyId], references: [id])\n  keyId String\n}\nmodel Key {\n  id String @id\n  notes Note[]\n  @@server',
+    /Note\.key points at Key, which no request reaches \(@@server\), but Note has no @@server line/,
+  );
   await check(
     '  ownerId String\n  @@owner(organizationId)',
     /note\.zmodel: Note: @@owner\(organizationId\) names a field the model does not have/,

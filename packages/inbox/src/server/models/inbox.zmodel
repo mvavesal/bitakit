@@ -1,0 +1,29 @@
+// A person's notifications inside an organization (the bell). One row is one note for one
+// person. Only trusted server code writes rows, for the recipients a topic decided; a request
+// reaches its own rows alone: it lists them and marks them read. `title` and `body` are JSON
+// texts (`{ text, key?, values? }`) so each reader sees them in their own language; `link` is a
+// path inside the app. `groupKey` folds repeats into one row with `count`. Names and titles
+// only: never the content the note is about, never secrets.
+model Notification {
+  id             String    @id @default(uuid())
+  organizationId String
+  recipientId    String
+  topic          String    @default("") // the topic that wrote it: `<plugin>.<file>`
+  tone           String    @default("neutral") // neutral | info | success | warning | error
+  title          String
+  body           String    @default("")
+  link           String    @default("")
+  actorId        String?
+  actorName      String?
+  groupKey       String?
+  count          Int       @default(1)
+  readAt         DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([organizationId, recipientId, readAt])
+  @@index([organizationId, recipientId, updatedAt])
+  @@index([recipientId, groupKey])
+  @@owner(organizationId)
+  @@person(recipientId)
+}

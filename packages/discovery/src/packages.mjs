@@ -308,7 +308,12 @@ export async function installedContributions(
         const operations = Array.isArray(sidecar.operations)
           ? sidecar.operations.filter((item) => typeof item?.id === 'string')
           : [];
-        servers[plugin] = { specifier: serverEntry, operations };
+        servers[plugin] = {
+          specifier: serverEntry,
+          operations,
+          // The server half's own plugin ID, as `bitakit build` wrote it beside the entry.
+          ...(typeof sidecar.pluginId === 'string' ? { pluginId: sidecar.pluginId } : {}),
+        };
       }
     }
     if (selected)

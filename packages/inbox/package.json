@@ -1,0 +1,78 @@
+{
+  "name": "@bitakit/inbox",
+  "version": "0.3.0",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "!dist/bitakit.gen.data",
+    "discovery.mjs",
+    "README.md",
+    "AGENTS.md",
+    "CLAUDE.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./plugin": {
+      "types": "./dist/plugin.d.ts",
+      "default": "./dist/plugin.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./discovery": "./discovery.mjs",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "bitakit-data generate && bitakit build && node scripts/copy-emails.mjs",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "zod": "^4.0.0"
+  },
+  "peerDependencies": {
+    "@bitakit/core": "^0.3.8",
+    "@bitakit/data": "^0.3.0",
+    "@bitakit/discovery": "^0.3.7"
+  },
+  "peerDependenciesMeta": {
+    "@bitakit/discovery": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@bitakit/cli": "^0.3.12",
+    "@bitakit/core": "^0.3.9",
+    "@bitakit/data": "^0.3.0",
+    "@bitakit/discovery": "^0.3.7",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.3"
+  },
+  "description": "BitaKit notifications: each person's notes inside an organization, topics that plugins bring as files, and where each person wants to hear about them.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mvavesal/bitakit.git",
+    "directory": "packages/inbox"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "bitakit",
+    "notifications",
+    "inbox",
+    "plugin"
+  ],
+  "bitakit": {
+    "id": "inbox",
+    "plugin": "./plugin",
+    "server": "./server",
+    "discovery": "./discovery"
+  }
+}

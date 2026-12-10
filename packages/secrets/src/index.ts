@@ -29,4 +29,5 @@ export class SecretBoxError extends Error {
  * `getService(services, secrets).seal(token, context)`. A plugin that can work without sealing
  * asks with `findService` and says that encrypted storage is not available when there is none.
  */
-export const secrets = defineContract('secrets.box').of<SecretBox>();
+// Not `secrets.box`: the app's own file is `services/secrets.ts`, and a key may not lie under a service.
+export const secrets = defineContract('secret-box').of<SecretBox>();

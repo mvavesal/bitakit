@@ -1002,3 +1002,59 @@ test('a record the format would refuse stops the build before dist is touched', 
   t.mock.method(providesSchema, 'safeParse', () => assert.fail('no record for a type check'));
   await buildPlugin({ cwd: root, check: true });
 });
+
+test('the server half carries the package’s files of server kinds, named by the kind’s own normalizer', async (t) => {
+  const root = await project(
+    {
+      'package.json': {
+        name: '@acme/bitakit-reminders',
+        version: '0.1.0',
+        type: 'module',
+        exports: {
+          '.': { types: './dist/index.d.ts', default: './dist/index.js' },
+          './package.json': './package.json',
+          './plugin': { types: './dist/plugin.d.ts', default: './dist/plugin.js' },
+          './server': { types: './dist/server.d.ts', default: './dist/server.js' },
+          './discovery': './discovery.mjs',
+        },
+        bitakit: {
+          plugin: './plugin',
+          server: './server',
+          id: 'reminders',
+          discovery: './discovery',
+        },
+        peerDependencies: { '@bitakit/core': '^0.3.0' },
+      },
+      'tsconfig.json': tsconfig,
+      'discovery.mjs': `export default () => [
+  { name: 'reminders', directory: 'reminders', runtime: 'server', from: '@acme/bitakit-reminders', normalize: 'discoverReminders' },
+  { name: 'badges', directory: 'badges', from: '@acme/bitakit-reminders', normalize: 'discoverBadges' },
+];
+`,
+      ...under('src', pluginFiles('reminders', { minimal: true })),
+      'src/index.ts': `export type Reminder = { every: string };
+export const discoverReminders = (files: readonly { path: string; value: unknown }[], module = '') =>
+  files.map((file) => ({ id: [module, file.path].filter(Boolean).join('.'), definition: file.value as Reminder }));
+`,
+      'src/server/contributions/reminders/weekly.ts': `export default { every: 'week' };\n`,
+    },
+    t,
+  );
+  await toolchain(root);
+  await buildPlugin({ cwd: root });
+  const entry = await readFile(path.join(root, 'dist/server.js'), 'utf8');
+  assert.match(entry, /import \{ discoverReminders as normalizeKind0 \} from "\.\/index\.js";/);
+  assert.match(
+    entry,
+    /contributions: \{ "reminders": normalizeKind0\(\[discoveredFile\(entry\d+, "weekly", "server\/contributions\/reminders\/weekly\.ts"\)\], "reminders"\) \}/,
+  );
+  assert.doesNotMatch(
+    entry,
+    /badges/,
+    'a kind that runs in the browser is not part of the server half',
+  );
+  const { default: serverPlugin } = await import(path.join(root, 'dist/server.js'));
+  assert.deepEqual(serverPlugin().contributions, {
+    reminders: [{ id: 'reminders.weekly', definition: { every: 'week' } }],
+  });
+});

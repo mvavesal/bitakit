@@ -1179,6 +1179,7 @@ test('describeBitaKit and describeModule summarize modules, packages and warning
       'installers',
       'interceptors',
       'locales',
+      'models',
       'pages',
       'permissions',
       'providers',

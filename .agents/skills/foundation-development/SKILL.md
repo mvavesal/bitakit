@@ -1547,7 +1547,11 @@ attributes: `readModels` reads them from the parse tree, and `ruledModels` repla
 `@default(auth().ownerId | auth().userId)` to the field and puts `@@allow('all', …)` plus
 `@@allow('post-update', …)` before the model's closing brace. Every edit stays on its own line, so
 a message of the database tool about a copy points at the right line of the model file
-(`generateData` maps the copy's path back). One table holds one kind of holder: a table whose
+(`generateData` maps the copy's path back). A third line, `@@server` (no field, stands alone), is
+for rows no request may reach (sessions, password hashes, keys): `ruledModels` writes
+`@@meta('bitakit.server', 'true')` and `@@deny('all', true)`, so the request's database finds and
+creates nothing and only `.trusted` holds the table; a table that points at a `@@server` table
+must carry the line too. One table holds one kind of holder: a table whose
 rows are partly a person's and partly an owner's is two tables (Server Settings was split for
 that), because an app may place tables by owner. A model that holds a foreign key to a model with
 a line must carry the same line, and a model with `@@owner` points only at models with `@@owner`:

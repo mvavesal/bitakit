@@ -49,6 +49,7 @@ writes `@@allow`, `@@deny` or `auth()` itself.
 | `@@owner(ownerId)` | the rows of an owner            | the rows of its owner                 |
 | `@@person(userId)` | a person's own rows             | the rows of its signed-in person      |
 | both               | a person's rows inside an owner | the rows where both are the request's |
+| `@@server`         | what only the server holds      | nothing: only `.trusted` code         |
 
 - The owner is the request's active organization, unless the app says otherwise
   (`defineDatabase(schema, dialect, { owner: (ctx) => … })`). A plugin never asks which it is.
@@ -64,6 +65,11 @@ writes `@@allow`, `@@deny` or `auth()` itself.
   - `.removeOwner(id)` and `.removePerson(id)`: remove every row of one owner or person in every
     table with that line, in one transaction; they answer the number of rows per model. Call them
     when the app removes an organization or an account.
+- `@@server` is for rows no request may ever read or write through its own database: sessions,
+  password hashes, tokens, keys. The line takes no field and stands alone. A request finds no row
+  and cannot create one, whoever is signed in; server code that acts on its own uses `.trusted`
+  and decides itself what it hands out. A table that points at a `@@server` table carries the
+  line too.
 - A request without an organization has no owner rows, and a request nobody signed in to has no
   person rows: it finds nothing and cannot create.
 - A table that points at a table with a line (`@relation(fields: …)`) carries the same line.
@@ -154,6 +160,7 @@ const lost = removals(previousTables, tables); // not empty: a table or column w
 ```
 
 - `tables[<table>].rowOwner` / `.rowPerson` (`{ field, column }`) say whose rows a table holds.
+  `tables[<table>].server` is `true` for a `@@server` table; its ruled model denies every request.
 - The app's schema must switch the policy plugin on and declare its auth type; the model files
   never contain `@@owner` once ruled, only standard ZModel.
 

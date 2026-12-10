@@ -97,6 +97,8 @@ const referenced = (attribute) => {
 
 /** The two lines that say whose rows a table holds, and what each is called in messages. */
 const rowLines = { '@@owner': 'owner', '@@person': 'person' };
+/** The line of a table that no request reaches: only server code that acts on its own holds it. */
+const serverLine = '@@server';
 /** The name the build's auth type takes in the joined schema; no model file may use it. */
 export const requestType = 'BitaKitRequest';
 /**
@@ -104,6 +106,8 @@ export const requestType = 'BitaKitRequest';
  * the running app knows them from the schema alone.
  */
 export const rowNotes = { owner: 'bitakit.owner', person: 'bitakit.person' };
+/** How the joined schema notes a table that no request reaches (`@@meta(<note>, 'true')`). */
+export const serverNote = 'bitakit.server';
 const ownRules = ['@@auth', '@@allow', '@@deny', '@allow', '@deny'];
 
 /**
@@ -118,7 +122,7 @@ function rowFacts(model, text, at) {
     const name = attribute.decl.$refText;
     if (ownRules.includes(name) || /\bauth\s*\(/.test(written(attribute)))
       throw new Error(
-        `${where} writes an access rule of its own (${written(attribute).split('\n')[0]}). A model file only says whose rows the table holds: @@owner(<field>) for the rows of an organization, @@person(<field>) for a person's own rows. The app's build writes the rules from that line.`,
+        `${where} writes an access rule of its own (${written(attribute).split('\n')[0]}). A model file only says whose rows the table holds: @@owner(<field>) for the rows of an organization, @@person(<field>) for a person's own rows, @@server for rows no request reaches. The app's build writes the rules from that line.`,
       );
   }
   const facts = {};
@@ -155,6 +159,21 @@ function rowFacts(model, text, at) {
     throw new Error(
       `${where}: @@owner and @@person name the same field (${facts.owner.field}). A row's owner and its person are two ids.`,
     );
+  const server = model.attributes.filter((item) => item.decl.$refText === serverLine);
+  if (server.length) {
+    if (model.$type !== 'DataModel')
+      throw new Error(`${where} is a type. ${serverLine} belongs to a model, which has the rows.`);
+    if (server.length > 1) throw new Error(`${where} has ${serverLine} twice.`);
+    if (server[0].args.length)
+      throw new Error(
+        `${where}: ${serverLine} takes no field. It says that no request reaches the table.`,
+      );
+    if (facts.owner || facts.person)
+      throw new Error(
+        `${where}: ${serverLine} stands alone. A table no request reaches has no @@owner or @@person line.`,
+      );
+    facts.server = { line: [server[0].$cstNode.offset, server[0].$cstNode.end] };
+  }
   return facts;
 }
 
@@ -274,6 +293,7 @@ export async function readModels(sources, shown = (file) => file) {
         columns,
         ...(rows.owner ? { rowOwner: said(rows.owner) } : {}),
         ...(rows.person ? { rowPerson: said(rows.person) } : {}),
+        ...(rows.server ? { server: true } : {}),
       };
       file.marks.push({ table, close: model.$cstNode.end - 1, ...rows });
       lines.set(model.name, { rows, pointsAt, at: `${shown(file.file)}: ${model.name}` });
@@ -293,6 +313,11 @@ export async function readModels(sources, shown = (file) => file) {
         throw new Error(
           `${at}.${link.field} points at ${link.model}, which has no @@owner line, but ${name} holds the rows of an owner: an app may keep each owner's rows in a place of their own, and a relation cannot lead out of it. Keep the id of the ${link.model} row as a plain field, or give ${link.model} a field for the owner's id and @@owner(<field>).`,
         );
+      // A row that hangs on a row no request reaches would show without it.
+      if (link.model !== name && lines.get(link.model)?.rows.server && !rows.server)
+        throw new Error(
+          `${at}.${link.field} points at ${link.model}, which no request reaches (${serverLine}), but ${name} has no ${serverLine} line: a request would find its rows without the row they hang on. Give ${name} the ${serverLine} line, or keep the id of the ${link.model} row as a plain field.`,
+        );
       for (const [line, kind] of Object.entries(rowLines))
         if (link.model !== name && lines.get(link.model)?.rows[kind] && !rows[kind])
           throw new Error(
@@ -307,8 +332,9 @@ const requestRule = { owner: 'auth().ownerId', person: 'auth().userId' };
 
 /**
  * The model files as the database tool gets them: each model with the access rules its
- * `@@owner` / `@@person` lines stand for. A table without a line is shared by the whole app, so
- * every request reads and changes it. A table with a line shows a request only the rows of its
+ * `@@owner` / `@@person` / `@@server` line stands for. A table without a line is shared by the
+ * whole app, so every request reads and changes it. A `@@server` table is refused to every
+ * request; only trusted server code holds it. A table with a line shows a request only the rows of its
  * owner, of its person, or of both; a new row gets them by itself, and no row moves to another
  * owner or person. Nothing moves to another line of the file, so a message of the database tool
  * points at the right line of the model file.
@@ -332,6 +358,16 @@ export function ruledModels(files, rule = () => requestRule) {
           end: fact.line[1],
           text: `@@meta('${rowNotes[kind]}', '${fact.field}')`,
         });
+      }
+      if (mark.server) {
+        // No request reaches the table: the request's database is refused, trusted code is not.
+        edits.push({
+          at: mark.server.line[0],
+          end: mark.server.line[1],
+          text: `@@meta('${serverNote}', 'true')`,
+        });
+        edits.push({ at: mark.close, end: mark.close, text: `@@deny('all', true) ` });
+        continue;
       }
       const condition = conditions.join(' && ') || 'true';
       edits.push({

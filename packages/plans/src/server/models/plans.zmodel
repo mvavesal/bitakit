@@ -1,0 +1,12 @@
+// The plan set an admin stored, in force for every organization once it exists. One row
+// (id "set"); `version` grows by one with every save, so two admins never overwrite each other.
+// `data` is the whole set as JSON (`planSetSchema`). Only the server reads or writes it.
+model StoredPlanSet {
+  id        String   @id
+  version   Int      @default(1)
+  data      Json
+  updatedBy String   @default("")
+  updatedAt DateTime @updatedAt
+
+  @@server
+}

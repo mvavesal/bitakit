@@ -265,7 +265,9 @@ async function validateScriptStyles(entry, sources, audit) {
       ? [value]
       : value && typeof value === 'object'
         ? Object.entries(value)
-            .filter(([key]) => key !== 'types')
+            // A `node` condition is never resolved for the browser: a package marks an entry that
+            // only the server may import by giving it `node` and no `default`.
+            .filter(([key]) => key !== 'types' && key !== 'node')
             .flatMap(([, v]) => candidates(v))
         : [];
   async function inspect(file) {

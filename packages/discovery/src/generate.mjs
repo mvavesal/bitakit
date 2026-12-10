@@ -725,6 +725,7 @@ ${installed.plugins
       .filter((entry) => !isLazy(entry) && installed.servers?.[entry])
       .map((entry) => ({
         ...installed.servers[entry],
+        id: installed.servers[entry].pluginId ?? installed.pluginPackages[entry].pluginId,
         origin: installed.pluginPackages[entry].origin,
       })),
     catalogServers: installed.plugins

@@ -8,9 +8,10 @@ Data models in plugin folders: every BitaKit plugin brings its own tables.
 - `bitakit-data migrate` writes and applies the migrations. Tables only grow: a change that would
   remove or rename a table or column is refused.
 - A model says in one line whose rows it holds: `@@owner(ownerId)` for an organization's rows,
-  `@@person(userId)` for a person's own. `getService(services, database).as(ctx)` is then the
-  database of one request: it reaches only that request's rows, and a new row gets its owner by
-  itself. `.trusted` holds everything, for server code that acts on its own.
+  `@@person(userId)` for a person's own, `@@server` for what no request may reach (sessions,
+  secrets). `getService(services, database).as(ctx)` is then the database of one request: it
+  reaches only that request's rows, and a new row gets its owner by itself. `.trusted` holds
+  everything, for server code that acts on its own.
 
 BitaKit's core has no database layer and needs none. This package is optional: install it when a
 plugin in your app keeps data.

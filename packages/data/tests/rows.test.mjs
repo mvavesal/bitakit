@@ -46,6 +46,13 @@ model Topic {
   id   String @id
   name String
 }
+// What only the server itself may hold: no request reaches it.
+model Token {
+  id    String @id
+  value String
+
+  @@server
+}
 `;
 
 /** A request as an operation gets it (`ctx`): who is signed in and their active organization. */
@@ -58,7 +65,7 @@ const request = (user, organization) =>
   });
 const titles = async (rows) => (await rows).map((row) => row.title ?? row.text).sort();
 
-/** A plugin package with four tables in a fresh database, then the app's database service on it. */
+/** A plugin package with five tables in a fresh database, then the app's database service on it. */
 async function scenario({ env = '', dialect }) {
   const root = await mkdtemp(join(tmpdir(), 'bitakit-data-rows-'));
   let dispose;
@@ -177,6 +184,18 @@ async function scenario({ env = '', dialect }) {
       }),
       ['Plan', 'Second'],
     );
+
+    // A table with the @@server line is closed to every request, signed in or not; trusted
+    // server code reads and writes it.
+    await data.trusted.token.create({ data: { id: 't1', value: 'kept' } });
+    assert.equal(await alice.token.count(), 0);
+    assert.equal(await alice.token.findUnique({ where: { id: 't1' } }), null);
+    assert.equal(await data.as(request()).token.count(), 0);
+    await assert.rejects(alice.token.create({ data: { id: 't2', value: 'planted' } }), refused);
+    assert.equal((await alice.token.updateMany({ data: { value: 'changed' } })).count, 0);
+    assert.equal((await alice.token.deleteMany({})).count, 0);
+    assert.deepEqual(await alice.$qb.selectFrom('Token').selectAll().execute(), []);
+    assert.equal((await data.trusted.token.findUnique({ where: { id: 't1' } })).value, 'kept');
 
     // Trusted server code holds every row, and names the owner itself.
     assert.deepEqual(await titles(data.trusted.note.findMany()), ['Plan', 'Second', 'Taken']);

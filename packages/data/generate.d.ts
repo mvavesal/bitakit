@@ -34,6 +34,8 @@ export type Tables = Record<
     columns: Record<string, string>;
     rowOwner?: RowField;
     rowPerson?: RowField;
+    /** The model has the `@@server` line: no request reaches the table. */
+    server?: true;
   }
 >;
 /** A model file as read: its text and what `ruledModels` needs to write its rules. */
@@ -63,6 +65,8 @@ export function readModels(
 export const requestType: string;
 /** The `@@meta` names under which a ruled model keeps its owner and person field. */
 export const rowNotes: { readonly owner: string; readonly person: string };
+/** How the joined schema notes a table that no request reaches (`@@meta(<note>, 'true')`). */
+export const serverNote: string;
 /**
  * The model files with the access rules their `@@owner` / `@@person` lines stand for. `rule` says
  * how the app's auth type names the two ids for a table; by default `auth().ownerId` and

@@ -1,0 +1,24 @@
+// What happened in an organization, and who did it. One row is one event; rows are only added,
+// never changed. `action` is `<plugin>.<what>` (`members.invited`); the actor is a person, an
+// API key or the system; `via` names an outside app a person acted through. `data` holds names,
+// ids and the names of changed fields as JSON: never the values, never an address, never a
+// secret. An event is read by those of the organization who may read its log.
+model AuditEvent {
+  id          String   @id @default(uuid())
+  ownerId     String
+  action      String
+  actorId     String   @default("")
+  actorKind   String   @default("person") // person | key | system
+  actorName   String   @default("")
+  via         String   @default("")
+  subjectType String   @default("")
+  subjectId   String   @default("")
+  subjectName String   @default("")
+  data        Json?
+  createdAt   DateTime @default(now())
+
+  @@index([ownerId, createdAt])
+  @@index([ownerId, action, createdAt])
+  @@index([ownerId, actorId, createdAt])
+  @@owner(ownerId)
+}
