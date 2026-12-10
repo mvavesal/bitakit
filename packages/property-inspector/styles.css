@@ -1,0 +1,2 @@
+/* The inspector draws with the app theme's utilities alone; this line lets the app's stylesheet see them. */
+@source "./dist";
