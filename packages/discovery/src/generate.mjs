@@ -4,7 +4,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { createJiti } from 'jiti';
-import { AccessConfigurationError, composeAccessConfiguration } from '@bitakit/core';
+import {
+  AccessConfigurationError,
+  composeAccessConfiguration,
+  definePermissions,
+} from '@bitakit/core';
 import { files, discoverEntries, mergedKindSpecs, serverKindNames } from './entries.mjs';
 import { createEmitter, generatedHeader, specifier } from './emitter.mjs';
 import { rejectServerFields } from './server-rules.mjs';
@@ -152,6 +156,28 @@ export async function generateBitaKit(root, { quiet = false, packageCache } = {}
    * checked here (conflicts, unknown grants) and again by the runtime; nothing is merged by order.
    */
   const accessFiles = { permissions: [], roles: undefined };
+  /**
+   * What installed plugin packages declare (their permission record, read in `packages.mjs`). They
+   * join the catalog as data: the app's `roles.ts` may grant them, and the generated typing and
+   * `bitakit.gen.access.ts` know them. The running app already composes them from the packages'
+   * own plugin objects; without this the build would refuse a grant the runtime accepts.
+   */
+  const packagePermissions = (installed.permissions ?? []).map((entry) => {
+    try {
+      return {
+        ...entry,
+        definition: { ...definePermissions(entry.declares), source: entry.source },
+      };
+    } catch (error) {
+      throw new Error(`${entry.source}: ${error.message}`);
+    }
+  });
+  const packagePermissionTypes = packagePermissions.map(
+    ({ declares }) =>
+      `{ ${Object.entries(declares)
+        .map(([resource, operations]) => `${quote(resource)}: ${operations.map(quote).join(' | ')}`)
+        .join('; ')} }`,
+  );
   const declareAccess = (kind, file, owner) => {
     const name = importFile(file);
     const wrapped = `file${client.next()}`;
@@ -366,6 +392,8 @@ export async function generateBitaKit(root, { quiet = false, packageCache } = {}
   const shellInstalled = Object.values(installed.configurations ?? {}).includes('shell');
   /** Themes plugins ship in `themes/<id>.json`, by plugin ID; Shell keys them per plugin. */
   const pluginThemes = {};
+  /** Every local plugin folder in the build, for the generation steps of installed packages. */
+  const moduleFolders = [];
   for (const module of modules) {
     const { manifestFile } = module;
     const base = path.dirname(manifestFile);
@@ -379,6 +407,8 @@ export async function generateBitaKit(root, { quiet = false, packageCache } = {}
         `Plugin ID "${manifest.id}" is used twice (${relativeTo(base)}). Rename the folder or set id in plugin.config.ts.`,
       );
     pluginIds.add(manifest.id);
+    // Switched-off plugins too: a generation step may keep what belongs to them (their tables).
+    moduleFolders.push({ id: manifest.id, directory: base });
     // A nested plugin folder belongs to the plugin folder around it.
     const declaredParent = manifest.parent ?? idByDirectory.get(parentDirectory(base, moduleRoots));
     const parent = declaredParent ? resolveName(declaredParent, pluginNames) : undefined;
@@ -731,7 +761,8 @@ ${installed.plugins
   const intersect = (list) => list.join(' & ') || '{}';
   // Switched-off permissions are typed only beside enabled ones: an untouched PermissionMap
   // accepts every name, and the generation check (unknown grants) stays the enabled set's.
-  if (!types.permissions.length) switchedOff.permissions.length = 0;
+  const permissionTypes = () => [...types.permissions, ...packagePermissionTypes];
+  if (!permissionTypes().length) switchedOff.permissions.length = 0;
   const typed = (kind) => types[kind].length || switchedOff[kind].length;
   const typedWith = (kind, name) =>
     [...types[kind], ...switchedOff[kind]].some((entry) => entry.includes(name));
@@ -761,7 +792,7 @@ ${installed.plugins
     installed.plugins.length && 'type PublicEventsOf',
     installed.plugins.length && 'type PublicCancelableOf',
   ].filter(Boolean);
-  if (accessFiles.permissions.length || accessFiles.roles) {
+  if (accessFiles.permissions.length || packagePermissions.length || accessFiles.roles) {
     // Declarations are pure data; they load against the Core this discovery uses (one copy per app).
     const accessJiti = createJiti(import.meta.url, {
       moduleCache: false,
@@ -778,12 +809,15 @@ ${installed.plugins
     };
     try {
       composeAccessConfiguration({
-        permissions: await Promise.all(
-          accessFiles.permissions.map(async (entry) => ({
-            owner: entry.owner,
-            definition: await load(entry.file),
-          })),
-        ),
+        permissions: [
+          ...(await Promise.all(
+            accessFiles.permissions.map(async (entry) => ({
+              owner: entry.owner,
+              definition: await load(entry.file),
+            })),
+          )),
+          ...packagePermissions.map(({ owner, definition }) => ({ owner, definition })),
+        ],
         roles: accessFiles.roles ? await load(accessFiles.roles) : undefined,
       });
     } catch (error) {
@@ -828,7 +862,7 @@ type DiscoveredServices = ${intersect(types.services)};
 type DiscoveredActions = ${intersect(types.actions)};
 type DiscoveredEvents = ${intersect(types.events)};
 type DiscoveredCancelable = ${intersect(types.cancelable)};
-type DiscoveredSettings = ${intersect(types.settings)};${types.permissions.length ? `\ntype DiscoveredPermissions = ${types.permissions.join(' & ')};` : ''}${types.roles.length ? `\ntype DiscoveredRoles = ${types.roles.join(' & ')};` : ''}
+type DiscoveredSettings = ${intersect(types.settings)};${permissionTypes().length ? `\ntype DiscoveredPermissions = ${permissionTypes().join(' & ')};` : ''}${types.roles.length ? `\ntype DiscoveredRoles = ${types.roles.join(' & ')};` : ''}
 type DiscoveredSlots = ${intersect(types.slots)};${switchedOffAlias('services', 'Services', ['DiscoveredServices', 'InstalledServices'])}${switchedOffAlias('actions', 'Actions', ['DiscoveredActions', 'InstalledActions'])}${switchedOffAlias('events', 'Events', ['DiscoveredEvents', 'InstalledEvents'])}${switchedOffAlias('cancelable', 'Cancelable', ['DiscoveredCancelable', 'InstalledCancelable'])}${switchedOffAlias('settings', 'Settings', ['DiscoveredSettings', 'InstalledSettings'])}${switchedOffAlias('permissions', 'Permissions', ['DiscoveredPermissions'])}${switchedOffAlias('slots', 'Slots', ['DiscoveredSlots', 'InstalledSlots'])}
 ${installed.plugins.length ? `type InstalledPlugins = [${installed.plugins.map((_, index) => `ReturnType<typeof packagePlugin${index}>`).join(', ')}];\ntype InstalledServices = PublicServicesOf<InstalledPlugins>;\ntype InstalledSettings = PublicSettingsOf<InstalledPlugins>;\ntype InstalledSlots = PublicSlotsOf<InstalledPlugins>;\ntype InstalledActions = PublicActionsOf<InstalledPlugins>;\ntype InstalledEvents = PublicEventsOf<InstalledPlugins>;\ntype InstalledCancelable = PublicCancelableOf<InstalledPlugins>;` : 'type InstalledServices = {};\ntype InstalledSettings = {};\ntype InstalledSlots = {};\ntype InstalledActions = {};\ntype InstalledEvents = {};\ntype InstalledCancelable = {};'}
 ${client.kindDeclarations()}
@@ -837,7 +871,7 @@ declare module '@bitakit/core' {
   interface ActionMap extends DiscoveredActions, InstalledActions${alsoSwitchedOff('actions', 'Actions')} {}
   interface EventMap extends DiscoveredEvents, InstalledEvents${alsoSwitchedOff('events', 'Events')} {}
   interface CancelableEventMap extends DiscoveredCancelable, InstalledCancelable${alsoSwitchedOff('cancelable', 'Cancelable')} {}
-  interface SettingsMap extends DiscoveredSettings, InstalledSettings${alsoSwitchedOff('settings', 'Settings')} {}${types.permissions.length ? `\n  interface PermissionMap extends DiscoveredPermissions${alsoSwitchedOff('permissions', 'Permissions')} {}` : ''}${types.roles.length ? '\n  interface RoleMap extends DiscoveredRoles {}' : ''}
+  interface SettingsMap extends DiscoveredSettings, InstalledSettings${alsoSwitchedOff('settings', 'Settings')} {}${permissionTypes().length ? `\n  interface PermissionMap extends DiscoveredPermissions${alsoSwitchedOff('permissions', 'Permissions')} {}` : ''}${types.roles.length ? '\n  interface RoleMap extends DiscoveredRoles {}' : ''}
   interface ConfigMap {
     ${[...types.configs, ...switchedOff.configs].join('\n    ')}
   }
@@ -918,7 +952,7 @@ export function BitaKitProvider(props: Omit<ComponentProps<typeof BitaKitRuntime
   // Roles and permissions for servers and authorization adapters: pure data, no client code,
   // composed and checked by Core when imported. Absent without declarations.
   const accessFile = path.join(output, 'bitakit.gen.access.ts');
-  if (accessFiles.permissions.length || accessFiles.roles) {
+  if (accessFiles.permissions.length || packagePermissions.length || accessFiles.roles) {
     const access = [];
     const local = (file) => {
       const relative = path
@@ -931,10 +965,17 @@ export function BitaKitProvider(props: Omit<ComponentProps<typeof BitaKitRuntime
       access.push(`import access${index} from ${local(file)};`);
       return `discoveredFile(access${index}, '', ${quote(relativeTo(file))})`;
     };
-    const permissions = accessFiles.permissions.map(
-      ({ owner, file }, index) =>
-        `{ owner: ${quote(owner)}, definition: discoverPermissions([${entry(file, index)}])! }`,
-    );
+    const permissions = [
+      ...accessFiles.permissions.map(
+        ({ owner, file }, index) =>
+          `{ owner: ${quote(owner)}, definition: discoverPermissions([${entry(file, index)}])! }`,
+      ),
+      // An installed package's declaration, from its permission record: data, no import.
+      ...packagePermissions.map(
+        ({ owner, declares, source }) =>
+          `{ owner: ${quote(owner)}, definition: { ...definePermissions(${JSON.stringify(declares)}), source: ${quote(source)} } }`,
+      ),
+    ];
     const roles = accessFiles.roles
       ? `discoverRoles([${entry(accessFiles.roles, accessFiles.permissions.length)}])`
       : 'undefined';
@@ -942,7 +983,7 @@ export function BitaKitProvider(props: Omit<ComponentProps<typeof BitaKitRuntime
       accessFile,
       `${generatedHeader}
 import {
-  composeAccessConfiguration,
+  composeAccessConfiguration,${packagePermissions.length ? '\n  definePermissions,' : ''}
   discoveredFile,
   discoverPermissions,
   discoverRoles,
@@ -965,6 +1006,26 @@ export const accessConfiguration: AccessConfiguration = composeAccessConfigurati
   if (Object.keys(allMessages).length)
     await writeChanged(messagesFile, JSON.stringify(allMessages, null, 2) + '\n');
   else await rm(messagesFile, { force: true });
+  // Generation steps of installed packages (`generate` in their discovery entry): each writes its
+  // own `bitakit.gen.*` files from the modules in the build: the app, every local plugin folder
+  // and every selected plugin package (`directory` is the folder its files lie in).
+  for (const step of installed.generators ?? []) {
+    const result = await step.generate({
+      root,
+      directory: output,
+      modules: [
+        { id: appId, directory: appRoot },
+        ...moduleFolders,
+        ...installed.plugins
+          .filter((entry) => installed.directories?.[entry])
+          .map((entry) => ({
+            ...installed.directories[entry],
+            package: installed.pluginPackages[entry].name,
+          })),
+      ],
+    });
+    for (const warning of result?.warnings ?? []) warnings.push(`${step.package}: ${warning}`);
+  }
   await cleanupLegacy(root);
   if (!quiet) for (const warning of warnings) console.warn(`[bitakit] ${warning}`);
   return {

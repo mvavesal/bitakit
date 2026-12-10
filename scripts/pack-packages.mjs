@@ -19,6 +19,8 @@ const order = [
   'packages',
   'discovery',
   'ui',
+  'data',
+  'secrets',
   'app-preferences',
   'next',
   'tanstack',
@@ -31,6 +33,9 @@ const order = [
   'devtools',
   'marketplace-format',
   'cli',
+  // Plugin packages built with `bitakit build`, so after the CLI and what it imports.
+  'jobs',
+  'server-settings',
   'create-app',
 ];
 const names = selected.length ? order.filter((name) => selected.includes(name)) : order;

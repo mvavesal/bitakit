@@ -37,3 +37,28 @@ export {
 export * from './components/primitives/item.js';
 export * from './components/primitives/card.js';
 export * from './components/primitives/carousel.js';
+
+// Shared screen parts (moved from KnightCMS, 2026-12): surfaces, choices, states, details and the
+// side panel. Their look comes from the theme tokens; an app theme changes tokens, never a part.
+export * from './components/primitives/accordion.js';
+export * from './components/primitives/collapsible.js';
+export * from './components/primitives/hover-card.js';
+export * from './components/primitives/popover.js';
+export * from './components/primitives/scroll-area.js';
+export * from './components/primitives/tabs.js';
+export * from './components/primitives/segmented.js';
+export * from './components/primitives/select.js';
+export * from './components/primitives/switch.js';
+export * from './components/primitives/textarea.js';
+export * from './components/primitives/table.js';
+export * from './components/primitives/choice-list.js';
+export * from './components/primitives/details.js';
+export * from './components/primitives/status-chip.js';
+export * from './components/primitives/status-dot.js';
+export * from './components/primitives/spinner.js';
+export * from './components/primitives/alert.js';
+export * from './components/primitives/alert-message.js';
+export * from './components/primitives/help-hint.js';
+export * from './components/primitives/copy-field.js';
+export * from './components/primitives/resizable.js';
+export * from './components/primitives/side-panel.js';

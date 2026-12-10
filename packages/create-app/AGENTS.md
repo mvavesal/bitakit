@@ -16,8 +16,19 @@ npx @bitakit/create-app@latest <directory> --framework next --features <list|non
 - `--features`: comma-separated `preferences` (Settings), `shell` (frame) and `quick-search`, or
   `none`; without it the app gets `shell,quick-search`. Add `--sample` for the Todo sample.
   `--template <directory>` starts from a template: a folder with `bitakit.template.json` (name,
-  frameworks, features, dependencies, env, next) whose other files are copied into the app and win
+  frameworks, features, dependencies, env, ignore, next) whose other files are copied into the app and win
   over the starter files; see the README's Templates section.
+- `--preset <name>` starts from a preset: a template that ships with the generator in
+  `presets/<name>/` (same manifest, same rules). `saas` is sign-in (Better Auth, accounts in
+  `.data/auth.db`), organizations, roles, the request context, the app's database
+  (`@bitakit/data`), server-kept settings and jobs. It cannot be combined with `--template`,
+  `--starter` or `--plugin`. The repository's test app `apps/data-preview` uses the preset's
+  files unchanged (`scripts/check-preset.mjs`): change both sides together. The preset names the
+  current line of `@bitakit/better-auth` and `@bitakit/better-auth-ui`; the test app cannot
+  (npm drops a workspace package that a registry package names as an optional peer, here
+  `@bitakit/organizations` and `@bitakit/email`), so a change to the preset is also proven in a
+  freshly generated app: `node scripts/pack-packages.mjs <dir>`, `npm pack` the two sign-in
+  packages into `<dir>`, then `create-app --preset saas --packages-dir <dir>`.
 - `--starter <publisher>/<slug>` (or `...@<version>`) starts from a complete app of the BitaKit
   marketplace instead: the generator shows what it is and who published it, downloads the
   archive, checks its SHA-256 and what it holds, unpacks it, names the package after the folder,

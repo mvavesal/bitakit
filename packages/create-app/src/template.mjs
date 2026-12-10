@@ -12,6 +12,7 @@ const manifestKeys = [
   'dependencies',
   'devDependencies',
   'env',
+  'ignore',
   'next',
 ];
 /** Files the generator owns: a template adds packages through its manifest and rules through plugin guides. */
@@ -62,6 +63,7 @@ export async function readTemplate(source) {
   check('dependencies', stringRecord, 'an object of package names and versions');
   check('devDependencies', stringRecord, 'an object of package names and versions');
   check('env', stringRecord, 'an object of names and example values');
+  check('ignore', strings, 'a list of .gitignore lines');
   check('next', strings, 'a list of lines');
   const files = await templateFiles(directory);
   const owned = files.filter((name) => reserved.includes(name));
@@ -78,6 +80,7 @@ export async function readTemplate(source) {
     dependencies: manifest.dependencies ?? {},
     devDependencies: manifest.devDependencies ?? {},
     env: manifest.env ?? {},
+    ignore: manifest.ignore ?? [],
     next: manifest.next ?? [],
     files,
   };
@@ -107,8 +110,9 @@ export function templateMismatch(template, { framework, features }) {
 
 /**
  * Copies the template into the freshly generated app at `target`: its files (over the generator's
- * starter files), its packages into `package.json` (a version the app already has stays) and its
- * environment names into `.env.example`. Returns the copied paths.
+ * starter files), its packages into `package.json` (a version the app already has stays), its
+ * environment names into `.env.example` and its ignored paths into `.gitignore`. Returns the
+ * copied paths.
  */
 export async function applyTemplate(target, template) {
   for (const relative of template.files) {
@@ -137,6 +141,18 @@ export async function applyTemplate(target, template) {
     const lines = names
       .filter((name) => !known.has(name))
       .map((name) => `${name}=${template.env[name]}`);
+    if (lines.length)
+      await writeFile(
+        file,
+        `${current && !current.endsWith('\n') ? `${current}\n` : current}${lines.join('\n')}\n`,
+      );
+  }
+  // Paths the template's code writes at runtime (a local database file) stay out of Git.
+  if (template.ignore.length) {
+    const file = path.join(target, '.gitignore');
+    const current = await readFile(file, 'utf8').catch(() => '');
+    const known = new Set(current.split('\n').map((line) => line.trim()));
+    const lines = template.ignore.filter((line) => !known.has(line.trim()));
     if (lines.length)
       await writeFile(
         file,

@@ -34,6 +34,26 @@
       "composition": "Changing this plugin requires restarting the application with a new configuration.",
       "invalid": "This change is unavailable in the current plugin configuration. Check its dependencies.",
       "pending-settings": "Wait for settings to finish saving before changing this plugin."
+    },
+    "alert": {
+      "showLess": "Show less",
+      "showMore": "Show more",
+      "dismiss": "Dismiss"
+    },
+    "help": {
+      "learnMore": "Learn more"
+    },
+    "sidePanel": {
+      "close": "Close",
+      "resize": "Change width",
+      "normalSize": "Normal size",
+      "fullScreen": "Full screen"
+    },
+    "copy": {
+      "copied": "Copied",
+      "copy": "Copy",
+      "copiedStatus": "Copied to the clipboard.",
+      "failedStatus": "Copying is not possible – please select it and copy it yourself."
     }
   }
 }

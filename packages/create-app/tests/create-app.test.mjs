@@ -18,6 +18,7 @@ import path from 'node:path';
 import { execa } from 'execa';
 import { fileURLToPath } from 'node:url';
 import { planProject, createApp, createProject, useLocalPackages } from '../src/create-app.mjs';
+import { presetNames } from '../src/presets.mjs';
 import { createInExistingFolder } from '../src/existing-folder.mjs';
 import {
   bitakitRange,
@@ -1660,6 +1661,94 @@ test('a template that does not fit stops before anything is written', async (t) 
   await assert.rejects(planProject(target, { template: unknownKey }), /unknown key dependecies/);
   const ownsManifest = await templateFolder(root, { name: 'Greedy' }, { 'package.json': '{}' });
   await assert.rejects(planProject(target, { template: ownsManifest }), /contains package\.json/);
+  await assert.rejects(access(target), 'nothing was created');
+});
+
+test('a template names paths that stay out of Git', async (t) => {
+  const root = await workspace(t);
+  const template = await templateFolder(root, { name: 'Local data', ignore: ['.data/', '.env*'] });
+  const plan = await planProject(path.join(root, 'app'), { template, install: false });
+  await createProject(plan, { run: scaffoldNext });
+  const ignored = (await read(plan.target, '.gitignore')).split('\n');
+  assert.equal(ignored.filter((line) => line === '.data/').length, 1);
+  assert.equal(
+    ignored.filter((line) => line === '.env*').length,
+    1,
+    'a line already there stays once',
+  );
+});
+
+test('the preset "saas" is a template that comes with the generator', async (t) => {
+  const root = await workspace(t);
+  assert.deepEqual(await presetNames(), ['saas']);
+  const plan = await planProject(path.join(root, 'app'), { preset: 'saas', install: false });
+  assert.equal(plan.template.name, 'SaaS base');
+  assert.equal(plan.template.preset, 'saas');
+  assert.equal(plan.sample, false);
+  await createProject(plan, { run: scaffoldNext });
+
+  for (const file of [
+    'bitakit.config.ts',
+    'src/roles.ts',
+    'src/server/auth.ts',
+    'src/server/request-context.ts',
+    'src/server/services/request-context.ts',
+    'src/server/services/database.ts',
+    'src/app/api/auth/[...all]/route.ts',
+    'src/app/api/rpc/[...path]/route.ts',
+    'src/components/providers.tsx',
+    'src/components/workspace.tsx',
+  ])
+    await exists(plan.target, file);
+  assert.match(
+    await read(plan.target, 'src/app/(app)/layout.tsx'),
+    /Workspace/,
+    'the frame asks for sign-in first',
+  );
+  await missing(plan.target, 'bitakit.template.json');
+  const manifest = JSON.parse(await read(plan.target, 'package.json'));
+  // BitaKit's own packages follow the generator's release line, like the ones it adds itself.
+  for (const name of ['data', 'server-settings', 'jobs', 'organizations'])
+    assert.equal(manifest.dependencies[`@bitakit/${name}`], packageRange(name), name);
+  for (const name of [
+    '@bitakit/better-auth',
+    '@bitakit/better-auth-ui',
+    'better-auth',
+    'better-sqlite3',
+  ])
+    assert.ok(manifest.dependencies[name], name);
+  assert.match(await read(plan.target, '.env.example'), /^BETTER_AUTH_SECRET=$/m);
+  assert.match(await read(plan.target, '.gitignore'), /^\.data\/$/m);
+  assert.ok(plan.template.next.some((line) => line.includes('bitakit-data migrate')));
+});
+
+test('a preset that does not fit stops before anything is written', async (t) => {
+  const root = await workspace(t);
+  const target = path.join(root, 'app');
+  await assert.rejects(
+    planProject(target, { preset: 'crm' }),
+    /Unknown preset "crm"\. Choose saas\./,
+  );
+  await assert.rejects(
+    planProject(target, { preset: 'saas', template: path.join(root, 'mine') }),
+    /choose --preset or --template/,
+  );
+  await assert.rejects(
+    planProject(target, { preset: 'saas', type: 'plugin' }),
+    /cannot be combined with --plugin/,
+  );
+  await assert.rejects(
+    planProject(target, { preset: 'saas', starter: 'acme/storefront' }),
+    /cannot be combined with --preset/,
+  );
+  await assert.rejects(
+    planProject(target, { preset: 'saas', framework: 'tanstack' }),
+    /made for next, not tanstack/,
+  );
+  await assert.rejects(
+    planProject(target, { preset: 'saas', features: [] }),
+    /needs the feature shell/,
+  );
   await assert.rejects(access(target), 'nothing was created');
 });
 

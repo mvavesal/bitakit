@@ -1,0 +1,30 @@
+// Values of `defineSettings` declarations kept on the server. `value` is the JSON text of the
+// value (at most 16 KB). Never secrets. Device settings stay in the browser.
+// One table per kind of holder, so each says in one line whose rows it holds.
+
+// A person's own values (scope "user").
+model UserSetting {
+  id        String   @id @default(uuid())
+  userId    String
+  key       String
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, key])
+  @@person(userId)
+}
+
+// An organization's values (scope "organization"). `updatedBy` is who changed the value last.
+model OrganizationSetting {
+  id        String   @id @default(uuid())
+  ownerId   String
+  key       String
+  value     String
+  updatedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([ownerId, key])
+  @@owner(ownerId)
+}

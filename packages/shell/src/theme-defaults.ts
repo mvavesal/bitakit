@@ -88,7 +88,8 @@ export const themeDefaults: Record<'light' | 'dark', Record<string, string>> = {
     "dark--sidebar-accent": "oklch(0.269 0 0)",
     "dark--sidebar-accent-foreground": "oklch(0.985 0 0)",
     "dark--sidebar-border": "oklch(1 0 0 / 8%)",
-    "dark--sidebar-ring": "oklch(0.556 0 0)"
+    "dark--sidebar-ring": "oklch(0.556 0 0)",
+    "radius-control": "var(--radius-xl)"
   },
   "dark": {
     "warning-surface": "oklch(0.27 0.035 75)",

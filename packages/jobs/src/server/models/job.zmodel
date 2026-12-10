@@ -1,0 +1,27 @@
+// Work that must not be lost. One row is one piece of work to do later. It is written in the
+// transaction of the change it belongs to, so both are kept or neither. The worker takes a due
+// row over for a while (`leaseOwner`, `leaseUntil`), runs its job and marks the row done, or
+// tries again later (`attempts`, `nextAttemptAt`). A job that keeps failing ends as dead and
+// stays for a look. `input` is what the job needs, as JSON. Never secrets.
+model Job {
+  id            String    @id @default(uuid())
+  ownerId       String
+  name          String // the job to run: `<plugin>.<file>`
+  key           String    @default(uuid()) // names the work: one row per owner, job and key
+  lane          String    @default("") // jobs of one lane run one after another, in order
+  input         Json?
+  status        String    @default("pending") // pending | done | dead
+  attempts      Int       @default(0)
+  maxAttempts   Int       @default(10)
+  nextAttemptAt DateTime  @default(now())
+  leaseOwner    String?
+  leaseUntil    DateTime?
+  lastError     String?
+  createdAt     DateTime  @default(now())
+  finishedAt    DateTime?
+
+  @@unique([ownerId, name, key])
+  @@index([status, nextAttemptAt])
+  @@index([createdAt])
+  @@owner(ownerId)
+}
