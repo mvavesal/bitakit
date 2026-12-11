@@ -321,12 +321,14 @@ test('navbar bar: the end moves to its own line instead of covering the menu but
     const row = bar.firstElementChild;
     const [start, center, end] = row.children;
     const classes = (element) => element.className.split(/\s+/);
-    // Below lg one wrapping row: the end wraps under the start instead of sharing a grid
+    // The bar follows its own width (a docked assistant makes it narrower than the window).
+    // Below 64rem one wrapping row: the end wraps under the start instead of sharing a grid
     // column that leaves the start no width.
-    assert.ok(classes(row).includes('flex-wrap'), 'the bar wraps below lg');
-    assert.ok(!classes(row).includes('grid'), 'no two-column grid below lg');
-    assert.ok(classes(row).includes('lg:grid'), 'three columns from lg');
-    // The start keeps the width of its controls (no min-w-0 below lg), the end wraps its own.
+    assert.ok(classes(bar).includes('@container/app-bar'), 'the bar is the width its parts follow');
+    assert.ok(classes(row).includes('flex-wrap'), 'the bar wraps below 64rem');
+    assert.ok(!classes(row).includes('grid'), 'no two-column grid below 64rem');
+    assert.ok(classes(row).includes('@5xl/app-bar:grid'), 'three columns from 64rem');
+    // The start keeps the width of its controls (no min-w-0 below 64rem), the end wraps its own.
     assert.ok(classes(start).includes('flex-1'));
     assert.ok(!classes(start).includes('min-w-0'), 'the start cannot shrink under its controls');
     assert.ok(classes(end).includes('flex-wrap') && classes(end).includes('ms-auto'));

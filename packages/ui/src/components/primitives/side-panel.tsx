@@ -184,9 +184,15 @@ export function SidePanel({
         }
       >
         <div className="flex min-w-0 flex-1 flex-col gap-1">
+          {/* Docked, the head is one line high: a title that does not fit ends in „…“ instead of
+              breaking inside a word. */}
           <Title
             {...(dock ? { id: dockTitleId } : {})}
-            className="text-base font-semibold [overflow-wrap:anywhere]"
+            className={
+              dock && !full
+                ? 'truncate text-base font-semibold'
+                : 'text-base font-semibold [overflow-wrap:anywhere]'
+            }
           >
             {title}
           </Title>
