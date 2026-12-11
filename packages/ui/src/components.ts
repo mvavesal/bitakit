@@ -54,6 +54,7 @@ export * from './components/primitives/textarea.js';
 export * from './components/primitives/table.js';
 export * from './components/primitives/choice-list.js';
 export * from './components/primitives/details.js';
+export * from './components/primitives/described-fields.js';
 export * from './components/primitives/status-chip.js';
 export * from './components/primitives/status-dot.js';
 export * from './components/primitives/spinner.js';

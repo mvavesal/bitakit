@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { findService, getService, type RequestContext } from '@bitakit/core';
+import { describeFields, findService, getService, type RequestContext } from '@bitakit/core';
 import { defineService, OperationError, type ServerServiceContext } from '@bitakit/core/server';
 import { database } from '@bitakit/data';
 import { jobs } from '@bitakit/jobs';
@@ -66,32 +66,8 @@ type ZodLike = {
 
 const publishJob = 'integrations.publish';
 const sealContext = (ownerId: string, id: string) => `integrations:${ownerId}:${id}`;
-const text = (value: unknown) => (typeof value === 'string' && value ? value : null);
-/** `webhookSecret` → "Webhook secret", for a field without a title. */
-const readable = (key: string) => {
-  const words = key
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/[_.-]+/g, ' ')
-    .trim()
-    .toLowerCase();
-  return words ? words[0]!.toUpperCase() + words.slice(1) : key;
-};
-
 /** The fields of a connection, from the integration's zod object and each field's `meta`. */
-export function fieldsOf(schema: unknown): IntegrationField[] {
-  const shape = (schema as ZodLike).shape ?? {};
-  return Object.entries(shape).map(([key, field]) => {
-    const meta = field.meta?.() ?? field.unwrap?.().meta?.() ?? {};
-    return {
-      key,
-      label: text(meta.title) ?? readable(key),
-      description: text(meta.description),
-      placeholder: text(meta.placeholder),
-      secret: meta.secret === true,
-      optional: field.safeParse(undefined).success,
-    };
-  });
-}
+export const fieldsOf = (schema: unknown): IntegrationField[] => describeFields(schema);
 
 /** Only scalars stay, short: an event is a contract with the outside, never a whole object. */
 const factsOf = (data: unknown): IntegrationFacts => {
@@ -186,6 +162,7 @@ const create = ({ services, config, events }: ServerServiceContext) => {
         id: action,
         label: item.label,
         description: item.description ?? null,
+        fields: describeFields(item.input),
       })),
       connection: row
         ? {

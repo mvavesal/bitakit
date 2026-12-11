@@ -7,6 +7,7 @@ import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from 'cn';
 
+import XmarkIcon from 'reicon-react/icons/Xmark';
 import { Button } from './button.js';
 import { Input } from './input.js';
 import { Textarea } from './textarea.js';
@@ -103,6 +104,29 @@ function InputGroupButton({
   );
 }
 
+/** Empties a search field: an icon button at its end that clears the value and keeps the focus in it. */
+function InputGroupClearButton({
+  onClear,
+  ...props
+}: Omit<React.ComponentProps<typeof InputGroupButton>, 'onClick'> & {
+  onClear: () => void;
+  'aria-label': string;
+}) {
+  return (
+    <InputGroupButton
+      {...props}
+      type="button"
+      size="icon-xs"
+      onClick={(event) => {
+        onClear();
+        event.currentTarget.closest('[data-slot="input-group"]')?.querySelector('input')?.focus();
+      }}
+    >
+      <XmarkIcon aria-hidden="true" />
+    </InputGroupButton>
+  );
+}
+
 function InputGroupText({ className, ...props }: React.ComponentProps<'span'>) {
   return (
     <span
@@ -145,6 +169,7 @@ export {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
+  InputGroupClearButton,
   InputGroupText,
   InputGroupInput,
   InputGroupTextarea,

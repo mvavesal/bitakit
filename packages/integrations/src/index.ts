@@ -1,4 +1,9 @@
-import { expandContributions, serviceKey, type DiscoveredFile } from '@bitakit/core';
+import {
+  expandContributions,
+  serviceKey,
+  type DescribedField,
+  type DiscoveredFile,
+} from '@bitakit/core';
 import type { ZodType } from 'zod';
 import type { Integrations } from './server/services/connections.js';
 
@@ -113,15 +118,8 @@ declare module '@bitakit/core' {
   }
 }
 
-/** One field of a connection, as the screen shows it. */
-export type IntegrationField = {
-  key: string;
-  label: string;
-  description: string | null;
-  placeholder: string | null;
-  secret: boolean;
-  optional: boolean;
-};
+/** One field of a connection or of an action, as the screen shows it (`describeFields`). */
+export type IntegrationField = DescribedField;
 export type IntegrationConnectionView = {
   enabled: boolean;
   /** The fields that are not secret. */
@@ -140,7 +138,8 @@ export type IntegrationView = {
   description: string | null;
   fields: IntegrationField[];
   events: { type: string; label: string }[];
-  actions: { id: string; label: string; description: string | null }[];
+  /** What it offers to workflows; `fields` are an action's input. */
+  actions: { id: string; label: string; description: string | null; fields: IntegrationField[] }[];
   connection: IntegrationConnectionView | null;
 };
 export type IntegrationsOverview = {

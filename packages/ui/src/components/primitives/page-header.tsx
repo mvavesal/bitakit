@@ -11,6 +11,10 @@ export type PageHeaderProps = {
   icon?: ReactNode;
   trailing?: ReactNode;
   className?: string;
+  /** 1 for a page title; 2 for a part of a page that a host frame already titles. */
+  level?: 1 | 2;
+  /** False when the host frame shows the title: only the actions (and `before`) stay. */
+  showTitle?: boolean;
 };
 
 /**
@@ -25,16 +29,19 @@ export function PageHeader({
   before,
   titleId,
   icon,
+  level = 1,
+  showTitle = true,
 }: PageHeaderProps) {
+  const Heading = level === 2 ? 'h2' : 'h1';
   const heading = (
     // The title keeps a readable width; many trailing controls wrap instead of squeezing it.
     <div className="flex min-w-0 flex-1 flex-col gap-2 sm:min-w-48">
-      <h1
+      <Heading
         id={titleId}
         className="flex flex-wrap items-center gap-3 text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]"
       >
         {title}
-      </h1>
+      </Heading>
       {subtitle != null && (
         <div className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{subtitle}</div>
       )}
@@ -44,7 +51,7 @@ export function PageHeader({
     <header className={cn('flex shrink-0 flex-col gap-4', className)}>
       {before != null && <div>{before}</div>}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        {icon != null ? (
+        {!showTitle ? null : icon != null ? (
           <div className="flex min-w-0 flex-1 items-center gap-4">
             <div
               aria-hidden="true"

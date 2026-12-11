@@ -182,15 +182,32 @@ test('an organization connects a service; its signed requests are counted once a
       first.items.map((item) => [item.id, item.connection]),
       [['acme', null]],
     );
-    assert.deepEqual(hub.registry(), [
-      {
-        id: 'acme',
-        label: 'Acme Pay',
-        description: 'Payments.',
-        events: [{ type: 'invoice.paid', label: 'Invoice paid' }],
-        actions: [{ id: 'payment-link', label: 'Create a payment link', description: null }],
-      },
-    ]);
+    const offered = hub.registry();
+    assert.deepEqual(
+      offered.map(({ actions, ...rest }) => ({
+        ...rest,
+        actions: actions.map(({ fields, ...action }) => ({
+          ...action,
+          fields: fields.map((field) => [field.key, field.kind, field.optional]),
+        })),
+      })),
+      [
+        {
+          id: 'acme',
+          label: 'Acme Pay',
+          description: 'Payments.',
+          events: [{ type: 'invoice.paid', label: 'Invoice paid' }],
+          actions: [
+            {
+              id: 'payment-link',
+              label: 'Create a payment link',
+              description: null,
+              fields: [['amount', 'number', false]],
+            },
+          ],
+        },
+      ],
+    );
 
     // Connecting: the fields are checked; secrets are sealed and never answered.
     await assert.rejects(

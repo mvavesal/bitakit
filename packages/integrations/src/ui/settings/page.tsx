@@ -7,6 +7,7 @@ import {
   Button,
   ConfirmDialog,
   CopyField,
+  DescribedFields,
   DetailsItem,
   DetailsList,
   DetailsSection,
@@ -18,11 +19,9 @@ import {
   Field,
   FieldContent,
   FieldDescription,
-  FieldError,
   FieldGroup,
   FieldLabel,
   FieldTitle,
-  Input,
   Item,
   ItemActions,
   ItemContent,
@@ -425,44 +424,17 @@ function Connection({
           </DetailsSection>
         )}
         <DetailsSection title={t('integrations.fields', undefined, 'Keys and settings')}>
-          <FieldGroup>
-            {item.fields.map((field) => {
-              const kept = field.secret && connection?.secrets[field.key];
-              const issue = issues[field.key];
-              return (
-                <Field key={field.key} data-invalid={!!issue || undefined}>
-                  <FieldLabel htmlFor={`${id}-${field.key}`}>
-                    {field.optional
-                      ? t(
-                          'integrations.optional',
-                          { name: field.label },
-                          `${field.label} (optional)`,
-                        )
-                      : field.label}
-                  </FieldLabel>
-                  <Input
-                    id={`${id}-${field.key}`}
-                    type={field.secret ? 'password' : 'text'}
-                    autoComplete="off"
-                    spellCheck={false}
-                    value={values[field.key] ?? ''}
-                    placeholder={
-                      kept
-                        ? t('integrations.kept', undefined, 'Saved – leave empty to keep it')
-                        : (field.placeholder ?? undefined)
-                    }
-                    aria-invalid={!!issue || undefined}
-                    disabled={!!busy || (field.secret && !secretsAvailable)}
-                    onChange={(event) =>
-                      setValues((current) => ({ ...current, [field.key]: event.target.value }))
-                    }
-                  />
-                  {field.description && <FieldDescription>{field.description}</FieldDescription>}
-                  {issue && <FieldError>{issue}</FieldError>}
-                </Field>
-              );
-            })}
-          </FieldGroup>
+          <DescribedFields
+            idPrefix={id}
+            fields={item.fields}
+            values={values}
+            errors={issues}
+            kept={connection?.secrets}
+            disabled={(field) => !!busy || (field.secret && !secretsAvailable)}
+            onChange={(key, value) =>
+              setValues((current) => ({ ...current, [key]: typeof value === 'string' ? value : '' }))
+            }
+          />
         </DetailsSection>
         {item.events.length > 0 && (
           <DetailsSection title={t('integrations.events', undefined, 'Events it sends')}>
