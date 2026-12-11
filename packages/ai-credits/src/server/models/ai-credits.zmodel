@@ -1,0 +1,35 @@
+// The organization's AI credits: an append-only ledger (nothing ever changes or removes an entry)
+// and the monthly limits owners and admins set. Both are the organization's own (`@@owner`).
+model AiCredit {
+  id        String   @id @default(uuid())
+  ownerId   String
+  kind      String // grant | purchase | usage | adjustment
+  amount    Int // thousandths of a credit; negative for usage
+  personId  String   @default("") // whose call used it (usage)
+  place     String   @default("") // where the call happened (usage)
+  feature   String   @default("") // what used it (usage)
+  model     String   @default("")
+  onceKey   String?  @unique // makes an entry happen once: call:<id>, starter:<org>, purchase:<provider>:<reference>
+  note      String   @default("")
+  actorId   String   @default("") // who added or corrected; system:<name> for the app
+  day       String // YYYY-MM-DD in the app's time zone
+  createdAt DateTime @default(now())
+
+  @@index([ownerId, createdAt])
+  @@index([ownerId, kind, day])
+  @@index([ownerId, personId, day])
+  @@owner(ownerId)
+}
+
+model AiCreditLimit {
+  id        String   @id @default(uuid())
+  ownerId   String
+  scope     String // person-default | person | place
+  target    String   @default("") // the person's or the place's id; '' for the default
+  credits   Int? // whole credits per month; null on a person = no limit for them
+  changedBy String   @default("")
+  updatedAt DateTime @updatedAt
+
+  @@unique([ownerId, scope, target])
+  @@owner(ownerId)
+}

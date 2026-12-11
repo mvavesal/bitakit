@@ -63,3 +63,7 @@ export * from './components/primitives/help-hint.js';
 export * from './components/primitives/copy-field.js';
 export * from './components/primitives/resizable.js';
 export * from './components/primitives/side-panel.js';
+// Figures: a bar for what is used, a row of numbers, one series of bars (2026-12-11, from KnightCMS).
+export * from './components/primitives/progress.js';
+export * from './components/primitives/stat-tiles.js';
+export * from './components/primitives/bar-chart.js';

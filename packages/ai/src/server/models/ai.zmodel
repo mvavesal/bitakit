@@ -1,0 +1,21 @@
+// What the organization's model calls used: one row per call, written by the `ai.models` service
+// after the call; the organization's own (`@@owner`). Nothing ever changes a row.
+model AiCall {
+  id              String   @id @default(uuid())
+  ownerId         String
+  personId        String // who asked; system:<name> for work without a person
+  feature         String   @default("") // what used it: assistant, emails.draft
+  place           String   @default("") // where in the app: a workspace, a project
+  provider        String
+  model           String
+  inputTokens     Int      @default(0)
+  outputTokens    Int      @default(0)
+  cachedTokens    Int      @default(0) // part of inputTokens: read from the provider's cache
+  reasoningTokens Int      @default(0) // part of outputTokens
+  day             String // YYYY-MM-DD in the app's time zone
+  createdAt       DateTime @default(now())
+
+  @@index([ownerId, day])
+  @@index([ownerId, personId, day])
+  @@owner(ownerId)
+}

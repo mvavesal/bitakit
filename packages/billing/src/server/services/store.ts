@@ -610,6 +610,8 @@ function create({ services, config }: ServerServiceContext) {
     },
     /** The items that can be bought. */
     items: () => [...items].map(([id, entry]) => ({ id, ...entry.definition })),
+    /** Whether payments are set up: a provider is installed and its keys are set. */
+    ready: () => provider() !== null,
   };
 }
 export type BillingStore = ReturnType<typeof create>;
