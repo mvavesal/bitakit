@@ -16,6 +16,7 @@ type Sums = {
 type Where = {
   ownerId?: string;
   meter?: string;
+  place?: string;
   subject?: string;
   bucketStart?: { gte?: Date; lt?: Date };
 };

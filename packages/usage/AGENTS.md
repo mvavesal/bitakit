@@ -17,13 +17,14 @@ import { usage } from '@bitakit/usage';
 getService(services, usage).record({
   ownerId: ctx.organization.id,
   meter: 'notes.shared', // what is counted: `<plugin>.<what>`
-  subject: noteId, // optional: one more key inside the organization
+  place: workspaceId, // optional: a part of the organization (the inbox's word)
+  subject: noteId, // optional: one more key inside it
   amount: 1200, // optional: how much (milliseconds, tokens, bytes)
   outcome: 'ok', // or 'refused' (the caller's fault) | 'failed' (ours)
 });
 ```
 
-Never put a person, an address, a path or a body into `meter` or `subject`.
+Never put a person, an address, a path or a body into `meter`, `place` or `subject`.
 
 ## Counted by itself
 
