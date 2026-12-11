@@ -88,7 +88,7 @@ const signed = (secret, body) => {
 
 test('the built package ships its tables, its permission, its file kinds, its jobs and the condition', async () => {
   const model = await readFile(resolve(here, '../dist/server/models/workflows.zmodel'), 'utf8');
-  for (const name of ['Workflow', 'WorkflowRun', 'WorkflowStep'])
+  for (const name of ['Workflow', 'WorkflowRun', 'WorkflowStep', 'WorkflowVersion'])
     assert.match(model, new RegExp(`model ${name} \\{[^}]*@@owner\\(ownerId\\)`));
   assert.match(model, /model WorkflowRun \{[^}]*@@unique\(\[ownerId, workflowId, key\]\)/);
   const permissions = await readFile(resolve(here, '../dist/plugin.permissions.json'), 'utf8');
@@ -376,6 +376,8 @@ test('workflows start by hand, by a service’s event and on a schedule; steps f
     assert.deepEqual(
       catalog.steps.map((entry) => entry.id),
       [
+        builtIn.call,
+        builtIn.forEach,
         'workflows.condition',
         'test.echo',
         'test.flaky',
@@ -383,7 +385,7 @@ test('workflows start by hand, by a service’s event and on a schedule; steps f
         'integrations.acme.payment-link',
       ],
     );
-    const condition = catalog.steps[0];
+    const condition = catalog.steps.find((entry) => entry.id === 'workflows.condition');
     assert.deepEqual(
       condition.ways.map((way) => way.id),
       ['yes', 'no'],

@@ -31,6 +31,7 @@ import {
   Textarea,
 } from '@bitakit/ui/components';
 import Edit2Icon from 'reicon-react/icons/Edit2';
+import FlaskIcon from 'reicon-react/icons/Flask';
 import FloppyIcon from 'reicon-react/icons/Floppy';
 import HierarchyIcon from 'reicon-react/icons/Hierarchy';
 import MoreIcon from 'reicon-react/icons/More';
@@ -77,7 +78,9 @@ export function WorkflowEditor({ id }: { id: string }) {
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [tab, setTab] = useState<'steps' | 'runs'>('steps');
-  const [busy, setBusy] = useState<'save' | 'publish' | 'start' | 'switch' | 'remove' | null>(null);
+  const [busy, setBusy] = useState<
+    'save' | 'publish' | 'start' | 'try' | 'switch' | 'remove' | null
+  >(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [problems, setProblems] = useState<Record<string, string[]>>({});
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -252,6 +255,20 @@ export function WorkflowEditor({ id }: { id: string }) {
       setBusy(null);
     }
   };
+  // A test of the draft: what each step would do, nothing leaves the app.
+  const tryDraft = async () => {
+    setBusy('try');
+    setNotice(null);
+    try {
+      const tried = await manage.try({ id: view.id });
+      setTab('runs');
+      setRun({ id: tried.id, at: Date.now() });
+    } catch (error) {
+      failed(error);
+    } finally {
+      setBusy(null);
+    }
+  };
   const toggle = async () => {
     setBusy('switch');
     setNotice(null);
@@ -416,6 +433,12 @@ export function WorkflowEditor({ id }: { id: string }) {
                   : t('workflows.runNow', undefined, 'Run now')}
               </Button>
             )}
+            <Button variant="outline" disabled={!!busy} onClick={() => void tryDraft()}>
+              <FlaskIcon aria-hidden="true" data-icon="inline-start" />
+              {busy === 'try'
+                ? t('workflows.trying', undefined, 'Trying…')
+                : t('workflows.try', undefined, 'Try')}
+            </Button>
             <Button disabled={!!busy || !changed} onClick={() => void publish()}>
               <SendIcon aria-hidden="true" data-icon="inline-start" />
               {busy === 'publish'

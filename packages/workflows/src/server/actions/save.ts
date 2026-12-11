@@ -12,6 +12,8 @@ export default defineAction({
     expectedVersion: z.number().int().min(1),
     name: z.string().trim().min(1).max(180).optional(),
     description: z.string().trim().max(1000).optional(),
+    icon: z.string().max(60).optional(),
+    color: z.string().max(40).optional(),
     graph: z.unknown().optional(),
   }),
   execute: ({ input, ctx, services }) => getService(services, workflows).save(ctx, input),

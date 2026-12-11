@@ -24,6 +24,7 @@ import {
   TableRow,
 } from '@bitakit/ui/components';
 import EyeIcon from 'reicon-react/icons/Eye';
+import RepeatIcon from 'reicon-react/icons/Repeat';
 import StopCircleIcon from 'reicon-react/icons/StopCircle';
 import TimerIcon from 'reicon-react/icons/Timer';
 import type { WorkflowCatalog, WorkflowRunDetails, WorkflowRunView } from '../../index.js';
@@ -159,7 +160,15 @@ export function WorkflowRuns({
                     <div className="w-full truncate">{when(run.startedAt ?? run.createdAt)}</div>
                   </TableCell>
                   <TableCell className="whitespace-normal">
-                    <div className="w-full truncate text-muted-foreground">{run.trigger}</div>
+                    <div className="w-full truncate text-muted-foreground">
+                      {run.mode === 'test'
+                        ? t(
+                            'workflows.triggerTest',
+                            { trigger: run.trigger },
+                            `${run.trigger} · test`,
+                          )
+                        : run.trigger}
+                    </div>
                   </TableCell>
                   <TableCell className="text-muted-foreground">
                     {took(run.startedAt, run.finishedAt)}
@@ -194,6 +203,7 @@ export function WorkflowRuns({
           manage={manage}
           catalog={catalog}
           onChanged={() => void load()}
+          onReplayed={(id) => onOpen({ id, at: Date.now() })}
           onClose={() => {
             setVisible(false);
             onOpen(null);
@@ -211,6 +221,7 @@ function RunPanel({
   manage,
   catalog,
   onChanged,
+  onReplayed,
   onClose,
 }: {
   id: string;
@@ -218,6 +229,8 @@ function RunPanel({
   manage: WorkflowsManage;
   catalog: WorkflowCatalog;
   onChanged(): void;
+  /** A replay started: its run opens. */
+  onReplayed(id: string): void;
   onClose(): void;
 }) {
   const t = useTranslation();
@@ -252,6 +265,18 @@ function RunPanel({
       setStopping(false);
     }
   };
+  const replay = async () => {
+    setStopping(true);
+    try {
+      const again = await manage.replay({ runId: id });
+      onChanged();
+      onReplayed(again.id);
+    } catch (error) {
+      setFailure(reason(error, 'The run could not be replayed.'));
+    } finally {
+      setStopping(false);
+    }
+  };
   const wayLabel = (definition: string, way: string | null) => {
     const ways = catalog.steps.find((entry) => entry.id === definition)?.ways ?? [];
     return ways.length > 1 && way ? (ways.find((item) => item.id === way)?.label ?? way) : null;
@@ -277,6 +302,18 @@ function RunPanel({
             >
               <StopCircleIcon aria-hidden="true" data-icon="inline-start" />
               {t('workflows.stopRun', undefined, 'Stop run')}
+            </Button>
+          )}
+          {run && !going && !run.parentId && (
+            <Button
+              type="button"
+              variant="outline"
+              className="me-auto"
+              disabled={stopping}
+              onClick={() => void replay()}
+            >
+              <RepeatIcon aria-hidden="true" data-icon="inline-start" />
+              {t('workflows.replay', undefined, 'Replay as a test')}
             </Button>
           )}
           <Button type="button" variant="outline" onClick={onClose}>
@@ -307,6 +344,15 @@ function RunPanel({
                 <DetailsItem label={t('workflows.startedBy', undefined, 'Started by')}>
                   {run.trigger}
                 </DetailsItem>
+                {run.mode === 'test' && (
+                  <DetailsItem label={t('workflows.mode', undefined, 'Kind')}>
+                    {t(
+                      'workflows.testRun',
+                      undefined,
+                      'Test: steps showed what they would do, nothing left the app',
+                    )}
+                  </DetailsItem>
+                )}
                 {run.finishedAt && (
                   <DetailsItem label={t('workflows.took', undefined, 'Took')}>
                     {took(run.startedAt ?? run.createdAt, run.finishedAt)}

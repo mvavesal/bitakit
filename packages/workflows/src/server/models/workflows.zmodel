@@ -9,6 +9,8 @@ model Workflow {
   ownerId           String
   name              String
   description       String        @default("")
+  icon              String        @default("") // how lists show it; the app decides the names
+  color             String        @default("")
   draft             Json // the graph being edited (blocks, links, groups)
   published         Json? // the graph that runs; none until published
   revision          Int           @default(1) // the draft's number: every change of the steps adds one
@@ -18,11 +20,13 @@ model Workflow {
   createdById       String        @default("")
   updatedById       String        @default("")
   publishedAt       DateTime?
+  publishedById     String        @default("") // who published the version that runs: its runs act for them
   lastRunStatus     String?
   lastRunAt         DateTime?
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt(ignore: [lastRunStatus, lastRunAt]) // a run is no change
   runs              WorkflowRun[]
+  versions          WorkflowVersion[]
 
   @@index([ownerId, enabled])
   @@owner(ownerId)
@@ -41,7 +45,11 @@ model WorkflowRun {
   key         String // what started it: event:<block>:<id>, schedule:<block>:<slot>, manual:<id>
   status      String         @default("queued") // queued, running, succeeded, failed, cancelled
   error       String?
+  mode        String         @default("live") // live, or test: steps with an effect outside only show it
   startedById String?
+  actorId     String? // whom the run acts for: who started it, else who published the version
+  parentId    String? // the run whose step called this reusable flow; none for a run of its own
+  replayOfId  String? // the run this one replays
   createdAt   DateTime       @default(now())
   startedAt   DateTime?
   finishedAt  DateTime?
@@ -49,6 +57,9 @@ model WorkflowRun {
 
   @@unique([ownerId, workflowId, key])
   @@index([ownerId, workflowId, createdAt])
+  @@index([ownerId, parentId])
+  // The sweep reads old finished runs by status, oldest first.
+  @@index([status, finishedAt])
   @@owner(ownerId)
 }
 
@@ -71,5 +82,22 @@ model WorkflowStep {
 
   @@unique([runId, block])
   @@index([ownerId, runId])
+  @@owner(ownerId)
+}
+
+// Each published version of a workflow, kept while the workflow is: a reusable flow's use may stay
+// on one of them, and the history shows who published what when.
+model WorkflowVersion {
+  id            String   @id @default(uuid())
+  ownerId       String
+  workflowId    String
+  workflow      Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  revision      Int
+  graph         Json
+  publishedById String   @default("")
+  publishedAt   DateTime @default(now())
+
+  @@unique([workflowId, revision])
+  @@index([ownerId, workflowId])
   @@owner(ownerId)
 }

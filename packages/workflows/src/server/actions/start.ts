@@ -7,6 +7,9 @@ import { manageWorkflows, workflows } from '../../index.js';
 export default defineAction({
   access: { permission: manageWorkflows },
   expose: true,
-  input: z.strictObject({ id: z.string().min(1).max(100) }),
+  input: z.strictObject({
+    id: z.string().min(1).max(100),
+    data: z.record(z.string(), z.json()).optional(),
+  }),
   execute: ({ input, ctx, services }) => getService(services, workflows).start(ctx, input),
 });
