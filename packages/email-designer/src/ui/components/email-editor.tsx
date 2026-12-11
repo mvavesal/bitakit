@@ -1,11 +1,11 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import ArrowLeft from 'reicon-react/icons/ArrowLeft';
 import More from 'reicon-react/icons/More';
 import { isOperationError } from '@bitakit/core';
 import { useBitaKitNavigation, useService } from '@bitakit/ui';
 import {
   AlertMessage,
+  BackLink,
   Button,
   Dialog,
   DialogContent,
@@ -151,15 +151,10 @@ export function EmailEditor({ documentId, locale }: { documentId: string; locale
         ? 'Published. This version is the one that is sent now.'
         : 'No longer published.';
     });
-  const Anchor = Link ?? 'a';
   const back = (
-    <Anchor
-      href={listPath}
-      className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-    >
-      <ArrowLeft aria-hidden="true" className="size-4" />
+    <BackLink href={listPath} as={Link ?? 'a'}>
       All emails
-    </Anchor>
+    </BackLink>
   );
   if (loaded.status === 'loading' || !catalog)
     return (

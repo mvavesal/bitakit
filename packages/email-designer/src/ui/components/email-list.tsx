@@ -13,7 +13,6 @@ import {
   DialogHeader,
   DialogTitle,
   Empty,
-  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -35,7 +34,6 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  cardSurface,
 } from '@bitakit/ui/components';
 import type { EmailCatalog } from '../../catalog.js';
 import type { EmailsApi } from '../../services/emails.js';
@@ -157,11 +155,10 @@ export function EmailList() {
                 : 'Start from a ready-made email and change it to your needs.'}
             </EmptyDescription>
           </EmptyHeader>
-          {!query && <EmptyContent>{create}</EmptyContent>}
         </Empty>
       )}
       {list.status === 'ready' && !empty && (
-        <div className={`${cardSurface} min-w-0 overflow-hidden`}>
+        <div className="min-w-0">
           <Table>
             <TableHeader>
               <TableRow>

@@ -16,7 +16,7 @@ export type DescribedField = {
   choices: { value: string; label: string }[] | null;
   /** Never shown again once kept (`secret: true`). */
   secret: boolean;
-  /** May stay empty. */
+  /** May stay empty (a field with a default never is). */
   optional: boolean;
   /** The schema's default, when it has one. */
   default?: unknown;
@@ -111,7 +111,9 @@ export function describeFields(schema: unknown): DescribedField[] {
     } catch {
       parsed = undefined;
     }
-    const optional = parsed?.success === true;
+    // A field with a default always has a value: it is not shown as optional.
+    const fallback = parsed?.success === true ? parsed.data : undefined;
+    const optional = parsed?.success === true && fallback === undefined;
     return {
       key,
       label: text(meta.title) ?? readableName(key),
@@ -123,7 +125,7 @@ export function describeFields(schema: unknown): DescribedField[] {
         : null,
       secret: meta.secret === true,
       optional,
-      ...(optional && parsed?.data !== undefined ? { default: parsed.data } : {}),
+      ...(fallback !== undefined ? { default: fallback } : {}),
     };
   });
 }

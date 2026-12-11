@@ -107,7 +107,7 @@ export function DescribedFields({
                   <SelectContent>
                     {field.optional && (
                       <SelectItem value={none}>
-                        {say('foundationUI.fields.none', undefined, 'None')}
+                        {field.placeholder ?? say('foundationUI.fields.none', undefined, 'None')}
                       </SelectItem>
                     )}
                     {field.choices?.map((choice) => (
