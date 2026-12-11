@@ -597,6 +597,12 @@ test('tries, test runs, reusable flows, for-each and replays', async () => {
     assert.deepEqual(seen.at(-1), ['b', 'studio', true]);
     assert.match((await engine.run(alice, wrong.id)).error, /does not have/);
 
+    // The app may choose the id (a template's install finds what it made).
+    const chosen = '0f9c6a52-6a3e-4c8e-9a51-3c1d2f4b5a60';
+    assert.equal((await engine.create(alice, { name: 'Chosen', id: chosen })).id, chosen);
+    await assert.rejects(engine.create(alice, { name: 'Again', id: chosen }));
+    await assert.rejects(engine.create(alice, { name: 'Bad', id: 'nope' }), /UUID/);
+
     // Old finished runs go with their steps; newer ones stay.
     const before = await data.trusted.workflowRun.count({});
     assert.equal(await engine.sweep({ finishedDays: 30, failedDays: 90 }), 0);

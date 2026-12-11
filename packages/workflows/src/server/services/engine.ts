@@ -1357,8 +1357,12 @@ const create = ({ services, events }: ServerServiceContext) => {
         graph?: unknown;
         icon?: string;
         color?: string;
+        /** An id the app chooses (a UUID), e.g. so a repeated install from a template finds what it made. */
+        id?: string;
       },
     ): Promise<WorkflowView> {
+      if (input.id !== undefined && !z.uuid().safeParse(input.id).success)
+        throw new OperationError('BAD_REQUEST', 'A workflow id is a UUID.');
       let graph: WorkflowGraph = { blocks: [], links: [], groups: [] };
       if (input.graph !== undefined) {
         const parsed = workflowGraph.safeParse(input.graph);
@@ -1388,7 +1392,7 @@ const create = ({ services, events }: ServerServiceContext) => {
       // No owner given: the request's rule gives the row its owner.
       const row = await requestTables(ctx).workflow.create({
         data: {
-          id: randomUUID(),
+          id: input.id ?? randomUUID(),
           name: input.name,
           description: input.description ?? '',
           icon: input.icon ?? '',
