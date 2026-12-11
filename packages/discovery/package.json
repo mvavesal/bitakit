@@ -1,6 +1,6 @@
 {
   "name": "@bitakit/discovery",
-  "version": "0.3.9",
+  "version": "0.3.10",
   "description": "Node-only BitaKit discovery: scans plugin folders and installed packages and generates the typed wiring.",
   "type": "module",
   "exports": {
