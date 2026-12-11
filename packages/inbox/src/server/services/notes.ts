@@ -1,4 +1,10 @@
-import { defineContract, getService, serviceKey, type RequestContext } from '@bitakit/core';
+import {
+  defineContract,
+  findService,
+  getService,
+  serviceKey,
+  type RequestContext,
+} from '@bitakit/core';
 import { defineService } from '@bitakit/core/server';
 import { database } from '@bitakit/data';
 import {
@@ -144,14 +150,27 @@ const sameTrigger = (a: NotificationTrigger, b: NotificationTrigger) =>
       ? 'event' in b && a.event === b.event
       : 'service' in b && a.service === b.service && a.method === b.method;
 
+/** The assistant's tool list, when the assistant is installed (an optional neighbour). */
+const assistantTools = serviceKey<{ offer(ids: readonly string[]): () => void }>('assistant.tools');
+
 const create = ({
   services,
   events,
+  onStart,
+  onStop,
 }: {
   services: object;
   events: { on(name: never, handler: never): () => void };
+  onStart(run: () => void): void;
+  onStop(run: () => void): void;
 }) => {
   const data = () => getService(services, database);
+  let withdraw: (() => void) | undefined;
+  // The assistant may read the person's own notifications (as the person).
+  onStart(() => {
+    withdraw = findService(services, assistantTools)?.offer(['inbox.list', 'inbox.unread']);
+  });
+  onStop(() => withdraw?.());
   const topics = new Map<string, { plugin: string; definition: NotificationTopicDefinition }>();
   const audiences = new Map<string, (scope: { organizationId: string }) => Promise<string[]>>();
   let peopleOf:

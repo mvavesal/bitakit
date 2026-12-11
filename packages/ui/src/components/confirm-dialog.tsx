@@ -37,7 +37,7 @@ export function ConfirmDialog({
             autoFocus
             onClick={() => onAnswer(true)}
           >
-            {t('Foundation.confirm', undefined, labels.confirm)}
+            {request.confirm ?? t('Foundation.confirm', undefined, labels.confirm)}
           </ui.Button>
         </ui.DialogFooter>
       </ui.DialogContent>

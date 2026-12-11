@@ -1,4 +1,10 @@
-export type Confirmation = { title: string; description: string; destructive?: boolean };
+export type Confirmation = {
+  title: string;
+  description: string;
+  destructive?: boolean;
+  /** The confirming button's words, such as "Delete"; the host's "Confirm" when left out. */
+  confirm?: string;
+};
 
 /** Owns a single pending decision; creating it has no side effects. */
 export class ConfirmationController {

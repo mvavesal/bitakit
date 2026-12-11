@@ -204,7 +204,8 @@ export function SidePanel({
             ))}
         </div>
         {actions}
-        {fullToggle ? (
+        {/* On a phone with `phoneFull` the panel is full screen already: the toggle would do nothing. */}
+        {fullToggle && !(phone && phoneFull) ? (
           <Button
             type="button"
             variant="ghost"

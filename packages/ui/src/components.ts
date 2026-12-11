@@ -67,3 +67,7 @@ export * from './components/primitives/side-panel.js';
 export * from './components/primitives/progress.js';
 export * from './components/primitives/stat-tiles.js';
 export * from './components/primitives/bar-chart.js';
+// Chat parts: the prompt, a model's answer and code in it (2026-12-11, from KnightCMS's assistant).
+export * from './components/primitives/prompt-box.js';
+export * from './components/primitives/code-block.js';
+export * from './components/primitives/reply-text.js';

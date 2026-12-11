@@ -63,7 +63,16 @@ const byTokens = (a: AiUsageSum, b: AiUsageSum) =>
   b.inputTokens + b.outputTokens - (a.inputTokens + a.outputTokens) || b.calls - a.calls;
 const listed = 500;
 
-function create({ services, config }: ServerServiceContext): AiModels {
+/** The assistant's tool list, when the assistant is installed (an optional neighbour). */
+const assistantTools = serviceKey<{ offer(ids: readonly string[]): () => void }>('assistant.tools');
+
+function create({ services, config, onStart, onStop }: ServerServiceContext): AiModels {
+  let withdraw: (() => void) | undefined;
+  // The assistant may look up the organization's AI usage (as the person: their access decides).
+  onStart(() => {
+    withdraw = findService(services, assistantTools)?.offer(['ai.usage']);
+  });
+  onStop(() => withdraw?.());
   const trusted = () => getService(services, database).trusted as unknown as Db;
   const zone = () => config.plugin.get<string>(['zone'], 'UTC');
   const gates: AiGate[] = [];

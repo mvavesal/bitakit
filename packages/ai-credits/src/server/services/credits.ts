@@ -102,6 +102,9 @@ const plansBook = serviceKey<{
   value(organizationId: string, feature: string): Promise<unknown>;
 }>('plans.plans');
 
+/** The assistant's tool list, when the assistant is installed (an optional neighbour). */
+const assistantTools = serviceKey<{ offer(ids: readonly string[]): () => void }>('assistant.tools');
+
 const app = 'system:ai-credits';
 const toCredits = (amount: number | null | undefined) => (Number(amount) || 0) / creditUnit;
 const isUnique = (error: unknown) =>
@@ -709,6 +712,9 @@ function create({ services, config, events, onStart, onStop }: ServerServiceCont
         }),
       );
     }
+    // The assistant may answer "how many credits are left?" (as the person: their access decides).
+    const tools = findService(services, assistantTools);
+    if (tools) undo.push(tools.offer(['ai-credits.overview', 'ai-credits.meter']));
     const notes = findService(services, inboxNotes);
     if (notes)
       for (const kind of ['low', 'empty'] as const)
