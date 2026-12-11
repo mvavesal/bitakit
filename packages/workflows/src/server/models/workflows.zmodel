@@ -58,6 +58,8 @@ model WorkflowRun {
   @@unique([ownerId, workflowId, key])
   @@index([ownerId, workflowId, createdAt])
   @@index([ownerId, parentId])
+  // The sweep reads old finished runs by status, oldest first.
+  @@index([status, finishedAt])
   @@owner(ownerId)
 }
 
