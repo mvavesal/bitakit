@@ -1,8 +1,8 @@
 'use client';
 import { Fragment, type ReactNode } from 'react';
 import { cn } from 'cn';
-import { cardSurface } from './card-surface.js';
 import { CodeBlock } from './code-block.js';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './table.js';
 
 // A model's text as a chat shows it (from KnightCMS, 2026-12-11): paragraphs, bullet and numbered
 // lists, headings, small tables (`| a | b |`), **bold**, `code` and fenced code blocks. Nothing
@@ -46,7 +46,10 @@ export function replyBlocks(text: string): ReactNode[] {
 /** A model's answer as readable blocks, spaced like the rest of a chat. */
 export function ReplyText({ text, className }: { text: string; className?: string }) {
   return (
-    <div data-slot="reply-text" className={cn('flex flex-col gap-2 text-sm leading-relaxed', className)}>
+    <div
+      data-slot="reply-text"
+      className={cn('flex flex-col gap-2 text-sm leading-relaxed', className)}
+    >
       {replyBlocks(text)}
     </div>
   );
@@ -89,7 +92,10 @@ function prose(text: string, prefix: string): ReactNode[] {
         else if (run.kind === 'table') blocks.push(table(key, run.lines));
         else if (run.kind === 'ul')
           blocks.push(
-            <ul key={key} className="flex list-disc flex-col gap-0.5 ps-5 marker:text-muted-foreground">
+            <ul
+              key={key}
+              className="flex list-disc flex-col gap-0.5 ps-5 marker:text-muted-foreground"
+            >
               {run.lines.map((line, i) => (
                 <li key={i}>{inline(line.replace(bullet, ''))}</li>
               ))}
@@ -123,30 +129,24 @@ function table(key: string, lines: string[]): ReactNode {
   const body = (rest[0] && ruleLine.test(rest[0]) ? rest.slice(1) : rest).map(cells);
   const columns = cells(head!);
   return (
-    <div key={key} className={cn(cardSurface, 'overflow-x-auto')}>
-      <table className="w-full text-left text-xs">
-        <thead className="bg-muted/40 text-muted-foreground">
-          <tr>
-            {columns.map((cell, i) => (
-              <th key={i} scope="col" className="px-2.5 py-1.5 font-medium whitespace-nowrap">
-                {inline(cell)}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y-(length:--border-width) divide-border/70">
-          {body.map((row, r) => (
-            <tr key={r}>
-              {columns.map((_, i) => (
-                <td key={i} className="px-2.5 py-1.5 align-top">
-                  {inline(row[i] ?? '')}
-                </td>
-              ))}
-            </tr>
+    <Table key={key}>
+      <TableHeader>
+        <TableRow>
+          {columns.map((cell, i) => (
+            <TableHead key={i}>{inline(cell)}</TableHead>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {body.map((row, r) => (
+          <TableRow key={r}>
+            {columns.map((_, i) => (
+              <TableCell key={i}>{inline(row[i] ?? '')}</TableCell>
+            ))}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   );
 }
 
@@ -158,7 +158,7 @@ function inline(text: string): ReactNode[] {
         {piece.slice(2, -2)}
       </strong>
     ) : piece.startsWith('`') && piece.endsWith('`') && piece.length > 2 ? (
-      <code key={index} className="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]">
+      <code key={index} className="rounded-sm bg-muted px-1 py-0.5 font-mono">
         {piece.slice(1, -1)}
       </code>
     ) : (

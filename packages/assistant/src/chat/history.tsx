@@ -15,6 +15,10 @@ import {
   EmptyMedia,
   EmptyTitle,
   Input,
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemTitle,
   Skeleton,
 } from '@bitakit/ui/components';
 import Edit2 from 'reicon-react/icons/Edit2';
@@ -33,7 +37,8 @@ const when = (iso: string, locale?: string) => {
   const days = Math.round((date.getTime() - Date.now()) / 86_400_000);
   if (Math.abs(days) < 1)
     return date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-  if (Math.abs(days) < 7) return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(days, 'day');
+  if (Math.abs(days) < 7)
+    return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(days, 'day');
   return date.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
@@ -56,7 +61,8 @@ export function History({
   const [problem, setProblem] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
   const [removing, setRemoving] = useState<AssistantChatSummary | null>(null);
-  const locale = typeof document !== 'undefined' ? document.documentElement.lang || undefined : undefined;
+  const locale =
+    typeof document !== 'undefined' ? document.documentElement.lang || undefined : undefined;
 
   const load = useCallback(() => {
     setProblem(null);
@@ -116,54 +122,62 @@ export function History({
           {chats.map((chat) =>
             renaming?.id === chat.id ? (
               <li key={chat.id}>
-                <form className="flex items-center gap-2 px-2 py-1.5" onSubmit={rename}>
-                  <Input
-                    autoFocus
-                    aria-label={say('assistant.history.name', undefined, 'Name of the chat')}
-                    value={renaming.title}
-                    maxLength={80}
-                    onChange={(event) => setRenaming({ id: chat.id, title: event.target.value })}
-                    onKeyDown={(event) => event.key === 'Escape' && setRenaming(null)}
-                  />
-                  {/* Default sizes: the field and both buttons share one height. */}
-                  <Button type="button" variant="ghost" onClick={() => setRenaming(null)}>
-                    <Xmark aria-hidden="true" />
-                    {say('assistant.history.cancel', undefined, 'Cancel')}
-                  </Button>
-                  <Button type="submit" disabled={!renaming.title.trim()}>
-                    <TickCircle aria-hidden="true" />
-                    {say('assistant.history.save', undefined, 'Save')}
-                  </Button>
-                </form>
+                <Item asChild size="xs" className="flex-nowrap">
+                  <form onSubmit={rename}>
+                    <Input
+                      autoFocus
+                      aria-label={say('assistant.history.name', undefined, 'Name of the chat')}
+                      value={renaming.title}
+                      maxLength={80}
+                      onChange={(event) => setRenaming({ id: chat.id, title: event.target.value })}
+                      onKeyDown={(event) => event.key === 'Escape' && setRenaming(null)}
+                    />
+                    {/* Default sizes: the field and both buttons share one height. */}
+                    <Button type="button" variant="ghost" onClick={() => setRenaming(null)}>
+                      <Xmark aria-hidden="true" />
+                      {say('assistant.history.cancel', undefined, 'Cancel')}
+                    </Button>
+                    <Button type="submit" disabled={!renaming.title.trim()}>
+                      <TickCircle aria-hidden="true" />
+                      {say('assistant.history.save', undefined, 'Save')}
+                    </Button>
+                  </form>
+                </Item>
               </li>
             ) : (
-              <li
-                key={chat.id}
-                className="group flex items-center gap-1 rounded-lg hover:bg-muted/60 data-[current=true]:bg-muted"
-                data-current={chat.id === current}
-              >
-                <button
-                  type="button"
-                  className="flex min-w-0 flex-1 flex-col items-start gap-0.5 px-3 py-2 text-left"
-                  onClick={() => onOpen(chat.id)}
+              <li key={chat.id} className="flex items-center gap-1">
+                <Item
+                  asChild
+                  size="xs"
+                  variant={chat.id === current ? 'muted' : 'default'}
+                  className="min-w-0 flex-1"
                 >
-                  <span className="w-full truncate text-sm">{chat.title || 'Chat'}</span>
-                  <span className="text-xs text-muted-foreground">{when(chat.updatedAt, locale)}</span>
-                </button>
+                  <button
+                    type="button"
+                    aria-current={chat.id === current || undefined}
+                    onClick={() => onOpen(chat.id)}
+                  >
+                    <ItemContent className="min-w-0">
+                      <ItemTitle>{chat.title || 'Chat'}</ItemTitle>
+                      <ItemDescription>{when(chat.updatedAt, locale)}</ItemDescription>
+                    </ItemContent>
+                  </button>
+                </Item>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      className="me-1 text-muted-foreground"
                       aria-label={say('assistant.history.more', undefined, 'More')}
                     >
                       <More aria-hidden="true" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={() => setRenaming({ id: chat.id, title: chat.title })}>
+                    <DropdownMenuItem
+                      onSelect={() => setRenaming({ id: chat.id, title: chat.title })}
+                    >
                       <Edit2 aria-hidden="true" />
                       {say('assistant.history.rename', undefined, 'Rename')}
                     </DropdownMenuItem>

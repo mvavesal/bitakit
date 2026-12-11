@@ -1,6 +1,6 @@
 // shadcn/ui registry `input-group` (radix-vega style). BitaKit adapter: the group's border and
 // focus ring use the theme's widths (`--border-width`, `--focus-ring-width`) like `Input`, and
-// `InputGroupTextarea` is left out, as this entry has no `Textarea`.
+// `InputGroupTextarea` wraps `Textarea` as `InputGroupInput` wraps `Input`.
 'use client';
 
 import * as React from 'react';
@@ -9,6 +9,7 @@ import { cn } from 'cn';
 
 import { Button } from './button.js';
 import { Input } from './input.js';
+import { Textarea } from './textarea.js';
 
 /**
  * An input with addons inside its border: an icon, text, a keyboard hint or a small button
@@ -62,7 +63,7 @@ function InputGroupAddon({
         if ((e.target as HTMLElement).closest('button')) {
           return;
         }
-        e.currentTarget.parentElement?.querySelector('input')?.focus();
+        e.currentTarget.parentElement?.querySelector<HTMLElement>('input, textarea')?.focus();
       }}
       {...props}
     />
@@ -127,4 +128,24 @@ function InputGroupInput({ className, ...props }: React.ComponentProps<'input'>)
   );
 }
 
-export { InputGroup, InputGroupAddon, InputGroupButton, InputGroupText, InputGroupInput };
+function InputGroupTextarea({ className, ...props }: React.ComponentProps<'textarea'>) {
+  return (
+    <Textarea
+      data-slot="input-group-control"
+      className={cn(
+        'flex-1 resize-none rounded-none border-0 bg-transparent shadow-none ring-0 focus-visible:ring-0 aria-invalid:ring-0 dark:bg-transparent',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupText,
+  InputGroupInput,
+  InputGroupTextarea,
+};

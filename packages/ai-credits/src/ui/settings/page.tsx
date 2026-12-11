@@ -18,6 +18,7 @@ import {
   Input,
   Progress,
   Segmented,
+  Separator,
   SidePanel,
   Skeleton,
   Table,
@@ -272,7 +273,6 @@ function Summary({
               aria-label={t('aiCredits.balance', undefined, 'Balance')}
               value={percent}
               tone={empty ? 'danger' : low ? 'warning' : 'default'}
-              className="h-2"
             />
             <div className="flex min-w-0 flex-wrap justify-between gap-x-4 text-xs text-muted-foreground">
               <span>{t('aiCredits.share', { percent }, `${percent} % left`)}</span>
@@ -286,7 +286,8 @@ function Summary({
             </div>
           </div>
         )}
-        <dl className="grid grid-cols-3 gap-4 border-t-(length:--border-width) border-border/70 pt-4">
+        <Separator />
+        <dl className="grid grid-cols-3 gap-4">
           {figure(
             t('aiCredits.usedToday', undefined, 'Used today'),
             number(wholeCredits(data.usedToday, true)),
@@ -832,7 +833,7 @@ function OwnMeter({ api }: { api: AiCreditsBalance | undefined }) {
         : Math.min(1, meter.person.used / limit);
   const percent = Math.round(used * 100);
   return (
-    <Empty className="border">
+    <Empty>
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <CoinsIcon />

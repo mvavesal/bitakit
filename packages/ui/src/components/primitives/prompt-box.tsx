@@ -3,8 +3,13 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import ArrowUp from 'reicon-react/icons/ArrowUp';
 import Microphone from 'reicon-react/icons/Microphone';
 import Stop from 'reicon-react/icons/Stop';
-import { cn } from 'cn';
-import { Button } from './button.js';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupText,
+  InputGroupTextarea,
+} from './input-group.js';
 
 /** One button of a prompt: what it says to screen readers, an optional longer hint, what it does. */
 export type PromptButton = { label: string; hint?: string; onClick(): void };
@@ -25,9 +30,8 @@ function PromptAction({
 }) {
   if (stop)
     return (
-      <Button
+      <InputGroupButton
         key="stop"
-        type="button"
         size="icon-sm"
         variant="secondary"
         aria-label={stop.label}
@@ -35,24 +39,23 @@ function PromptAction({
         onClick={stop.onClick}
       >
         <Stop aria-hidden="true" />
-      </Button>
+      </InputGroupButton>
     );
   const hasText = Boolean(value.trim());
   const talk = hasText ? undefined : voice;
   const action = talk ?? send;
   return (
-    <Button
+    <InputGroupButton
       key={talk ? 'talk' : 'send'}
-      type="button"
       size="icon-sm"
+      variant="default"
       aria-label={action.label}
       title={action.hint ?? action.label}
       disabled={disabled || (talk ? talk.disabled : !hasText)}
       onClick={action.onClick}
-      className="duration-150 motion-safe:animate-in motion-safe:zoom-in-75"
     >
       {talk ? <Microphone aria-hidden="true" /> : <ArrowUp aria-hidden="true" />}
-    </Button>
+    </InputGroupButton>
   );
 }
 
@@ -81,8 +84,8 @@ export type PromptBoxProps = {
 
 /**
  * The prompt of a chat or an AI field (from KnightCMS, 2026-12-11): a growing text box, Enter sends,
- * Shift+Enter adds a line, one action at the right (send, voice or stop). Callers say what the
- * action does; the theme sets the radius and the focus ring.
+ * Shift+Enter adds a line, one action at the right (send, voice or stop). It is an `InputGroup`
+ * with a textarea, so its corners, border, focus ring and sizes are the theme's, like every field.
  */
 export function PromptBox({
   id,
@@ -111,23 +114,17 @@ export function PromptBox({
     }
   };
   return (
-    <div
-      data-slot="prompt-box"
-      className={cn(
-        'border-(length:--border-width) border-input bg-background text-start transition-[color,box-shadow,border-color] focus-within:border-ring focus-within:ring-(length:--focus-ring-width) focus-within:ring-ring/50',
-        disabled && 'opacity-60',
-      )}
-    >
+    <InputGroup data-disabled={disabled || undefined}>
       <label htmlFor={id} className="sr-only">
         {label}
       </label>
-      {/* Hidden while `top` renders nothing, so no empty divider shows. */}
       {top && (
-        <div className="flex flex-wrap items-center gap-1 border-b-(length:--border-width) border-border/70 px-2 py-1.5 empty:hidden">
+        <InputGroupAddon align="block-start" className="flex-wrap">
           {top}
-        </div>
+        </InputGroupAddon>
       )}
-      <textarea
+      {/* Grows with the text up to a limit, then scrolls inside. */}
+      <InputGroupTextarea
         id={id}
         autoFocus={autoFocus}
         rows={2}
@@ -137,20 +134,13 @@ export function PromptBox({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={onKeyDown}
-        className="block max-h-48 w-full resize-none bg-transparent px-3.5 pt-3 pb-1 text-sm outline-none field-sizing-content placeholder:text-muted-foreground disabled:cursor-not-allowed"
-        style={{ minHeight: '3.5rem' }}
+        className="max-h-48"
       />
-      {/* Choices and the action wrap when the prompt is narrow. */}
-      <div className="flex flex-wrap items-center gap-2 px-2 pb-2">
-        {start && (
-          <div className="flex min-w-0 flex-wrap items-center gap-1 empty:hidden">{start}</div>
-        )}
-        <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
-          {status && (
-            <span role="status" className="text-xs text-muted-foreground">
-              {status}
-            </span>
-          )}
+      {/* Choices at the start, the status and the one action at the end; they wrap when narrow. */}
+      <InputGroupAddon align="block-end" className="flex-wrap">
+        {start}
+        <div className="ms-auto flex items-center gap-2">
+          {status && <InputGroupText role="status">{status}</InputGroupText>}
           <PromptAction
             value={value}
             disabled={disabled}
@@ -159,7 +149,7 @@ export function PromptBox({
             stop={stop}
           />
         </div>
-      </div>
-    </div>
+      </InputGroupAddon>
+    </InputGroup>
   );
 }

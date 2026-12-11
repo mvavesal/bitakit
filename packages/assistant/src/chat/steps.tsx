@@ -3,20 +3,25 @@ import type { ReactNode } from 'react';
 import { useTranslation } from '@bitakit/ui';
 import {
   Button,
-  cardSurface,
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
   DetailsItem,
   DetailsList,
-  Spinner,
+  StatusChip,
+  type StatusTone,
 } from '@bitakit/ui/components';
 import Danger from 'reicon-react/icons/Danger';
 import TickCircle from 'reicon-react/icons/TickCircle';
 import Xmark from 'reicon-react/icons/Xmark';
-import Edit2 from 'reicon-react/icons/Edit2';
-import { cn } from 'cn';
 import type { AssistantToolMetadata, AssistantToolResult } from '../index.js';
 
-// One tool call in an answer: a quiet line while it runs and when it is done, and a card asking
+// One tool call in an answer: a status chip while it runs and when it is done, and a card asking
 // the person before a change (the AI SDK's approval: Allow runs it, Decline tells the model no).
+// Only shared parts: their looks are the theme's.
 
 export type ToolPart = {
   type: string;
@@ -58,17 +63,21 @@ function short(value: unknown): string {
   return text.length > 300 ? `${text.slice(0, 299)}…` : text;
 }
 
-function Line({ icon, children, tone }: { icon: ReactNode; children: ReactNode; tone?: 'error' }) {
+/** A step as a status chip: a pulse while it runs, else the outcome's icon and tone. */
+function Line({
+  icon,
+  tone = 'neutral',
+  children,
+}: {
+  icon?: ReactNode;
+  tone?: StatusTone;
+  children: ReactNode;
+}) {
   return (
-    <p
-      className={cn(
-        'flex items-center gap-2 text-xs text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0',
-        tone === 'error' && 'text-destructive',
-      )}
-    >
+    <StatusChip tone={tone} pulse={!icon} className="max-w-full">
       {icon}
       <span className="min-w-0 truncate">{children}</span>
-    </p>
+    </StatusChip>
   );
 }
 
@@ -88,32 +97,29 @@ export function ToolStep({
       const facts = factsOf(part.input);
       const id = part.approval?.id;
       return (
-        <div className={cn(cardSurface, 'flex flex-col gap-3 p-3')} role="group" aria-label={title}>
-          <div className="flex items-start gap-2.5">
-            <span className="mt-0.5 text-muted-foreground [&_svg]:size-4">
-              <Edit2 aria-hidden="true" />
-            </span>
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <p className="text-sm font-medium">{title}</p>
-              <p className="text-xs text-muted-foreground">
-                {say(
-                  'assistant.approval.hint',
-                  undefined,
-                  'This changes something. Nothing happens until you allow it.',
-                )}
-              </p>
-            </div>
-          </div>
+        <Card size="sm" role="group" aria-label={title}>
+          <CardHeader>
+            <CardTitle>{title}</CardTitle>
+            <CardDescription>
+              {say(
+                'assistant.approval.hint',
+                undefined,
+                'This changes something. Nothing happens until you allow it.',
+              )}
+            </CardDescription>
+          </CardHeader>
           {facts.length > 0 && (
-            <DetailsList className="gap-x-4 gap-y-1.5 text-xs">
-              {facts.map(([label, value], index) => (
-                <DetailsItem key={`${label}-${index}`} label={label || '–'}>
-                  <span className="break-words">{value}</span>
-                </DetailsItem>
-              ))}
-            </DetailsList>
+            <CardContent>
+              <DetailsList>
+                {facts.map(([label, value], index) => (
+                  <DetailsItem key={`${label}-${index}`} label={label || '–'}>
+                    <span className="min-w-0 break-words">{value}</span>
+                  </DetailsItem>
+                ))}
+              </DetailsList>
+            </CardContent>
           )}
-          <div className="flex items-center justify-between gap-2">
+          <CardFooter className="justify-between gap-2">
             <Button
               type="button"
               variant="outline"
@@ -133,15 +139,13 @@ export function ToolStep({
               <TickCircle aria-hidden="true" />
               {say('assistant.approval.allow', undefined, 'Allow')}
             </Button>
-          </div>
-        </div>
+          </CardFooter>
+        </Card>
       );
     }
     case 'approval-responded':
       return part.approval?.approved ? (
-        <Line icon={<Spinner aria-hidden="true" />}>
-          {say('assistant.step.allowed', { title }, `Allowed: ${title}`)}
-        </Line>
+        <Line tone="info">{say('assistant.step.allowed', { title }, `Allowed: ${title}`)}</Line>
       ) : (
         <Line icon={<Xmark aria-hidden="true" />}>
           {say('assistant.step.declined', { title }, `Declined: ${title}`)}
@@ -165,17 +169,13 @@ export function ToolStep({
           {say('assistant.step.failed', { title }, `Did not work: ${title}`)}
         </Line>
       ) : (
-        <Line icon={<TickCircle aria-hidden="true" />}>
+        <Line icon={<TickCircle aria-hidden="true" />} tone={meta.asks ? 'success' : 'neutral'}>
           {meta.asks
             ? say('assistant.step.changed', { title }, `Done: ${title}`)
             : say('assistant.step.read', { title }, `Looked up: ${title}`)}
         </Line>
       );
     default:
-      return (
-        <Line icon={<Spinner aria-hidden="true" />}>
-          {say('assistant.step.working', { title }, `Working: ${title}`)}
-        </Line>
-      );
+      return <Line>{say('assistant.step.working', { title }, `Working: ${title}`)}</Line>;
   }
 }

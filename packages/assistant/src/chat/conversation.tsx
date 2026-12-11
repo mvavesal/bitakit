@@ -9,10 +9,17 @@ import {
 import { useTranslation } from '@bitakit/ui';
 import {
   AlertMessage,
-  Button,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  Item,
+  ItemContent,
+  ItemTitle,
   PromptBox,
   ReplyText,
-  Spinner,
+  StatusChip,
 } from '@bitakit/ui/components';
 import Sparkles from 'reicon-react/icons/Sparkles';
 import type { AssistantAbout } from '../index.js';
@@ -123,51 +130,61 @@ export function Conversation({
     <div className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {messages.length === 0 ? (
-          <div className="flex min-h-full flex-col items-center justify-center gap-4 py-8 text-center">
-            <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground [&_svg]:size-5">
-              <Sparkles aria-hidden="true" />
-            </span>
-            <div className="flex max-w-xs flex-col gap-1">
-              <p className="text-base font-semibold">
-                {say('assistant.welcome.title', undefined, 'How can I help?')}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {say(
-                  'assistant.welcome.text',
-                  undefined,
-                  'I can look things up in the app and, when you allow it, make changes for you.',
-                )}
-              </p>
-            </div>
+          <div className="flex min-h-full flex-col justify-center gap-4">
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Sparkles aria-hidden="true" />
+                </EmptyMedia>
+                <EmptyTitle>
+                  {say('assistant.welcome.title', undefined, 'How can I help?')}
+                </EmptyTitle>
+                <EmptyDescription>
+                  {say(
+                    'assistant.welcome.text',
+                    undefined,
+                    'I can look things up in the app and, when you allow it, make changes for you.',
+                  )}
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+            {/* The app's starter questions as whole rows of the panel's width. */}
             {about.starters.length > 0 && (
-              <div className="flex max-w-sm flex-wrap justify-center gap-2">
+              <ul
+                className="flex flex-col gap-2"
+                aria-label={say('assistant.starters', undefined, 'Questions to start with')}
+              >
                 {about.starters.map((starter) => (
-                  <Button
-                    key={starter}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-auto max-w-full py-1.5 whitespace-normal"
-                    onClick={() => ask(starter)}
-                  >
-                    {starter}
-                  </Button>
+                  <li key={starter}>
+                    <Item asChild variant="outline" size="sm">
+                      <button type="button" onClick={() => ask(starter)}>
+                        <ItemContent className="min-w-0">
+                          <ItemTitle>{starter}</ItemTitle>
+                        </ItemContent>
+                      </button>
+                    </Item>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
           </div>
         ) : (
           <div className="flex flex-col gap-4">
             {messages.map((message) =>
               message.role === 'user' ? (
-                <div key={message.id} className="flex justify-end">
-                  <div className="max-w-[85%] rounded-2xl bg-muted px-3 py-2 text-sm whitespace-pre-wrap">
+                <Item
+                  key={message.id}
+                  variant="muted"
+                  size="sm"
+                  className="ms-auto w-fit max-w-5/6"
+                >
+                  <ItemContent className="min-w-0 break-words whitespace-pre-wrap">
                     {message.parts
                       .filter((part) => part.type === 'text')
                       .map((part) => (part as { text: string }).text)
                       .join('\n')}
-                  </div>
-                </div>
+                  </ItemContent>
+                </Item>
               ) : (
                 <div key={message.id} className="flex flex-col gap-2">
                   {message.parts.map((part, index) =>
@@ -191,10 +208,9 @@ export function Conversation({
           </div>
         )}
         {status === 'submitted' && (
-          <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
-            <Spinner aria-hidden="true" className="size-3.5" />
+          <StatusChip tone="neutral" pulse className="mt-4">
             {say('assistant.thinking', undefined, 'Thinking…')}
-          </p>
+          </StatusChip>
         )}
         {error && (
           <AlertMessage
@@ -208,18 +224,25 @@ export function Conversation({
         )}
         <div ref={end} />
       </div>
-      <div className="shrink-0 border-t-(length:--border-width) border-border/70 p-3">
+      <div className="shrink-0 p-3">
         <PromptBox
           id={promptId}
           label={say('assistant.prompt.label', { name: about.name }, `Ask ${about.name}`)}
-          placeholder={say('assistant.prompt.placeholder', { name: about.name }, `Ask ${about.name}…`)}
+          placeholder={say(
+            'assistant.prompt.placeholder',
+            { name: about.name },
+            `Ask ${about.name}…`,
+          )}
           value={text}
           onChange={setText}
           onSubmit={() => ask(text)}
           sendLabel={say('assistant.prompt.send', undefined, 'Send')}
           stop={
             busy
-              ? { label: say('assistant.prompt.stop', undefined, 'Stop'), onClick: () => void stop() }
+              ? {
+                  label: say('assistant.prompt.stop', undefined, 'Stop'),
+                  onClick: () => void stop(),
+                }
               : undefined
           }
           autoFocus

@@ -121,7 +121,7 @@ function Models({ reports }: { reports: AiReports | undefined }) {
     return (
       <section className="flex flex-col gap-3">
         {heading}
-        <Empty className="border">
+        <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <MagicStarIcon />
@@ -334,7 +334,7 @@ function Usage({ reports }: { reports: AiReports | undefined }) {
           <Skeleton className="h-40 w-full rounded-card" />
         </div>
       ) : !report.totals.calls ? (
-        <Empty className="border">
+        <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <MagicStarIcon />

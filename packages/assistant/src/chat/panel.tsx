@@ -44,11 +44,10 @@ function HeadButton({
       <TooltipTrigger asChild>
         <Button
           type="button"
-          variant="ghost"
+          variant={pressed ? 'secondary' : 'ghost'}
           size="icon-sm"
           aria-label={label}
           aria-pressed={pressed}
-          className="text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
           onClick={onClick}
         >
           {children}
@@ -138,7 +137,10 @@ export function AssistantPanel({
           >
             <HistoryIcon aria-hidden="true" />
           </HeadButton>
-          <HeadButton label={say('assistant.newChat', undefined, 'New chat')} onClick={() => startNew()}>
+          <HeadButton
+            label={say('assistant.newChat', undefined, 'New chat')}
+            onClick={() => startNew()}
+          >
             <ChatPlus aria-hidden="true" />
           </HeadButton>
         </>
@@ -164,7 +166,11 @@ export function AssistantPanel({
           onRemoved={(id) => id === chat.id && startNew()}
         />
       ) : !about.available ? (
-        <AlertMessage className="m-4" tone="info" title={say('assistant.off.title', undefined, 'No AI model yet')}>
+        <AlertMessage
+          className="m-4"
+          tone="info"
+          title={say('assistant.off.title', undefined, 'No AI model yet')}
+        >
           {say(
             'assistant.off.text',
             undefined,
