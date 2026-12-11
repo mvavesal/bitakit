@@ -137,7 +137,7 @@ export function WorkflowRuns({
       )}
       {all.length > 0 && (
         <div className="min-w-0">
-          <Table className="table-fixed">
+          <Table framed className="table-fixed">
             <TableHeader>
               <TableRow>
                 <TableHead className="w-36">{t('workflows.status', undefined, 'Status')}</TableHead>

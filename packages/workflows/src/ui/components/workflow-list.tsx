@@ -159,7 +159,7 @@ export function WorkflowList() {
       )}
       {list.status === 'ready' && list.items.length > 0 && (
         <div className="min-w-0" data-slot="workflows-table">
-          <Table className="table-fixed">
+          <Table framed className="table-fixed">
             <TableHeader>
               <TableRow>
                 <TableHead>{t('workflows.name', undefined, 'Name')}</TableHead>
