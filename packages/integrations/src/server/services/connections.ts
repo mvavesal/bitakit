@@ -104,6 +104,7 @@ const changedMeanwhile = () =>
 
 const create = ({ services, config, events }: ServerServiceContext) => {
   const known = new Map<string, Known>();
+  const keepers = new Set<(event: IntegrationReceived) => unknown>();
   const data = () => getService(services, database);
   const queue = () => getService(services, jobs);
   const box = () => findService(services, secrets);
@@ -231,6 +232,17 @@ const create = ({ services, config, events }: ServerServiceContext) => {
       known.set(id, entry);
       return () => {
         if (known.get(id) === entry) known.delete(id);
+      };
+    },
+    /**
+     * Code that keeps its own copy of every event (KnightCMS records it as its own event): the job
+     * that publishes an event waits for it and tries again when it fails, so it must take the same
+     * event twice. A listener of `integrations.received` is not waited for. Returns the removal.
+     */
+    onReceived(keeper: (event: IntegrationReceived) => unknown): () => void {
+      keepers.add(keeper);
+      return () => {
+        keepers.delete(keeper);
       };
     },
     /** What the app offers, for workflows: each integration's events and actions. */
@@ -444,6 +456,7 @@ const create = ({ services, config, events }: ServerServiceContext) => {
         data: factsOf(row.data),
         receivedAt: row.receivedAt.toISOString(),
       };
+      for (const keeper of keepers) await keeper(received);
       await events.emit('integrations.received', received);
     },
     /** Runs one of an integration's actions with the organization's connection. */

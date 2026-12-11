@@ -401,6 +401,13 @@ test('an app whose rows belong to another owner seals, addresses and publishes f
     assert.deepEqual(changed.connection.secrets, { apiKey: true, signingSecret: true });
     assert.equal((await hub.overview(inPlace('place-2'))).items[0].connection, null);
 
+    // A keeper is waited for: while it fails, the event is not published and its job stays.
+    const kept = [];
+    let failing = true;
+    hub.onReceived(async (event) => {
+      if (failing) throw new Error('not now');
+      kept.push([event.ownerId, event.id]);
+    });
     const hook = made.connection.address.split('/').pop();
     const body = JSON.stringify({ id: 'evt_1', type: 'invoice.paid', data: { amount: 1 } });
     await assert.rejects(
@@ -412,6 +419,15 @@ test('an app whose rows belong to another owner seals, addresses and publishes f
       { handled: true },
     );
     await settle();
+    assert.deepEqual(heard, []);
+    assert.equal(
+      await data.trusted.job.count({ where: { name: 'integrations.publish', status: 'pending' } }),
+      1,
+    );
+    failing = false;
+    await data.trusted.job.updateMany({ where: {}, data: { nextAttemptAt: new Date(0) } });
+    await settle();
+    assert.deepEqual(kept, [['place-1', 'evt_1']]);
     assert.deepEqual(
       heard.map((event) => [event.ownerId, event.organizationId, event.id]),
       [['place-1', 'place-1', 'evt_1']],

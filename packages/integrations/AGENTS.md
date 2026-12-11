@@ -103,6 +103,8 @@ const connections = getService(services, integrations);
 connections.registry(); // what the app offers: events and actions per integration
 await connections.run(ownerId, 'stripe', 'payment-link', { price: 'price_…' }); // the organization's id, unless the app says otherwise
 events.on('integrations.received', ({ ownerId, integration, type, data }) => …);
+// Code that must not miss one: the job waits for it and tries again when it fails.
+connections.onReceived(async (event) => { /* keep it; the same event may come twice */ });
 ```
 
 ## Operations
