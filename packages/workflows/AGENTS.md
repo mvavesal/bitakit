@@ -134,6 +134,10 @@ An app adds its own values every reference may read (its settings, say) by provi
 run; they win over the run's data of the same name. A step gets everything its references read
 as `sources`, for values it fills in itself.
 
+`workflowOwners` (`{ paused(ownerId) }`), optional: while it says an owner is paused (the app switched its
+workflows off), events start nothing and schedule slots start no run but keep their next slot. Starts by hand are the
+app's to refuse.
+
 ## What people see
 
 - `/workflows`: the organization's workflows with their start, state (Draft, On, Off, On ·

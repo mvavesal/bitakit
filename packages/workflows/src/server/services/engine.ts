@@ -26,6 +26,7 @@ import {
   builtIn,
   workflowLimits,
   workflowSources,
+  workflowOwners,
   type WorkflowCatalog,
   type WorkflowCatalogEntry,
   type WorkflowFinished,
@@ -854,6 +855,9 @@ const create = ({ services, events }: ServerServiceContext) => {
 
   /** One app event: the matching workflows of its owner start, each once per event. */
   /** Starts the workflows that begin with this trigger and match the event; returns how many. */
+  /** The app pauses this owner's own starts (events, schedules). */
+  const paused = async (ownerId: string) =>
+    !!(await findService(services, workflowOwners)?.paused(ownerId));
   const started = async (entry: TriggerEntry, value: unknown): Promise<number> => {
     const start = entry.start?.(value);
     if (!start) return 0;
@@ -869,7 +873,7 @@ const create = ({ services, events }: ServerServiceContext) => {
       });
       if (blocks.length) matched.push({ row, graph, blocks });
     }
-    if (!matched.length) return 0;
+    if (!matched.length || (await paused(start.owner))) return 0;
     // What the runs start from is read once, and only now that a workflow starts from it.
     const input = entry.load
       ? await entry.load(start.data, { owner: start.owner, services })
@@ -1811,19 +1815,23 @@ const create = ({ services, events }: ServerServiceContext) => {
       );
       const settings = block ? scheduleSettings.safeParse(block.values) : undefined;
       if (!graph || !block || !settings?.success) return;
-      const ready = await pinnedOrReason(ownerId, graph);
-      const run = await begin({
-        row,
-        graph: ready.graph,
-        block: block.id,
-        input: { slot: input.slot },
-        key: `schedule:${block.id}:${input.slot}`,
-        revision: row.publishedRevision,
-        mode: modeOf(graph),
-        startedById: null,
-        actorId: row.publishedById || null,
-        refused: ready.refused,
-      });
+      const run = (await paused(ownerId))
+        ? { created: false }
+        : await (async () => {
+            const ready = await pinnedOrReason(ownerId, graph);
+            return begin({
+              row,
+              graph: ready.graph,
+              block: block.id,
+              input: { slot: input.slot },
+              key: `schedule:${block.id}:${input.slot}`,
+              revision: row.publishedRevision,
+              mode: modeOf(graph),
+              startedById: null,
+              actorId: row.publishedById || null,
+              refused: ready.refused,
+            });
+          })();
       const next = nextSlot(settings.data, new Date(Math.max(Date.now(), Date.parse(input.slot))));
       if (next) {
         const at = next.toISOString();

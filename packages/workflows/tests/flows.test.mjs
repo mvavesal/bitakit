@@ -18,6 +18,7 @@ import {
   nextSlot,
   scheduleSettings,
   workflowSources,
+  workflowOwners,
 } from '../dist/index.js';
 import workflowsServer from '../dist/server.js';
 
@@ -42,6 +43,9 @@ const link = (source, target, sourceHandle) => ({
 });
 const bound = (values) =>
   Object.fromEntries(Object.entries(values).map(([key, text]) => [key, bindingFromText(text)]));
+
+/** Owners the app pauses (`workflowOwners`). */
+const pausedOwners = new Set();
 
 test('the schedule takes a cron, a single moment and every N units, between a start and an end', () => {
   const settings = (values) => scheduleSettings.parse(values);
@@ -144,6 +148,9 @@ test('tries, test runs, reusable flows, for-each and replays', async () => {
                 provides: workflowSources,
               },
             ),
+            owners: defineService(() => ({ paused: (ownerId) => pausedOwners.has(ownerId) }), {
+              provides: workflowOwners,
+            }),
           },
         }),
         jobsPlugin(),
@@ -540,6 +547,46 @@ test('tries, test runs, reusable flows, for-each and replays', async () => {
     assert.equal(await engine.dispatch('test.happened', { owner: 'studio', id: 'e1' }), 0);
     assert.equal(await engine.dispatch('test.happened', { owner: 'studio', id: 'e2' }), 1);
     assert.equal(await engine.dispatch('test.happened', { owner: 'studio', id: 'e2' }), 0, 'once');
+    // A paused owner (the app switched its workflows off) starts nothing from events.
+    pausedOwners.add('studio');
+    assert.equal(
+      await engine.dispatch('test.happened', { owner: 'studio', id: 'e2b' }),
+      0,
+      'paused',
+    );
+    pausedOwners.delete('studio');
+
+    // A paused owner's schedule skips its slot (no run) and keeps the next one.
+    const nightly = await engine.create(alice, {
+      name: 'Nightly',
+      graph: {
+        blocks: [block('night', 'workflows.schedule', { cron: '0 2 * * *', timezone: 'UTC' })],
+        links: [],
+      },
+    });
+    const nightlyLive = await engine.publish(alice, {
+      id: nightly.id,
+      expectedVersion: nightly.version,
+    });
+    const slot = {
+      workflowId: nightly.id,
+      revision: nightlyLive.publishedRevision,
+      block: 'night',
+    };
+    pausedOwners.add('studio');
+    await engine.scheduled('studio', { ...slot, slot: '2026-12-11T02:00:00.000Z' });
+    assert.equal(
+      (await engine.runs(alice, { workflowId: nightly.id })).length,
+      0,
+      'paused: no run',
+    );
+    pausedOwners.delete('studio');
+    await engine.scheduled('studio', { ...slot, slot: '2026-12-12T02:00:00.000Z' });
+    assert.equal(
+      (await engine.runs(alice, { workflowId: nightly.id })).length,
+      1,
+      'on again: the slot runs',
+    );
     assert.deepEqual(loads, ['studio', 'studio']);
     await settle();
     const [heard] = await engine.runs(alice, { workflowId: listener.id });

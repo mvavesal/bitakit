@@ -102,6 +102,14 @@ export type WorkflowSources = {
   }): Record<string, unknown> | Promise<Record<string, unknown>>;
 };
 export const workflowSources = serviceKey<WorkflowSources>('workflows.sources');
+/**
+ * The app's word on whether an owner's workflows start on their own now, by the service an app
+ * provides under this key (none: always). A paused owner's events start nothing and its schedules
+ * skip their slots, keeping their next one; nothing is deleted. Starts by hand are the app's to
+ * refuse.
+ */
+export type WorkflowOwners = { paused(ownerId: string): boolean | Promise<boolean> };
+export const workflowOwners = serviceKey<WorkflowOwners>('workflows.owners');
 /** A step's result and the way it leaves by (its first way when none is named). */
 export type WorkflowStepResult = { output?: Record<string, unknown>; way?: string } | void;
 
