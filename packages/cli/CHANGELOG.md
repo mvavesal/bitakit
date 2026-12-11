@@ -1,5 +1,20 @@
 # @bitakit/cli
 
+## 0.3.13
+
+### Patch Changes
+
+- 16c6d22: `bitakit build` puts a package's files of server kinds into its server half: a package now
+  brings a job, a notification topic or an audit event as a file
+  (`server/contributions/<kind>/<name>.ts`), for its own kinds and those of the packages it
+  depends on. Before, such a file in a package was built but never registered.
+- Updated dependencies [5296324]
+- Updated dependencies [49fcc49]
+- Updated dependencies [2443a26]
+- Updated dependencies [16c6d22]
+  - @bitakit/core@0.3.10
+  - @bitakit/discovery@0.3.8
+
 ## 0.3.12
 
 ### Patch Changes

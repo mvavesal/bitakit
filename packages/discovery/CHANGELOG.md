@@ -1,5 +1,17 @@
 # @bitakit/discovery
 
+## 0.3.8
+
+### Patch Changes
+
+- 16c6d22: `configOverrides` in `bitakit.config.ts` now reach the server services of an installed plugin
+  package. Before, an entry for a package plugin was left out of the generated server file, so a
+  package's server half could not be configured by the app.
+- Updated dependencies [5296324]
+- Updated dependencies [49fcc49]
+- Updated dependencies [2443a26]
+  - @bitakit/core@0.3.10
+
 ## 0.3.7
 
 ### Patch Changes

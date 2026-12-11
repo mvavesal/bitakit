@@ -1,5 +1,39 @@
 # @bitakit/core
 
+## 0.3.10
+
+### Patch Changes
+
+- 5296324: `@bitakit/assistant` is new: a chat beside every page (button in `app-bar.end`, a docked panel, a
+  full sheet on phones). It answers with the app's own exposed operations as tools and acts as the
+  signed-in person: reading operations (`type: 'query'`) run, every other one waits for the person's
+  Allow. Plugins offer operations through `assistant.tools`; the app adds or removes them in
+  `configOverrides.assistant.tools`. Each person keeps their chats per organization (table
+  `AssistantChat`). Model calls go through `@bitakit/ai` (gates, usage, credits). The app adds one
+  route: `export const { POST } = assistantHandler(server)` from `@bitakit/assistant/route`.
+  `useAssistantScreen(details)` and `useAssistant()` come from `@bitakit/assistant/react`.
+
+  `@bitakit/ui`: new `PromptBox`, `ReplyText` (with `replyBlocks`) and `CodeBlock` in
+  `@bitakit/ui/components`. `ConfirmDialog` uses `request.confirm` as the confirming button's words.
+  `SidePanel` hides its full-screen toggle on phones when `phoneFull` already fills the screen.
+
+  `@bitakit/core`: `Confirmation` takes an optional `confirm`, the confirming button's words.
+
+  `@bitakit/ai`, `@bitakit/ai-credits`, `@bitakit/inbox`: their reading operations have titles,
+  descriptions and `type: 'query'`, and are offered to the assistant when it is installed
+  (`ai.usage`, `ai-credits.overview`, `ai-credits.meter`, `inbox.list`, `inbox.unread`).
+
+- 49fcc49: One way to turn a zod object into the fields of a form. `describeFields(schema)` in `@bitakit/core`
+  reads each key's kind (text, long text, number, switch, choice), label, description, placeholder,
+  choices, default and whether it is secret or optional from the schema and its `.meta()`;
+  `readableName(key)` gives a label for a key without one (`webhookSecret` → "Webhook secret",
+  `apiKey` → "API key"). `DescribedFields` in `@bitakit/ui/components` draws those fields with the
+  shared field parts. Integrations use both: the keys of a service and each action's input fields
+  (`registry()` now carries `fields` per action).
+- 2443a26: `describeFields`: a field with a default is no longer optional (it always has a value), so forms
+  stop showing "(optional)" and an empty choice for it. An optional choice's empty item shows the
+  field's placeholder ("Any event") instead of "None" when it has one.
+
 ## 0.3.9
 
 ### Patch Changes

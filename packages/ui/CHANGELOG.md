@@ -1,5 +1,99 @@
 # @bitakit/ui
 
+## 0.3.8
+
+### Patch Changes
+
+- 3992c8f: `@bitakit/ai` is new: the app's connection to AI models (OpenRouter or OpenAI-compatible) and one
+  place every model call goes through – gates before it, one record of its tokens after it (table
+  `AiCall`). Settings › Organization › AI: the models the organization offers and its default, and
+  usage per day, person, model and place.
+
+  `@bitakit/ai-credits` is new: one balance per organization that model calls use up (append-only
+  ledger `AiCredit`), monthly limits per person and place (`AiCreditLimit`), packs sold through
+  `@bitakit/billing`, notes to owners and admins when credits run low or out (`@bitakit/inbox`), and
+  the plan feature `ai-credits` (`@bitakit/plans`). Price, allow and level are chains other plugins
+  wrap. Settings › Organization › AI credits.
+
+  `@bitakit/ui`: `Progress` takes a `tone`; new `BarChart` and `StatTiles`.
+
+  `@bitakit/billing`: `ready()` says whether payments are set up; the package ships `styles.css`
+  so its screens' classes are generated in any app.
+
+- daf2f1c: The app bar follows its own width instead of the window's. Beside a docked assistant the bar is
+  narrower than the screen: it grew to two or three rows (search, sidebar button and AI button on
+  lines of their own). Now the bar is a size container (`@container/app-bar`); its three columns
+  start at 64rem of its own width, and the quick search trigger turns into its icon square below
+  28rem of it (`@max-md/app-bar:…`), as it already did on phones. A docked side panel's title stays
+  on its one line and ends in "…" instead of breaking inside a word.
+- 5296324: `@bitakit/assistant` is new: a chat beside every page (button in `app-bar.end`, a docked panel, a
+  full sheet on phones). It answers with the app's own exposed operations as tools and acts as the
+  signed-in person: reading operations (`type: 'query'`) run, every other one waits for the person's
+  Allow. Plugins offer operations through `assistant.tools`; the app adds or removes them in
+  `configOverrides.assistant.tools`. Each person keeps their chats per organization (table
+  `AssistantChat`). Model calls go through `@bitakit/ai` (gates, usage, credits). The app adds one
+  route: `export const { POST } = assistantHandler(server)` from `@bitakit/assistant/route`.
+  `useAssistantScreen(details)` and `useAssistant()` come from `@bitakit/assistant/react`.
+
+  `@bitakit/ui`: new `PromptBox`, `ReplyText` (with `replyBlocks`) and `CodeBlock` in
+  `@bitakit/ui/components`. `ConfirmDialog` uses `request.confirm` as the confirming button's words.
+  `SidePanel` hides its full-screen toggle on phones when `phoneFull` already fills the screen.
+
+  `@bitakit/core`: `Confirmation` takes an optional `confirm`, the confirming button's words.
+
+  `@bitakit/ai`, `@bitakit/ai-credits`, `@bitakit/inbox`: their reading operations have titles,
+  descriptions and `type: 'query'`, and are offered to the assistant when it is installed
+  (`ai.usage`, `ai-credits.overview`, `ai-credits.meter`, `inbox.list`, `inbox.unread`).
+
+- 2443a26: `BackLink` in `@bitakit/ui/components`: the small "← All …" link above a page's title, a ghost
+  button with the router's link (`as={Link}`). The email designer uses it instead of its own link.
+  The Emails list is a plain table like the other lists, and an empty list shows its "New email"
+  button once, in the header.
+- cef1c4c: Looks come from the shared parts only. `PromptBox` is an `InputGroup` with the new
+  `InputGroupTextarea`, so its corners, border, focus ring and sizes are the theme's field look. An
+  `Item` rendered as a button reacts on hover like one rendered as a link. `ReplyText` draws tables
+  with `Table` and inline code without a size of its own; `CodeBlock`'s Copy is a plain ghost button.
+  The assistant's welcome, starter questions, messages, steps, approval card and history are `Empty`,
+  `Item`, `StatusChip` and `Card`. The AI and AI credits pages drop their own frames and heights.
+
+  `@bitakit/shell`: what the app puts into the sidebar's header and footer (the brand, the account
+  menu) is never wider than the sidebar, so a long organization name or email ends in "…" instead of
+  running out of the frame.
+
+- 49fcc49: One way to turn a zod object into the fields of a form. `describeFields(schema)` in `@bitakit/core`
+  reads each key's kind (text, long text, number, switch, choice), label, description, placeholder,
+  choices, default and whether it is secret or optional from the schema and its `.meta()`;
+  `readableName(key)` gives a label for a key without one (`webhookSecret` → "Webhook secret",
+  `apiKey` → "API key"). `DescribedFields` in `@bitakit/ui/components` draws those fields with the
+  shared field parts. Integrations use both: the keys of a service and each action's input fields
+  (`registry()` now carries `fields` per action).
+- 2d4a610: The email designer brings its screens: `/email-designer` (list, new email from a starting email)
+  and `/email-designer/<id>` (canvas, properties, save, publish, preview, test send, archive), with
+  the action `email-designer.open` and the client service `email-designer.emails`. Each screen is a
+  replaceable part: one file `ui/slots/email-designer.list.tsx` or `email-designer.editor.tsx` in the
+  app or a plugin replaces it. `@bitakit/email-designer/standard` exports the screens and the
+  standard designer kit; `documents.create` and `documents.get` take the default language when none
+  is given; `EmailDesigner` has `keepComponents`.
+
+  `@bitakit/ui/designer` is new: the designer frame, toolbar, properties panel, selection frame,
+  floating toolbar, insert button and `Sortable` (moved from KnightCMS), and `cardSurface` /
+  `cardInteractive` in `@bitakit/ui/components`. `@bitakit/property-inspector/standard` is new: an
+  inspector kit drawn with `@bitakit/ui` and `StandardInspectorProvider`.
+
+- 2443a26: `describeFields`: a field with a default is no longer optional (it always has a value), so forms
+  stop showing "(optional)" and an empty choice for it. An optional choice's empty item shows the
+  field's placeholder ("Any event") instead of "None" when it has one.
+- 220eb39: `Table` gets `framed` for a list that stands on a page: the card frame, a muted header band,
+  comfortable rows and padding inside the frame. Plain tables keep their outer columns in line with
+  the text around them. The workflows, runs and emails lists use the framed look.
+- 49fcc49: `InputGroupClearButton` empties a search field and keeps the focus in it. `PageHeader` takes
+  `level` (2 for a part that a host frame already titles) and `showTitle={false}` (the host shows the
+  title; only the actions stay), so screens inside Settings use the shared header too.
+- Updated dependencies [5296324]
+- Updated dependencies [49fcc49]
+- Updated dependencies [2443a26]
+  - @bitakit/core@0.3.10
+
 ## 0.3.7
 
 ### Patch Changes
