@@ -78,8 +78,9 @@ export type BillingPurchaseRecord = {
   createdAt: Date;
 };
 /**
- * Reacts to a purchase when it is recorded. It may be called more than once for one purchase (the
- * provider sends again when a listener failed), so key what it does by `purchase.id`.
+ * Reacts to a purchase when it is recorded. It may be called more than once for one purchase (when
+ * a listener failed, the record is taken back and the provider sends again, so the record's `id`
+ * changes): key what it does by `purchase.provider` and `purchase.reference`, which stay.
  */
 export type PurchaseListener = (purchase: BillingPurchaseRecord) => void | Promise<void>;
 
@@ -87,6 +88,8 @@ export type BillingErrorReason =
   | 'BILLING_OFF'
   | 'BILLING_NO_PRICE'
   | 'BILLING_ALREADY_SUBSCRIBED'
+  | 'BILLING_NO_SUBSCRIPTION'
+  | 'BILLING_SAME_PLAN'
   | 'BILLING_NO_CUSTOMER'
   | 'BILLING_UNKNOWN_ITEM'
   | 'BILLING_PROVIDER'
@@ -448,6 +451,72 @@ function create({ services, config }: ServerServiceContext) {
           cancelUrl: back(page, 'canceled'),
         }),
       );
+    },
+    /**
+     * The provider's page to switch the organization's subscription to another plan or period:
+     * the person confirms the price difference there. The plan changes when the provider says so.
+     */
+    async change(
+      ctx: RequestContext,
+      input: { plan: string; interval: Interval },
+    ): Promise<{ url: string }> {
+      organizationOf(ctx);
+      const from = needProvider();
+      const set = await plans().set();
+      const plan = set?.plans.find((item) => item.id === input.plan && !item.custom);
+      const price = plan?.prices?.[input.interval];
+      if (!plan || !price)
+        throw refuse(
+          'BAD_REQUEST',
+          'BILLING_NO_PRICE',
+          `The plan "${input.plan}" is not sold ${input.interval === 'year' ? 'yearly' : 'monthly'}.`,
+        );
+      const live = await mine(ctx).billingSubscription.findFirst({
+        where: { provider: from.id, status: { in: [...liveStatuses] } },
+        orderBy: { updatedAt: 'desc' },
+      });
+      if (!live)
+        throw refuse(
+          'CONFLICT',
+          'BILLING_NO_SUBSCRIPTION',
+          'This organization has no subscription to change.',
+        );
+      if (live.price === price)
+        throw refuse('CONFLICT', 'BILLING_SAME_PLAN', 'The organization pays for this already.');
+      const page = pageAddress();
+      if (!from.planChangePage)
+        return ask(() => from.portalPage({ customer: live.customer, returnUrl: page }));
+      return ask(() =>
+        from.planChangePage!({
+          customer: live.customer,
+          subscription: live.subscription,
+          price,
+          returnUrl: back(page, 'changed'),
+        }),
+      );
+    },
+    /**
+     * A checkout the person just finished, read back from the provider (never taken from the
+     * browser) and recorded at once when it belongs to this organization; the notification that
+     * follows finds it recorded. `handled` is false for anything else.
+     */
+    async confirm(ctx: RequestContext, input: { session: string }): Promise<{ handled: boolean }> {
+      const organizationId = organizationOf(ctx);
+      const from = provider();
+      if (!from?.confirmation) return { handled: false };
+      const found = await ask(() => from.confirmation!(input.session));
+      if (found?.kind === 'subscription') {
+        const { customer, organizationId: named } = found.subscription;
+        if ((await ownerOf(from.id, customer, named)) !== organizationId) return { handled: false };
+        return { handled: await keepSubscription(from.id, found.subscription) };
+      }
+      if (found?.kind === 'payment') {
+        const { customer, organizationId: named } = found.payment;
+        if ((await ownerOf(from.id, customer, named || null)) !== organizationId)
+          return { handled: false };
+        return { handled: await keepPayment(from.id, found.payment) };
+      }
+      return { handled: false };
     },
     /** The organization's own billing page at the provider: card, invoices, cancelling. */
     async portal(ctx: RequestContext): Promise<{ url: string }> {

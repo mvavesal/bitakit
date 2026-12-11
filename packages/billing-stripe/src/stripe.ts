@@ -41,6 +41,13 @@ export class StripeError extends Error {
   }
 }
 
+/**
+ * The version of Stripe's API every call speaks, so the answers keep their shape when the account's
+ * own default moves on (the Stripe SDK pins one the same way). From this version on a
+ * subscription's period sits on its item; `getSubscription` reads both places.
+ */
+export const stripeVersion = '2025-03-31.basil';
+
 type Send = typeof fetch;
 /** One call to Stripe's API with form fields; answers its JSON. `send` is fetch (tests pass their own). */
 export async function stripeCall<T = Record<string, unknown>>(
@@ -53,7 +60,10 @@ export async function stripeCall<T = Record<string, unknown>>(
   const base = config.api ?? 'https://api.stripe.com';
   const form = new URLSearchParams(fields).toString();
   const url = `${base}${path}${method === 'GET' && form ? `?${form}` : ''}`;
-  const headers: Record<string, string> = { authorization: `Bearer ${config.secretKey}` };
+  const headers: Record<string, string> = {
+    authorization: `Bearer ${config.secretKey}`,
+    'stripe-version': stripeVersion,
+  };
   if (method === 'POST') headers['content-type'] = 'application/x-www-form-urlencoded';
   if (options.idempotencyKey) headers['idempotency-key'] = options.idempotencyKey;
   const send = options.send ?? fetch;
@@ -122,10 +132,11 @@ export async function subscriptionCheckout(
   input: CheckoutBase & { price: string },
   send?: Send,
 ): Promise<{ id: string; url: string }> {
+  // Whose it is comes last: no other value can take its place.
   const metadata = {
+    ...input.metadata,
     organizationId: input.organizationId,
     userId: input.userId,
-    ...input.metadata,
   };
   const data = await stripeCall<{ id?: unknown; url?: unknown }>(
     config,
@@ -168,9 +179,9 @@ export async function paymentCheckout(
       'line_items[0][price_data][product_data][name]': input.name,
       ...(input.customer ? { customer: input.customer } : {}),
       ...metadataFields('metadata', {
+        ...input.metadata,
         organizationId: input.organizationId,
         userId: input.userId,
-        ...input.metadata,
       }),
     },
     { send },
@@ -193,10 +204,41 @@ export async function portalSession(
   );
   return { url: hostedPage(config, data.url) };
 }
+/**
+ * Stripe's page to switch a subscription's one item to another price: the person sees the price
+ * difference and confirms there, then comes back to `returnUrl`. Stripe applies the change itself
+ * and notifies; the portal needs no setup for it.
+ */
+export async function planChangeSession(
+  config: StripeConfig,
+  input: { customer: string; subscription: string; item: string; price: string; returnUrl: string },
+  send?: Send,
+): Promise<{ url: string }> {
+  const data = await stripeCall<{ url?: unknown }>(
+    config,
+    'POST',
+    '/v1/billing_portal/sessions',
+    {
+      customer: input.customer,
+      return_url: input.returnUrl,
+      'flow_data[type]': 'subscription_update_confirm',
+      'flow_data[subscription_update_confirm][subscription]': input.subscription,
+      'flow_data[subscription_update_confirm][items][0][id]': input.item,
+      'flow_data[subscription_update_confirm][items][0][price]': input.price,
+      'flow_data[subscription_update_confirm][items][0][quantity]': '1',
+      'flow_data[after_completion][type]': 'redirect',
+      'flow_data[after_completion][redirect][return_url]': input.returnUrl,
+    },
+    { send },
+  );
+  return { url: hostedPage(config, data.url) };
+}
 
 export type StripeSubscription = {
   id: string;
   customer: string;
+  /** The id of its one item (`si_…`): a plan change names it. */
+  item: string;
   status: string;
   price: string;
   interval: 'month' | 'year' | null;
@@ -244,6 +286,7 @@ export async function getSubscription(
   return {
     id: String(data.id ?? id),
     customer,
+    item: typeof item.id === 'string' ? item.id : '',
     status: typeof data.status === 'string' ? data.status : '',
     price: typeof price.id === 'string' ? price.id : '',
     interval: interval === 'month' || interval === 'year' ? interval : null,
@@ -346,7 +389,28 @@ export function paidSession(body: string): PaidSession | null {
     event.type !== 'checkout.session.async_payment_succeeded'
   )
     return null;
-  const session = event.data?.object ?? {};
+  return paidCheckout(event.data?.object ?? {});
+}
+/** A checkout session as Stripe has it now: the person came back from it with its id. */
+export async function getCheckoutSession(
+  config: StripeConfig,
+  id: string,
+  send?: Send,
+): Promise<Record<string, unknown>> {
+  if (!/^cs_(test|live)_[A-Za-z0-9]{1,250}$/.test(id)) throw new StripeError(400, 'bad_id');
+  return stripeCall<Record<string, unknown>>(
+    config,
+    'GET',
+    `/v1/checkout/sessions/${id}`,
+    {},
+    { send },
+  );
+}
+/**
+ * A completed checkout session that is paid in full, or null. A subscription's session counts
+ * once it is complete: its subscription then says itself whether it runs.
+ */
+export function paidCheckout(session: Record<string, unknown>): PaidSession | null {
   const metadata = texts(session.metadata);
   const text = (value: unknown) => (typeof value === 'string' && value.length <= 200 ? value : '');
   if (session.mode !== 'payment' && session.mode !== 'subscription') return null;

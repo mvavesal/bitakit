@@ -40,21 +40,27 @@ import {
 import type { BillingAccount } from '../../services/account.js';
 
 // Settings › Organization › Plan and billing. The plan in force, what it costs, and the way to the
-// payment provider's own pages: paying, the card, invoices and cancelling all happen there. The
-// plan changes when the provider confirms, never when the browser comes back.
+// payment provider's own pages: paying, switching the plan, the card, invoices and cancelling all
+// happen there. The plan changes when the provider confirms, never on the browser's word: back
+// from paying, the server reads the checkout from the provider itself.
 
 type Subscription = NonNullable<BillingState['subscription']>;
 type Words = { name: string; summary: string; de?: { name?: string; summary?: string } };
-type Outcome = 'done' | 'paid' | 'canceled' | null;
+type Outcome = 'done' | 'paid' | 'changed' | 'canceled' | null;
 
 const outcomeOf = (): Outcome => {
   const value = new URLSearchParams(window.location.search).get('billing');
-  return value === 'done' || value === 'paid' || value === 'canceled' ? value : null;
+  return value === 'done' || value === 'paid' || value === 'changed' || value === 'canceled'
+    ? value
+    : null;
 };
+/** The provider's checkout the person came back from (`?session=…`), when it named one. */
+const sessionOf = () => new URLSearchParams(window.location.search).get('session') ?? '';
 /** Takes `?billing=…` out of the address once its message is gone. */
 const forgetOutcome = () => {
   const url = new URL(window.location.href);
   url.searchParams.delete('billing');
+  url.searchParams.delete('session');
   window.history.replaceState(window.history.state, '', url);
 };
 const contactAddress = (contact: string) =>
@@ -85,9 +91,17 @@ export default function BillingSettingsPage() {
     }
   }, [account]);
   useEffect(() => {
-    setOutcome(outcomeOf());
-    void load();
-  }, [load]);
+    const found = outcomeOf();
+    const session = sessionOf();
+    setOutcome(found);
+    // Back from paying: the checkout is read from the provider first, so the plan is there at once.
+    if (account && session && (found === 'done' || found === 'paid'))
+      void account
+        .confirm({ session })
+        .catch(() => undefined)
+        .finally(() => void load());
+    else void load();
+  }, [load, account]);
 
   // The prices start at the period the organization pays by.
   const paidInterval = state?.subscription?.interval;
@@ -95,15 +109,18 @@ export default function BillingSettingsPage() {
     if (paidInterval) setInterval(paidInterval);
   }, [paidInterval]);
 
-  // Back from paying: the plan follows the provider's confirmation, so ask again for a while.
+  // Back from paying or switching: the plan follows the provider's notification, so ask again for
+  // a while (a switch is asked for a few times only: the new plan cannot be told apart from here).
   const status = state?.subscription?.status;
   useEffect(() => {
-    if (outcome !== 'done' || !account || (status && payingStatuses.includes(status))) return;
+    const waiting =
+      outcome === 'changed' || (outcome === 'done' && !(status && payingStatuses.includes(status)));
+    if (!waiting || !account) return;
     let tries = 0;
     let stopped = false;
     const timer = window.setInterval(() => {
       tries += 1;
-      if (tries >= 15) window.clearInterval(timer);
+      if (tries >= (outcome === 'changed' ? 5 : 15)) window.clearInterval(timer);
       account
         .state()
         .then((next) => !stopped && setState(next))
@@ -220,9 +237,27 @@ export default function BillingSettingsPage() {
     ) : null;
 
   const offerAction = (offer: BillingOffer): ReactNode => {
-    if (!state.canManage || offer.id === state.plan?.id) return null;
+    if (!state.canManage) return null;
     const label = (text: string) =>
       busy === offer.id ? t('billing.opening', undefined, 'Opening…') : text;
+    // The plan in force: only its other period, when it is sold that way.
+    if (offer.id === state.plan?.id)
+      return subscription?.interval && subscription.interval !== shown && offer.prices[shown] ? (
+        <Button
+          variant="outline"
+          disabled={busy !== null}
+          onClick={() =>
+            void open(offer.id, () => account!.change({ plan: offer.id, interval: shown }))
+          }
+        >
+          <ExportIcon aria-hidden="true" />
+          {label(
+            shown === 'year'
+              ? t('billing.payYearly', undefined, 'Pay yearly')
+              : t('billing.payMonthly', undefined, 'Pay monthly'),
+          )}
+        </Button>
+      ) : null;
     // A plan sold on request only is asked for, whatever the organization pays for now.
     if (offer.contact && !offer.prices.month && !offer.prices.year)
       return (
@@ -233,17 +268,29 @@ export default function BillingSettingsPage() {
           </a>
         </Button>
       );
-    if (subscription)
-      return state.customer ? (
+    // Subscribed: another paid plan is switched to on the provider's confirm page (with the price
+    // difference); the free plan is reached by cancelling there.
+    if (subscription) {
+      if (!state.customer) return null;
+      const other: Interval = shown === 'year' ? 'month' : 'year';
+      const period = offer.prices[shown] ? shown : offer.prices[other] ? other : null;
+      return (
         <Button
           variant="outline"
           disabled={busy !== null}
-          onClick={() => void open(offer.id, () => account!.portal())}
+          onClick={() =>
+            void open(offer.id, () =>
+              period
+                ? account!.change({ plan: offer.id, interval: period })
+                : account!.portal(),
+            )
+          }
         >
           <ExportIcon aria-hidden="true" />
           {label(t('billing.change', undefined, 'Change plan'))}
         </Button>
-      ) : null;
+      );
+    }
     if (offer.free) return null;
     if (offer.prices[shown])
       return (
@@ -284,7 +331,13 @@ export default function BillingSettingsPage() {
         >
           {outcome === 'canceled'
             ? t('billing.canceled', undefined, 'The payment was canceled. Nothing changed.')
-            : outcome === 'paid'
+            : outcome === 'changed'
+              ? t(
+                  'billing.changed',
+                  undefined,
+                  'Thank you. The plan shows here once the payment provider confirms the change.',
+                )
+              : outcome === 'paid'
               ? t(
                   'billing.paid',
                   undefined,

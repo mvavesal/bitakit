@@ -101,6 +101,7 @@ test('a plan is paid through the provider and follows its signed notifications o
     let keys = false;
     let signed = true;
     const calls = [];
+    const confirmations = {};
     const provider = {
       id: 'fake',
       ready: () => keys,
@@ -119,6 +120,13 @@ test('a plan is paid through the provider and follows its signed notifications o
       async portalPage(input) {
         calls.push(['portal', input]);
         return { url: 'https://pay.example/portal' };
+      },
+      async planChangePage(input) {
+        calls.push(['change', input]);
+        return { url: 'https://pay.example/change' };
+      },
+      async confirmation(session) {
+        return confirmations[session] ?? null;
       },
       async prices(ids) {
         calls.push(['prices', [...ids].sort()]);
@@ -255,6 +263,28 @@ test('a plan is paid through the provider and follows its signed notifications o
       billing.checkout(ada, { plan: 'team', interval: 'month' }),
       reason('BILLING_ALREADY_SUBSCRIBED', 409),
     );
+    // Switching: the provider's confirm page for the new price; the price it pays already is refused.
+    assert.deepEqual(await billing.change(ada, { plan: 'team', interval: 'month' }), {
+      url: 'https://pay.example/change',
+    });
+    assert.deepEqual(calls.find(([kind]) => kind === 'change')[1], {
+      customer: 'cus_studio',
+      subscription: 'sub_1',
+      price: 'price_team_month',
+      returnUrl: 'https://app.example/settings/billing?billing=changed',
+    });
+    await assert.rejects(
+      billing.change(ada, { plan: 'team', interval: 'year' }),
+      reason('BILLING_SAME_PLAN', 409),
+    );
+    await assert.rejects(
+      billing.change(ada, { plan: 'big', interval: 'month' }),
+      reason('BILLING_NO_PRICE', 400),
+    );
+    await assert.rejects(
+      billing.change(person('cy', 'elsewhere'), { plan: 'team', interval: 'month' }),
+      reason('BILLING_NO_SUBSCRIPTION', 409),
+    );
     // Another organization sees none of it.
     const other = data.as(person('cy', 'elsewhere'));
     assert.deepEqual(await other.billingSubscription.findMany(), []);
@@ -355,6 +385,17 @@ test('a plan is paid through the provider and follows its signed notifications o
       ['cs_3', 'cs_1'],
     );
     assert.deepEqual(await billing.purchases('elsewhere'), []);
+    // Back from paying: the checkout as the provider has it, recorded for its own organization only;
+    // the notification that follows finds it recorded.
+    confirmations.cs_back = payment({ id: 'cs_back' });
+    assert.deepEqual(await billing.confirm(person('cy', 'elsewhere'), { session: 'cs_back' }), {
+      handled: false,
+    });
+    assert.deepEqual(await billing.confirm(ada, { session: 'cs_back' }), { handled: true });
+    assert.deepEqual(await notice(payment({ id: 'cs_back' })), { handled: true });
+    assert.deepEqual(heard.at(-1), ['cs_back', 'studio', 2]);
+    assert.equal(heard.filter(([reference]) => reference === 'cs_back').length, 1);
+    assert.deepEqual(await billing.confirm(ada, { session: 'cs_nothing' }), { handled: false });
     release();
     assert.deepEqual(billing.items(), []);
   } finally {

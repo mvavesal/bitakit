@@ -10,15 +10,19 @@ import {
 import {
   createCustomer,
   eventOf,
+  getCheckoutSession,
   getPrice,
   getSubscription,
+  paidCheckout,
   paidSession,
   paymentCheckout,
+  planChangeSession,
   portalSession,
   signedByStripe,
   stripeConfig,
   StripeError,
   subscriptionCheckout,
+  type PaidSession,
   type StripeConfig,
 } from '../../stripe.js';
 
@@ -43,6 +47,12 @@ const subscriptionEvents = new Set([
   'customer.subscription.paused',
   'customer.subscription.resumed',
 ]);
+/**
+ * Stripe puts the checkout session's id into the success address (`{CHECKOUT_SESSION_ID}` is its
+ * template, written as it is), so billing can read the checkout back when the person returns.
+ */
+const withSession = (url: string) =>
+  `${url}${url.includes('?') ? '&' : '?'}session={CHECKOUT_SESSION_ID}`;
 
 function create(): BillingProvider {
   const keys = (): StripeConfig => {
@@ -68,6 +78,29 @@ function create(): BillingProvider {
       cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
     };
   };
+  /** A paid checkout as billing records it: its subscription asked for again, or the payment. */
+  const recorded = async (config: StripeConfig, paid: PaidSession): Promise<BillingNotification> => {
+    if (paid.mode === 'subscription')
+      return paid.subscription.startsWith('sub_')
+        ? { kind: 'subscription', subscription: await fresh(config, paid.subscription) }
+        : { kind: 'other' };
+    const quantity = Number(paid.metadata.quantity ?? '1');
+    return paid.metadata.item
+      ? {
+          kind: 'payment',
+          payment: {
+            id: paid.sessionId,
+            customer: paid.customer,
+            organizationId: paid.organizationId,
+            userId: paid.userId,
+            item: paid.metadata.item,
+            quantity: Number.isInteger(quantity) ? quantity : 0,
+            amount: paid.amount,
+            currency: paid.currency,
+          },
+        }
+      : { kind: 'other' };
+  };
   return {
     id: 'stripe',
     ready: () => stripeConfig(process.env) !== null,
@@ -81,7 +114,7 @@ function create(): BillingProvider {
         userId: input.userId,
         customer: input.customer,
         price: input.price,
-        successUrl: input.successUrl,
+        successUrl: withSession(input.successUrl),
         cancelUrl: input.cancelUrl,
         metadata: { plan: input.plan },
       });
@@ -96,13 +129,40 @@ function create(): BillingProvider {
         amount: input.amount,
         currency: input.currency,
         quantity: input.quantity,
-        successUrl: input.successUrl,
+        successUrl: withSession(input.successUrl),
         cancelUrl: input.cancelUrl,
         metadata: { item: input.item, quantity: String(input.quantity) },
       });
       return { url };
     },
     portalPage: (input) => portalSession(keys(), input),
+    async planChangePage(input) {
+      const config = keys();
+      const now = await getSubscription(config, input.subscription);
+      // Stripe's confirm page changes one item; billing's subscriptions have exactly one.
+      if (!now.item) throw new StripeError(409, 'no_item');
+      return planChangeSession(config, {
+        customer: input.customer,
+        subscription: now.id,
+        item: now.item,
+        price: input.price,
+        returnUrl: input.returnUrl,
+      });
+    },
+    async confirmation(session) {
+      const config = keys();
+      let found: Record<string, unknown>;
+      try {
+        found = await getCheckoutSession(config, session);
+      } catch (error) {
+        // An id Stripe does not know (or not one at all) confirms nothing.
+        if (error instanceof StripeError && (error.status === 400 || error.status === 404))
+          return null;
+        throw error;
+      }
+      const paid = found.status === 'complete' ? paidCheckout(found) : null;
+      return paid ? recorded(config, paid) : null;
+    },
     async prices(ids) {
       const config = keys();
       const found = await Promise.all(
@@ -134,27 +194,7 @@ function create(): BillingProvider {
           : { kind: 'other' };
       }
       const paid = paidSession(body);
-      if (!paid) return { kind: 'other' };
-      if (paid.mode === 'subscription')
-        return paid.subscription.startsWith('sub_')
-          ? { kind: 'subscription', subscription: await fresh(config, paid.subscription) }
-          : { kind: 'other' };
-      const quantity = Number(paid.metadata.quantity ?? '1');
-      return paid.metadata.item
-        ? {
-            kind: 'payment',
-            payment: {
-              id: paid.sessionId,
-              customer: paid.customer,
-              organizationId: paid.organizationId,
-              userId: paid.userId,
-              item: paid.metadata.item,
-              quantity: Number.isInteger(quantity) ? quantity : 0,
-              amount: paid.amount,
-              currency: paid.currency,
-            },
-          }
-        : { kind: 'other' };
+      return paid ? recorded(config, paid) : { kind: 'other' };
     },
   };
 }

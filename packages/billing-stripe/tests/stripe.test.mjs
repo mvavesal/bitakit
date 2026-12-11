@@ -8,6 +8,7 @@ import {
   signedByStripe,
   stripeConfig,
   stripeSignature,
+  stripeVersion,
   subscriptionCheckout,
 } from '../dist/index.js';
 import provider from '../dist/server/services/provider.js';
@@ -97,6 +98,8 @@ test('the Stripe calls, without the SDK', async () => {
     /unsafe_url/,
   );
   assert.equal(sent[0].init.headers.authorization, `Bearer ${secretKey}`);
+  // Every call names the API version its answers are read by.
+  assert.equal(sent[0].init.headers['stripe-version'], stripeVersion);
   // The older place of the period's end, and a date set to end on: it ends then.
   const old = await getSubscription(config, 'sub_old', send);
   assert.deepEqual(
@@ -137,6 +140,7 @@ test('Stripe as billing’s provider, against a stand-in of its API', async () =
           items: {
             data: [
               {
+                id: 'si_1',
                 current_period_end: 1767225600,
                 price: { id: 'price_team_month', recurring: { interval: 'month' } },
               },
@@ -153,6 +157,21 @@ test('Stripe as billing’s provider, against a stand-in of its API', async () =
         });
       if (url.pathname === '/v1/prices/price_old')
         return answer(200, { id: 'price_old', unit_amount: 900, currency: 'eur', active: false });
+      // Checkouts read back: one paid in full, one the person left open.
+      const checkout = {
+        id: 'cs_test_paid',
+        object: 'checkout.session',
+        mode: 'payment',
+        status: 'complete',
+        payment_status: 'paid',
+        customer: 'cus_1',
+        amount_total: 2000,
+        currency: 'eur',
+        metadata: { organizationId: 'studio', userId: 'ada', item: 'ai.credits-500', quantity: '2' },
+      };
+      if (url.pathname === '/v1/checkout/sessions/cs_test_paid') return answer(200, checkout);
+      if (url.pathname === '/v1/checkout/sessions/cs_test_open')
+        return answer(200, { ...checkout, id: 'cs_test_open', status: 'open', payment_status: 'unpaid' });
       answer(404, { error: { type: 'invalid_request_error', message: 'No such thing' } });
     });
   });
@@ -216,7 +235,8 @@ test('Stripe as billing’s provider, against a stand-in of its API', async () =
         'team',
         'studio',
         'team',
-        'https://app.example/settings/organization/billing?billing=done',
+        // Stripe fills in the session's id, so billing can read the checkout back on return.
+        'https://app.example/settings/organization/billing?billing=done&session={CHECKOUT_SESSION_ID}',
       ],
     );
     await stripe.paymentPage({
@@ -247,6 +267,47 @@ test('Stripe as billing’s provider, against a stand-in of its API', async () =
       (await stripe.portalPage({ customer: 'cus_1', returnUrl: 'https://app.example/b' })).url,
       /\/portal$/,
     );
+    // A plan change: Stripe's confirm page for the subscription's one item and the new price.
+    await stripe.planChangePage({
+      customer: 'cus_1',
+      subscription: 'sub_1',
+      price: 'price_team_year',
+      returnUrl: 'https://app.example/b?billing=changed',
+    });
+    const change = seen.at(-1).form;
+    assert.deepEqual(
+      [
+        'flow_data[type]',
+        'flow_data[subscription_update_confirm][subscription]',
+        'flow_data[subscription_update_confirm][items][0][id]',
+        'flow_data[subscription_update_confirm][items][0][price]',
+        'flow_data[after_completion][redirect][return_url]',
+      ].map((name) => change.get(name)),
+      [
+        'subscription_update_confirm',
+        'sub_1',
+        'si_1',
+        'price_team_year',
+        'https://app.example/b?billing=changed',
+      ],
+    );
+    // Back from paying: the checkout as Stripe has it, never as the browser says.
+    assert.deepEqual(await stripe.confirmation('cs_test_paid'), {
+      kind: 'payment',
+      payment: {
+        id: 'cs_test_paid',
+        customer: 'cus_1',
+        organizationId: 'studio',
+        userId: 'ada',
+        item: 'ai.credits-500',
+        quantity: 2,
+        amount: 2000,
+        currency: 'eur',
+      },
+    });
+    assert.equal(await stripe.confirmation('cs_test_open'), null);
+    assert.equal(await stripe.confirmation('cs_test_unknown'), null);
+    assert.equal(await stripe.confirmation('../v1/customers'), null);
     // Prices as Stripe has them; one it does not know or no longer sells is left out.
     assert.deepEqual(await stripe.prices(['price_team_month', 'price_gone', 'price_old']), {
       price_team_month: { amount: 1900, currency: 'eur', interval: 'month' },

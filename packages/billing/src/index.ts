@@ -110,6 +110,23 @@ export type BillingProvider = {
   ): Promise<{ url: string }>;
   /** The customer's own billing page: card, invoices, cancelling, changing the plan. */
   portalPage(input: { customer: string; returnUrl: string }): Promise<{ url: string }>;
+  /**
+   * The page to switch the running subscription to another price: the person sees the price
+   * difference and confirms there; the change arrives as a notification. Without it billing opens
+   * `portalPage`.
+   */
+  planChangePage?(input: {
+    customer: string;
+    subscription: string;
+    price: string;
+    returnUrl: string;
+  }): Promise<{ url: string }>;
+  /**
+   * A checkout read back from the provider when the person returns with its `session` (the
+   * provider puts it into the success address), so the plan or the purchase is there before the
+   * notification arrives. Null when the provider does not know it or it is not paid.
+   */
+  confirmation?(session: string): Promise<BillingNotification | null>;
   /** The prices as the provider has them; an unknown or inactive one is left out. */
   prices(ids: readonly string[]): Promise<Record<string, ProviderPrice>>;
   /**
