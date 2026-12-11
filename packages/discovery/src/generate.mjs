@@ -908,8 +908,11 @@ function withDependencies<P extends { id: string; dependencies?: readonly string
 }${
     withoutPagesUsed
       ? `/** A package plugin without its pages (\`plugins.overrides.<id>.pages: false\`): on, but its screens are left out. */
-function withoutPages<P extends { id: string; ui?: { pages?: readonly unknown[] } }>(plugin: P): P {
-  return plugin.ui && ${quote(pagesOffIds)}.includes(plugin.id) ? { ...plugin, ui: { ...plugin.ui, pages: [] } } : plugin;
+function withoutPages<P>(plugin: P): P {
+  const { id, ui } = plugin as { id?: string; ui?: object };
+  return ui && id !== undefined && ${quote(pagesOffIds)}.includes(id)
+    ? ({ ...(plugin as object), ui: { ...ui, pages: [] } } as P)
+    : plugin;
 }
 
 `
