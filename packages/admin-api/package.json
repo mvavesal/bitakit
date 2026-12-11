@@ -1,6 +1,6 @@
 {
   "name": "@bitakit/admin-api",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -26,7 +26,7 @@
     "prepack": "npm run build"
   },
   "dependencies": {
-    "@bitakit/core": "^0.3.8"
+    "@bitakit/core": "^0.3.10"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

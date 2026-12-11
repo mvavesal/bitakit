@@ -1,5 +1,28 @@
 # @bitakit/quick-search
 
+## 0.3.5
+
+### Patch Changes
+
+- daf2f1c: The app bar follows its own width instead of the window's. Beside a docked assistant the bar is
+  narrower than the screen: it grew to two or three rows (search, sidebar button and AI button on
+  lines of their own). Now the bar is a size container (`@container/app-bar`); its three columns
+  start at 64rem of its own width, and the quick search trigger turns into its icon square below
+  28rem of it (`@max-md/app-bar:…`), as it already did on phones. A docked side panel's title stays
+  on its one line and ends in "…" instead of breaking inside a word.
+- Updated dependencies [3992c8f]
+- Updated dependencies [daf2f1c]
+- Updated dependencies [5296324]
+- Updated dependencies [2443a26]
+- Updated dependencies [cef1c4c]
+- Updated dependencies [49fcc49]
+- Updated dependencies [2d4a610]
+- Updated dependencies [2443a26]
+- Updated dependencies [220eb39]
+- Updated dependencies [49fcc49]
+  - @bitakit/ui@0.3.8
+  - @bitakit/core@0.3.10
+
 ## 0.3.4
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@bitakit/email-designer",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "BitaKit email designer: design emails from blocks – the canvas, the standard blocks and starting emails, a store with versions, languages and publishing, the rendering to HTML and the sending.",
   "type": "module",
   "sideEffects": false,
@@ -95,13 +95,13 @@
     }
   },
   "devDependencies": {
-    "@bitakit/cli": "^0.3.12",
-    "@bitakit/core": "^0.3.9",
-    "@bitakit/data": "^0.3.0",
-    "@bitakit/discovery": "^0.3.7",
-    "@bitakit/email": "^0.3.1",
-    "@bitakit/property-inspector": "^0.3.0",
-    "@bitakit/ui": "^0.3.7",
+    "@bitakit/cli": "^0.3.13",
+    "@bitakit/core": "^0.3.10",
+    "@bitakit/data": "^0.3.1",
+    "@bitakit/discovery": "^0.3.8",
+    "@bitakit/email": "^0.3.2",
+    "@bitakit/property-inspector": "^0.3.1",
+    "@bitakit/ui": "^0.3.8",
     "@types/mjml": "^5.4.2",
     "@types/node": "^24.0.0",
     "@types/react": "^19",

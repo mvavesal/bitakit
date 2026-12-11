@@ -1,5 +1,33 @@
 # @bitakit/shell
 
+## 0.3.9
+
+### Patch Changes
+
+- cef1c4c: Looks come from the shared parts only. `PromptBox` is an `InputGroup` with the new
+  `InputGroupTextarea`, so its corners, border, focus ring and sizes are the theme's field look. An
+  `Item` rendered as a button reacts on hover like one rendered as a link. `ReplyText` draws tables
+  with `Table` and inline code without a size of its own; `CodeBlock`'s Copy is a plain ghost button.
+  The assistant's welcome, starter questions, messages, steps, approval card and history are `Empty`,
+  `Item`, `StatusChip` and `Card`. The AI and AI credits pages drop their own frames and heights.
+
+  `@bitakit/shell`: what the app puts into the sidebar's header and footer (the brand, the account
+  menu) is never wider than the sidebar, so a long organization name or email ends in "…" instead of
+  running out of the frame.
+
+- Updated dependencies [3992c8f]
+- Updated dependencies [daf2f1c]
+- Updated dependencies [5296324]
+- Updated dependencies [2443a26]
+- Updated dependencies [cef1c4c]
+- Updated dependencies [49fcc49]
+- Updated dependencies [2d4a610]
+- Updated dependencies [2443a26]
+- Updated dependencies [220eb39]
+- Updated dependencies [49fcc49]
+  - @bitakit/ui@0.3.8
+  - @bitakit/core@0.3.10
+
 ## 0.3.8
 
 ### Patch Changes

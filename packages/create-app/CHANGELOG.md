@@ -1,5 +1,18 @@
 # @bitakit/create-app
 
+## 0.3.7
+
+### Patch Changes
+
+- 89c129a: `--preset saas` starts an app from the SaaS base: sign-in with Better Auth, organizations with
+  roles, settings kept on the server for each person and organization, and jobs that survive a
+  restart. A preset is a template that ships with the generator in `presets/<name>/` and follows the
+  same manifest and rules as the other templates.
+- Updated dependencies [16c6d22]
+- Updated dependencies [16c6d22]
+  - @bitakit/cli@0.3.13
+  - @bitakit/discovery@0.3.8
+
 ## 0.3.6
 
 ### Patch Changes
