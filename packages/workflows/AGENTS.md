@@ -9,7 +9,8 @@ event, an integration's event), then its steps run in order. A step with several
 built-in condition) sends the run down one of them. Every run is recorded step by step: the values
 each step got, its result, the way it took.
 
-It needs `@bitakit/data` (four tables, each the organization's own: `Workflow`, `WorkflowRun`,
+It needs `@bitakit/data` (four tables, each the owner's own – the request's owner as the app's
+database decides it, by default its organization: `Workflow`, `WorkflowRun`,
 `WorkflowStep`, `WorkflowVersion` – each published version) and `@bitakit/jobs` (a run is a job: tried again up to five times, going on after
 the last finished step; a schedule is a chain of jobs, one per time). With
 `@bitakit/integrations` in the app, each connected service's events start workflows and each of
@@ -146,7 +147,17 @@ draws instead. `npx bitakit slots` shows who draws each part.
 const engine = getService(services, workflows);
 engine.catalog(); // the starts and steps this app offers
 await engine.start(ctx, { id }); // "Run now" for a published workflow that starts by hand
+// A page of runs with their steps and the count; `filter` keeps runs by status, mode, error,
+// trigger, revision, createdAt, startedAt, finishedAt (equals, in, lt, lte, gt, gte, contains,
+// startsWith, endsWith; AND, OR, NOT).
+await engine.searchRuns(ctx, { workflowId, filter, search, sort: '-createdAt', page, pageSize });
+// The app's retention task: deletes finished runs after these days (every owner it reaches).
+await engine.sweep({ finishedDays: 30, failedDays: 90 });
 ```
+
+Every entry point reads its first row through the request's database (`as(ctx)`), so an app that
+groups rows by something else than the organization (`defineDatabase(..., { owner })`) gets its
+own grouping; runs started by events and schedules go on with that row's owner.
 
 The path helpers the screens use are exported too: `insertStep`, `removeStep`, `withValues`,
 `formValues`, `blockValues`, `bindingFromText`.
@@ -154,8 +165,9 @@ The path helpers the screens use are exported too: `insertStep`, `removeStep`, `
 ## Operations
 
 All need `workflows: manage` and an active organization: `workflows.catalog`, `workflows.list`,
-`workflows.get`, `workflows.create({ name, description?, trigger })`,
-`workflows.save({ id, expectedVersion, name?, description?, graph? })`,
+`workflows.get`, `workflows.create({ name, description?, trigger?, graph?, icon?, color? })` (it
+starts with the trigger, the given steps, or empty),
+`workflows.save({ id, expectedVersion, name?, description?, icon?, color?, graph? })`,
 `workflows.publish({ id, expectedVersion })`, `workflows.switch({ id, enabled, expectedVersion })`,
 `workflows.remove({ id, expectedVersion })`, `workflows.start({ id, data? })`,
 `workflows.try({ id, data?, trigger? })`, `workflows.replay({ runId })`,

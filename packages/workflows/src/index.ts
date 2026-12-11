@@ -18,7 +18,7 @@ import type { Workflows } from './server/services/engine.js';
 export * from './graph.js';
 export * from './path.js';
 export * from './schedule.js';
-export type { Workflows } from './server/services/engine.js';
+export type { Workflows, WorkflowRunFilter } from './server/services/engine.js';
 /** The engine: `getService(services, workflows)`. */
 export const workflows = serviceKey<Workflows>('workflows.engine');
 /** The permission that manages an organization's workflows: edit, publish, run, look at runs. */
@@ -190,6 +190,9 @@ export type WorkflowSummary = {
   kind: 'workflow' | 'component';
   name: string;
   description: string;
+  /** How lists show it: names the app chooses ("" for none). */
+  icon: string;
+  color: string;
   enabled: boolean;
   /** The draft's number; every change of the steps adds one. */
   revision: number;
@@ -199,6 +202,9 @@ export type WorkflowSummary = {
   trigger: string | null;
   lastRun: { status: WorkflowRunStatus; at: string } | null;
   version: number;
+  createdById: string;
+  updatedById: string;
+  createdAt: string;
   updatedAt: string;
 };
 export type WorkflowView = WorkflowSummary & {

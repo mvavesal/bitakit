@@ -9,6 +9,8 @@ model Workflow {
   ownerId           String
   name              String
   description       String        @default("")
+  icon              String        @default("") // how lists show it; the app decides the names
+  color             String        @default("")
   draft             Json // the graph being edited (blocks, links, groups)
   published         Json? // the graph that runs; none until published
   revision          Int           @default(1) // the draft's number: every change of the steps adds one

@@ -15,10 +15,23 @@ export type WorkflowsManage = {
   catalog(): Promise<WorkflowCatalog>;
   list(): Promise<WorkflowSummary[]>;
   get(input: { id: string }): Promise<WorkflowView>;
-  create(input: { name: string; description?: string; trigger: string }): Promise<WorkflowView>;
+  create(input: {
+    name: string;
+    description?: string;
+    trigger?: string;
+    graph?: unknown;
+    icon?: string;
+    color?: string;
+  }): Promise<WorkflowView>;
   /** The draft's name, description or steps; the published version stays as it is. */
   save(
-    input: Change & { name?: string; description?: string; graph?: WorkflowGraph },
+    input: Change & {
+      name?: string;
+      description?: string;
+      icon?: string;
+      color?: string;
+      graph?: WorkflowGraph;
+    },
   ): Promise<WorkflowView>;
   publish(input: Change): Promise<WorkflowView>;
   switch(input: Change & { enabled: boolean }): Promise<WorkflowView>;

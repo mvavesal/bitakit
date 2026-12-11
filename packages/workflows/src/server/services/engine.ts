@@ -58,16 +58,21 @@ type WorkflowRow = {
   ownerId: string;
   name: string;
   description: string;
+  icon: string;
+  color: string;
   draft: unknown;
   published: unknown;
   revision: number;
   publishedRevision: number;
   enabled: boolean;
   version: number;
+  createdById: string;
+  updatedById: string;
   publishedAt: Date | null;
   publishedById: string;
   lastRunStatus: string | null;
   lastRunAt: Date | null;
+  createdAt: Date;
   updatedAt: Date;
 };
 type RunRow = {
@@ -116,6 +121,7 @@ type VersionRow = {
 };
 type Table<Row> = {
   findMany(args: object): Promise<Row[]>;
+  count(args: object): Promise<number>;
   findFirst(args: object): Promise<Row | null>;
   create(args: { data: object }): Promise<Row>;
   updateMany(args: { where: object; data: object }): Promise<{ count: number }>;
@@ -219,6 +225,70 @@ const changedMeanwhile = () =>
     reason: 'WORKFLOW_CHANGED',
   });
 const notFound = () => new OperationError('NOT_FOUND', 'There is no such workflow.');
+/** A condition on one field of a run; null: it has no value. */
+const fieldCondition = <T extends z.ZodType>(value: T) =>
+  z.union([
+    z.null(),
+    z.strictObject({
+      equals: value.nullable().optional(),
+      in: z.array(value).max(100).optional(),
+      lt: value.optional(),
+      lte: value.optional(),
+      gt: value.optional(),
+      gte: value.optional(),
+      contains: z.string().max(200).optional(),
+      startsWith: z.string().max(200).optional(),
+      endsWith: z.string().max(200).optional(),
+    }),
+  ]);
+const textCondition = fieldCondition(z.string().max(200));
+const dateCondition = fieldCondition(z.coerce.date());
+/** Which runs a search keeps: conditions on these fields, joined by AND, OR and NOT. */
+export type WorkflowRunFilter = {
+  AND?: WorkflowRunFilter[];
+  OR?: WorkflowRunFilter[];
+  NOT?: WorkflowRunFilter | WorkflowRunFilter[];
+  status?: z.input<typeof textCondition>;
+  mode?: z.input<typeof textCondition>;
+  error?: z.input<typeof textCondition>;
+  trigger?: z.input<typeof textCondition>;
+  revision?: z.input<ReturnType<typeof fieldCondition<z.ZodNumber>>>;
+  createdAt?: z.input<typeof dateCondition>;
+  startedAt?: z.input<typeof dateCondition>;
+  finishedAt?: z.input<typeof dateCondition>;
+};
+const runFilter: z.ZodType<WorkflowRunFilter> = z.lazy(() =>
+  z.strictObject({
+    AND: z.array(runFilter).max(20).optional(),
+    OR: z.array(runFilter).max(20).optional(),
+    NOT: z.union([runFilter, z.array(runFilter).max(20)]).optional(),
+    status: textCondition.optional(),
+    mode: textCondition.optional(),
+    error: textCondition.optional(),
+    trigger: textCondition.optional(),
+    revision: fieldCondition(z.number().int()).optional(),
+    createdAt: dateCondition.optional(),
+    startedAt: dateCondition.optional(),
+    finishedAt: dateCondition.optional(),
+  }),
+) as z.ZodType<WorkflowRunFilter>;
+const runSorts = {
+  createdAt: { createdAt: 'asc' },
+  '-createdAt': { createdAt: 'desc' },
+  status: { status: 'asc' },
+  '-status': { status: 'desc' },
+  revision: { revision: 'asc' },
+  '-revision': { revision: 'desc' },
+} as const;
+const runSearch = z.strictObject({
+  workflowId: z.string().min(1).max(120),
+  filter: runFilter.optional(),
+  search: z.string().trim().max(100).optional(),
+  sort: z.enum(Object.keys(runSorts) as [keyof typeof runSorts]).default('-createdAt'),
+  page: z.number().int().min(1).max(100_000).default(1),
+  pageSize: z.number().int().min(1).max(100).default(20),
+});
+const day = 86_400_000;
 const issuesOf = (error?: { issues: { path: PropertyKey[]; message: string }[] }) =>
   (error?.issues ?? []).map((issue) => ({
     path: issue.path.filter(
@@ -381,13 +451,30 @@ const create = ({ services, events }: ServerServiceContext) => {
     ways: 'ways' in entry ? entry.ways : [],
   });
 
-  const ownerOf = (ctx: RequestContext) => {
+  /**
+   * The tables as one request sees them: whose rows it reaches is the app's rule (@bitakit/data's
+   * owner of a request, by default its organization), never decided here. Every entry point reads
+   * its first row through it and goes on with that row's owner.
+   */
+  const requestTables = (ctx: RequestContext) => {
     if (!ctx.organization)
       throw new OperationError(
         'BAD_REQUEST',
         'Workflows belong to an organization: choose one first.',
       );
-    return ctx.organization.id;
+    return tables(data().as(ctx));
+  };
+  /** One workflow of the request's owner. */
+  const ownWorkflow = async (ctx: RequestContext, id: string) => {
+    const row = await requestTables(ctx).workflow.findFirst({ where: { id } });
+    if (!row) throw notFound();
+    return row;
+  };
+  /** One run of the request's owner. */
+  const ownRun = async (ctx: RequestContext, id: string) => {
+    const row = await requestTables(ctx).workflowRun.findFirst({ where: { id } });
+    if (!row) throw new OperationError('NOT_FOUND', 'There is no such run.');
+    return row;
   };
   const personOf = (ctx: RequestContext) => (ctx.user as { id?: string } | null)?.id ?? '';
   const graphOf = (value: unknown): WorkflowGraph | null => {
@@ -405,6 +492,8 @@ const create = ({ services, events }: ServerServiceContext) => {
       kind: graph?.kind === 'component' ? 'component' : 'workflow',
       name: row.name,
       description: row.description,
+      icon: row.icon,
+      color: row.color,
       enabled: row.enabled,
       revision: row.revision,
       publishedRevision: row.publishedRevision,
@@ -414,6 +503,9 @@ const create = ({ services, events }: ServerServiceContext) => {
           ? { status: row.lastRunStatus as WorkflowRunStatus, at: row.lastRunAt.toISOString() }
           : null,
       version: row.version,
+      createdById: row.createdById,
+      updatedById: row.updatedById,
+      createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
   };
@@ -1193,48 +1285,64 @@ const create = ({ services, events }: ServerServiceContext) => {
       };
     },
     async list(ctx: RequestContext): Promise<WorkflowSummary[]> {
-      const rows = await db().workflow.findMany({
-        where: { ownerId: ownerOf(ctx) },
+      const rows = await requestTables(ctx).workflow.findMany({
         orderBy: { updatedAt: 'desc' },
         take: 200,
       });
       return rows.map(summary);
     },
     async get(ctx: RequestContext, id: string): Promise<WorkflowView> {
-      return view(await find(ownerOf(ctx), id));
+      return view(await ownWorkflow(ctx, id));
     },
+    /**
+     * A new draft: it starts with `trigger` (its defaults filled in), or with the steps of `graph`
+     * (a copy, a suggestion, a reusable flow), or empty.
+     */
     async create(
       ctx: RequestContext,
-      input: { name: string; description?: string; trigger: string },
+      input: {
+        name: string;
+        description?: string;
+        trigger?: string;
+        graph?: unknown;
+        icon?: string;
+        color?: string;
+      },
     ): Promise<WorkflowView> {
-      const ownerId = ownerOf(ctx);
-      const trigger = triggerOf(input.trigger);
-      if (!trigger || !available(trigger))
-        throw new OperationError('BAD_REQUEST', 'This app offers no such start for a workflow.');
-      const values = Object.fromEntries(
-        trigger.fields
-          .filter((field) => field.default !== undefined)
-          .map((field) => [field.key, field.default]),
-      );
-      const graph: WorkflowGraph = {
-        blocks: [
-          {
-            id: 'start',
-            definition: trigger.id,
-            values: values as never,
-            position: { x: 0, y: 0 },
-          },
-        ],
-        links: [],
-        groups: [],
-      };
+      let graph: WorkflowGraph = { blocks: [], links: [], groups: [] };
+      if (input.graph !== undefined) {
+        const parsed = workflowGraph.safeParse(input.graph);
+        if (!parsed.success)
+          throw new OperationError('BAD_REQUEST', 'The steps cannot be saved like this.', {
+            reason: 'WORKFLOW_GRAPH',
+            issues: issuesOf(parsed.error),
+          });
+        graph = parsed.data;
+      } else if (input.trigger !== undefined) {
+        const trigger = triggerOf(input.trigger);
+        if (!trigger || !available(trigger))
+          throw new OperationError('BAD_REQUEST', 'This app offers no such start for a workflow.');
+        const values = Object.fromEntries(
+          trigger.fields
+            .filter((field) => field.default !== undefined)
+            .map((field) => [field.key, field.default]),
+        );
+        graph.blocks.push({
+          id: 'start',
+          definition: trigger.id,
+          values: values as never,
+          position: { x: 0, y: 0 },
+        });
+      }
       const person = personOf(ctx);
-      const row = await db().workflow.create({
+      // No owner given: the request's rule gives the row its owner.
+      const row = await requestTables(ctx).workflow.create({
         data: {
           id: randomUUID(),
-          ownerId,
           name: input.name,
           description: input.description ?? '',
+          icon: input.icon ?? '',
+          color: input.color ?? '',
           draft: graph,
           createdById: person,
           updatedById: person,
@@ -1250,10 +1358,12 @@ const create = ({ services, events }: ServerServiceContext) => {
         expectedVersion: number;
         name?: string;
         description?: string;
+        icon?: string;
+        color?: string;
         graph?: unknown;
       },
     ): Promise<WorkflowView> {
-      const row = await find(ownerOf(ctx), input.id);
+      const row = await ownWorkflow(ctx, input.id);
       let graph: WorkflowGraph | undefined;
       if (input.graph !== undefined) {
         const parsed = workflowGraph.safeParse(input.graph);
@@ -1268,6 +1378,8 @@ const create = ({ services, events }: ServerServiceContext) => {
         await change(row, input.expectedVersion, {
           ...(input.name !== undefined ? { name: input.name } : {}),
           ...(input.description !== undefined ? { description: input.description } : {}),
+          ...(input.icon !== undefined ? { icon: input.icon } : {}),
+          ...(input.color !== undefined ? { color: input.color } : {}),
           ...(graph ? { draft: graph, revision: row.revision + 1 } : {}),
           updatedById: personOf(ctx),
         }),
@@ -1278,7 +1390,7 @@ const create = ({ services, events }: ServerServiceContext) => {
       ctx: RequestContext,
       input: { id: string; expectedVersion: number },
     ): Promise<WorkflowView> {
-      const row = await find(ownerOf(ctx), input.id);
+      const row = await ownWorkflow(ctx, input.id);
       const graph = ready(row);
       // Its reusable flows must be there now; each run pins them again when it starts.
       await pinned(row.ownerId, graph);
@@ -1313,7 +1425,7 @@ const create = ({ services, events }: ServerServiceContext) => {
       ctx: RequestContext,
       input: { id: string; enabled: boolean; expectedVersion: number },
     ): Promise<WorkflowView> {
-      const row = await find(ownerOf(ctx), input.id);
+      const row = await ownWorkflow(ctx, input.id);
       if (!row.publishedRevision)
         throw new OperationError('CONFLICT', 'Publish the workflow first.', {
           reason: 'WORKFLOW_NOT_PUBLISHED',
@@ -1330,7 +1442,7 @@ const create = ({ services, events }: ServerServiceContext) => {
       ctx: RequestContext,
       input: { id: string; expectedVersion: number },
     ): Promise<void> {
-      const row = await find(ownerOf(ctx), input.id);
+      const row = await ownWorkflow(ctx, input.id);
       if (row.version !== input.expectedVersion) throw changedMeanwhile();
       const using = (await uses(row.ownerId, row.id)).filter((use) => use.published);
       if (using.length)
@@ -1364,7 +1476,7 @@ const create = ({ services, events }: ServerServiceContext) => {
       ctx: RequestContext,
       input: { id: string; data?: Record<string, unknown> },
     ): Promise<WorkflowRunView> {
-      const row = await find(ownerOf(ctx), input.id);
+      const row = await ownWorkflow(ctx, input.id);
       const graph = graphOf(row.published);
       const block = graph?.blocks.find((item) => item.definition === builtIn.manual);
       if (!graph || !block)
@@ -1405,7 +1517,7 @@ const create = ({ services, events }: ServerServiceContext) => {
       ctx: RequestContext,
       input: { id: string; data?: Record<string, unknown>; trigger?: string },
     ): Promise<WorkflowRunView> {
-      const row = await find(ownerOf(ctx), input.id);
+      const row = await ownWorkflow(ctx, input.id);
       const graph = ready(row);
       const component = graph.kind === 'component';
       const block = component
@@ -1439,9 +1551,8 @@ const create = ({ services, events }: ServerServiceContext) => {
     },
     /** Runs a finished run again as a test: the same pinned steps, the same data. */
     async replay(ctx: RequestContext, input: { runId: string }): Promise<WorkflowRunView> {
-      const ownerId = ownerOf(ctx);
-      const previous = await db().workflowRun.findFirst({ where: { id: input.runId, ownerId } });
-      if (!previous) throw new OperationError('NOT_FOUND', 'There is no such run.');
+      const previous = await ownRun(ctx, input.runId);
+      const ownerId = previous.ownerId;
       if (previous.parentId)
         throw new OperationError('BAD_REQUEST', 'Replay the run that called this reusable flow.');
       if (!finished.has(previous.status))
@@ -1468,7 +1579,7 @@ const create = ({ services, events }: ServerServiceContext) => {
     },
     /** A workflow's published versions, newest first. */
     async versions(ctx: RequestContext, input: { id: string }): Promise<WorkflowVersionView[]> {
-      const row = await find(ownerOf(ctx), input.id);
+      const row = await ownWorkflow(ctx, input.id);
       const rows = await db().workflowVersion.findMany({
         where: { ownerId: row.ownerId, workflowId: row.id },
         orderBy: { revision: 'desc' },
@@ -1482,7 +1593,7 @@ const create = ({ services, events }: ServerServiceContext) => {
     },
     /** Which workflows run this reusable flow, in their draft or their published version. */
     async uses(ctx: RequestContext, input: { id: string }) {
-      const row = await find(ownerOf(ctx), input.id);
+      const row = await ownWorkflow(ctx, input.id);
       return uses(row.ownerId, row.id);
     },
     /** The latest runs of a workflow, 30 at a time; `before` pages back. */
@@ -1490,7 +1601,7 @@ const create = ({ services, events }: ServerServiceContext) => {
       ctx: RequestContext,
       input: { workflowId: string; before?: string },
     ): Promise<WorkflowRunView[]> {
-      const ownerId = ownerOf(ctx);
+      const { ownerId } = await ownWorkflow(ctx, input.workflowId);
       const rows = await db().workflowRun.findMany({
         where: {
           ownerId,
@@ -1502,14 +1613,101 @@ const create = ({ services, events }: ServerServiceContext) => {
       });
       return rows.map(runView);
     },
+    /**
+     * One page of a workflow's runs with their steps and how many runs match: `filter` keeps runs
+     * by their fields, `search` finds a run's id or a word of its error.
+     */
+    async searchRuns(
+      ctx: RequestContext,
+      input: z.input<typeof runSearch>,
+    ): Promise<{ items: WorkflowRunDetails[]; total: number }> {
+      const parsed = runSearch.safeParse(input);
+      if (!parsed.success)
+        throw new OperationError('BAD_REQUEST', 'This search of runs cannot be read.', {
+          reason: 'WORKFLOW_RUN_SEARCH',
+          issues: issuesOf(parsed.error),
+        });
+      const query = parsed.data;
+      const { ownerId } = await ownWorkflow(ctx, query.workflowId);
+      const where = {
+        ownerId,
+        workflowId: query.workflowId,
+        AND: [
+          ...(query.filter ? [query.filter] : []),
+          ...(query.search
+            ? [{ OR: [{ id: { contains: query.search } }, { error: { contains: query.search } }] }]
+            : []),
+        ],
+      };
+      const [rows, total] = await Promise.all([
+        db().workflowRun.findMany({
+          where,
+          orderBy: [runSorts[query.sort], { id: 'desc' }],
+          skip: (query.page - 1) * query.pageSize,
+          take: query.pageSize,
+        }),
+        db().workflowRun.count({ where }),
+      ]);
+      const ids = rows.map((row) => row.id);
+      const stepRows = ids.length
+        ? await db().workflowStep.findMany({
+            where: { ownerId, runId: { in: ids } },
+            orderBy: { startedAt: 'asc' },
+          })
+        : [];
+      return {
+        total,
+        items: rows.map((row) => ({
+          ...runView(row),
+          input: row.input,
+          steps: stepRows.filter((step) => step.runId === row.id).map(stepView),
+          graph: null,
+        })),
+      };
+    },
+    /**
+     * Deletes old finished runs with their steps: succeeded and cancelled ones after
+     * `finishedDays`, failed ones after `failedDays`. For the app's retention task: it reaches every
+     * owner the trusted database reaches. Returns how many runs went.
+     */
+    async sweep(input: {
+      finishedDays: number;
+      failedDays: number;
+      now?: Date;
+      signal?: AbortSignal;
+    }): Promise<number> {
+      const now = (input.now ?? new Date()).getTime();
+      const classes = [
+        { status: { in: ['succeeded', 'cancelled'] }, days: input.finishedDays },
+        { status: { in: ['failed'] }, days: input.failedDays },
+      ];
+      let removed = 0;
+      for (const { status, days } of classes)
+        for (;;) {
+          input.signal?.throwIfAborted();
+          const rows = await db().workflowRun.findMany({
+            where: { status, finishedAt: { lt: new Date(now - days * day) } },
+            orderBy: { finishedAt: 'asc' },
+            select: { id: true },
+            take: 100,
+          });
+          if (!rows.length) break;
+          const ids = rows.map((row) => row.id);
+          removed += await (data().trusted as unknown as Transactional).$transaction(async (tx) => {
+            await tables(tx).workflowStep.deleteMany({ where: { runId: { in: ids } } });
+            return (await tables(tx).workflowRun.deleteMany({ where: { id: { in: ids } } })).count;
+          });
+          if (rows.length < 100) break;
+        }
+      return removed;
+    },
     async run(ctx: RequestContext, id: string): Promise<WorkflowRunDetails> {
-      return details(ownerOf(ctx), id);
+      return details((await ownRun(ctx, id)).ownerId, id);
     },
     /** Stops a run that has not finished; a step that is running ends first. */
     async cancel(ctx: RequestContext, id: string): Promise<WorkflowRunDetails> {
-      const ownerId = ownerOf(ctx);
-      const row = await db().workflowRun.findFirst({ where: { id, ownerId } });
-      if (!row) throw new OperationError('NOT_FOUND', 'There is no such run.');
+      const row = await ownRun(ctx, id);
+      const ownerId = row.ownerId;
       await finish(row, 'cancelled', null);
       return details(ownerId, id);
     },

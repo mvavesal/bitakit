@@ -461,6 +461,64 @@ test('tries, test runs, reusable flows, for-each and replays', async () => {
       !ended.some((event) => event.runId === call.output.runId),
       'a reusable flow’s run inside a step is its caller’s',
     );
+
+    // Another owner reaches none of these workflows or runs: the request's rule decides.
+    const stranger = request('carol', 'other-studio');
+    await assert.rejects(engine.get(stranger, order.id), /no such workflow/);
+    await assert.rejects(engine.run(stranger, live.id), /no such run/);
+    assert.deepEqual(await engine.list(stranger), []);
+
+    // The look a list shows, and a new draft from given steps.
+    const copy = await engine.create(alice, {
+      name: 'Copy',
+      icon: 'Hierarchy',
+      color: 'green',
+      graph: { blocks: [block('start', builtIn.manual)], links: [] },
+    });
+    assert.deepEqual(
+      [copy.icon, copy.color, copy.graph.blocks.length, copy.createdById],
+      ['Hierarchy', 'green', 1, 'alice'],
+    );
+    const empty = await engine.create(alice, { name: 'Empty' });
+    assert.equal(empty.graph.blocks.length, 0);
+
+    // A page of runs with their steps, filtered by their fields.
+    const page = await engine.searchRuns(alice, {
+      workflowId: order.id,
+      filter: { mode: { equals: 'live' } },
+      pageSize: 5,
+    });
+    assert.equal(page.total, 1);
+    assert.equal(page.items[0].id, live.id);
+    assert.ok(page.items[0].steps.length > 0);
+    assert.equal(
+      (
+        await engine.searchRuns(alice, {
+          workflowId: order.id,
+          filter: { status: { in: ['cancelled'] } },
+        })
+      ).total,
+      0,
+    );
+    await assert.rejects(
+      engine.searchRuns(alice, { workflowId: order.id, filter: { input: { equals: 1 } } }),
+      (error) => error.reason === 'WORKFLOW_RUN_SEARCH',
+    );
+
+    // Old finished runs go with their steps; newer ones stay.
+    const before = await data.trusted.workflowRun.count({});
+    assert.equal(await engine.sweep({ finishedDays: 30, failedDays: 90 }), 0);
+    const later = new Date(Date.now() + 40 * 86_400_000);
+    const swept = await engine.sweep({ finishedDays: 30, failedDays: 90, now: later });
+    const failed = await data.trusted.workflowRun.count({ where: { status: 'failed' } });
+    assert.equal(
+      swept,
+      before - failed - (await data.trusted.workflowRun.count({ where: { finishedAt: null } })),
+    );
+    assert.equal(
+      await data.trusted.workflowStep.count({ where: { run: { status: 'succeeded' } } }),
+      0,
+    );
   } finally {
     dispose?.();
     await rm(root, { recursive: true, force: true });
