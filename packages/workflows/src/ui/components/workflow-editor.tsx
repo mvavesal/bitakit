@@ -139,9 +139,15 @@ export function WorkflowEditor({ id }: { id: string }) {
               <EmptyMedia variant="icon">
                 <HierarchyIcon aria-hidden="true" />
               </EmptyMedia>
-              <EmptyTitle>{t('workflows.missing', undefined, 'There is no such workflow')}</EmptyTitle>
+              <EmptyTitle>
+                {t('workflows.missing', undefined, 'There is no such workflow')}
+              </EmptyTitle>
               <EmptyDescription>
-                {t('workflows.missingText', undefined, 'It was deleted, or it belongs to another organization.')}
+                {t(
+                  'workflows.missingText',
+                  undefined,
+                  'It was deleted, or it belongs to another organization.',
+                )}
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
@@ -222,7 +228,11 @@ export function WorkflowEditor({ id }: { id: string }) {
           title: error.message,
           text:
             general.join(' ') ||
-            t('workflows.seeMarked', undefined, 'The steps marked “Needs attention” say what is missing.'),
+            t(
+              'workflows.seeMarked',
+              undefined,
+              'The steps marked “Needs attention” say what is missing.',
+            ),
         });
       } else failed(error);
     } finally {
@@ -246,7 +256,9 @@ export function WorkflowEditor({ id }: { id: string }) {
     setBusy('switch');
     setNotice(null);
     try {
-      replace(await manage.switch({ id: view.id, enabled: !view.enabled, expectedVersion: view.version }));
+      replace(
+        await manage.switch({ id: view.id, enabled: !view.enabled, expectedVersion: view.version }),
+      );
     } catch (error) {
       failed(error);
     } finally {
@@ -339,7 +351,11 @@ export function WorkflowEditor({ id }: { id: string }) {
     start?.definition === builtIn.manual
       ? t('workflows.waitManual', undefined, 'Once it is published, start it with “Run now”.')
       : start?.definition === builtIn.schedule
-        ? t('workflows.waitSchedule', undefined, 'Once it is published and on, it runs at the times of its schedule.')
+        ? t(
+            'workflows.waitSchedule',
+            undefined,
+            'Once it is published and on, it runs at the times of its schedule.',
+          )
         : t(
             'workflows.waitEvent',
             { name: view.trigger ?? '' },
@@ -349,13 +365,20 @@ export function WorkflowEditor({ id }: { id: string }) {
     const source = view.graph.blocks.find((block) => block.id === after.block);
     const found = source ? entryOf(catalog, view.graph, source) : undefined;
     const label = found?.entry?.label ?? after.block;
-    const way = found && found.ways.length > 1 ? found.ways.find((item) => item.id === after.way) : undefined;
+    const way =
+      found && found.ways.length > 1 ? found.ways.find((item) => item.id === after.way) : undefined;
     return way
-      ? t('workflows.placeWay', { name: label, way: way.label }, `It runs on “${way.label}” of “${label}”.`)
+      ? t(
+          'workflows.placeWay',
+          { name: label, way: way.label },
+          `It runs on “${way.label}” of “${label}”.`,
+        )
       : t('workflows.placeAfter', { name: label }, `It runs after “${label}”.`);
   };
   const openedBlock =
-    panel?.kind === 'step' ? view.graph.blocks.find((block) => block.id === panel.block) : undefined;
+    panel?.kind === 'step'
+      ? view.graph.blocks.find((block) => block.id === panel.block)
+      : undefined;
 
   return (
     <div className="flex min-w-0 flex-col gap-6 pb-8">
@@ -369,7 +392,11 @@ export function WorkflowEditor({ id }: { id: string }) {
               <WorkflowState workflow={view} />
               {view.publishedAt && (
                 <span>
-                  {t('workflows.publishedAt', { when: when(view.publishedAt) }, `Published ${when(view.publishedAt)}`)}
+                  {t(
+                    'workflows.publishedAt',
+                    { when: when(view.publishedAt) },
+                    `Published ${when(view.publishedAt)}`,
+                  )}
                 </span>
               )}
             </span>
@@ -413,7 +440,11 @@ export function WorkflowEditor({ id }: { id: string }) {
                 </DropdownMenuItem>
                 {view.publishedRevision > 0 && (
                   <DropdownMenuItem onSelect={() => void toggle()}>
-                    {view.enabled ? <ToggleOffIcon aria-hidden="true" /> : <ToggleOnIcon aria-hidden="true" />}
+                    {view.enabled ? (
+                      <ToggleOffIcon aria-hidden="true" />
+                    ) : (
+                      <ToggleOnIcon aria-hidden="true" />
+                    )}
                     {view.enabled
                       ? t('workflows.turnOff', undefined, 'Turn off')
                       : t('workflows.turnOn', undefined, 'Turn on')}
@@ -500,7 +531,14 @@ export function WorkflowEditor({ id }: { id: string }) {
             setBusy('save');
             setNotice(null);
             try {
-              replace(await manage.save({ id: view.id, expectedVersion: view.version, name, description }));
+              replace(
+                await manage.save({
+                  id: view.id,
+                  expectedVersion: view.version,
+                  name,
+                  description,
+                }),
+              );
               return true;
             } catch (error) {
               failed(error);
@@ -562,7 +600,9 @@ function DetailsPanel({
           </Button>
           <Button type="submit" form={`${id}-form`} disabled={busy || !name.trim()}>
             <FloppyIcon aria-hidden="true" data-icon="inline-start" />
-            {busy ? t('workflows.saving', undefined, 'Saving…') : t('workflows.save', undefined, 'Save')}
+            {busy
+              ? t('workflows.saving', undefined, 'Saving…')
+              : t('workflows.save', undefined, 'Save')}
           </Button>
         </>
       }

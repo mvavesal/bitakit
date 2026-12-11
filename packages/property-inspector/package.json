@@ -1,7 +1,7 @@
 {
   "name": "@bitakit/property-inspector",
   "version": "0.3.0",
-  "description": "One inspector for the properties of any object: a schema description, validation, an editing session and editors, sections, value types and validators that plugins add by file.",
+  "description": "BitaKit property inspector: one inspector for the properties of any object – a schema description, validation, an editing session and editors, sections, value types and validators that plugins add by file.",
   "type": "module",
   "sideEffects": false,
   "files": [

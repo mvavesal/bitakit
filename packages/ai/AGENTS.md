@@ -82,7 +82,9 @@ const remove = ai.addGate({
     if (night()) throw new OperationError('FORBIDDEN', 'Not at night.', { reason: 'QUIET' });
   },
 });
-const stop = ai.onUsed(async (call) => { /* one recorded call: tokens, person, feature, place */ });
+const stop = ai.onUsed(async (call) => {
+  /* one recorded call: tokens, person, feature, place */
+});
 ```
 
 Every gate runs before every call; a listener hears every recorded call and is awaited, and its

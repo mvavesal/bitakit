@@ -7,9 +7,7 @@ const locale = () =>
   typeof document === 'undefined' ? undefined : document.documentElement.lang || undefined;
 /** A moment as the person's language writes it. */
 export const when = (iso: string | null | undefined) =>
-  iso
-    ? new Date(iso).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })
-    : '';
+  iso ? new Date(iso).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }) : '';
 
 /** Never published, on, off, or on with later changes that do not run yet. */
 export function WorkflowState({

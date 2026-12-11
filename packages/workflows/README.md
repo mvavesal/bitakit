@@ -6,7 +6,11 @@ Steps and starts are files of any plugin:
 
 ```ts
 // server/contributions/workflow-steps/notify.ts
-export default defineWorkflowStep({ label: 'Tell the team', settings, run: async ({ settings }) => ({}) });
+export default defineWorkflowStep({
+  label: 'Tell the team',
+  settings,
+  run: async ({ settings }) => ({}),
+});
 ```
 
 `/workflows` lists them, `/workflows/<id>` edits, publishes and shows the runs. See `AGENTS.md`.

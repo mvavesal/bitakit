@@ -78,7 +78,11 @@ test('a plan is paid through the provider and follows its signed notifications o
     await symlink(resolve(here, '../../../node_modules'), join(root, 'node_modules'));
     await writeFile(
       join(root, 'package.json'),
-      JSON.stringify({ name: 'billing-test', type: 'module', bitakit: { id: 'billing-test', plugin: './plugin' } }),
+      JSON.stringify({
+        name: 'billing-test',
+        type: 'module',
+        bitakit: { id: 'billing-test', plugin: './plugin' },
+      }),
     );
     await mkdir(join(root, 'src/server/models'), { recursive: true });
     for (const [from, name] of [
@@ -302,16 +306,13 @@ test('a plan is paid through the provider and follows its signed notifications o
     assert.equal((await billing.state(ada)).subscription, null);
     assert.equal(await billing.paidPlan('studio'), null);
     // A plan an admin set for an organization stays, whatever it pays for.
-    await notice(
-      subscription({ id: 'sub_2', customer: 'cus_agency', organizationId: 'agency' }),
-    );
+    await notice(subscription({ id: 'sub_2', customer: 'cus_agency', organizationId: 'agency' }));
     assert.equal(await billing.paidPlan('agency'), 'team');
     assert.equal((await book.of('agency')).plan.id, 'special');
     // A customer this app does not know: ignored.
-    assert.deepEqual(
-      await notice(subscription({ id: 'sub_3', customer: 'cus_unknown' })),
-      { handled: false },
-    );
+    assert.deepEqual(await notice(subscription({ id: 'sub_3', customer: 'cus_unknown' })), {
+      handled: false,
+    });
     assert.deepEqual(await notice({ kind: 'other' }), { handled: false });
 
     // The provider's own billing page: only for an organization that is a customer.
@@ -342,10 +343,27 @@ test('a plan is paid through the provider and follows its signed notifications o
     await billing.buy(ada, { item: 'ai.credits-500', quantity: 2, path: '/settings/ai' });
     const paying = calls.find(([kind]) => kind === 'pay')[1];
     assert.deepEqual(
-      [paying.item, paying.name, paying.amount, paying.currency, paying.quantity, paying.successUrl],
-      ['ai.credits-500', '500 AI credits', 1000, 'eur', 2, 'https://app.example/settings/ai?billing=paid'],
+      [
+        paying.item,
+        paying.name,
+        paying.amount,
+        paying.currency,
+        paying.quantity,
+        paying.successUrl,
+      ],
+      [
+        'ai.credits-500',
+        '500 AI credits',
+        1000,
+        'eur',
+        2,
+        'https://app.example/settings/ai?billing=paid',
+      ],
     );
-    await assert.rejects(billing.buy(ada, { item: 'ai.nothing' }), reason('BILLING_UNKNOWN_ITEM', 400));
+    await assert.rejects(
+      billing.buy(ada, { item: 'ai.nothing' }),
+      reason('BILLING_UNKNOWN_ITEM', 400),
+    );
     await assert.rejects(
       billing.buy(ada, { item: 'ai.credits-500', quantity: 6 }),
       reason('BILLING_UNKNOWN_ITEM', 400),
@@ -373,7 +391,11 @@ test('a plan is paid through the provider and follows its signed notifications o
     assert.deepEqual(await notice(payment()), { handled: true });
     assert.deepEqual(await notice(payment()), { handled: true });
     assert.deepEqual(heard, [['cs_1', 'studio', 2]]);
-    for (const wrong of [{ id: 'cs_2', amount: 1 }, { id: 'cs_2', currency: 'usd' }, { id: 'cs_2', quantity: 9, amount: 9000 }])
+    for (const wrong of [
+      { id: 'cs_2', amount: 1 },
+      { id: 'cs_2', currency: 'usd' },
+      { id: 'cs_2', quantity: 9, amount: 9000 },
+    ])
       assert.deepEqual(await notice(payment(wrong)), { handled: false });
     // A listener that fails: not recorded, so the provider's next try runs it again.
     fail = true;

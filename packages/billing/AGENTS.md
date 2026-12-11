@@ -103,7 +103,7 @@ store.onPurchase((purchase) => grant(purchase.id, purchase.quantity)); // may ru
 - `billing.state` (`billing: read`): plan, subscription, offers with prices, whether the person
   may manage.
 - `billing.checkout({ plan, interval })`, `billing.portal()`, `billing.buy({ item, quantity?,
-  path? })` (`billing: manage`): each answers `{ url }` of the provider's page.
+path? })` (`billing: manage`): each answers `{ url }` of the provider's page.
 - `billing.webhook`: private; only the route above runs it, as the system caller
   `billing.webhook`.
 

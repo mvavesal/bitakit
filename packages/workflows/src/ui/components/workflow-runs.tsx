@@ -30,7 +30,8 @@ import type { WorkflowCatalog, WorkflowRunDetails, WorkflowRunView } from '../..
 import type { WorkflowsManage } from '../../services/manage.js';
 import { reason, RunState, when } from './status.js';
 
-const unfinished = (status: WorkflowRunView['status']) => status === 'queued' || status === 'running';
+const unfinished = (status: WorkflowRunView['status']) =>
+  status === 'queued' || status === 'running';
 /** How long something took, in words: "0.4 s", "12 s", "3 min 5 s". */
 const took = (start: string | null, end: string | null) => {
   if (!start || !end) return '';
@@ -87,7 +88,10 @@ export function WorkflowRuns({
     return () => window.clearInterval(timer);
   }, [load, busy]);
 
-  const all = [...(runs ?? []), ...older.filter((run) => !runs?.some((item) => item.id === run.id))];
+  const all = [
+    ...(runs ?? []),
+    ...older.filter((run) => !runs?.some((item) => item.id === run.id)),
+  ];
   const more = async () => {
     const last = all.at(-1);
     if (!last) return;
@@ -281,7 +285,11 @@ function RunPanel({
         </>
       }
     >
-      <div className="flex min-w-0 flex-col gap-6" data-slot="workflow-run" aria-busy={!run || undefined}>
+      <div
+        className="flex min-w-0 flex-col gap-6"
+        data-slot="workflow-run"
+        aria-busy={!run || undefined}
+      >
         {failure && <AlertMessage tone="error">{failure}</AlertMessage>}
         {!run && !failure && (
           <div className="flex flex-col gap-2">
@@ -310,11 +318,17 @@ function RunPanel({
               </DetailsList>
             </DetailsSection>
             {run.error && (
-              <AlertMessage tone="error" title={t('workflows.runFailed', undefined, 'The run stopped')}>
+              <AlertMessage
+                tone="error"
+                title={t('workflows.runFailed', undefined, 'The run stopped')}
+              >
                 {run.error}
               </AlertMessage>
             )}
-            <DetailsSection title={t('workflows.startData', undefined, 'Data it started with')} collapsible>
+            <DetailsSection
+              title={t('workflows.startData', undefined, 'Data it started with')}
+              collapsible
+            >
               <CodeBlock language="json" code={json(run.input)} />
             </DetailsSection>
             {run.steps.map((step, index) => {
@@ -347,13 +361,17 @@ function RunPanel({
                   {step.error && <AlertMessage tone="error">{step.error}</AlertMessage>}
                   {step.input !== null && (
                     <>
-                      <FieldDescription>{t('workflows.values', undefined, 'Values it got')}</FieldDescription>
+                      <FieldDescription>
+                        {t('workflows.values', undefined, 'Values it got')}
+                      </FieldDescription>
                       <CodeBlock language="json" code={json(step.input)} />
                     </>
                   )}
                   {step.output !== null && (
                     <>
-                      <FieldDescription>{t('workflows.result', undefined, 'Result')}</FieldDescription>
+                      <FieldDescription>
+                        {t('workflows.result', undefined, 'Result')}
+                      </FieldDescription>
                       <CodeBlock language="json" code={json(step.output)} />
                     </>
                   )}

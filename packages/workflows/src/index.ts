@@ -73,9 +73,7 @@ export type WorkflowStepDefinition<Settings = any> = {
   ways?: Record<string, string>;
   /** Services it needs (`email.mailer`): without them it is not offered and does not run. */
   requires?: readonly string[];
-  run(
-    context: WorkflowStepContext<Settings>,
-  ): WorkflowStepResult | Promise<WorkflowStepResult>;
+  run(context: WorkflowStepContext<Settings>): WorkflowStepResult | Promise<WorkflowStepResult>;
 };
 export function defineWorkflowStep<Settings = Record<string, unknown>>(
   definition: Omit<WorkflowStepDefinition<Settings>, 'kind'>,
@@ -113,7 +111,11 @@ export function defineWorkflowTrigger<Settings = Record<string, unknown>, Data =
 export const isWorkflowTrigger = (value: unknown): value is WorkflowTriggerDefinition =>
   !!value && typeof value === 'object' && (value as { kind?: unknown }).kind === 'workflow-trigger';
 
-export type DiscoveredWorkflowStep = { id: string; plugin: string; definition: WorkflowStepDefinition };
+export type DiscoveredWorkflowStep = {
+  id: string;
+  plugin: string;
+  definition: WorkflowStepDefinition;
+};
 export type DiscoveredWorkflowTrigger = {
   id: string;
   plugin: string;

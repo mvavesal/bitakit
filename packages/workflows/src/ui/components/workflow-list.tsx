@@ -270,7 +270,8 @@ function NewWorkflow({
         setTrigger((chosen) => chosen || found.triggers[0]?.id || '');
       })
       .catch(
-        (error: unknown) => current && setFailure(reason(error, 'The choices could not be loaded.')),
+        (error: unknown) =>
+          current && setFailure(reason(error, 'The choices could not be loaded.')),
       );
     return () => {
       current = false;
@@ -357,7 +358,9 @@ function NewWorkflow({
             />
           </Field>
           <FieldSet>
-            <FieldLegend variant="label">{t('workflows.starts', undefined, 'What starts it')}</FieldLegend>
+            <FieldLegend variant="label">
+              {t('workflows.starts', undefined, 'What starts it')}
+            </FieldLegend>
             {catalog ? (
               <ChoiceList
                 label={t('workflows.starts', undefined, 'What starts it')}

@@ -65,11 +65,7 @@ export function DescribedFields({
           const error = issue && <FieldError>{issue}</FieldError>;
           if (field.kind === 'switch')
             return (
-              <Field
-                key={field.key}
-                orientation="horizontal"
-                data-invalid={!!issue || undefined}
-              >
+              <Field key={field.key} orientation="horizontal" data-invalid={!!issue || undefined}>
                 <FieldContent>
                   <FieldLabel htmlFor={id}>{field.label}</FieldLabel>
                   {description}
@@ -88,7 +84,11 @@ export function DescribedFields({
             <Field key={field.key} data-invalid={!!issue || undefined}>
               <FieldLabel htmlFor={id}>
                 {field.optional
-                  ? say('foundationUI.fields.optional', { name: field.label }, `${field.label} (optional)`)
+                  ? say(
+                      'foundationUI.fields.optional',
+                      { name: field.label },
+                      `${field.label} (optional)`,
+                    )
                   : field.label}
               </FieldLabel>
               {field.kind === 'choice' ? (

@@ -55,7 +55,9 @@ function create({ services, config }: ServerServiceContext): AssistantHistory {
   };
   const steps = () => {
     const value = Number(option<number>('steps', assistantLimits.steps));
-    return Number.isFinite(value) ? Math.min(20, Math.max(1, Math.round(value))) : assistantLimits.steps;
+    return Number.isFinite(value)
+      ? Math.min(20, Math.max(1, Math.round(value)))
+      : assistantLimits.steps;
   };
   const summary = (row: Pick<Row, 'key' | 'title' | 'updatedAt'>): AssistantChatSummary => ({
     id: row.key,
@@ -80,7 +82,8 @@ function create({ services, config }: ServerServiceContext): AssistantHistory {
       skip: assistantLimits.chats,
       select: { id: true },
     });
-    if (old.length) await chats(ctx).deleteMany({ where: { id: { in: old.map((row) => row.id) } } });
+    if (old.length)
+      await chats(ctx).deleteMany({ where: { id: { in: old.map((row) => row.id) } } });
   };
 
   const save = async (ctx: RequestContext, key: string, messages: readonly unknown[]) => {
@@ -90,7 +93,10 @@ function create({ services, config }: ServerServiceContext): AssistantHistory {
     const title = titleOf(textOf(first)) || 'Chat';
     const data = JSON.stringify(kept);
     const write = async () => {
-      const found = await chats(ctx).findFirst({ where: { key }, select: { id: true, title: true } });
+      const found = await chats(ctx).findFirst({
+        where: { key },
+        select: { id: true, title: true },
+      });
       if (found) {
         await chats(ctx).update({
           where: { id: found.id },

@@ -161,7 +161,8 @@ function create({ services, config, onStart, onStop }: ServerServiceContext): Ai
     calls.push(now);
     recent.set(personId, calls);
     if (recent.size > 5000)
-      for (const [id, times] of recent) if (!times.some((at) => now - at < 60_000)) recent.delete(id);
+      for (const [id, times] of recent)
+        if (!times.some((at) => now - at < 60_000)) recent.delete(id);
   };
   const record = async (question: AiQuestion, usage: Parameters<typeof tokensOf>[0]) => {
     const counts = tokensOf(usage);

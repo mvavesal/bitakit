@@ -92,7 +92,11 @@ export type AiUsageReport = {
   places: ({ id: string } & AiUsageSum)[];
 };
 /** What the AI section shows next to the organization's own settings. */
-export type AiModelsView = { provider: AiProvider | null; models: AiModelChoice[]; default: string };
+export type AiModelsView = {
+  provider: AiProvider | null;
+  models: AiModelChoice[];
+  default: string;
+};
 
 /** The `ai.models` service. Server code only. */
 export type AiModels = {
@@ -168,7 +172,8 @@ export function usagePeriod(
     return days;
   };
   if (range === 'today') return { days: [today], granularity: 'day' };
-  if (range === 'month') return { days: span(Date.UTC(year, month - 1, 1), today), granularity: 'day' };
+  if (range === 'month')
+    return { days: span(Date.UTC(year, month - 1, 1), today), granularity: 'day' };
   if (range === 'last-month')
     return {
       days: span(Date.UTC(year, month - 2, 1), isoDay(Date.UTC(year, month - 1, 0))),
@@ -190,7 +195,8 @@ export function usageSeries(
   const slotOf = (day: string) => (granularity === 'month' ? day.slice(0, 7) : day);
   const slots = new Map<string, AiUsageSum>();
   for (const day of days)
-    if (!slots.has(slotOf(day))) slots.set(slotOf(day), { calls: 0, inputTokens: 0, outputTokens: 0 });
+    if (!slots.has(slotOf(day)))
+      slots.set(slotOf(day), { calls: 0, inputTokens: 0, outputTokens: 0 });
   for (const row of rows) {
     const slot = slots.get(slotOf(row.day));
     if (!slot) continue;
@@ -203,7 +209,9 @@ export function usageSeries(
 
 /** The models an organization offers: its stored ids, kept to the app's; nothing usable = all. */
 export function offeredModels(all: readonly AiModelChoice[], stored: unknown): AiModelChoice[] {
-  const ids = Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : [];
+  const ids = Array.isArray(stored)
+    ? stored.filter((id): id is string => typeof id === 'string')
+    : [];
   const kept = all.filter((model) => ids.includes(model.id));
   return kept.length ? kept : [...all];
 }

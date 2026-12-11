@@ -432,7 +432,10 @@ function Connection({
             kept={connection?.secrets}
             disabled={(field) => !!busy || (field.secret && !secretsAvailable)}
             onChange={(key, value) =>
-              setValues((current) => ({ ...current, [key]: typeof value === 'string' ? value : '' }))
+              setValues((current) => ({
+                ...current,
+                [key]: typeof value === 'string' ? value : '',
+              }))
             }
           />
         </DetailsSection>

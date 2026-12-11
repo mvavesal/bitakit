@@ -47,7 +47,7 @@ onStop(() => withdraw?.());
 ```
 
 - The app adds and removes in `configOverrides.assistant.tools`: `{ 'notes.archive': true,
-  'ai-credits.overview': false }`. An ID that is not an exposed operation is left out with one
+'ai-credits.overview': false }`. An ID that is not an exposed operation is left out with one
   warning. Offered today: `ai.usage`, `ai-credits.overview`, `ai-credits.meter`, `inbox.list`,
   `inbox.unread`.
 - A tool's result reaches the model as JSON (cut at 24,000 characters); a refusal as
@@ -55,14 +55,14 @@ onStop(() => withdraw?.());
 
 ## Configuration (`configOverrides.assistant`)
 
-| Key            | Default            | What it does                                                    |
-| -------------- | ------------------ | --------------------------------------------------------------- |
-| `name`         | `'Assistant'`      | The panel's title and what the assistant calls itself           |
-| `instructions` | `''`               | The app's own rules, added after the assistant's                |
-| `starters`     | `[]`               | Up to four questions the empty chat offers                      |
-| `tools`        | `{}`               | Operation IDs: `true` adds, `false` removes                     |
-| `steps`        | `8`                | Model steps per answer (each tool round is one), 1 to 20        |
-| `endpoint`     | `'/api/assistant'` | Where the panel sends questions, if the route lives elsewhere   |
+| Key            | Default            | What it does                                                  |
+| -------------- | ------------------ | ------------------------------------------------------------- |
+| `name`         | `'Assistant'`      | The panel's title and what the assistant calls itself         |
+| `instructions` | `''`               | The app's own rules, added after the assistant's              |
+| `starters`     | `[]`               | Up to four questions the empty chat offers                    |
+| `tools`        | `{}`               | Operation IDs: `true` adds, `false` removes                   |
+| `steps`        | `8`                | Model steps per answer (each tool round is one), 1 to 20      |
+| `endpoint`     | `'/api/assistant'` | Where the panel sends questions, if the route lives elsewhere |
 
 ## From screens
 

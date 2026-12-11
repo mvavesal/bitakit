@@ -152,7 +152,9 @@ export function StepSettings({
   const entry = found.entry!;
   const [values, setValues] = useState<Record<string, unknown>>(() => formValues(block.values));
   const fields = entry.fields.filter((field) => field.kind !== 'other');
-  const { earlier, start } = found.trigger ? { earlier: [], start: undefined } : before(graph, catalog, block.id);
+  const { earlier, start } = found.trigger
+    ? { earlier: [], start: undefined }
+    : before(graph, catalog, block.id);
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (await onSave(blockValues(entry.fields, values, block.values))) onClose();
@@ -164,7 +166,10 @@ export function StepSettings({
       meaning: t('workflows.refPerson', undefined, 'Who started it'),
     });
   else if (start?.definition === builtIn.schedule)
-    sources.push({ reference: '{{slot}}', meaning: t('workflows.refSlot', undefined, 'When it was due') });
+    sources.push({
+      reference: '{{slot}}',
+      meaning: t('workflows.refSlot', undefined, 'When it was due'),
+    });
   else if (start?.definition.startsWith('integrations.'))
     sources.push(
       {
@@ -219,7 +224,9 @@ export function StepSettings({
           {fields.length > 0 && (
             <Button type="submit" form={`${id}-form`} disabled={busy}>
               <FloppyIcon aria-hidden="true" data-icon="inline-start" />
-              {busy ? t('workflows.saving', undefined, 'Saving…') : t('workflows.save', undefined, 'Save')}
+              {busy
+                ? t('workflows.saving', undefined, 'Saving…')
+                : t('workflows.save', undefined, 'Save')}
             </Button>
           )}
         </>

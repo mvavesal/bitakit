@@ -27,7 +27,12 @@ import MoreIcon from 'reicon-react/icons/More';
 import RoutingIcon from 'reicon-react/icons/Routing';
 import Routing2Icon from 'reicon-react/icons/Routing2';
 import Trash4Icon from 'reicon-react/icons/Trash4';
-import type { WorkflowBlock, WorkflowCatalog, WorkflowCatalogEntry, WorkflowGraph } from '../../index.js';
+import type {
+  WorkflowBlock,
+  WorkflowCatalog,
+  WorkflowCatalogEntry,
+  WorkflowGraph,
+} from '../../index.js';
 import { formValues, linkOut, wayOf } from '../../path.js';
 
 // The steps of a workflow as a path: what starts it, then each step in order. A step with several
@@ -37,15 +42,23 @@ export type Way = { id: string; label: string };
 export type PathEntry = { entry: WorkflowCatalogEntry | undefined; trigger: boolean; ways: Way[] };
 
 /** What the catalog says about a block; a block the app no longer offers keeps the ways it has. */
-export function entryOf(catalog: WorkflowCatalog, graph: WorkflowGraph, block: WorkflowBlock): PathEntry {
+export function entryOf(
+  catalog: WorkflowCatalog,
+  graph: WorkflowGraph,
+  block: WorkflowBlock,
+): PathEntry {
   const trigger = catalog.triggers.find((item) => item.id === block.definition);
   if (trigger) return { entry: trigger, trigger: true, ways: [{ id: 'next', label: 'Next' }] };
   const step = catalog.steps.find((item) => item.id === block.definition);
   if (step) return { entry: step, trigger: false, ways: step.ways };
-  const ways = [
-    ...new Set(graph.links.filter((link) => link.source === block.id).map(wayOf)),
-  ].map((id) => ({ id, label: id }));
-  return { entry: undefined, trigger: false, ways: ways.length ? ways : [{ id: 'next', label: 'Next' }] };
+  const ways = [...new Set(graph.links.filter((link) => link.source === block.id).map(wayOf))].map(
+    (id) => ({ id, label: id }),
+  );
+  return {
+    entry: undefined,
+    trigger: false,
+    ways: ways.length ? ways : [{ id: 'next', label: 'Next' }],
+  };
 }
 
 /** A block's settings in a line: the values it has, as they are written. */
@@ -53,7 +66,10 @@ export function summaryOf(entry: WorkflowCatalogEntry | undefined, block: Workfl
   if (!entry) return '';
   const values = formValues(block.values);
   return entry.fields
-    .filter((field) => field.kind !== 'other' && values[field.key] !== undefined && values[field.key] !== '')
+    .filter(
+      (field) =>
+        field.kind !== 'other' && values[field.key] !== undefined && values[field.key] !== '',
+    )
     .slice(0, 3)
     .map((field) => {
       const value = values[field.key];
@@ -127,7 +143,9 @@ export function WorkflowPath({
   );
 
   const card = (block: WorkflowBlock, found: PathEntry, connected = true) => {
-    const label = found.entry?.label ?? t('workflows.unknownStep', undefined, 'A step this app no longer offers');
+    const label =
+      found.entry?.label ??
+      t('workflows.unknownStep', undefined, 'A step this app no longer offers');
     const summary = summaryOf(found.entry, block);
     const issues = problems[block.id] ?? [];
     const many = found.ways.length > 1;
@@ -157,7 +175,9 @@ export function WorkflowPath({
         </ItemContent>
         <ItemActions>
           {issues.length > 0 && (
-            <StatusChip tone="error">{t('workflows.needsAttention', undefined, 'Needs attention')}</StatusChip>
+            <StatusChip tone="error">
+              {t('workflows.needsAttention', undefined, 'Needs attention')}
+            </StatusChip>
           )}
           {found.entry && (
             <Button
@@ -187,7 +207,10 @@ export function WorkflowPath({
             <DropdownMenuContent align="end">
               {connected &&
                 found.ways.map((way) => (
-                  <DropdownMenuItem key={way.id} onSelect={() => onAdd({ block: block.id, way: way.id })}>
+                  <DropdownMenuItem
+                    key={way.id}
+                    onSelect={() => onAdd({ block: block.id, way: way.id })}
+                  >
                     <AddIcon aria-hidden="true" />
                     {many
                       ? t('workflows.addOnWay', { way: way.label }, `Add step on “${way.label}”`)

@@ -58,7 +58,11 @@ export const workflowGraph = z
     links: z.array(workflowLink).max(200),
     groups: z
       .array(
-        z.strictObject({ id: identifier, members: z.array(identifier).max(100), collapsed: z.boolean() }),
+        z.strictObject({
+          id: identifier,
+          members: z.array(identifier).max(100),
+          collapsed: z.boolean(),
+        }),
       )
       .max(50)
       .default([]),
@@ -83,8 +87,7 @@ export const workflowGraph = z
       if (visiting.has(id)) return false;
       if (done.has(id)) return true;
       visiting.add(id);
-      for (const link of graph.links)
-        if (link.source === id && !visit(link.target)) return false;
+      for (const link of graph.links) if (link.source === id && !visit(link.target)) return false;
       visiting.delete(id);
       done.add(id);
       return true;
@@ -118,7 +121,11 @@ export function resolveBinding(binding: ValueBinding, sources: Record<string, un
       case 'lowercase':
         return String(value).toLowerCase();
       case 'date': {
-        if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(value) || !Number.isFinite(Date.parse(value)))
+        if (
+          typeof value !== 'string' ||
+          !/^\d{4}-\d{2}-\d{2}/.test(value) ||
+          !Number.isFinite(Date.parse(value))
+        )
           throw new Error('A date like 2026-12-11 is needed.');
         return new Date(value).toISOString().slice(0, 10);
       }
@@ -142,7 +149,9 @@ export function resolveBinding(binding: ValueBinding, sources: Record<string, un
   return format(
     parts.length === 1
       ? parts[0]
-      : parts.map((value) => (typeof value === 'object' ? JSON.stringify(value) : String(value))).join(''),
+      : parts
+          .map((value) => (typeof value === 'object' ? JSON.stringify(value) : String(value)))
+          .join(''),
   );
 }
 /** A block's settings with its bindings filled in from `sources`. */

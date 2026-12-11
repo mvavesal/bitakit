@@ -7,7 +7,8 @@ export default defineAction({
   access: { permission: manageWorkflows },
   expose: true,
   title: 'What workflows can be made of',
-  description: 'The triggers that can start a workflow and the steps it can take, each with its fields.',
+  description:
+    'The triggers that can start a workflow and the steps it can take, each with its fields.',
   type: 'query',
   execute: ({ services }) => getService(services, workflows).catalog(),
 });

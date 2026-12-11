@@ -1,9 +1,5 @@
 import { defineService, type Store } from '@bitakit/core';
-import type {
-  AssistantAbout,
-  AssistantChatSummary,
-  AssistantChatView,
-} from '../index.js';
+import type { AssistantAbout, AssistantChatSummary, AssistantChatView } from '../index.js';
 
 // assistant.panel: whether the panel is open, a question another screen prepared for it, the facts
 // the open page shares (`useAssistantScreen`), and the plugin's published operations as the panel

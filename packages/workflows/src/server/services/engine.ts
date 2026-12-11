@@ -136,7 +136,8 @@ const scheduleJob = 'workflows.schedule';
 const integrationsKey = serviceKey<Integrations>('integrations.connections');
 const finished = new Set(['succeeded', 'failed', 'cancelled']);
 const nameRule = /^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+$/;
-const secretName = /authorization|cookie|password|passwd|secret|token|api[-_]?key|private[-_]?key|session/i;
+const secretName =
+  /authorization|cookie|password|passwd|secret|token|api[-_]?key|private[-_]?key|session/i;
 /** A result as it is kept: fields named like a secret are hidden, in the history and for later steps. */
 const kept = (value: unknown): unknown =>
   JSON.parse(
@@ -145,7 +146,9 @@ const kept = (value: unknown): unknown =>
 const message = (error: unknown) =>
   error instanceof Error && error.message ? error.message : 'Something went wrong.';
 const record = (value: unknown): Record<string, unknown> =>
-  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 const iso = (value: Date | null) => value?.toISOString() ?? null;
 
 const scheduleSettings = z
@@ -168,18 +171,30 @@ const scheduleSettings = z
     try {
       new Intl.DateTimeFormat('en', { timeZone: value.timezone });
     } catch {
-      context.addIssue({ code: 'custom', path: ['timezone'], message: 'Choose a known time zone, like Europe/Berlin.' });
+      context.addIssue({
+        code: 'custom',
+        path: ['timezone'],
+        message: 'Choose a known time zone, like Europe/Berlin.',
+      });
       return;
     }
     try {
       new Cron(value.cron, { paused: true, timezone: value.timezone, mode: '5-part' }).stop();
     } catch {
-      context.addIssue({ code: 'custom', path: ['cron'], message: 'This is no schedule; 0 9 * * 1-5 is one.' });
+      context.addIssue({
+        code: 'custom',
+        path: ['cron'],
+        message: 'This is no schedule; 0 9 * * 1-5 is one.',
+      });
     }
   });
 /** The next slot of a schedule after `after`; none when it has no more. */
 const nextSlot = (settings: { cron: string; timezone: string }, after: Date) => {
-  const timer = new Cron(settings.cron, { paused: true, timezone: settings.timezone, mode: '5-part' });
+  const timer = new Cron(settings.cron, {
+    paused: true,
+    timezone: settings.timezone,
+    mode: '5-part',
+  });
   try {
     return timer.nextRun(after);
   } finally {
@@ -322,7 +337,10 @@ const create = ({ services, events }: ServerServiceContext) => {
 
   const ownerOf = (ctx: RequestContext) => {
     if (!ctx.organization)
-      throw new OperationError('BAD_REQUEST', 'Workflows belong to an organization: choose one first.');
+      throw new OperationError(
+        'BAD_REQUEST',
+        'Workflows belong to an organization: choose one first.',
+      );
     return ctx.organization.id;
   };
   const personOf = (ctx: RequestContext) => (ctx.user as { id?: string } | null)?.id ?? '';
@@ -420,7 +438,10 @@ const create = ({ services, events }: ServerServiceContext) => {
     };
     for (const start of starts) {
       if (graph.links.some((link) => link.target === start.id))
-        found.push({ path: [start.id], message: 'Nothing can lead into what starts the workflow.' });
+        found.push({
+          path: [start.id],
+          message: 'Nothing can lead into what starts the workflow.',
+        });
       walk(start.id);
     }
     for (const block of graph.blocks) {
@@ -428,7 +449,10 @@ const create = ({ services, events }: ServerServiceContext) => {
       const step = trigger ? undefined : stepOf(block.definition);
       const entry = trigger ?? step;
       if (!entry || !available(entry)) {
-        found.push({ path: [block.id], message: `${labelOf(block.definition)} is not offered in this app.` });
+        found.push({
+          path: [block.id],
+          message: `${labelOf(block.definition)} is not offered in this app.`,
+        });
         continue;
       }
       if (!reached.has(block.id))
@@ -437,7 +461,10 @@ const create = ({ services, events }: ServerServiceContext) => {
         const ways = new Set(step.ways.map((way) => way.id));
         for (const link of graph.links)
           if (link.source === block.id && !ways.has(link.sourceHandle ?? 'next'))
-            found.push({ path: [block.id], message: `${entry.label} has no way out “${link.sourceHandle}”.` });
+            found.push({
+              path: [block.id],
+              message: `${entry.label} has no way out “${link.sourceHandle}”.`,
+            });
       }
       if (!entry.settings) continue;
       const bound = new Set(Object.keys(record(block.values.inputBindings)));
@@ -446,7 +473,10 @@ const create = ({ services, events }: ServerServiceContext) => {
       if (parsed.success) continue;
       for (const issue of issuesOf(parsed.error))
         if (!bound.has(String(issue.path[0])))
-          found.push({ path: [block.id, ...issue.path], message: `${entry.label}: ${issue.message}` });
+          found.push({
+            path: [block.id, ...issue.path],
+            message: `${entry.label}: ${issue.message}`,
+          });
     }
     return found;
   };
@@ -483,7 +513,9 @@ const create = ({ services, events }: ServerServiceContext) => {
           },
         });
         if (!tooLarge)
-          await queue().add(tx as never, runJob as never, { runId: id } as never, { owner: row.ownerId });
+          await queue().add(tx as never, runJob as never, { runId: id } as never, {
+            owner: row.ownerId,
+          });
       });
     } catch (error) {
       const existing = await db().workflowRun.findFirst({
@@ -543,7 +575,14 @@ const create = ({ services, events }: ServerServiceContext) => {
         if (block.definition !== entry.id) continue;
         const { inputBindings: _bindings, ...settings } = block.values;
         if (entry.matches && !entry.matches(settings, start.data)) continue;
-        const run = await begin(row, graph, block.id, start.data, `event:${block.id}:${start.key}`, null);
+        const run = await begin(
+          row,
+          graph,
+          block.id,
+          start.data,
+          `event:${block.id}:${start.key}`,
+          null,
+        );
         added ||= run.created;
       }
     }
@@ -551,7 +590,9 @@ const create = ({ services, events }: ServerServiceContext) => {
   };
   listen('integrations.received', (event) => {
     const item = (event.data as IntegrationReceived | undefined)?.integration;
-    const entry = item ? integrationTriggers().find((found) => found.id === `integrations.${item}`) : undefined;
+    const entry = item
+      ? integrationTriggers().find((found) => found.id === `integrations.${item}`)
+      : undefined;
     if (entry) return started(entry, event.data);
   });
 
@@ -568,19 +609,38 @@ const create = ({ services, events }: ServerServiceContext) => {
     if (previous)
       await db().workflowStep.updateMany({
         where: { id: previous.id },
-        data: { status: 'running', attempts: previous.attempts + 1, error: null, output: null, way: null, startedAt, finishedAt: null },
+        data: {
+          status: 'running',
+          attempts: previous.attempts + 1,
+          error: null,
+          output: null,
+          way: null,
+          startedAt,
+          finishedAt: null,
+        },
       });
     const stepId = previous?.id ?? randomUUID();
     if (!previous)
       await db().workflowStep.create({
-        data: { id: stepId, ownerId: run.ownerId, runId: run.id, block: block.id, definition: block.definition, status: 'running', startedAt },
+        data: {
+          id: stepId,
+          ownerId: run.ownerId,
+          runId: run.id,
+          block: block.id,
+          definition: block.definition,
+          status: 'running',
+          startedAt,
+        },
       });
     const fail = async (error: string) => {
       await db().workflowStep.updateMany({
         where: { id: stepId },
         data: { status: 'failed', error, finishedAt: new Date() },
       });
-      return { ok: false as const, error: `${entry?.label ?? labelOf(block.definition)}: ${error}` };
+      return {
+        ok: false as const,
+        error: `${entry?.label ?? labelOf(block.definition)}: ${error}`,
+      };
     };
     if (!entry || !available(entry)) return fail('This step is no longer offered in this app.');
     const sources = {
@@ -663,9 +723,17 @@ const create = ({ services, events }: ServerServiceContext) => {
     /** Offers a step file; the release takes it back. */
     addStep(id: string, definition: WorkflowStepDefinition, _plugin = ''): () => void {
       if (!nameRule.test(id)) throw new Error(`The workflow step "${id}" has no usable name.`);
-      if (fileSteps.has(id) || fileTriggers.has(id) || id === builtIn.manual || id === builtIn.schedule)
+      if (
+        fileSteps.has(id) ||
+        fileTriggers.has(id) ||
+        id === builtIn.manual ||
+        id === builtIn.schedule
+      )
         throw new Error(`The workflow step "${id}" comes twice.`);
-      const ways = Object.entries(definition.ways ?? { next: 'Next' }).map(([way, label]) => ({ id: way, label }));
+      const ways = Object.entries(definition.ways ?? { next: 'Next' }).map(([way, label]) => ({
+        id: way,
+        label,
+      }));
       fileSteps.set(id, {
         id,
         label: definition.label,
@@ -681,7 +749,12 @@ const create = ({ services, events }: ServerServiceContext) => {
     /** Offers a trigger file and listens to its event; the release stops both. */
     addTrigger(id: string, definition: WorkflowTriggerDefinition, _plugin = ''): () => void {
       if (!nameRule.test(id)) throw new Error(`The workflow trigger "${id}" has no usable name.`);
-      if (fileSteps.has(id) || fileTriggers.has(id) || id === builtIn.manual || id === builtIn.schedule)
+      if (
+        fileSteps.has(id) ||
+        fileTriggers.has(id) ||
+        id === builtIn.manual ||
+        id === builtIn.schedule
+      )
         throw new Error(`The workflow trigger "${id}" comes twice.`);
       const entry: TriggerEntry = {
         id,
@@ -730,10 +803,19 @@ const create = ({ services, events }: ServerServiceContext) => {
       if (!trigger || !available(trigger))
         throw new OperationError('BAD_REQUEST', 'This app offers no such start for a workflow.');
       const values = Object.fromEntries(
-        trigger.fields.filter((field) => field.default !== undefined).map((field) => [field.key, field.default]),
+        trigger.fields
+          .filter((field) => field.default !== undefined)
+          .map((field) => [field.key, field.default]),
       );
       const graph: WorkflowGraph = {
-        blocks: [{ id: 'start', definition: trigger.id, values: values as never, position: { x: 0, y: 0 } }],
+        blocks: [
+          {
+            id: 'start',
+            definition: trigger.id,
+            values: values as never,
+            position: { x: 0, y: 0 },
+          },
+        ],
         links: [],
         groups: [],
       };
@@ -754,7 +836,13 @@ const create = ({ services, events }: ServerServiceContext) => {
     /** Saves the draft: its name and description at once, its steps as a new revision. */
     async save(
       ctx: RequestContext,
-      input: { id: string; expectedVersion: number; name?: string; description?: string; graph?: unknown },
+      input: {
+        id: string;
+        expectedVersion: number;
+        name?: string;
+        description?: string;
+        graph?: unknown;
+      },
     ): Promise<WorkflowView> {
       const row = await find(ownerOf(ctx), input.id);
       let graph: WorkflowGraph | undefined;
@@ -777,7 +865,10 @@ const create = ({ services, events }: ServerServiceContext) => {
       );
     },
     /** Makes the draft the version that runs, and switches the workflow on. */
-    async publish(ctx: RequestContext, input: { id: string; expectedVersion: number }): Promise<WorkflowView> {
+    async publish(
+      ctx: RequestContext,
+      input: { id: string; expectedVersion: number },
+    ): Promise<WorkflowView> {
       const row = await find(ownerOf(ctx), input.id);
       const graph = graphOf(row.draft);
       const found = graph ? problems(graph) : [{ path: [], message: 'The steps cannot be read.' }];
@@ -803,7 +894,9 @@ const create = ({ services, events }: ServerServiceContext) => {
     ): Promise<WorkflowView> {
       const row = await find(ownerOf(ctx), input.id);
       if (!row.publishedRevision)
-        throw new OperationError('CONFLICT', 'Publish the workflow first.', { reason: 'WORKFLOW_NOT_PUBLISHED' });
+        throw new OperationError('CONFLICT', 'Publish the workflow first.', {
+          reason: 'WORKFLOW_NOT_PUBLISHED',
+        });
       const changed = await change(row, input.expectedVersion, {
         enabled: input.enabled,
         updatedById: personOf(ctx),
@@ -812,7 +905,10 @@ const create = ({ services, events }: ServerServiceContext) => {
       return view(changed);
     },
     /** Deletes the workflow with its runs; its schedules end at their next slot. */
-    async remove(ctx: RequestContext, input: { id: string; expectedVersion: number }): Promise<void> {
+    async remove(
+      ctx: RequestContext,
+      input: { id: string; expectedVersion: number },
+    ): Promise<void> {
       const row = await find(ownerOf(ctx), input.id);
       if (row.version !== input.expectedVersion) throw changedMeanwhile();
       await (data().trusted as unknown as Transactional).$transaction(async (tx) => {
@@ -822,8 +918,12 @@ const create = ({ services, events }: ServerServiceContext) => {
         });
         const ids = runs.map((run) => run.id);
         if (ids.length) {
-          await tables(tx).workflowStep.deleteMany({ where: { ownerId: row.ownerId, runId: { in: ids } } });
-          await tables(tx).workflowRun.deleteMany({ where: { ownerId: row.ownerId, id: { in: ids } } });
+          await tables(tx).workflowStep.deleteMany({
+            where: { ownerId: row.ownerId, runId: { in: ids } },
+          });
+          await tables(tx).workflowRun.deleteMany({
+            where: { ownerId: row.ownerId, id: { in: ids } },
+          });
         }
         const done = await tables(tx).workflow.deleteMany({
           where: { id: row.id, ownerId: row.ownerId, version: input.expectedVersion },
@@ -841,7 +941,9 @@ const create = ({ services, events }: ServerServiceContext) => {
           reason: 'WORKFLOW_NOT_MANUAL',
         });
       if (!row.enabled)
-        throw new OperationError('CONFLICT', 'The workflow is off. Turn it on first.', { reason: 'WORKFLOW_OFF' });
+        throw new OperationError('CONFLICT', 'The workflow is off. Turn it on first.', {
+          reason: 'WORKFLOW_OFF',
+        });
       const person = ctx.user as { id?: string; name?: string } | null;
       const run = await begin(
         row,
@@ -852,7 +954,9 @@ const create = ({ services, events }: ServerServiceContext) => {
         personOf(ctx) || null,
       );
       void queue().kick();
-      const found = await db().workflowRun.findFirst({ where: { id: run.id, ownerId: row.ownerId } });
+      const found = await db().workflowRun.findFirst({
+        where: { id: run.id, ownerId: row.ownerId },
+      });
       return runView(found!);
     },
     /** The latest runs of a workflow, 30 at a time; `before` pages back. */
@@ -885,7 +989,12 @@ const create = ({ services, events }: ServerServiceContext) => {
     },
 
     /** The job of one run: walks the pinned graph and records each step. */
-    async execute(ownerId: string, runId: string, signal: AbortSignal, last = false): Promise<void> {
+    async execute(
+      ownerId: string,
+      runId: string,
+      signal: AbortSignal,
+      last = false,
+    ): Promise<void> {
       const run = await db().workflowRun.findFirst({ where: { id: runId, ownerId } });
       if (!run || finished.has(run.status)) return;
       const graph = graphOf(run.graph);
@@ -901,7 +1010,10 @@ const create = ({ services, events }: ServerServiceContext) => {
       });
       const running = { ...run, startedAt };
       const recorded = new Map(
-        (await db().workflowStep.findMany({ where: { ownerId, runId: run.id } })).map((step) => [step.block, step]),
+        (await db().workflowStep.findMany({ where: { ownerId, runId: run.id } })).map((step) => [
+          step.block,
+          step,
+        ]),
       );
       const outputs: Record<string, unknown> = {};
       let current = graph.blocks.find((block) => block.id === run.trigger);
@@ -909,7 +1021,11 @@ const create = ({ services, events }: ServerServiceContext) => {
       try {
         for (let count = 0; current; count++) {
           if (count >= workflowLimits.stepsPerRun)
-            return finish(run, 'failed', `The run took more than ${workflowLimits.stepsPerRun} steps.`);
+            return finish(
+              run,
+              'failed',
+              `The run took more than ${workflowLimits.stepsPerRun} steps.`,
+            );
           const now = await db().workflowRun.findFirst({ where: { id: run.id, ownerId } });
           if (!now || finished.has(now.status)) return;
           const previous = recorded.get(current.id);
@@ -943,7 +1059,9 @@ const create = ({ services, events }: ServerServiceContext) => {
           }
           if (!way) break;
           const from: string = current.id;
-          const link = graph.links.find((item) => item.source === from && (item.sourceHandle ?? 'next') === way);
+          const link = graph.links.find(
+            (item) => item.source === from && (item.sourceHandle ?? 'next') === way,
+          );
           current = link ? graph.blocks.find((block) => block.id === link.target) : undefined;
         }
       } catch (error) {
@@ -962,10 +1080,19 @@ const create = ({ services, events }: ServerServiceContext) => {
       // A new version, switching off or deleting ends this chain; publishing starts a new one.
       if (!row || !row.enabled || row.publishedRevision !== input.revision) return;
       const graph = graphOf(row.published);
-      const block = graph?.blocks.find((item) => item.id === input.block && item.definition === builtIn.schedule);
+      const block = graph?.blocks.find(
+        (item) => item.id === input.block && item.definition === builtIn.schedule,
+      );
       const settings = block ? scheduleSettings.safeParse(block.values) : undefined;
       if (!graph || !block || !settings?.success) return;
-      const run = await begin(row, graph, block.id, { slot: input.slot }, `schedule:${block.id}:${input.slot}`, null);
+      const run = await begin(
+        row,
+        graph,
+        block.id,
+        { slot: input.slot },
+        `schedule:${block.id}:${input.slot}`,
+        null,
+      );
       const next = nextSlot(settings.data, new Date(Math.max(Date.now(), Date.parse(input.slot))));
       if (next) {
         const at = next.toISOString();
@@ -973,7 +1100,12 @@ const create = ({ services, events }: ServerServiceContext) => {
           data().trusted as never,
           scheduleJob as never,
           `${row.id}:${row.publishedRevision}:${block.id}:${at}`,
-          { workflowId: row.id, revision: row.publishedRevision, block: block.id, slot: at } as never,
+          {
+            workflowId: row.id,
+            revision: row.publishedRevision,
+            block: block.id,
+            slot: at,
+          } as never,
           { owner: ownerId, runAt: next },
         );
       }

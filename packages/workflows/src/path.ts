@@ -134,7 +134,9 @@ export function withValues(
 }
 
 const record = (value: unknown): Record<string, unknown> =>
-  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 
 /** A block's values as its form shows them: a value taken from the run as `{{…}}` text. */
 export function formValues(values: WorkflowBlock['values']): Record<string, unknown> {
@@ -172,7 +174,8 @@ export function blockValues(
     const binding = bindingFromText(value);
     if (binding) bindings[field.key] = binding;
     else if (value.trim() === '') continue;
-    else if (field.kind === 'number' && Number.isFinite(Number(value))) values[field.key] = Number(value);
+    else if (field.kind === 'number' && Number.isFinite(Number(value)))
+      values[field.key] = Number(value);
     else values[field.key] = value;
   }
   return (

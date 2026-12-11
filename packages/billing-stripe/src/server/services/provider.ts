@@ -79,7 +79,10 @@ function create(): BillingProvider {
     };
   };
   /** A paid checkout as billing records it: its subscription asked for again, or the payment. */
-  const recorded = async (config: StripeConfig, paid: PaidSession): Promise<BillingNotification> => {
+  const recorded = async (
+    config: StripeConfig,
+    paid: PaidSession,
+  ): Promise<BillingNotification> => {
     if (paid.mode === 'subscription')
       return paid.subscription.startsWith('sub_')
         ? { kind: 'subscription', subscription: await fresh(config, paid.subscription) }

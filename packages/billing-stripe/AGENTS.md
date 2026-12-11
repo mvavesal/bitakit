@@ -13,7 +13,7 @@ to manage, and Stripe's signed webhooks. It calls Stripe's API directly, without
 2. Environment (server only, never in the browser):
    - `STRIPE_SECRET_KEY`: `sk_…` or a restricted `rk_…` key.
    - `STRIPE_WEBHOOK_SECRET`: the endpoint's `whsec_…` secret.
-   Without both, billing shows the plan only.
+     Without both, billing shows the plan only.
 3. In Stripe: a product with a monthly and a yearly price per paid plan; put the price ids in the
    plan set (`prices: { month, year }`).
 4. A webhook endpoint at `<app address>/api/billing/webhook` with the events

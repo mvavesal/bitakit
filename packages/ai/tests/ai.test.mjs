@@ -36,8 +36,14 @@ test('the models an organization offers and the one a request uses', async () =>
   assert.deepEqual(offeredModels(all, 'large'), all);
   const offered = [all[1]];
   assert.equal(chooseModel({ asked: 'small', appDefault: 'small', offered }), 'large');
-  assert.equal(chooseModel({ asked: 'large', organizationDefault: 'x', appDefault: 'small', offered: all }), 'large');
-  assert.equal(chooseModel({ organizationDefault: 'large', appDefault: 'small', offered: all }), 'large');
+  assert.equal(
+    chooseModel({ asked: 'large', organizationDefault: 'x', appDefault: 'small', offered: all }),
+    'large',
+  );
+  assert.equal(
+    chooseModel({ organizationDefault: 'large', appDefault: 'small', offered: all }),
+    'large',
+  );
   assert.equal(chooseModel({ appDefault: 'gone', offered: all }), 'small');
   assert.deepEqual(
     tokensOf({
@@ -84,7 +90,9 @@ test('a call passes the gates, is recorded once with its tokens and shows in the
           object: 'chat.completion',
           created: 1,
           model: JSON.parse(body).model,
-          choices: [{ index: 0, message: { role: 'assistant', content: 'Hello' }, finish_reason: 'stop' }],
+          choices: [
+            { index: 0, message: { role: 'assistant', content: 'Hello' }, finish_reason: 'stop' },
+          ],
           usage: {
             prompt_tokens: 120,
             completion_tokens: 30,
@@ -101,22 +109,33 @@ test('a call passes the gates, is recorded once with its tokens and shows in the
     await symlink(resolve(here, '../../../node_modules'), join(root, 'node_modules'));
     await writeFile(
       join(root, 'package.json'),
-      JSON.stringify({ name: 'ai-test', type: 'module', bitakit: { id: 'ai-test', plugin: './plugin' } }),
+      JSON.stringify({
+        name: 'ai-test',
+        type: 'module',
+        bitakit: { id: 'ai-test', plugin: './plugin' },
+      }),
     );
     await mkdir(join(root, 'src/server/models'), { recursive: true });
-    await cp(resolve(here, '../src/server/models/ai.zmodel'), join(root, 'src/server/models/ai.zmodel'));
+    await cp(
+      resolve(here, '../src/server/models/ai.zmodel'),
+      join(root, 'src/server/models/ai.zmodel'),
+    );
     const migrated = spawnSync(join(root, 'node_modules/.bin/bitakit-data'), ['migrate'], {
       cwd: root,
       encoding: 'utf8',
     });
     assert.equal(migrated.status, 0, migrated.stdout + migrated.stderr);
-    const { schema } = await import(pathToFileURL(join(root, 'src/bitakit.gen.data/schema.ts')).href);
+    const { schema } = await import(
+      pathToFileURL(join(root, 'src/bitakit.gen.data/schema.ts')).href
+    );
     const { sqlite } = await import('@bitakit/data/sqlite');
     const runtime = createRuntime({
       plugins: [
         definePlugin({
           id: 'host',
-          services: { database: defineDatabase(schema, sqlite({ file: join(root, '.data/app.db') })) },
+          services: {
+            database: defineDatabase(schema, sqlite({ file: join(root, '.data/app.db') })),
+          },
         }),
         definePlugin({ id: 'ai', services: { models } }),
       ],
@@ -149,10 +168,21 @@ test('a call passes the gates, is recorded once with its tokens and shows in the
     assert.throws(() => ai.addGate({ id: 'quiet', check() {} }), /twice/);
     const stop = ai.onUsed((call) => heard.push([call.model, call.inputTokens, call.cachedTokens]));
     await assert.rejects(ai.text(ada, { prompt: 'Hi', feature: 'night' }), reason('QUIET', 403));
-    const first = await ai.text(ada, { prompt: 'Hi', feature: 'notes', place: 'blog', model: 'large' });
+    const first = await ai.text(ada, {
+      prompt: 'Hi',
+      feature: 'notes',
+      place: 'blog',
+      model: 'large',
+    });
     assert.equal(first.text, 'Hello');
     assert.deepEqual(
-      [first.call.model, first.call.feature, first.call.place, first.call.inputTokens, first.call.outputTokens],
+      [
+        first.call.model,
+        first.call.feature,
+        first.call.place,
+        first.call.inputTokens,
+        first.call.outputTokens,
+      ],
       ['large', 'notes', 'blog', 120, 30],
     );
     await ai.text(ada, { prompt: 'Hi' });
@@ -171,20 +201,28 @@ test('a call passes the gates, is recorded once with its tokens and shows in the
 
     const report = await ai.report(ada, { range: '7d' });
     assert.deepEqual(
-      [report.totals.calls, report.totals.inputTokens, report.totals.cachedTokens, report.totals.people],
+      [
+        report.totals.calls,
+        report.totals.inputTokens,
+        report.totals.cachedTokens,
+        report.totals.people,
+      ],
       [2, 240, 40, 1],
     );
+    assert.deepEqual(report.models.map((row) => [row.model, row.calls]).sort(), [
+      ['large', 1],
+      ['small', 1],
+    ]);
     assert.deepEqual(
-      report.models.map((row) => [row.model, row.calls]).sort(),
-      [
-        ['large', 1],
-        ['small', 1],
-      ],
+      report.places.map((row) => [row.id, row.calls]),
+      [['blog', 1]],
     );
-    assert.deepEqual(report.places.map((row) => [row.id, row.calls]), [['blog', 1]]);
     assert.equal(report.series.length, 7);
     assert.equal(report.series.at(-1).calls, 2);
-    assert.deepEqual(await ai.report(person('bob', 'other'), { range: '7d' }).then((r) => r.totals.calls), 0);
+    assert.deepEqual(
+      await ai.report(person('bob', 'other'), { range: '7d' }).then((r) => r.totals.calls),
+      0,
+    );
   } finally {
     dispose?.();
     await new Promise((done) => model.close(done));

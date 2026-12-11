@@ -124,18 +124,28 @@ test('a written text with references becomes a binding the engine fills in', () 
   assert.equal(bindingFromText('no reference'), null);
   const sources = { data: { amount: 1200, customer: 'cus_1' } };
   assert.equal(resolveBinding(binding, sources), 'Paid 1200 by cus_1');
-  assert.equal(resolveBinding(bindingFromText('{{data.amount}}'), sources), 1200, 'one reference keeps its kind');
+  assert.equal(
+    resolveBinding(bindingFromText('{{data.amount}}'), sources),
+    1200,
+    'one reference keeps its kind',
+  );
   assert.throws(
     () => resolveBinding(bindingFromText('{{data.missing}}'), sources),
     /no value at data\.missing/,
   );
   assert.deepEqual(
-    settingsOf({ amount: 0, note: 'x', inputBindings: bound({ amount: '{{data.amount}}' }) }, sources),
+    settingsOf(
+      { amount: 0, note: 'x', inputBindings: bound({ amount: '{{data.amount}}' }) },
+      sources,
+    ),
     { amount: 1200, note: 'x' },
   );
   // The stored shape is KnightCMS's: unique blocks, links between them, no circles.
   const step = (id) => block(id, 'workflows.condition');
-  assert.equal(workflowGraph.safeParse({ blocks: [step('a'), step('a')], links: [] }).success, false);
+  assert.equal(
+    workflowGraph.safeParse({ blocks: [step('a'), step('a')], links: [] }).success,
+    false,
+  );
   assert.equal(
     workflowGraph.safeParse({ blocks: [step('a')], links: [link('a', 'missing')] }).success,
     false,
@@ -151,20 +161,33 @@ test('a written text with references becomes a binding the engine fills in', () 
 });
 
 test('the screens change a path: steps go in and out, written references become bindings', () => {
-  const routes = (graph) => graph.links.map((item) => [item.source, wayOf(item), item.target]).sort();
+  const routes = (graph) =>
+    graph.links.map((item) => [item.source, wayOf(item), item.target]).sort();
   const empty = { blocks: [block('start', builtIn.manual)], links: [], groups: [] };
-  let next = insertStep(empty, { block: 'start', way: 'next' }, {
-    definition: 'workflows.condition',
-    ways: ['yes', 'no'],
-  });
+  let next = insertStep(
+    empty,
+    { block: 'start', way: 'next' },
+    {
+      definition: 'workflows.condition',
+      ways: ['yes', 'no'],
+    },
+  );
   assert.equal(next.id, 'condition');
-  next = insertStep(next.graph, { block: 'condition', way: 'yes' }, { definition: 'test.echo', ways: ['next'] });
+  next = insertStep(
+    next.graph,
+    { block: 'condition', way: 'yes' },
+    { definition: 'test.echo', ways: ['next'] },
+  );
   assert.equal(next.id, 'echo');
   // A step put between: what followed continues on its first way.
-  const between = insertStep(next.graph, { block: 'start', way: 'next' }, {
-    definition: 'test.echo',
-    ways: ['next'],
-  });
+  const between = insertStep(
+    next.graph,
+    { block: 'start', way: 'next' },
+    {
+      definition: 'test.echo',
+      ways: ['next'],
+    },
+  );
   assert.equal(between.id, 'echo-2', 'a readable id, unique');
   assert.deepEqual(routes(between.graph), [
     ['condition', 'yes', 'echo'],
@@ -173,7 +196,12 @@ test('the screens change a path: steps go in and out, written references become 
   ]);
   assert.equal(workflowGraph.safeParse(between.graph).success, true);
   assert.throws(
-    () => insertStep(between.graph, { block: 'start', way: 'next' }, { definition: 'test.end', ways: [] }),
+    () =>
+      insertStep(
+        between.graph,
+        { block: 'start', way: 'next' },
+        { definition: 'test.end', ways: [] },
+      ),
     /ends a path/,
   );
   // Out with one way on: what followed moves up. Out with lanes: they go with it.
@@ -185,7 +213,10 @@ test('the screens change a path: steps go in and out, written references become 
   ]);
   const bare = removeStep(without.graph, 'condition', { lanes: true });
   assert.deepEqual(bare.removed.sort(), ['condition', 'echo']);
-  assert.deepEqual(bare.graph.blocks.map((item) => item.id), ['start']);
+  assert.deepEqual(
+    bare.graph.blocks.map((item) => item.id),
+    ['start'],
+  );
   assert.deepEqual(bare.graph.links, []);
 
   // A form's values: references become bindings, a number field's text a number, an empty text
@@ -221,7 +252,11 @@ test('workflows start by hand, by a service’s event and on a schedule; steps f
     await symlink(resolve(here, '../../../node_modules'), join(root, 'node_modules'));
     await writeFile(
       join(root, 'package.json'),
-      JSON.stringify({ name: 'workflows-test', type: 'module', bitakit: { id: 'workflows', plugin: './plugin' } }),
+      JSON.stringify({
+        name: 'workflows-test',
+        type: 'module',
+        bitakit: { id: 'workflows', plugin: './plugin' },
+      }),
     );
     await mkdir(join(root, 'src/server/models'), { recursive: true });
     for (const [from, name] of [
@@ -235,7 +270,9 @@ test('workflows start by hand, by a service’s event and on a schedule; steps f
       encoding: 'utf8',
     });
     assert.equal(migrated.status, 0, migrated.stdout + migrated.stderr);
-    const { schema } = await import(pathToFileURL(join(root, 'src/bitakit.gen.data/schema.ts')).href);
+    const { schema } = await import(
+      pathToFileURL(join(root, 'src/bitakit.gen.data/schema.ts')).href
+    );
     const { sqlite } = await import('@bitakit/data/sqlite');
     const integrations = integrationsServer();
     const server = workflowsServer();
@@ -338,10 +375,19 @@ test('workflows start by hand, by a service’s event and on a schedule; steps f
     );
     assert.deepEqual(
       catalog.steps.map((entry) => entry.id),
-      ['workflows.condition', 'test.echo', 'test.flaky', 'test.gate', 'integrations.acme.payment-link'],
+      [
+        'workflows.condition',
+        'test.echo',
+        'test.flaky',
+        'test.gate',
+        'integrations.acme.payment-link',
+      ],
     );
     const condition = catalog.steps[0];
-    assert.deepEqual(condition.ways.map((way) => way.id), ['yes', 'no']);
+    assert.deepEqual(
+      condition.ways.map((way) => way.id),
+      ['yes', 'no'],
+    );
     assert.deepEqual(
       condition.fields.map((field) => [field.key, field.kind]),
       [
@@ -365,19 +411,28 @@ test('workflows start by hand, by a service’s event and on a schedule; steps f
       engine.create(request('dave'), { name: 'x', trigger: builtIn.manual }),
       /belong to an organization/,
     );
-    await assert.rejects(engine.create(alice, { name: 'x', trigger: 'nope.nope' }), /no such start/);
+    await assert.rejects(
+      engine.create(alice, { name: 'x', trigger: 'nope.nope' }),
+      /no such start/,
+    );
 
     // Started by hand: a draft, its checks, publishing, a run along the condition's yes.
     const greet = await engine.create(alice, { name: 'Greet', trigger: builtIn.manual });
     assert.equal(greet.enabled, false);
     assert.equal(greet.revision, 1);
     assert.equal(greet.publishedRevision, 0);
-    assert.deepEqual(greet.graph.blocks.map((item) => item.definition), [builtIn.manual]);
+    assert.deepEqual(
+      greet.graph.blocks.map((item) => item.definition),
+      [builtIn.manual],
+    );
     const start = greet.graph.blocks[0];
     let current = await engine.save(alice, {
       id: greet.id,
       expectedVersion: greet.version,
-      graph: { blocks: [start, block('lost', 'test.echo'), block('ghost', 'nope.step')], links: [] },
+      graph: {
+        blocks: [start, block('lost', 'test.echo'), block('ghost', 'nope.step')],
+        links: [],
+      },
     });
     assert.equal(current.revision, 2);
     await assert.rejects(
@@ -402,10 +457,16 @@ test('workflows start by hand, by a service’s event and on a schedule; steps f
             compare: 'alice',
             inputBindings: bound({ value: '{{startedBy.name}}' }),
           }),
-          block('hello', 'test.echo', { inputBindings: bound({ text: 'Hello {{startedBy.name}}' }) }),
+          block('hello', 'test.echo', {
+            inputBindings: bound({ text: 'Hello {{startedBy.name}}' }),
+          }),
           block('other', 'test.echo', { text: 'Not alice' }),
         ],
-        links: [link('start', 'check'), link('check', 'hello', 'yes'), link('check', 'other', 'no')],
+        links: [
+          link('start', 'check'),
+          link('check', 'hello', 'yes'),
+          link('check', 'other', 'no'),
+        ],
       },
     });
     await assert.rejects(
@@ -413,7 +474,10 @@ test('workflows start by hand, by a service’s event and on a schedule; steps f
       (error) => error.reason === 'WORKFLOW_NOT_MANUAL',
       'nothing runs before it is published',
     );
-    const published = await engine.publish(alice, { id: greet.id, expectedVersion: current.version });
+    const published = await engine.publish(alice, {
+      id: greet.id,
+      expectedVersion: current.version,
+    });
     assert.equal(published.enabled, true);
     assert.equal(published.publishedRevision, published.revision);
     assert.equal(published.manual, true);
@@ -452,9 +516,15 @@ test('workflows start by hand, by a service’s event and on a schedule; steps f
     let fragileView = await engine.save(alice, {
       id: fragile.id,
       expectedVersion: fragile.version,
-      graph: { blocks: [fragile.graph.blocks[0], block('call', 'test.flaky')], links: [link('start', 'call')] },
+      graph: {
+        blocks: [fragile.graph.blocks[0], block('call', 'test.flaky')],
+        links: [link('start', 'call')],
+      },
     });
-    fragileView = await engine.publish(alice, { id: fragile.id, expectedVersion: fragileView.version });
+    fragileView = await engine.publish(alice, {
+      id: fragile.id,
+      expectedVersion: fragileView.version,
+    });
     const failing = await engine.start(alice, { id: fragile.id });
     await settle();
     const failed = await engine.run(alice, failing.id);
@@ -468,7 +538,11 @@ test('workflows start by hand, by a service’s event and on a schedule; steps f
       id: slow.id,
       expectedVersion: slow.version,
       graph: {
-        blocks: [slow.graph.blocks[0], block('wait', 'test.gate'), block('after', 'test.echo', { text: 'after' })],
+        blocks: [
+          slow.graph.blocks[0],
+          block('wait', 'test.gate'),
+          block('after', 'test.echo', { text: 'after' }),
+        ],
         links: [link('start', 'wait'), link('wait', 'after')],
       },
     });
@@ -481,8 +555,14 @@ test('workflows start by hand, by a service’s event and on a schedule; steps f
     await settle();
     const stopped = await engine.run(alice, waiting.id);
     assert.equal(stopped.status, 'cancelled');
-    assert.deepEqual(stopped.steps.map((step) => step.block), ['start', 'wait']);
-    assert.equal(calls.some((call) => call.text === 'after'), false);
+    assert.deepEqual(
+      stopped.steps.map((step) => step.block),
+      ['start', 'wait'],
+    );
+    assert.equal(
+      calls.some((call) => call.text === 'after'),
+      false,
+    );
 
     // A service's event: the condition picks the way, the service's action runs with the
     // organization's connection; each event starts each workflow once.
@@ -545,7 +625,10 @@ test('workflows start by hand, by a service’s event and on a schedule; steps f
         ['pay', 'next'],
       ],
     );
-    assert.deepEqual(byEvent.evt_1.steps[2].output, { url: 'https://pay.example/acct_1/1200', key: 'sk_' });
+    assert.deepEqual(byEvent.evt_1.steps[2].output, {
+      url: 'https://pay.example/acct_1/1200',
+      key: 'sk_',
+    });
     assert.equal(byEvent.evt_2.status, 'succeeded', 'a way that leads nowhere ends the run');
     assert.deepEqual(
       byEvent.evt_2.steps.map((step) => [step.block, step.way]),
@@ -563,7 +646,11 @@ test('workflows start by hand, by a service’s event and on a schedule; steps f
     assert.deepEqual(await engine.list(carol), []);
     await assert.rejects(engine.get(carol, paid.id), (error) => error.code === 'NOT_FOUND');
     // Switched off, its events start nothing.
-    await engine.setEnabled(alice, { id: paid.id, enabled: false, expectedVersion: paidView.version });
+    await engine.setEnabled(alice, {
+      id: paid.id,
+      enabled: false,
+      expectedVersion: paidView.version,
+    });
     await send('evt_3', 5000);
     await settle();
     await settle();
@@ -588,7 +675,10 @@ test('workflows start by hand, by a service’s event and on a schedule; steps f
         links: [link('start', 'note')],
       },
     });
-    nightlyView = await engine.publish(alice, { id: nightly.id, expectedVersion: nightlyView.version });
+    nightlyView = await engine.publish(alice, {
+      id: nightly.id,
+      expectedVersion: nightlyView.version,
+    });
     const slotsOf = async () =>
       (await data.trusted.job.findMany({ where: { name: 'workflows.schedule' } })).map(
         (job) => (typeof job.input === 'string' ? JSON.parse(job.input) : job.input).slot,
@@ -602,7 +692,12 @@ test('workflows start by hand, by a service’s event and on a schedule; steps f
       expectedVersion: nightlyView.version,
     });
     assert.equal((await slotsOf()).length, 1, 'one job per slot');
-    const slot = { workflowId: nightly.id, revision: nightlyView.publishedRevision, block: 'start', slot: armed[0] };
+    const slot = {
+      workflowId: nightly.id,
+      revision: nightlyView.publishedRevision,
+      block: 'start',
+      slot: armed[0],
+    };
     await engine.scheduled('studio', slot);
     await engine.scheduled('studio', slot);
     await settle();
@@ -626,7 +721,10 @@ test('workflows start by hand, by a service’s event and on a schedule; steps f
 
     // A step taken away is no longer offered.
     releaseEcho();
-    assert.equal(engine.catalog().steps.some((entry) => entry.id === 'test.echo'), false);
+    assert.equal(
+      engine.catalog().steps.some((entry) => entry.id === 'test.echo'),
+      false,
+    );
   } finally {
     dispose?.();
     await rm(root, { recursive: true, force: true });

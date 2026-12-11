@@ -280,9 +280,7 @@ export default function BillingSettingsPage() {
           disabled={busy !== null}
           onClick={() =>
             void open(offer.id, () =>
-              period
-                ? account!.change({ plan: offer.id, interval: period })
-                : account!.portal(),
+              period ? account!.change({ plan: offer.id, interval: period }) : account!.portal(),
             )
           }
         >
@@ -338,18 +336,18 @@ export default function BillingSettingsPage() {
                   'Thank you. The plan shows here once the payment provider confirms the change.',
                 )
               : outcome === 'paid'
-              ? t(
-                  'billing.paid',
-                  undefined,
-                  'Thank you. The purchase shows here once the payment is confirmed.',
-                )
-              : status && payingStatuses.includes(status)
-                ? t('billing.active', undefined, 'Thank you. The new plan is active.')
-                : t(
-                    'billing.waiting',
+                ? t(
+                    'billing.paid',
                     undefined,
-                    'Thank you. The plan changes as soon as the payment is confirmed.',
-                  )}
+                    'Thank you. The purchase shows here once the payment is confirmed.',
+                  )
+                : status && payingStatuses.includes(status)
+                  ? t('billing.active', undefined, 'Thank you. The new plan is active.')
+                  : t(
+                      'billing.waiting',
+                      undefined,
+                      'Thank you. The plan changes as soon as the payment is confirmed.',
+                    )}
         </AlertMessage>
       )}
       {failure && (

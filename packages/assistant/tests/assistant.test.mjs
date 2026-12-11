@@ -41,14 +41,20 @@ test('titles, texts, sizes and instructions are plain rules', () => {
   const long = titleOf('word '.repeat(40));
   assert.ok(long.length <= assistantLimits.title && long.endsWith('…'), long);
   assert.equal(
-    textOf({ parts: [{ type: 'text', text: 'a' }, { type: 'tool-x' }, { type: 'text', text: 'b' }] }),
+    textOf({
+      parts: [{ type: 'text', text: 'a' }, { type: 'tool-x' }, { type: 'text', text: 'b' }],
+    }),
     'a\nb',
   );
   assert.equal(textOf(null), '');
   // The first question stays, the oldest answers leave first.
   const messages = [
     { role: 'user', text: 'first' },
-    ...Array.from({ length: 6 }, (_, index) => ({ role: 'assistant', text: 'x'.repeat(100), index })),
+    ...Array.from({ length: 6 }, (_, index) => ({
+      role: 'assistant',
+      text: 'x'.repeat(100),
+      index,
+    })),
   ];
   const kept = fitted(messages, 400);
   assert.equal(kept[0].text, 'first');
@@ -127,7 +133,12 @@ test('the assistant answers with the app’s operations; changes wait for the pe
         reply = call ? { tool: { name: call[1], args: call[2] } } : { text: 'Hello' };
       }
       response.setHeader('content-type', 'text/event-stream');
-      const base = { id: 'chatcmpl-1', object: 'chat.completion.chunk', created: 1, model: json.model };
+      const base = {
+        id: 'chatcmpl-1',
+        object: 'chat.completion.chunk',
+        created: 1,
+        model: json.model,
+      };
       const send = (choices, extra = {}) =>
         response.write(`data: ${JSON.stringify({ ...base, choices, ...extra })}\n\n`);
       if (reply.tool) {
@@ -174,7 +185,11 @@ test('the assistant answers with the app’s operations; changes wait for the pe
     await symlink(resolve(here, '../../../node_modules'), join(root, 'node_modules'));
     await writeFile(
       join(root, 'package.json'),
-      JSON.stringify({ name: 'assistant-test', type: 'module', bitakit: { id: 'assistant-test', plugin: './plugin' } }),
+      JSON.stringify({
+        name: 'assistant-test',
+        type: 'module',
+        bitakit: { id: 'assistant-test', plugin: './plugin' },
+      }),
     );
     await mkdir(join(root, 'src/server/models'), { recursive: true });
     for (const [from, name] of [
@@ -187,7 +202,9 @@ test('the assistant answers with the app’s operations; changes wait for the pe
       encoding: 'utf8',
     });
     assert.equal(migrated.status, 0, migrated.stdout + migrated.stderr);
-    const { schema } = await import(pathToFileURL(join(root, 'src/bitakit.gen.data/schema.ts')).href);
+    const { schema } = await import(
+      pathToFileURL(join(root, 'src/bitakit.gen.data/schema.ts')).href
+    );
     const { sqlite } = await import('@bitakit/data/sqlite');
 
     // The app's own operations: `ran` proves which ones executed, and as whom.
@@ -237,7 +254,9 @@ test('the assistant answers with the app’s operations; changes wait for the pe
         calls: defineAction({
           access: 'organization',
           execute: ({ services }) =>
-            getService(services, database).trusted.aiCall.count({ where: { feature: 'assistant' } }),
+            getService(services, database).trusted.aiCall.count({
+              where: { feature: 'assistant' },
+            }),
         }),
       },
       services: {
@@ -249,7 +268,10 @@ test('the assistant answers with the app’s operations; changes wait for the pe
               const user = request.headers.get('x-user');
               const organization = request.headers.get('x-org');
               return user
-                ? { user: { id: user }, ...(organization ? { organization: { id: organization } } : {}) }
+                ? {
+                    user: { id: user },
+                    ...(organization ? { organization: { id: organization } } : {}),
+                  }
                 : { user: null };
             },
           }),
@@ -329,7 +351,11 @@ test('the assistant answers with the app’s operations; changes wait for the pe
     const listed = one.message.parts.find((part) => part.type === 'tool-demo_list');
     assert.equal(listed.state, 'output-available');
     assert.deepEqual(listed.output, { ok: true, result: { items: ['Bread'] } });
-    assert.deepEqual(listed.toolMetadata, { title: 'List the items', operation: 'demo.list', asks: false });
+    assert.deepEqual(listed.toolMetadata, {
+      title: 'List the items',
+      operation: 'demo.list',
+      asks: false,
+    });
     assert.match(textOf(one.message), /Tool said: .*Bread/);
     assert.deepEqual(ran, ['list:ada']);
     const saved = await eventually(async () => {
@@ -384,7 +410,10 @@ test('the assistant answers with the app’s operations; changes wait for the pe
 
     // A refusal of the operation reaches the model as words it can explain.
     const broke = await answer(
-      await post('ada', { id: 'chat-four-123', messages: [user('m4', '[call:demo_broken {}] Go')] }),
+      await post('ada', {
+        id: 'chat-four-123',
+        messages: [user('m4', '[call:demo_broken {}] Go')],
+      }),
     );
     assert.deepEqual(broke.message.parts.find((part) => part.type === 'tool-demo_broken').output, {
       ok: false,
@@ -392,7 +421,11 @@ test('the assistant answers with the app’s operations; changes wait for the pe
     });
 
     // Refusals before the answer starts come back as JSON with their reason.
-    const closed = await post('ada', { id: 'chat-five-123', messages: [user('m5', 'Hi')] }, { organization: 'closed' });
+    const closed = await post(
+      'ada',
+      { id: 'chat-five-123', messages: [user('m5', 'Hi')] },
+      { organization: 'closed' },
+    );
     assert.equal(closed.status, 403);
     assert.equal((await closed.json()).error.reason, 'TEST_CLOSED');
     const nobody = await post(null, { id: 'chat-five-123', messages: [user('m5', 'Hi')] });
@@ -428,14 +461,12 @@ test('the assistant answers with the app’s operations; changes wait for the pe
       server.call('assistant.rename', { id: 'chat-one-1234', title: 'Mine now' }, as('bob')),
       (error) => error.code === 'NOT_FOUND',
     );
-    assert.deepEqual(
-      await server.call('assistant.remove', { id: 'chat-one-1234' }, as('bob')),
-      { removed: false },
-    );
-    assert.deepEqual(
-      await server.call('assistant.remove', { id: 'chat-one-1234' }, as('ada')),
-      { removed: true },
-    );
+    assert.deepEqual(await server.call('assistant.remove', { id: 'chat-one-1234' }, as('bob')), {
+      removed: false,
+    });
+    assert.deepEqual(await server.call('assistant.remove', { id: 'chat-one-1234' }, as('ada')), {
+      removed: true,
+    });
     const left = await server.call('assistant.chats', undefined, as('ada'));
     assert.ok(!left.some((chat) => chat.id === 'chat-one-1234'));
     // A renamed chat keeps its name when the next answer is saved.

@@ -32,10 +32,20 @@ test('keys, signatures and paid sessions', () => {
 
   const body = JSON.stringify({ any: 'body' });
   assert.equal(signedByStripe(stripeSignature(body, webhookSecret), body, webhookSecret), true);
-  assert.equal(signedByStripe(stripeSignature(body, webhookSecret), `${body} `, webhookSecret), false);
-  assert.equal(signedByStripe(stripeSignature(body, `whsec_${'c'.repeat(24)}`), body, webhookSecret), false);
   assert.equal(
-    signedByStripe(stripeSignature(body, webhookSecret, Date.now() - 6 * 60_000), body, webhookSecret),
+    signedByStripe(stripeSignature(body, webhookSecret), `${body} `, webhookSecret),
+    false,
+  );
+  assert.equal(
+    signedByStripe(stripeSignature(body, `whsec_${'c'.repeat(24)}`), body, webhookSecret),
+    false,
+  );
+  assert.equal(
+    signedByStripe(
+      stripeSignature(body, webhookSecret, Date.now() - 6 * 60_000),
+      body,
+      webhookSecret,
+    ),
     false,
   );
   for (const header of [null, '', 't=abc,v1=00', 'v1=00', `t=${Math.floor(Date.now() / 1000)}`])
@@ -92,7 +102,13 @@ test('the Stripe calls, without the SDK', async () => {
   await assert.rejects(
     subscriptionCheckout(
       config,
-      { organizationId: 'studio', userId: 'ada', price: 'price_1', successUrl: 'x', cancelUrl: 'y' },
+      {
+        organizationId: 'studio',
+        userId: 'ada',
+        price: 'price_1',
+        successUrl: 'x',
+        cancelUrl: 'y',
+      },
       send,
     ),
     /unsafe_url/,
@@ -123,7 +139,9 @@ test('Stripe as billing’s provider, against a stand-in of its API', async () =
         form: new URLSearchParams(body),
       });
       const answer = (status, value) =>
-        response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(value));
+        response
+          .writeHead(status, { 'content-type': 'application/json' })
+          .end(JSON.stringify(value));
       const own = `http://127.0.0.1:${api.address().port}`;
       if (url.pathname === '/v1/customers') return answer(200, { id: 'cus_1' });
       if (url.pathname === '/v1/checkout/sessions')
@@ -167,11 +185,21 @@ test('Stripe as billing’s provider, against a stand-in of its API', async () =
         customer: 'cus_1',
         amount_total: 2000,
         currency: 'eur',
-        metadata: { organizationId: 'studio', userId: 'ada', item: 'ai.credits-500', quantity: '2' },
+        metadata: {
+          organizationId: 'studio',
+          userId: 'ada',
+          item: 'ai.credits-500',
+          quantity: '2',
+        },
       };
       if (url.pathname === '/v1/checkout/sessions/cs_test_paid') return answer(200, checkout);
       if (url.pathname === '/v1/checkout/sessions/cs_test_open')
-        return answer(200, { ...checkout, id: 'cs_test_open', status: 'open', payment_status: 'unpaid' });
+        return answer(200, {
+          ...checkout,
+          id: 'cs_test_open',
+          status: 'open',
+          payment_status: 'unpaid',
+        });
       answer(404, { error: { type: 'invalid_request_error', message: 'No such thing' } });
     });
   });
@@ -315,7 +343,10 @@ test('Stripe as billing’s provider, against a stand-in of its API', async () =
 
     // Notifications: only signed ones, and a subscription is asked for again.
     const event = (type, object) => JSON.stringify({ id: 'evt_1', type, data: { object } });
-    const signed = (body) => ({ body, headers: { 'stripe-signature': stripeSignature(body, webhookSecret) } });
+    const signed = (body) => ({
+      body,
+      headers: { 'stripe-signature': stripeSignature(body, webhookSecret) },
+    });
     const changed = event('customer.subscription.updated', { id: 'sub_1', status: 'active' });
     assert.equal(
       await stripe.notification({ body: changed, headers: { 'stripe-signature': 't=1,v1=00' } }),
@@ -344,7 +375,12 @@ test('Stripe as billing’s provider, against a stand-in of its API', async () =
             customer: 'cus_1',
             amount_total: 2000,
             currency: 'eur',
-            metadata: { organizationId: 'studio', userId: 'ada', item: 'ai.credits-500', quantity: '2' },
+            metadata: {
+              organizationId: 'studio',
+              userId: 'ada',
+              item: 'ai.credits-500',
+              quantity: '2',
+            },
             ...object,
           }),
         ),

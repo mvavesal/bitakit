@@ -65,7 +65,7 @@
     "@types/react": "^19",
     "typescript": "^5.9.3"
   },
-  "description": "BitaKit assistant: a chat beside every page that answers with the app's own operations as tools \u2013 reading ones run, changing ones ask the person first \u2013 with each person's chat history.",
+  "description": "BitaKit assistant: a chat beside every page that answers with the app's own operations as tools – reading ones run, changing ones ask the person first – with each person's chat history.",
   "license": "MIT",
   "repository": {
     "type": "git",

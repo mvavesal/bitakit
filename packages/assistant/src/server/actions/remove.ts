@@ -9,5 +9,6 @@ export default defineAction({
   access: 'organization',
   expose: true,
   input: z.strictObject({ id: z.string().min(1).max(64) }),
-  execute: ({ ctx, input, services }) => getService(services, assistantHistory).remove(ctx, input.id),
+  execute: ({ ctx, input, services }) =>
+    getService(services, assistantHistory).remove(ctx, input.id),
 });

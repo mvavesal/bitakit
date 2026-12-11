@@ -33,7 +33,12 @@ admin: { workflows: ['manage'] },
 
 ```ts
 // src/actions/workflows.ts: the page in the app's navigation
-export default defineAction({ title: 'Workflows', icon: Hierarchy, href: '/workflows', slots: ['shell.navigation'] });
+export default defineAction({
+  title: 'Workflows',
+  icon: Hierarchy,
+  href: '/workflows',
+  slots: ['shell.navigation'],
+});
 ```
 
 Run the app's migration after installing: the three tables come with the package.

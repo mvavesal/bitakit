@@ -1,7 +1,7 @@
 {
   "name": "@bitakit/email-designer",
   "version": "0.3.0",
-  "description": "Design emails from blocks: the canvas, the standard blocks and starting emails, a store with versions, languages and publishing, the rendering to HTML and the sending.",
+  "description": "BitaKit email designer: design emails from blocks – the canvas, the standard blocks and starting emails, a store with versions, languages and publishing, the rendering to HTML and the sending.",
   "type": "module",
   "sideEffects": false,
   "files": [
