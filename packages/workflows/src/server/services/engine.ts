@@ -165,9 +165,16 @@ type StepEntry = {
   fields: DescribedField[];
   settings?: ZodLike;
   ways: Way[];
+  /** Ways that depend on a block's own values (a switch's cases); instead of `ways`. */
+  waysOf?(values: Record<string, unknown>): Way[];
   requires: readonly string[];
   run(context: WorkflowStepContext<any>): WorkflowStepResult | Promise<WorkflowStepResult>;
 };
+const asWays = (ways: Record<string, string>): Way[] =>
+  Object.entries(ways).map(([id, label]) => ({ id, label }));
+/** A step's ways out for one block. */
+const waysFor = (step: StepEntry, values: Record<string, unknown>) =>
+  step.waysOf ? step.waysOf(values) : step.ways;
 
 const runJob = 'workflows.run';
 const scheduleJob = 'workflows.schedule';
@@ -616,7 +623,7 @@ const create = ({ services, events }: ServerServiceContext) => {
       if (!reached.has(block.id))
         found.push({ path: [block.id], message: `${entry.label} is not reached from the start.` });
       if (step) {
-        const ways = new Set(step.ways.map((way) => way.id));
+        const ways = new Set(waysFor(step, block.values).map((way) => way.id));
         for (const link of graph.links)
           if (link.source === block.id && !ways.has(link.sourceHandle ?? 'next'))
             found.push({
@@ -1010,8 +1017,9 @@ const create = ({ services, events }: ServerServiceContext) => {
     const output = kept(result?.output ?? {});
     if (Buffer.byteLength(JSON.stringify(output)) > workflowLimits.output)
       return fail('Its result is larger than 2 MB.');
-    const way = entry.ways.length ? (result?.way ?? entry.ways[0]!.id) : null;
-    if (way && !entry.ways.some((item) => item.id === way))
+    const ways = waysFor(entry, block.values);
+    const way = ways.length ? (result?.way ?? ways[0]!.id) : null;
+    if (way && !ways.some((item) => item.id === way))
       return fail(`It chose the way “${way}”, which it does not have.`);
     await db().workflowStep.updateMany({
       where: { id: stepId },
@@ -1263,17 +1271,17 @@ const create = ({ services, events }: ServerServiceContext) => {
       if (!nameRule.test(id)) throw new Error(`The workflow step "${id}" has no usable name.`);
       if (fileSteps.has(id) || fileTriggers.has(id) || Object.values(builtIn).includes(id as never))
         throw new Error(`The workflow step "${id}" comes twice.`);
-      const ways = Object.entries(definition.ways ?? { next: 'Next' }).map(([way, label]) => ({
-        id: way,
-        label,
-      }));
+      const given = definition.ways ?? { next: 'Next' };
       fileSteps.set(id, {
         id,
         label: definition.label,
         description: definition.description ?? null,
         fields: describeFields(definition.settings),
         settings: definition.settings as unknown as ZodLike | undefined,
-        ways,
+        ways: typeof given === 'function' ? [] : asWays(given),
+        ...(typeof given === 'function'
+          ? { waysOf: (values: Record<string, unknown>) => asWays(given(values)) }
+          : {}),
         requires: definition.requires ?? [],
         run: definition.run,
       });

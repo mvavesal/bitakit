@@ -570,6 +570,33 @@ test('tries, test runs, reusable flows, for-each and replays', async () => {
     await settle();
     assert.deepEqual(seen, [['studio', 'studio', true]]);
 
+    // Ways that come from a block's own values: a link may leave by one of them.
+    engine.addStep(
+      'test.pick',
+      defineWorkflowStep({
+        label: 'Pick',
+        ways: (values) => Object.fromEntries((values.cases ?? []).map((name) => [name, name])),
+        run: ({ data }) => ({ way: data.pick }),
+      }),
+    );
+    const picker = await engine.create(alice, {
+      name: 'Picker',
+      graph: {
+        blocks: [
+          block('start', builtIn.manual),
+          block('pick', 'test.pick', { cases: ['a', 'b'] }),
+          block('look', 'test.look', { owner: 'b' }),
+        ],
+        links: [link('start', 'pick'), link('pick', 'look', 'b')],
+      },
+    });
+    const picked = await engine.try(alice, { id: picker.id, data: { pick: 'b' } });
+    const wrong = await engine.try(alice, { id: picker.id, data: { pick: 'c' } });
+    await settle();
+    assert.equal((await engine.run(alice, picked.id)).status, 'succeeded');
+    assert.deepEqual(seen.at(-1), ['b', 'studio', true]);
+    assert.match((await engine.run(alice, wrong.id)).error, /does not have/);
+
     // Old finished runs go with their steps; newer ones stay.
     const before = await data.trusted.workflowRun.count({});
     assert.equal(await engine.sweep({ finishedDays: 30, failedDays: 90 }), 0);

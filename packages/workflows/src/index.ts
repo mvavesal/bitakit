@@ -111,8 +111,12 @@ export type WorkflowStepDefinition<Settings = any> = {
   description?: string;
   /** Its settings: a zod object; each field may carry `.meta({ title, description, placeholder })`. */
   settings?: ZodType<Settings>;
-  /** Its ways out with their labels, in order: `{ yes: 'Yes', no: 'No' }`. Default `{ next: 'Next' }`; `{}` ends the run. */
-  ways?: Record<string, string>;
+  /**
+   * Its ways out with their labels, in order: `{ yes: 'Yes', no: 'No' }`. Default
+   * `{ next: 'Next' }`; `{}` ends the run. Ways that depend on a block's own values (a switch's
+   * cases) come from a function of those values.
+   */
+  ways?: Record<string, string> | ((values: Record<string, unknown>) => Record<string, string>);
   /** Services it needs (`email.mailer`): without them it is not offered and does not run. */
   requires?: readonly string[];
   run(context: WorkflowStepContext<Settings>): WorkflowStepResult | Promise<WorkflowStepResult>;
