@@ -230,6 +230,8 @@ export async function describeBitaKit(
         entries: manifest.entries,
         kinds,
       })),
+      // `pages: false` in its override: on, but its page files are left out, as in the generated app.
+      ...(pluginOverrides[manifest.id]?.pages === false ? { pages: [] } : {}),
     });
   }
   metadataWarnings.push(...(installed.metadataWarnings ?? []));

@@ -197,6 +197,54 @@ test('package metadata is validated: exports stay inside the package', async () 
     await assert.rejects(describeBitaKit(root), /Invalid BitaKit export in package "@acme\/bad"/);
   }));
 
+test('pages: false keeps a plugin on and leaves its pages out', async () =>
+  fixture(async ({ root, put, install }) => {
+    const page = 'function Page() { return null; }';
+    await install(
+      '@acme/engine',
+      { bitakit: { plugin: './plugin' } },
+      {
+        'plugin.js': `${page}\nexport default function plugin() { return { id: 'engine', ui: { pages: [{ path: '/engine', component: Page }], slots: [], providers: [] } }; }`,
+      },
+    );
+    await install(
+      '@acme/other',
+      { bitakit: { plugin: './plugin' } },
+      {
+        'plugin.js': `${page}\nexport default function plugin() { return { id: 'other', ui: { pages: [{ path: '/other', component: Page }], slots: [], providers: [] } }; }`,
+      },
+    );
+    await put(
+      'src/plugins/notes/ui/pages/index.tsx',
+      'export default function Notes() { return null; }\n',
+    );
+    await put(
+      'src/plugins/notes/ui/pages/archive.tsx',
+      'export default function Archive() { return null; }\n',
+    );
+    await put(
+      'bitakit.config.ts',
+      'export default { plugins: { overrides: { engine: { pages: false }, notes: { pages: false } } } };\n',
+    );
+    await put(
+      'package.json',
+      JSON.stringify({ dependencies: { '@acme/engine': '1.0.0', '@acme/other': '1.0.0' } }),
+    );
+    const plugins = Object.fromEntries(
+      (await pluginIds(root)).map((plugin) => [plugin.id, plugin]),
+    );
+    assert.deepEqual(plugins.engine.ui.pages, []);
+    assert.deepEqual(
+      plugins.other.ui.pages.map((entry) => entry.path),
+      ['/other'],
+    );
+    assert.ok(plugins.notes, 'the local plugin stays on');
+    assert.deepEqual(plugins.notes.ui.pages, []);
+    const source = await readFile(path.join(root, 'src/bitakit.gen.ts'), 'utf8');
+    assert.match(source, /withPluginOrigin\(withoutPages\(packagePlugin0\(\)\),/);
+    assert.doesNotMatch(source, /ui\/pages\/archive/);
+  }));
+
 test('manifest dependencies join the dependencies of the generated package plugin', async () =>
   fixture(async ({ root, put, install }) => {
     await install(

@@ -93,7 +93,12 @@ export type DiscoveryConfig = {
     /** Plugins outside the plugin directory, by ID: `{ notes: '../src' }`. */
     include?: Record<string, string>;
     autoEnable?: boolean;
-    overrides?: Record<string, { enabled: boolean }>;
+    /**
+     * Per plugin ID. `enabled: false` switches a plugin off. `pages: false` keeps it on (its services, actions, data,
+     * events and slots) but leaves its pages out: for a package whose pages this app does not want, such as an engine
+     * whose screens the app draws itself. Hide its links to them with `actions.overrides`.
+     */
+    overrides?: Record<string, { enabled?: boolean; pages?: false }>;
   };
   /** The server half (`server/` folders, `src/bitakit.gen.server.ts`). */
   server?: {

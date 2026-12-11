@@ -58,7 +58,9 @@ import { defineBitaKit } from '@bitakit/discovery';
 export default defineBitaKit({
   // The occupant of each replaceable (single) slot: '<plugin>', '<plugin>:<key>' or '<key>'.
   choose: { 'layout.auth': 'split', 'screen.not-found': 'brand' },
-  plugins: { overrides: { legacy: { enabled: false } } },
+  // `enabled: false` switches a plugin off; `pages: false` keeps it on without its pages (an engine whose screens
+  // the app draws itself – hide its links to them with `actions.overrides`).
+  plugins: { overrides: { legacy: { enabled: false }, workflows: { pages: false } } },
   interceptors: { enabled: ['action-log'] },
   server: { endpoint: '/api/rpc' }, // the default
 });

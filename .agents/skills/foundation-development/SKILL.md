@@ -125,7 +125,8 @@ and are candidates of the single slot `layout.<family>`; pages opt in with
   first segment. App-owned routes stay native framework routes; plugin pages render
   through the generated catch-all with `<PluginPage />`.
 - `bitakit.config.ts` (`defineBitaKit` from `@bitakit/discovery`) holds host overrides:
-  `configOverrides`, `actions.overrides`, `plugins.overrides/include/autoEnable`, `packages`,
+  `configOverrides`, `actions.overrides`, `plugins.overrides/include/autoEnable` (an override's
+  `pages: false` keeps a plugin on without its pages), `packages`,
   `interceptors.enabled`, `slots`, `strict`, `kinds`, `catalog`. Integration kinds live under
   `contributions/<folder>/` of each module; `settings/`, `providers/` and similar names are
   not reserved at the app root.

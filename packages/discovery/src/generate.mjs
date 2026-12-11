@@ -539,7 +539,11 @@ export async function generateBitaKit(root, { quiet = false, packageCache } = {}
     const pluginConfig = emit('configs', configEntries, manifest.id);
     const pluginInterceptors = emit('interceptors', await entriesFor('interceptors'), manifest.id);
     const pluginInstallers = emit('installers', await entriesFor('installers'), manifest.id);
-    const pages = emitUI('pages', await entriesFor('pages'), manifest.id, false);
+    // `pages: false` in the plugin's override: the plugin stays on, its pages are left out.
+    const pages =
+      pluginOverrides[manifest.id]?.pages === false
+        ? []
+        : emitUI('pages', await entriesFor('pages'), manifest.id, false);
     const slots = [
       ...emitUI('slots', await entriesFor('slots'), manifest.id, false),
       ...emitLayouts(moduleFiles, path.join(base, 'ui', 'layouts')),
@@ -630,6 +634,17 @@ export async function generateBitaKit(root, { quiet = false, packageCache } = {}
             .replace(/\.tsx?$/, '')
       : source;
   };
+  // Plugins whose override says `pages: false`: on, without their pages. A package may not name its plugin ID before it
+  // loads, so its plugin is checked by the ID it loads with (`withoutPages` in the generated file).
+  const pagesOffIds = Object.entries(pluginOverrides)
+    .filter(([, override]) => override?.pages === false)
+    .map(([id]) => id);
+  const pagesOff = (entry) => {
+    if (!pagesOffIds.length) return false;
+    const id = installed.pluginPackages[entry]?.pluginId;
+    return id == null || pagesOffIds.includes(id);
+  };
+  const withoutPagesUsed = installed.plugins.some(pagesOff);
   const catalogSource = catalog.size
     ? `
 /** Trusted, build-included packages. Adding catalog entries requires a new build. */
@@ -640,7 +655,7 @@ ${installed.plugins
     const { version, origin, pluginId } = installed.pluginPackages[entry];
     const dependencies = installed.dependencies?.[entry];
     const call = `(await import(${specifier(packageImport(entry))})).default()`;
-    return `  ${quote(catalogEntries.get(entry))}: { version: ${quote(version)}, ${pluginId ? `pluginIds: [${quote(pluginId)}], ` : ''}load: async () => [withPluginOrigin(${dependencies?.length ? `withDependencies(${call}, ${quote(dependencies)})` : call}, ${quote(origin)})] },`;
+    return `  ${quote(catalogEntries.get(entry))}: { version: ${quote(version)}, ${pluginId ? `pluginIds: [${quote(pluginId)}], ` : ''}load: async () => [withPluginOrigin(${pagesOff(entry) ? 'withoutPages(' : ''}${dependencies?.length ? `withDependencies(${call}, ${quote(dependencies)})` : call}${pagesOff(entry) ? ')' : ''}, ${quote(origin)})] },`;
   })
   .join('\n')}
 } as const;
@@ -682,9 +697,10 @@ ${installed.plugins
     const call = `packagePlugin${index}(${argument})`;
     // Manifest `dependencies` join the ones the plugin declares itself.
     const dependencies = installed.dependencies?.[entry];
-    const definition = dependencies?.length
+    const plugin = dependencies?.length
       ? `withDependencies(${call}, ${quote(dependencies)})`
       : call;
+    const definition = pagesOff(entry) ? `withoutPages(${plugin})` : plugin;
     return `withPluginOrigin(${definition}, ${quote(installed.pluginPackages[entry].origin)})`;
   });
   const dependent = installed.plugins.some((entry) => installed.dependencies?.[entry]?.length);
@@ -889,7 +905,16 @@ function withDependencies<P extends { id: string; dependencies?: readonly string
 
 `
     : ''
-}/** Everything discovery found, as one runtime configuration. Create it once per runtime. */
+}${
+    withoutPagesUsed
+      ? `/** A package plugin without its pages (\`plugins.overrides.<id>.pages: false\`): on, but its screens are left out. */
+function withoutPages<P extends { id: string; ui?: { pages?: readonly unknown[] } }>(plugin: P): P {
+  return plugin.ui && ${quote(pagesOffIds)}.includes(plugin.id) ? { ...plugin, ui: { ...plugin.ui, pages: [] } } : plugin;
+}
+
+`
+      : ''
+  }/** Everything discovery found, as one runtime configuration. Create it once per runtime. */
 export function createBitaKitConfig() {
   const appConfig = ${appConfigExpression};
   const configOverrides: Record<string, Record<string, unknown>> = ${quote(configOverrides)};
