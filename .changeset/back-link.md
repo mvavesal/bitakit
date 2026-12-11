@@ -1,5 +1,5 @@
 ---
-'@bitakit/ui': minor
+'@bitakit/ui': patch
 '@bitakit/email-designer': patch
 ---
 

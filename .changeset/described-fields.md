@@ -1,6 +1,6 @@
 ---
-'@bitakit/core': minor
-'@bitakit/ui': minor
+'@bitakit/core': patch
+'@bitakit/ui': patch
 '@bitakit/integrations': patch
 ---
 

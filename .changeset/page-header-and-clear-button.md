@@ -1,5 +1,5 @@
 ---
-'@bitakit/ui': minor
+'@bitakit/ui': patch
 ---
 
 `InputGroupClearButton` empties a search field and keeps the focus in it. `PageHeader` takes
