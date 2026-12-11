@@ -130,7 +130,7 @@ in a reusable flow `{{input.<name>}}`, in a for-each `{{loop.item}}` and `{{loop
 makes a text. A missing value fails the step; it never guesses.
 
 An app adds its own values every reference may read (its settings, say) by providing the service
-`workflowSources` (`{ read({ ownerId, workflowId, runId, actorId, test }) }`), read once per
+`workflowSources` (`{ read({ ownerId, workflowId, runId, actorId, test, data }) }`), read once per
 run; they win over the run's data of the same name. A step gets everything its references read
 as `sources`, for values it fills in itself.
 

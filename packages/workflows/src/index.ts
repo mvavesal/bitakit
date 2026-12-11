@@ -97,6 +97,8 @@ export type WorkflowSources = {
     runId: string;
     actorId: string | null;
     test: boolean;
+    /** The data the run started with. */
+    data: Record<string, unknown>;
   }): Record<string, unknown> | Promise<Record<string, unknown>>;
 };
 export const workflowSources = serviceKey<WorkflowSources>('workflows.sources');

@@ -1158,6 +1158,7 @@ const create = ({ services, events }: ServerServiceContext) => {
         runId: run.id,
         actorId: run.actorId,
         test: run.mode === 'test',
+        data: record(run.input),
       })) ?? {};
     const recorded = new Map(
       (await db().workflowStep.findMany({ where: { ownerId: run.ownerId, runId: run.id } })).map(
