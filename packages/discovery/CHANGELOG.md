@@ -1,5 +1,11 @@
 # @bitakit/discovery
 
+## 0.3.10
+
+### Patch Changes
+
+- bae4f08: The generated `withoutPages` (`plugins.overrides.<id>.pages: false`) type-checks for every installed package plugin: it no longer constrains the plugin's `ui` type, which failed an app's build for packages whose `ui` is typed differently (seen with next-intl).
+
 ## 0.3.9
 
 ### Patch Changes

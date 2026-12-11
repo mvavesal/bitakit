@@ -40,6 +40,6 @@
     "tailwindcss": "^4",
     "typescript": "^5",
     "@bitakit/cli": "^0.3.13",
-    "@bitakit/discovery": "^0.3.9"
+    "@bitakit/discovery": "^0.3.10"
   }
 }
