@@ -17,6 +17,7 @@ import type { Workflows } from './server/services/engine.js';
 
 export * from './graph.js';
 export * from './path.js';
+export * from './schedule.js';
 export type { Workflows } from './server/services/engine.js';
 /** The engine: `getService(services, workflows)`. */
 export const workflows = serviceKey<Workflows>('workflows.engine');
@@ -29,16 +30,29 @@ export const workflowLimits = {
   /** The data that starts a run, in characters of JSON. */
   input: 100_000,
   /** One step's result, in bytes of JSON. */
-  output: 256 * 1024,
-  /** One step's time, in milliseconds. */
+  output: 2_000_000,
+  /** One step's time, in milliseconds; a reusable flow's whole run is one step of its caller. */
   stepTime: 60_000,
+  /** Reusable flows inside reusable flows, at most. */
+  nesting: 5,
+  /** A graph with its reusable flows pinned, in characters of JSON. */
+  pinned: 1_000_000,
+  /** Items a for-each runs its flow for, at most. */
+  items: 100,
 } as const;
 
 /** The built-in triggers and steps. */
 export const builtIn = {
   manual: 'workflows.manual',
   schedule: 'workflows.schedule',
+  /** Runs a reusable flow and goes on with its result. */
+  call: 'workflows.call',
+  /** Runs a reusable flow for each item of a list. */
+  forEach: 'workflows.for-each',
 } as const;
+
+/** A use of a reusable flow: its id, the version chosen, and whether it follows the latest published version (absent = yes). */
+export type WorkflowFlowReference = { id: string; revision: number; latest?: boolean };
 
 /** What a step gets when it runs. */
 export type WorkflowStepContext<Settings = Record<string, unknown>> = {
@@ -53,6 +67,14 @@ export type WorkflowStepContext<Settings = Record<string, unknown>> = {
   ownerId: string;
   /** The same for every try of this step in this run: an outside service can tell a repeat by it. */
   key: string;
+  /**
+   * A test run (a person tries the draft, replays a run, or the workflow is published to run as a
+   * test): a step with an effect outside – an email, a payment, a change of data – shows what it
+   * would do in its result instead of doing it.
+   */
+  test: boolean;
+  /** Whom the run acts for: who started it, else who published the version that runs; none for neither. */
+  actorId: string | null;
   /** Aborted when the step runs out of time or the server stops. */
   signal: AbortSignal;
   /** The server's services, as an operation gets them. */
@@ -164,6 +186,8 @@ export type WorkflowCatalog = { triggers: WorkflowCatalogEntry[]; steps: Workflo
 export type WorkflowRunStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
 export type WorkflowSummary = {
   id: string;
+  /** `component`: a reusable flow other workflows call; it has no trigger of its own. */
+  kind: 'workflow' | 'component';
   name: string;
   description: string;
   enabled: boolean;
@@ -191,7 +215,12 @@ export type WorkflowRunView = {
   trigger: string;
   status: WorkflowRunStatus;
   error: string | null;
+  mode: 'live' | 'test';
   startedById: string | null;
+  actorId: string | null;
+  /** The run whose step called this reusable flow. */
+  parentId: string | null;
+  replayOfId: string | null;
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
@@ -209,4 +238,22 @@ export type WorkflowStepView = {
   startedAt: string;
   finishedAt: string | null;
 };
-export type WorkflowRunDetails = WorkflowRunView & { input: unknown; steps: WorkflowStepView[] };
+export type WorkflowRunDetails = WorkflowRunView & {
+  input: unknown;
+  steps: WorkflowStepView[];
+  /** The graph the run walked, its reusable flows pinned. */
+  graph: WorkflowGraph | null;
+};
+/** One published version of a workflow. */
+export type WorkflowVersionView = { revision: number; publishedAt: string; publishedById: string };
+/** The event `workflows.finished`: a run of its own (no reusable flow's) ended. */
+export type WorkflowFinished = {
+  ownerId: string;
+  workflowId: string;
+  name: string;
+  runId: string;
+  status: 'succeeded' | 'failed' | 'cancelled';
+  error: string | null;
+  mode: 'live' | 'test';
+  actorId: string | null;
+};

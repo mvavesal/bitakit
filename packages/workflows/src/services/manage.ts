@@ -5,6 +5,7 @@ import type {
   WorkflowRunDetails,
   WorkflowRunView,
   WorkflowSummary,
+  WorkflowVersionView,
   WorkflowView,
 } from '../index.js';
 
@@ -22,10 +23,22 @@ export type WorkflowsManage = {
   publish(input: Change): Promise<WorkflowView>;
   switch(input: Change & { enabled: boolean }): Promise<WorkflowView>;
   remove(input: Change): Promise<void>;
-  start(input: { id: string }): Promise<WorkflowRunView>;
+  start(input: { id: string; data?: Record<string, unknown> }): Promise<WorkflowRunView>;
   runs(input: { workflowId: string; before?: string }): Promise<WorkflowRunView[]>;
   run(input: { id: string }): Promise<WorkflowRunDetails>;
   cancel(input: { id: string }): Promise<WorkflowRunDetails>;
+  /** Runs the draft as a test with the data a trigger would give. */
+  try(input: {
+    id: string;
+    data?: Record<string, unknown>;
+    trigger?: string;
+  }): Promise<WorkflowRunView>;
+  /** Runs a finished run again as a test. */
+  replay(input: { runId: string }): Promise<WorkflowRunView>;
+  versions(input: { id: string }): Promise<WorkflowVersionView[]>;
+  uses(input: {
+    id: string;
+  }): Promise<{ workflowId: string; name: string; block: string; published: boolean }[]>;
 };
 
 export default defineService(({ remote }): WorkflowsManage => {
@@ -50,5 +63,9 @@ export default defineService(({ remote }): WorkflowsManage => {
     runs: (input) => api().runs(input),
     run: (input) => api().run(input),
     cancel: (input) => api().cancel(input),
+    try: (input) => api().try(input),
+    replay: (input) => api().replay(input),
+    versions: (input) => api().versions(input),
+    uses: (input) => api().uses(input),
   };
 });

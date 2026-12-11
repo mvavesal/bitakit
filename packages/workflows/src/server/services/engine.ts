@@ -13,12 +13,21 @@ import { database } from '@bitakit/data';
 import type { IntegrationReceived, Integrations } from '@bitakit/integrations';
 import { jobs } from '@bitakit/jobs';
 import { z } from 'zod';
-import { settingsOf, workflowGraph, type WorkflowBlock, type WorkflowGraph } from '../../graph.js';
+import {
+  resolveBinding,
+  settingsOf,
+  valueBinding,
+  workflowGraph,
+  type WorkflowBlock,
+  type WorkflowGraph,
+} from '../../graph.js';
+import { nextSlot, scheduleSettings } from '../../schedule.js';
 import {
   builtIn,
   workflowLimits,
   type WorkflowCatalog,
   type WorkflowCatalogEntry,
+  type WorkflowFinished,
   type WorkflowRunDetails,
   type WorkflowRunStatus,
   type WorkflowRunView,
@@ -29,6 +38,7 @@ import {
   type WorkflowStepView,
   type WorkflowSummary,
   type WorkflowTriggerDefinition,
+  type WorkflowVersionView,
   type WorkflowView,
 } from '../../index.js';
 
@@ -38,6 +48,10 @@ import {
 // by and records every step; a finished step never runs again, so a retry after a crash goes on
 // where the run stopped. A step's own error ends the run as failed: nothing repeats it by itself.
 // Schedules are a chain of jobs, one per slot, keyed by workflow, revision, block and slot.
+// A test run (a person tries the draft or replays a run, or the workflow is published to run as a
+// test) walks the same way; its steps show what they would do outside instead of doing it. A
+// reusable flow (graph kind `component`) has no trigger: a `workflows.call` or `workflows.for-each`
+// step runs it inside itself as a run of its own (`parentId`), pinned when the calling run starts.
 
 type WorkflowRow = {
   id: string;
@@ -51,6 +65,7 @@ type WorkflowRow = {
   enabled: boolean;
   version: number;
   publishedAt: Date | null;
+  publishedById: string;
   lastRunStatus: string | null;
   lastRunAt: Date | null;
   updatedAt: Date;
@@ -66,7 +81,11 @@ type RunRow = {
   key: string;
   status: string;
   error: string | null;
+  mode: string;
   startedById: string | null;
+  actorId: string | null;
+  parentId: string | null;
+  replayOfId: string | null;
   createdAt: Date;
   startedAt: Date | null;
   finishedAt: Date | null;
@@ -86,6 +105,15 @@ type StepRow = {
   startedAt: Date;
   finishedAt: Date | null;
 };
+type VersionRow = {
+  id: string;
+  ownerId: string;
+  workflowId: string;
+  revision: number;
+  graph: unknown;
+  publishedById: string;
+  publishedAt: Date;
+};
 type Table<Row> = {
   findMany(args: object): Promise<Row[]>;
   findFirst(args: object): Promise<Row | null>;
@@ -97,6 +125,7 @@ type Db = {
   workflow: Table<WorkflowRow>;
   workflowRun: Table<RunRow>;
   workflowStep: Table<StepRow>;
+  workflowVersion: Table<VersionRow>;
 };
 type Transactional = { $transaction<T>(work: (tx: unknown) => Promise<T>): Promise<T> };
 const tables = (db: unknown) => db as Db;
@@ -151,56 +180,39 @@ const record = (value: unknown): Record<string, unknown> =>
     : {};
 const iso = (value: Date | null) => value?.toISOString() ?? null;
 
-const scheduleSettings = z
-  .object({
-    cron: z.string().trim().min(1).max(120).meta({
-      title: 'When',
-      placeholder: '0 9 * * 1-5',
-      description:
-        'Minute, hour, day of the month, month and weekday: 0 9 * * 1-5 runs at 9:00 on weekdays, */15 * * * * every 15 minutes.',
-    }),
-    timezone: z
-      .string()
-      .trim()
-      .min(1)
-      .max(100)
-      .default('UTC')
-      .meta({ title: 'Time zone', placeholder: 'Europe/Berlin' }),
-  })
-  .superRefine((value, context) => {
-    try {
-      new Intl.DateTimeFormat('en', { timeZone: value.timezone });
-    } catch {
-      context.addIssue({
-        code: 'custom',
-        path: ['timezone'],
-        message: 'Choose a known time zone, like Europe/Berlin.',
-      });
-      return;
-    }
-    try {
-      new Cron(value.cron, { paused: true, timezone: value.timezone, mode: '5-part' }).stop();
-    } catch {
-      context.addIssue({
-        code: 'custom',
-        path: ['cron'],
-        message: 'This is no schedule; 0 9 * * 1-5 is one.',
-      });
-    }
-  });
-/** The next slot of a schedule after `after`; none when it has no more. */
-const nextSlot = (settings: { cron: string; timezone: string }, after: Date) => {
-  const timer = new Cron(settings.cron, {
-    paused: true,
-    timezone: settings.timezone,
-    mode: '5-part',
-  });
-  try {
-    return timer.nextRun(after);
-  } finally {
-    timer.stop();
-  }
+/** A use of a reusable flow, as a call or for-each step stores it. */
+const flowReference = z.object({
+  id: z.string().min(1).max(100),
+  revision: z.number().int().positive(),
+  latest: z.boolean().optional(),
+});
+const callSettings = z.object({
+  component: flowReference.meta({ title: 'Reusable flow' }),
+  bindings: z
+    .record(z.string().min(1).max(120), valueBinding)
+    .default({})
+    .meta({ title: 'Its inputs', description: 'A value for each input the flow names.' }),
+});
+const forEachSettings = callSettings.extend({
+  items: z
+    .union([valueBinding, z.array(z.json())])
+    .meta({ title: 'Items', description: 'A list, usually from the start or an earlier step.' }),
+  maxItems: z.number().int().min(1).max(workflowLimits.items).default(workflowLimits.items).meta({
+    title: 'At most',
+  }),
+});
+type CallSettings = z.infer<typeof callSettings>;
+type ForEachSettings = z.infer<typeof forEachSettings>;
+type Ending = {
+  status: 'succeeded' | 'failed' | 'cancelled';
+  error: string | null;
+  result: unknown;
 };
+
+/** A refusal to start or publish, with the sentence a person reads. */
+class Refusal extends Error {}
+const roots = (graph: WorkflowGraph) =>
+  graph.blocks.filter((block) => !graph.links.some((link) => link.target === block.id));
 
 const changedMeanwhile = () =>
   new OperationError('CONFLICT', 'Someone changed this workflow meanwhile. Reload and try again.', {
@@ -248,6 +260,7 @@ const create = ({ services, events }: ServerServiceContext) => {
     name: string,
     handler: (event: { data: unknown }) => void | Promise<void>,
   ) => () => void;
+  const emit = events.emit as unknown as (name: string, data: unknown) => unknown;
 
   const manual: TriggerEntry = {
     id: builtIn.manual,
@@ -317,13 +330,46 @@ const create = ({ services, events }: ServerServiceContext) => {
         fields: action.fields,
         ways: [{ id: 'next', label: 'Next' }],
         requires: ['integrations.connections'],
-        run: async ({ settings, ownerId, signal }: WorkflowStepContext<any>) => ({
-          output: await hub()!.run(ownerId, item.id, action.id, settings, signal),
+        // A test shows the action it would take; the service hears nothing.
+        run: async ({ settings, ownerId, signal, test }: WorkflowStepContext<any>) => ({
+          output: test
+            ? { preview: true, integration: item.id, action: action.id, settings }
+            : await hub()!.run(ownerId, item.id, action.id, settings, signal),
         }),
       })),
     );
+  // The engine runs these two itself (runFlow); their entries describe them.
+  const flowStep = (
+    id: string,
+    label: string,
+    description: string,
+    settings: ZodLike,
+  ): StepEntry => ({
+    id,
+    label,
+    description,
+    fields: describeFields(settings as never),
+    settings,
+    ways: [{ id: 'next', label: 'Next' }],
+    requires: [],
+    run: () => {
+      throw new Error('The engine runs this step.');
+    },
+  });
+  const call = flowStep(
+    builtIn.call,
+    'Run a reusable flow',
+    'Runs one of your reusable flows and goes on with its result.',
+    callSettings,
+  );
+  const forEach = flowStep(
+    builtIn.forEach,
+    'For each item',
+    'Runs a reusable flow for each item of a list, one after the other.',
+    forEachSettings,
+  );
   const triggers = () => [manual, schedule, ...fileTriggers.values(), ...integrationTriggers()];
-  const steps = () => [...fileSteps.values(), ...integrationSteps()];
+  const steps = () => [call, forEach, ...fileSteps.values(), ...integrationSteps()];
   const triggerOf = (id: string) => triggers().find((entry) => entry.id === id);
   const stepOf = (id: string) => steps().find((entry) => entry.id === id);
   const labelOf = (id: string) => (triggerOf(id) ?? stepOf(id))?.label ?? id;
@@ -356,6 +402,7 @@ const create = ({ services, events }: ServerServiceContext) => {
     const first = graph ? triggerBlocks(graph)[0] : undefined;
     return {
       id: row.id,
+      kind: graph?.kind === 'component' ? 'component' : 'workflow',
       name: row.name,
       description: row.description,
       enabled: row.enabled,
@@ -389,7 +436,11 @@ const create = ({ services, events }: ServerServiceContext) => {
       trigger: block ? labelOf(block.definition) : row.trigger,
       status: row.status as WorkflowRunStatus,
       error: row.error,
+      mode: row.mode === 'test' ? 'test' : 'live',
       startedById: row.startedById,
+      actorId: row.actorId,
+      parentId: row.parentId,
+      replayOfId: row.replayOfId,
       createdAt: row.createdAt.toISOString(),
       startedAt: iso(row.startedAt),
       finishedAt: iso(row.finishedAt),
@@ -428,8 +479,19 @@ const create = ({ services, events }: ServerServiceContext) => {
   /** What keeps a draft from running: unknown blocks, missing values, blocks no trigger reaches. */
   const problems = (graph: WorkflowGraph) => {
     const found: { path: (string | number)[]; message: string }[] = [];
-    const starts = triggerBlocks(graph);
-    if (!starts.length) found.push({ path: [], message: 'Choose what starts the workflow.' });
+    // A reusable flow starts with its one first step; a workflow with its triggers.
+    const component = graph.kind === 'component';
+    const starts = component ? roots(graph).slice(0, 1) : triggerBlocks(graph);
+    if (component) {
+      if (triggerBlocks(graph).length)
+        found.push({
+          path: [],
+          message: 'A reusable flow starts with its first step, not a trigger.',
+        });
+      if (roots(graph).length !== 1)
+        found.push({ path: [], message: 'A reusable flow needs exactly one first step.' });
+    } else if (!starts.length)
+      found.push({ path: [], message: 'Choose what starts the workflow.' });
     const reached = new Set<string>();
     const walk = (id: string) => {
       if (reached.has(id)) return;
@@ -481,16 +543,95 @@ const create = ({ services, events }: ServerServiceContext) => {
     return found;
   };
 
-  /** Writes a run and its job together; false when this start key already started the workflow. */
-  const begin = async (
-    row: WorkflowRow,
+  /**
+   * The graph with each reusable flow it calls pinned (`componentSnapshot`): the latest published
+   * version, or the one a use stays on. Refused when a flow is gone, unpublished or calls itself.
+   */
+  const pin = async (
+    ownerId: string,
     graph: WorkflowGraph,
-    block: string,
-    input: Record<string, unknown>,
-    key: string,
-    startedById: string | null,
-  ): Promise<{ id: string; created: boolean }> => {
+    stack: string[] = [],
+  ): Promise<WorkflowGraph> => {
+    if (stack.length >= workflowLimits.nesting)
+      throw new Refusal(
+        `Reusable flows may call reusable flows ${workflowLimits.nesting} levels deep at most.`,
+      );
+    const blocks: WorkflowBlock[] = [];
+    for (const block of graph.blocks) {
+      if (block.definition !== builtIn.call && block.definition !== builtIn.forEach) {
+        blocks.push(block);
+        continue;
+      }
+      const reference = flowReference.safeParse(block.values.component);
+      if (!reference.success) throw new Refusal(`${block.id}: choose a reusable flow.`);
+      const chosen = reference.data;
+      if (stack.includes(chosen.id))
+        throw new Refusal(`${block.id}: a reusable flow may not call itself.`);
+      const row = await db().workflow.findFirst({ where: { id: chosen.id, ownerId } });
+      const latest = chosen.latest !== false;
+      const revision = latest ? (row?.publishedRevision ?? 0) : chosen.revision;
+      const version =
+        row && revision
+          ? await db().workflowVersion.findFirst({
+              where: { ownerId, workflowId: row.id, revision },
+            })
+          : null;
+      // Published before versions were kept: the published graph is the latest.
+      const child = graphOf(version?.graph ?? (latest ? row?.published : null));
+      if (!row || !child)
+        throw new Refusal(`${block.id}: the reusable flow it runs is not published.`);
+      if (child.kind !== 'component')
+        throw new Refusal(`${block.id}: “${row.name}” is no reusable flow.`);
+      blocks.push({
+        ...block,
+        values: {
+          ...block.values,
+          component: { ...chosen, revision },
+          componentSnapshot: (await pin(ownerId, child, [...stack, chosen.id])) as never,
+        },
+      });
+    }
+    const pinned = { ...graph, blocks };
+    if (JSON.stringify(pinned).length > workflowLimits.pinned)
+      throw new Refusal('With its reusable flows, the workflow is larger than 1 MB.');
+    return pinned;
+  };
+  /** The pinned graph, or a person's refusal as an operation's error. */
+  const pinned = async (ownerId: string, graph: WorkflowGraph) => {
+    try {
+      return await pin(ownerId, graph);
+    } catch (error) {
+      if (!(error instanceof Refusal)) throw error;
+      throw new OperationError('BAD_REQUEST', error.message, {
+        reason: 'WORKFLOW_NOT_READY',
+        issues: [{ path: [], message: error.message }],
+      });
+    }
+  };
+
+  /**
+   * Writes a run and its job together; `created: false` when this start key already started the
+   * workflow. With `refused` the run is written as failed and never runs: a start by an event or a
+   * schedule that its own check refuses stays in the history.
+   */
+  const begin = async (start: {
+    row: WorkflowRow;
+    graph: WorkflowGraph;
+    block: string;
+    input: Record<string, unknown>;
+    key: string;
+    revision: number;
+    mode: 'live' | 'test';
+    startedById: string | null;
+    actorId: string | null;
+    replayOfId?: string;
+    refused?: string;
+  }): Promise<{ id: string; created: boolean }> => {
+    const { row, input, key } = start;
     const tooLarge = JSON.stringify(input).length > workflowLimits.input;
+    const error = tooLarge
+      ? 'The data that started this run is larger than 100,000 characters, so it did not run.'
+      : (start.refused ?? null);
     const id = randomUUID();
     try {
       await (data().trusted as unknown as Transactional).$transaction(async (tx) => {
@@ -499,48 +640,94 @@ const create = ({ services, events }: ServerServiceContext) => {
             id,
             ownerId: row.ownerId,
             workflowId: row.id,
-            revision: row.publishedRevision,
-            graph,
-            trigger: block,
+            revision: start.revision,
+            graph: start.graph,
+            trigger: start.block,
+            // Kept as it came, so a replay runs from it – unless it is too large to keep.
             input: tooLarge ? {} : input,
             key,
-            status: tooLarge ? 'failed' : 'queued',
-            error: tooLarge
-              ? 'The data that started this run is larger than 100,000 characters, so it did not run.'
-              : null,
-            startedById,
-            finishedAt: tooLarge ? new Date() : null,
+            mode: start.mode,
+            status: error ? 'failed' : 'queued',
+            error,
+            startedById: start.startedById,
+            actorId: start.actorId,
+            replayOfId: start.replayOfId ?? null,
+            finishedAt: error ? new Date() : null,
           },
         });
-        if (!tooLarge)
+        if (!error)
           await queue().add(tx as never, runJob as never, { runId: id } as never, {
             owner: row.ownerId,
           });
       });
-    } catch (error) {
+    } catch (failure) {
       const existing = await db().workflowRun.findFirst({
         where: { ownerId: row.ownerId, workflowId: row.id, key },
       });
       if (existing) return { id: existing.id, created: false };
-      throw error;
+      throw failure;
     }
     await db().workflow.updateMany({
       where: { id: row.id, ownerId: row.ownerId },
-      data: { lastRunStatus: tooLarge ? 'failed' : 'queued', lastRunAt: new Date() },
+      data: { lastRunStatus: error ? 'failed' : 'queued', lastRunAt: new Date() },
     });
+    if (error) announce(row, id, 'failed', error, start.mode, start.actorId);
     return { id, created: true };
   };
-  const finish = async (run: RunRow, status: WorkflowRunStatus, error: string | null) => {
+  /** Tells the app a run of its own ended (`workflows.finished`). */
+  const announce = (
+    row: Pick<WorkflowRow, 'id' | 'ownerId' | 'name'>,
+    runId: string,
+    status: WorkflowFinished['status'],
+    error: string | null,
+    mode: string,
+    actorId: string | null,
+  ) => {
+    const finishedEvent: WorkflowFinished = {
+      ownerId: row.ownerId,
+      workflowId: row.id,
+      name: row.name,
+      runId,
+      status,
+      error: error?.slice(0, 200) ?? null,
+      mode: mode === 'test' ? 'test' : 'live',
+      actorId,
+    };
+    // Listeners decide who hears it; a failing one never changes the run.
+    try {
+      void Promise.resolve(emit('workflows.finished', finishedEvent)).catch(() => {});
+    } catch {
+      /* the app has no listener for it */
+    }
+  };
+  /** Ends a run that has not ended; a run of its own also updates its workflow and is announced. */
+  const finish = async (run: RunRow, status: Ending['status'], error: string | null) => {
     const done = await db().workflowRun.updateMany({
       where: { id: run.id, status: { in: ['queued', 'running'] } },
       data: { status, error, finishedAt: new Date() },
     });
-    if (done.count)
-      await db().workflow.updateMany({
-        where: { id: run.workflowId, ownerId: run.ownerId },
-        data: { lastRunStatus: status },
-      });
+    if (!done.count || run.parentId) return;
+    await db().workflow.updateMany({
+      where: { id: run.workflowId, ownerId: run.ownerId },
+      data: { lastRunStatus: status },
+    });
+    const row = await db().workflow.findFirst({
+      where: { id: run.workflowId, ownerId: run.ownerId },
+    });
+    if (row) announce(row, run.id, status, error, run.mode, run.actorId);
   };
+  /** For a start nobody waits for: the pinned graph, or the reason it cannot run (kept as a failed run). */
+  const pinnedOrReason = async (ownerId: string, graph: WorkflowGraph) => {
+    try {
+      return { graph: await pin(ownerId, graph), refused: undefined };
+    } catch (error) {
+      if (!(error instanceof Refusal)) throw error;
+      return { graph, refused: error.message };
+    }
+  };
+  /** How a workflow published to run as a test runs: steps show what they would do. */
+  const modeOf = (graph: WorkflowGraph): 'live' | 'test' =>
+    graph.executionMode === 'test' ? 'test' : 'live';
 
   /** The next slot's job of each schedule in the published graph; a job that is there stays. */
   const arm = async (row: WorkflowRow) => {
@@ -571,18 +758,26 @@ const create = ({ services, events }: ServerServiceContext) => {
     for (const row of rows) {
       const graph = graphOf(row.published);
       if (!graph) continue;
-      for (const block of graph.blocks) {
-        if (block.definition !== entry.id) continue;
+      const blocks = graph.blocks.filter((block) => {
+        if (block.definition !== entry.id) return false;
         const { inputBindings: _bindings, ...settings } = block.values;
-        if (entry.matches && !entry.matches(settings, start.data)) continue;
-        const run = await begin(
+        return !entry.matches || entry.matches(settings, start.data);
+      });
+      if (!blocks.length) continue;
+      const ready = await pinnedOrReason(row.ownerId, graph);
+      for (const block of blocks) {
+        const run = await begin({
           row,
-          graph,
-          block.id,
-          start.data,
-          `event:${block.id}:${start.key}`,
-          null,
-        );
+          graph: ready.graph,
+          block: block.id,
+          input: start.data,
+          key: `event:${block.id}:${start.key}`,
+          revision: row.publishedRevision,
+          mode: modeOf(graph),
+          startedById: null,
+          actorId: row.publishedById || null,
+          refused: ready.refused,
+        });
         added ||= run.created;
       }
     }
@@ -596,13 +791,14 @@ const create = ({ services, events }: ServerServiceContext) => {
     if (entry) return started(entry, event.data);
   });
 
-  /** Runs one block of a run and records it. */
+  /** Runs one block of a run and records it. `rootId`: the run of its own this run belongs to. */
   const runStep = async (
     run: RunRow,
     block: WorkflowBlock,
     outputs: Record<string, unknown>,
     previous: StepRow | undefined,
     signal: AbortSignal,
+    rootId: string,
   ): Promise<{ ok: true; output: unknown; way: string | null } | { ok: false; error: string }> => {
     const entry = stepOf(block.definition);
     const startedAt = new Date();
@@ -655,7 +851,9 @@ const create = ({ services, events }: ServerServiceContext) => {
     } catch (error) {
       return fail(message(error));
     }
-    await db().workflowStep.updateMany({ where: { id: stepId }, data: { input: kept(settings) } });
+    // A reusable flow's pinned graph is the run's, not the step's: it is not shown again per step.
+    const { componentSnapshot: _snapshot, ...shown } = settings;
+    await db().workflowStep.updateMany({ where: { id: stepId }, data: { input: kept(shown) } });
     let checked: unknown = settings;
     if (entry.settings) {
       const parsed = entry.settings.safeParse(settings);
@@ -671,23 +869,27 @@ const create = ({ services, events }: ServerServiceContext) => {
     let result: WorkflowStepResult;
     try {
       result = await timed(
-        Promise.resolve(
-          entry.run({
-            settings: checked,
-            data: record(run.input),
-            steps: outputs,
-            run: {
-              id: run.id,
-              workflowId: run.workflowId,
-              revision: run.revision,
-              startedAt: (run.startedAt ?? startedAt).toISOString(),
-            },
-            ownerId: run.ownerId,
-            key: `${run.id}:${block.id}`,
-            signal: limit,
-            services,
-          }),
-        ),
+        block.definition === builtIn.call || block.definition === builtIn.forEach
+          ? runFlows(run, block, checked as CallSettings, sources, limit, rootId)
+          : Promise.resolve(
+              entry.run({
+                settings: checked,
+                data: record(run.input),
+                steps: outputs,
+                run: {
+                  id: run.id,
+                  workflowId: run.workflowId,
+                  revision: run.revision,
+                  startedAt: (run.startedAt ?? startedAt).toISOString(),
+                },
+                ownerId: run.ownerId,
+                key: `${run.id}:${block.id}`,
+                test: run.mode === 'test',
+                actorId: run.actorId,
+                signal: limit,
+                services,
+              }),
+            ),
         workflowLimits.stepTime,
       );
     } catch (error) {
@@ -697,7 +899,7 @@ const create = ({ services, events }: ServerServiceContext) => {
     }
     const output = kept(result?.output ?? {});
     if (Buffer.byteLength(JSON.stringify(output)) > workflowLimits.output)
-      return fail('Its result is larger than 256 KB.');
+      return fail('Its result is larger than 2 MB.');
     const way = entry.ways.length ? (result?.way ?? entry.ways[0]!.id) : null;
     if (way && !entry.ways.some((item) => item.id === way))
       return fail(`It chose the way “${way}”, which it does not have.`);
@@ -708,6 +910,218 @@ const create = ({ services, events }: ServerServiceContext) => {
     return { ok: true, output, way };
   };
 
+  /** One run of a reusable flow inside a step of `caller`, once per key; a finished one is read back. */
+  const runFlow = async (
+    caller: RunRow,
+    block: WorkflowBlock,
+    settings: CallSettings,
+    sources: Record<string, unknown>,
+    signal: AbortSignal,
+    rootId: string,
+    loop?: { item: unknown; index: number },
+  ): Promise<{ runId: string; ending: Ending }> => {
+    const flow = graphOf(block.values.componentSnapshot);
+    const first = flow ? roots(flow)[0] : undefined;
+    if (!flow || flow.kind !== 'component' || !first)
+      throw new Error('The reusable flow was not pinned when the run started.');
+    const given = loop ? { ...sources, loop } : sources;
+    const values = Object.fromEntries(
+      Object.entries(settings.bindings).map(([name, binding]) => [
+        name,
+        resolveBinding(binding, given),
+      ]),
+    );
+    for (const name of flow.inputs ?? [])
+      if (values[name] === undefined || values[name] === null)
+        throw new Error(`The reusable flow needs a value for ${name}.`);
+    const key = `call:${caller.id}:${block.id}${loop ? `:${loop.index}` : ''}`;
+    const where = { ownerId: caller.ownerId, workflowId: settings.component.id, key };
+    let child = await db().workflowRun.findFirst({ where });
+    if (!child)
+      child = await db().workflowRun.create({
+        data: {
+          id: randomUUID(),
+          ownerId: caller.ownerId,
+          workflowId: settings.component.id,
+          revision: settings.component.revision,
+          graph: flow,
+          trigger: first.id,
+          // The caller's data, the values for the flow's inputs, and where it was called from.
+          input: {
+            ...record(caller.input),
+            input: values,
+            call: { runId: caller.id, block: block.id, ...(loop ? { index: loop.index } : {}) },
+            ...(loop ? { loop } : {}),
+          },
+          key,
+          mode: caller.mode,
+          status: 'running',
+          startedById: caller.startedById,
+          actorId: caller.actorId,
+          parentId: caller.id,
+          startedAt: new Date(),
+        },
+      });
+    if (child.status === 'failed' || child.status === 'cancelled')
+      return {
+        runId: child.id,
+        ending: { status: child.status, error: child.error, result: null },
+      };
+    const ending = await walk(child, flow, signal, rootId);
+    await finish(child, ending.status, ending.error);
+    return { runId: child.id, ending };
+  };
+  /** A call step runs its flow once; a for-each runs it per item, one after the other, and stops at a failed one. */
+  const runFlows = async (
+    caller: RunRow,
+    block: WorkflowBlock,
+    settings: CallSettings,
+    sources: Record<string, unknown>,
+    signal: AbortSignal,
+    rootId: string,
+  ): Promise<WorkflowStepResult> => {
+    const failed = (ending: Ending, which = 'The reusable flow') =>
+      new Error(
+        ending.status === 'cancelled'
+          ? 'The run was cancelled.'
+          : `${which} failed: ${(ending.error ?? 'see its run').replace(/\.$/, '')}.`,
+      );
+    if (block.definition === builtIn.call) {
+      const { runId, ending } = await runFlow(caller, block, settings, sources, signal, rootId);
+      if (ending.status !== 'succeeded') throw failed(ending);
+      return { output: { result: ending.result as never, runId } };
+    }
+    const each = settings as ForEachSettings;
+    const listed = Array.isArray(each.items)
+      ? each.items
+      : resolveBinding(valueBinding.parse(each.items), sources);
+    if (!Array.isArray(listed)) throw new Error('Its items are no list.');
+    if (listed.length > each.maxItems)
+      throw new Error(`It has ${listed.length} items; it runs for ${each.maxItems} at most.`);
+    const iterations: { index: number; runId: string; status: string; result: unknown }[] = [];
+    const results: unknown[] = [];
+    for (const [index, item] of listed.entries()) {
+      const { runId, ending } = await runFlow(caller, block, each, sources, signal, rootId, {
+        item,
+        index,
+      });
+      iterations.push({ index, runId, status: ending.status, result: ending.result });
+      if (ending.status !== 'succeeded') throw failed(ending, `Item ${index + 1}`);
+      results.push(ending.result);
+    }
+    return {
+      output: {
+        iterations,
+        results,
+        count: listed.length,
+        completedCount: results.length,
+      } as never,
+    };
+  };
+
+  /**
+   * Walks a run's graph from where it started (a trigger, or a reusable flow's first step) along
+   * the ways the steps leave by. A recorded finished step is not run again: after a crash the walk
+   * goes on where it stopped. Stops when the run, or the run of its own it belongs to, is cancelled.
+   */
+  const walk = async (
+    run: RunRow,
+    graph: WorkflowGraph,
+    signal: AbortSignal,
+    rootId: string,
+  ): Promise<Ending> => {
+    const startedAt = run.startedAt ?? new Date();
+    const running = { ...run, startedAt };
+    const recorded = new Map(
+      (await db().workflowStep.findMany({ where: { ownerId: run.ownerId, runId: run.id } })).map(
+        (step) => [step.block, step],
+      ),
+    );
+    const outputs: Record<string, unknown> = {};
+    let result: unknown = null;
+    let current = graph.blocks.find((block) => block.id === run.trigger);
+    if (!current)
+      return { status: 'failed', error: 'The block that started this run is missing.', result };
+    for (let count = 0; current; count++) {
+      if (count >= workflowLimits.stepsPerRun)
+        return {
+          status: 'failed',
+          error: `The run took more than ${workflowLimits.stepsPerRun} steps.`,
+          result,
+        };
+      const now = await db().workflowRun.findMany({
+        where: { ownerId: run.ownerId, id: { in: [...new Set([run.id, rootId])] } },
+      });
+      if (now.length === 0 || now.some((item) => item.status === 'cancelled'))
+        return { status: 'cancelled', error: null, result };
+      const previous = recorded.get(current.id);
+      let way: string | null;
+      if (previous?.status === 'succeeded') {
+        outputs[current.id] = previous.output;
+        way = previous.way;
+      } else if (current.id === run.trigger && triggerOf(current.definition)) {
+        // The trigger's result is the data that started the run.
+        outputs[current.id] = run.input;
+        way = 'next';
+        if (!previous)
+          await db().workflowStep.create({
+            data: {
+              id: randomUUID(),
+              ownerId: run.ownerId,
+              runId: run.id,
+              block: current.id,
+              definition: current.definition,
+              status: 'succeeded',
+              way,
+              startedAt,
+              finishedAt: new Date(),
+            },
+          });
+      } else {
+        const step = await runStep(running, current, outputs, previous, signal, rootId);
+        if (!step.ok) return { status: 'failed', error: step.error, result };
+        outputs[current.id] = step.output;
+        way = step.way;
+      }
+      result = outputs[current.id];
+      if (!way) break;
+      const from: string = current.id;
+      const link = graph.links.find(
+        (item) => item.source === from && (item.sourceHandle ?? 'next') === way,
+      );
+      current = link ? graph.blocks.find((block) => block.id === link.target) : undefined;
+    }
+    return { status: 'succeeded', error: null, result };
+  };
+
+  /** The draft that is ready to publish or try, or the problems a person must solve first. */
+  const ready = (row: WorkflowRow) => {
+    const graph = graphOf(row.draft);
+    const found = graph ? problems(graph) : [{ path: [], message: 'The steps cannot be read.' }];
+    if (!graph || found.length)
+      throw new OperationError('BAD_REQUEST', 'The workflow is not ready yet.', {
+        reason: 'WORKFLOW_NOT_READY',
+        issues: found,
+      });
+    return graph;
+  };
+  /** The workflows whose draft or published version runs reusable flow `id`. */
+  const uses = async (ownerId: string, id: string) => {
+    const rows = await db().workflow.findMany({ where: { ownerId }, take: 500 });
+    const found: { workflowId: string; name: string; block: string; published: boolean }[] = [];
+    for (const row of rows)
+      for (const [graph, published] of [
+        [graphOf(row.draft), false],
+        [graphOf(row.published), true],
+      ] as const)
+        for (const block of graph?.blocks ?? [])
+          if (
+            (block.definition === builtIn.call || block.definition === builtIn.forEach) &&
+            flowReference.safeParse(block.values.component).data?.id === id
+          )
+            found.push({ workflowId: row.id, name: row.name, block: block.id, published });
+    return found;
+  };
   /** A run with each step it recorded, in order. */
   const details = async (ownerId: string, id: string): Promise<WorkflowRunDetails> => {
     const row = await db().workflowRun.findFirst({ where: { id, ownerId } });
@@ -716,19 +1130,19 @@ const create = ({ services, events }: ServerServiceContext) => {
       where: { ownerId, runId: id },
       orderBy: { startedAt: 'asc' },
     });
-    return { ...runView(row), input: row.input, steps: stepRows.map(stepView) };
+    return {
+      ...runView(row),
+      input: row.input,
+      steps: stepRows.map(stepView),
+      graph: graphOf(row.graph),
+    };
   };
 
   return {
     /** Offers a step file; the release takes it back. */
     addStep(id: string, definition: WorkflowStepDefinition, _plugin = ''): () => void {
       if (!nameRule.test(id)) throw new Error(`The workflow step "${id}" has no usable name.`);
-      if (
-        fileSteps.has(id) ||
-        fileTriggers.has(id) ||
-        id === builtIn.manual ||
-        id === builtIn.schedule
-      )
+      if (fileSteps.has(id) || fileTriggers.has(id) || Object.values(builtIn).includes(id as never))
         throw new Error(`The workflow step "${id}" comes twice.`);
       const ways = Object.entries(definition.ways ?? { next: 'Next' }).map(([way, label]) => ({
         id: way,
@@ -749,12 +1163,7 @@ const create = ({ services, events }: ServerServiceContext) => {
     /** Offers a trigger file and listens to its event; the release stops both. */
     addTrigger(id: string, definition: WorkflowTriggerDefinition, _plugin = ''): () => void {
       if (!nameRule.test(id)) throw new Error(`The workflow trigger "${id}" has no usable name.`);
-      if (
-        fileSteps.has(id) ||
-        fileTriggers.has(id) ||
-        id === builtIn.manual ||
-        id === builtIn.schedule
-      )
+      if (fileSteps.has(id) || fileTriggers.has(id) || Object.values(builtIn).includes(id as never))
         throw new Error(`The workflow trigger "${id}" comes twice.`);
       const entry: TriggerEntry = {
         id,
@@ -870,20 +1279,32 @@ const create = ({ services, events }: ServerServiceContext) => {
       input: { id: string; expectedVersion: number },
     ): Promise<WorkflowView> {
       const row = await find(ownerOf(ctx), input.id);
-      const graph = graphOf(row.draft);
-      const found = graph ? problems(graph) : [{ path: [], message: 'The steps cannot be read.' }];
-      if (found.length)
-        throw new OperationError('BAD_REQUEST', 'The workflow is not ready to publish.', {
-          reason: 'WORKFLOW_NOT_READY',
-          issues: found,
-        });
+      const graph = ready(row);
+      // Its reusable flows must be there now; each run pins them again when it starts.
+      await pinned(row.ownerId, graph);
+      const person = personOf(ctx);
       const published = await change(row, input.expectedVersion, {
         published: graph,
         publishedRevision: row.revision,
         publishedAt: new Date(),
+        publishedById: person,
         enabled: true,
-        updatedById: personOf(ctx),
+        updatedById: person,
       });
+      const kept = await db().workflowVersion.findFirst({
+        where: { ownerId: row.ownerId, workflowId: row.id, revision: row.revision },
+      });
+      if (!kept)
+        await db().workflowVersion.create({
+          data: {
+            id: randomUUID(),
+            ownerId: row.ownerId,
+            workflowId: row.id,
+            revision: row.revision,
+            graph,
+            publishedById: person,
+          },
+        });
       await arm(published);
       return view(published);
     },
@@ -911,6 +1332,13 @@ const create = ({ services, events }: ServerServiceContext) => {
     ): Promise<void> {
       const row = await find(ownerOf(ctx), input.id);
       if (row.version !== input.expectedVersion) throw changedMeanwhile();
+      const using = (await uses(row.ownerId, row.id)).filter((use) => use.published);
+      if (using.length)
+        throw new OperationError(
+          'CONFLICT',
+          `“${using[0]!.name}” runs this reusable flow. Change it first.`,
+          { reason: 'WORKFLOW_IN_USE' },
+        );
       await (data().trusted as unknown as Transactional).$transaction(async (tx) => {
         const runs = await tables(tx).workflowRun.findMany({
           where: { ownerId: row.ownerId, workflowId: row.id },
@@ -931,8 +1359,11 @@ const create = ({ services, events }: ServerServiceContext) => {
         if (done.count !== 1) throw changedMeanwhile();
       });
     },
-    /** "Run now": the published version, when it starts by hand and is on. */
-    async start(ctx: RequestContext, input: { id: string }): Promise<WorkflowRunView> {
+    /** "Run now": the published version, when it starts by hand and is on; `data` goes along. */
+    async start(
+      ctx: RequestContext,
+      input: { id: string; data?: Record<string, unknown> },
+    ): Promise<WorkflowRunView> {
       const row = await find(ownerOf(ctx), input.id);
       const graph = graphOf(row.published);
       const block = graph?.blocks.find((item) => item.definition === builtIn.manual);
@@ -945,19 +1376,114 @@ const create = ({ services, events }: ServerServiceContext) => {
           reason: 'WORKFLOW_OFF',
         });
       const person = ctx.user as { id?: string; name?: string } | null;
-      const run = await begin(
+      const run = await begin({
         row,
-        graph,
-        block.id,
-        { startedBy: { id: person?.id ?? null, name: person?.name ?? null } },
-        `manual:${randomUUID()}`,
-        personOf(ctx) || null,
-      );
+        graph: await pinned(row.ownerId, graph),
+        block: block.id,
+        input: {
+          ...input.data,
+          startedBy: { id: person?.id ?? null, name: person?.name ?? null },
+        },
+        key: `manual:${randomUUID()}`,
+        revision: row.publishedRevision,
+        mode: modeOf(graph),
+        startedById: personOf(ctx) || null,
+        actorId: personOf(ctx) || null,
+      });
       void queue().kick();
       const found = await db().workflowRun.findFirst({
         where: { id: run.id, ownerId: row.ownerId },
       });
       return runView(found!);
+    },
+    /**
+     * Tries the draft as a test: steps with an effect outside show what they would do. `data` is
+     * what the trigger would give (for a reusable flow: the values of its inputs); `trigger` picks
+     * one of several. Published or not, the draft must be ready.
+     */
+    async try(
+      ctx: RequestContext,
+      input: { id: string; data?: Record<string, unknown>; trigger?: string },
+    ): Promise<WorkflowRunView> {
+      const row = await find(ownerOf(ctx), input.id);
+      const graph = ready(row);
+      const component = graph.kind === 'component';
+      const block = component
+        ? roots(graph)[0]
+        : graph.blocks.find((item) =>
+            input.trigger ? item.id === input.trigger : !!triggerOf(item.definition),
+          );
+      if (!block || (!component && !triggerOf(block.definition)))
+        throw new OperationError('BAD_REQUEST', 'There is no such trigger in this workflow.');
+      const person = ctx.user as { id?: string; name?: string } | null;
+      const given =
+        input.data ??
+        (block.definition === builtIn.manual
+          ? { startedBy: { id: person?.id ?? null, name: person?.name ?? null } }
+          : {});
+      const run = await begin({
+        row,
+        graph: await pinned(row.ownerId, graph),
+        block: block.id,
+        input: component ? { input: given } : given,
+        key: `try:${randomUUID()}`,
+        revision: row.revision,
+        mode: 'test',
+        startedById: personOf(ctx) || null,
+        actorId: personOf(ctx) || null,
+      });
+      void queue().kick();
+      return runView(
+        (await db().workflowRun.findFirst({ where: { id: run.id, ownerId: row.ownerId } }))!,
+      );
+    },
+    /** Runs a finished run again as a test: the same pinned steps, the same data. */
+    async replay(ctx: RequestContext, input: { runId: string }): Promise<WorkflowRunView> {
+      const ownerId = ownerOf(ctx);
+      const previous = await db().workflowRun.findFirst({ where: { id: input.runId, ownerId } });
+      if (!previous) throw new OperationError('NOT_FOUND', 'There is no such run.');
+      if (previous.parentId)
+        throw new OperationError('BAD_REQUEST', 'Replay the run that called this reusable flow.');
+      if (!finished.has(previous.status))
+        throw new OperationError('CONFLICT', 'The run has not ended yet.', {
+          reason: 'WORKFLOW_RUN_GOING',
+        });
+      const row = await find(ownerId, previous.workflowId);
+      const graph = graphOf(previous.graph);
+      if (!graph) throw new OperationError('BAD_REQUEST', 'The run can no longer be read.');
+      const run = await begin({
+        row,
+        graph,
+        block: previous.trigger,
+        input: record(previous.input),
+        key: `replay:${randomUUID()}`,
+        revision: previous.revision,
+        mode: 'test',
+        startedById: personOf(ctx) || null,
+        actorId: personOf(ctx) || null,
+        replayOfId: previous.id,
+      });
+      void queue().kick();
+      return runView((await db().workflowRun.findFirst({ where: { id: run.id, ownerId } }))!);
+    },
+    /** A workflow's published versions, newest first. */
+    async versions(ctx: RequestContext, input: { id: string }): Promise<WorkflowVersionView[]> {
+      const row = await find(ownerOf(ctx), input.id);
+      const rows = await db().workflowVersion.findMany({
+        where: { ownerId: row.ownerId, workflowId: row.id },
+        orderBy: { revision: 'desc' },
+        take: 100,
+      });
+      return rows.map((version) => ({
+        revision: version.revision,
+        publishedAt: version.publishedAt.toISOString(),
+        publishedById: version.publishedById,
+      }));
+    },
+    /** Which workflows run this reusable flow, in their draft or their published version. */
+    async uses(ctx: RequestContext, input: { id: string }) {
+      const row = await find(ownerOf(ctx), input.id);
+      return uses(row.ownerId, row.id);
     },
     /** The latest runs of a workflow, 30 at a time; `before` pages back. */
     async runs(
@@ -996,7 +1522,8 @@ const create = ({ services, events }: ServerServiceContext) => {
       last = false,
     ): Promise<void> {
       const run = await db().workflowRun.findFirst({ where: { id: runId, ownerId } });
-      if (!run || finished.has(run.status)) return;
+      // A reusable flow's run goes on inside its caller's step, never by a job of its own.
+      if (!run || finished.has(run.status) || run.parentId) return;
       const graph = graphOf(run.graph);
       if (!graph) return finish(run, 'failed', 'The saved workflow can no longer be read.');
       const startedAt = run.startedAt ?? new Date();
@@ -1008,68 +1535,15 @@ const create = ({ services, events }: ServerServiceContext) => {
         where: { id: run.workflowId, ownerId },
         data: { lastRunStatus: 'running' },
       });
-      const running = { ...run, startedAt };
-      const recorded = new Map(
-        (await db().workflowStep.findMany({ where: { ownerId, runId: run.id } })).map((step) => [
-          step.block,
-          step,
-        ]),
-      );
-      const outputs: Record<string, unknown> = {};
-      let current = graph.blocks.find((block) => block.id === run.trigger);
-      if (!current) return finish(run, 'failed', 'The block that started this run is missing.');
+      let ending: Ending;
       try {
-        for (let count = 0; current; count++) {
-          if (count >= workflowLimits.stepsPerRun)
-            return finish(
-              run,
-              'failed',
-              `The run took more than ${workflowLimits.stepsPerRun} steps.`,
-            );
-          const now = await db().workflowRun.findFirst({ where: { id: run.id, ownerId } });
-          if (!now || finished.has(now.status)) return;
-          const previous = recorded.get(current.id);
-          let way: string | null;
-          if (previous?.status === 'succeeded') {
-            outputs[current.id] = previous.output;
-            way = previous.way;
-          } else if (current.id === run.trigger) {
-            // The trigger's result is the data that started the run.
-            outputs[current.id] = run.input;
-            way = 'next';
-            if (!previous)
-              await db().workflowStep.create({
-                data: {
-                  id: randomUUID(),
-                  ownerId,
-                  runId: run.id,
-                  block: current.id,
-                  definition: current.definition,
-                  status: 'succeeded',
-                  way,
-                  startedAt,
-                  finishedAt: new Date(),
-                },
-              });
-          } else {
-            const result = await runStep(running, current, outputs, previous, signal);
-            if (!result.ok) return finish(run, 'failed', result.error);
-            outputs[current.id] = result.output;
-            way = result.way;
-          }
-          if (!way) break;
-          const from: string = current.id;
-          const link = graph.links.find(
-            (item) => item.source === from && (item.sourceHandle ?? 'next') === way,
-          );
-          current = link ? graph.blocks.find((block) => block.id === link.target) : undefined;
-        }
+        ending = await walk({ ...run, startedAt }, graph, signal, run.id);
       } catch (error) {
         // The last try: the run ends as failed instead of waiting forever.
         if (last && !signal.aborted) await finish(run, 'failed', 'The run could not be finished.');
         throw error;
       }
-      await finish(run, 'succeeded', null);
+      if (ending.status !== 'cancelled') await finish(run, ending.status, ending.error);
     },
     /** The job of one schedule slot: starts its run once, then sets up the next slot. */
     async scheduled(
@@ -1085,14 +1559,19 @@ const create = ({ services, events }: ServerServiceContext) => {
       );
       const settings = block ? scheduleSettings.safeParse(block.values) : undefined;
       if (!graph || !block || !settings?.success) return;
-      const run = await begin(
+      const ready = await pinnedOrReason(ownerId, graph);
+      const run = await begin({
         row,
-        graph,
-        block.id,
-        { slot: input.slot },
-        `schedule:${block.id}:${input.slot}`,
-        null,
-      );
+        graph: ready.graph,
+        block: block.id,
+        input: { slot: input.slot },
+        key: `schedule:${block.id}:${input.slot}`,
+        revision: row.publishedRevision,
+        mode: modeOf(graph),
+        startedById: null,
+        actorId: row.publishedById || null,
+        refused: ready.refused,
+      });
       const next = nextSlot(settings.data, new Date(Math.max(Date.now(), Date.parse(input.slot))));
       if (next) {
         const at = next.toISOString();
