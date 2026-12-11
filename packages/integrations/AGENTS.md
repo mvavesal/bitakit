@@ -38,6 +38,12 @@ export const { POST } = integrationsWebhook(server);
 The route's folder is `configOverrides.integrations.path` (default `/api/integrations`): the panel
 shows each connection's address from it.
 
+An app that keeps each owner's rows in a place of its own (`@bitakit/data`: KnightCMS keeps a
+schema per workspace) puts the owner into the address: `path: '/hooks/{owner}'` gives
+`/hooks/<owner>/<key>`. Its own route opens that owner's place and calls
+`getService(services, integrations).receive({ owner, hook, body, headers })`; a key of another
+owner is not found.
+
 ## An integration
 
 ```ts
@@ -76,7 +82,7 @@ export default defineIntegration({
 ```
 
 - `settings` is a zod object of strings. `.meta({ title, description, placeholder, secret })`
-  shapes the form; secret fields are sealed together (`integrations:<organization>:<id>`) and
+  shapes the form; secret fields are sealed together (`integrations:<owner>:<id>`, the row's owner) and
   never answered again; an empty secret field on save keeps its value.
 - `verify` gets the body exactly as sent and the opened secrets. Answer `{ ok: false }` for a
   wrong signature (the route answers 401 and the service tries again). `data` keeps a few plain
@@ -95,8 +101,10 @@ or Not connected. Its side panel has the fields, the address for its requests (c
 ```ts
 const connections = getService(services, integrations);
 connections.registry(); // what the app offers: events and actions per integration
-await connections.run(organizationId, 'stripe', 'payment-link', { price: 'price_…' });
-events.on('integrations.received', ({ organizationId, integration, type, data }) => …);
+await connections.run(ownerId, 'stripe', 'payment-link', { price: 'price_…' }); // the organization's id, unless the app says otherwise
+events.on('integrations.received', ({ ownerId, integration, type, data }) => …);
+// Code that must not miss one: the job waits for it and tries again when it fails.
+connections.onReceived(async (event) => { /* keep it; the same event may come twice */ });
 ```
 
 ## Operations

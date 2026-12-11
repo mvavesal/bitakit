@@ -100,75 +100,83 @@ test('the built package ships its tables, its permission, its file kind and its 
   );
 });
 
-test('an organization connects a service; its signed requests are counted once and published', async () => {
+/** An app with the tables, the jobs and the service; `database` options and the package's config as given. */
+async function setup({ owner, path } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'bitakit-integrations-'));
-  let dispose;
-  try {
-    await symlink(resolve(here, '../../../node_modules'), join(root, 'node_modules'));
-    await writeFile(
-      join(root, 'package.json'),
-      JSON.stringify({
-        name: 'integrations-test',
-        type: 'module',
-        bitakit: { id: 'integrations', plugin: './plugin' },
+  await symlink(resolve(here, '../../../node_modules'), join(root, 'node_modules'));
+  await writeFile(
+    join(root, 'package.json'),
+    JSON.stringify({
+      name: 'integrations-test',
+      type: 'module',
+      bitakit: { id: 'integrations', plugin: './plugin' },
+    }),
+  );
+  await mkdir(join(root, 'src/server/models'), { recursive: true });
+  await cp(
+    resolve(here, '../src/server/models/integrations.zmodel'),
+    join(root, 'src/server/models/integrations.zmodel'),
+  );
+  await cp(
+    resolve(here, '../../jobs/src/server/models/job.zmodel'),
+    join(root, 'src/server/models/job.zmodel'),
+  );
+  const migrated = spawnSync(join(root, 'node_modules/.bin/bitakit-data'), ['migrate'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  assert.equal(migrated.status, 0, migrated.stdout + migrated.stderr);
+  const { schema } = await import(pathToFileURL(join(root, 'src/bitakit.gen.data/schema.ts')).href);
+  const { sqlite } = await import('@bitakit/data/sqlite');
+  const runtime = createRuntime({
+    plugins: [
+      definePlugin({
+        id: 'host',
+        services: {
+          database: defineDatabase(
+            schema,
+            sqlite({ file: join(root, '.data/app.db') }),
+            owner ? { owner } : undefined,
+          ),
+          secrets: defineSecrets({ key: 'k'.repeat(48) }),
+        },
       }),
-    );
-    await mkdir(join(root, 'src/server/models'), { recursive: true });
-    await cp(
-      resolve(here, '../src/server/models/integrations.zmodel'),
-      join(root, 'src/server/models/integrations.zmodel'),
-    );
-    await cp(
-      resolve(here, '../../jobs/src/server/models/job.zmodel'),
-      join(root, 'src/server/models/job.zmodel'),
-    );
-    const migrated = spawnSync(join(root, 'node_modules/.bin/bitakit-data'), ['migrate'], {
-      cwd: root,
-      encoding: 'utf8',
-    });
-    assert.equal(migrated.status, 0, migrated.stdout + migrated.stderr);
-    const { schema } = await import(
-      pathToFileURL(join(root, 'src/bitakit.gen.data/schema.ts')).href
-    );
-    const { sqlite } = await import('@bitakit/data/sqlite');
-    const runtime = createRuntime({
-      plugins: [
-        definePlugin({
-          id: 'host',
-          services: {
-            database: defineDatabase(schema, sqlite({ file: join(root, '.data/app.db') })),
-            secrets: defineSecrets({ key: 'k'.repeat(48) }),
-          },
-        }),
-        jobsPlugin(),
-        // The service alone: a test runtime takes no server operations.
-        definePlugin({
-          id: 'integrations',
-          events: serverPlugin().events,
-          services: { connections },
-          contributions: {
-            jobs: discoverJobs([{ value: publish, path: 'publish' }], 'integrations'),
-          },
-        }),
-      ],
-      configOverrides: { jobs: { timer: false } },
-    });
-    dispose = runtime.mount();
-    await runtime.ready;
-    const hub = runtime.services.integrations.connections;
-    const queue = runtime.services.jobs.queue;
-    const data = runtime.services.host.database;
-    const settle = async () => {
-      for (let round = 0; round < 200; round++) {
-        await queue.drain();
-        const busy = await data.trusted.job.count({ where: { leaseOwner: { not: null } } });
-        if (!busy) return;
-        await new Promise((done) => setTimeout(done, 15));
-      }
-      throw new Error('The jobs did not settle.');
-    };
-    const heard = [];
-    runtime.events.on('integrations.received', (event) => heard.push(event.data));
+      jobsPlugin(),
+      // The service alone: a test runtime takes no server operations.
+      definePlugin({
+        id: 'integrations',
+        events: serverPlugin().events,
+        services: { connections },
+        contributions: {
+          jobs: discoverJobs([{ value: publish, path: 'publish' }], 'integrations'),
+        },
+      }),
+    ],
+    configOverrides: { jobs: { timer: false }, ...(path ? { integrations: { path } } : {}) },
+  });
+  const dispose = runtime.mount();
+  await runtime.ready;
+  const hub = runtime.services.integrations.connections;
+  const queue = runtime.services.jobs.queue;
+  const data = runtime.services.host.database;
+  const settle = async () => {
+    for (let round = 0; round < 200; round++) {
+      await queue.drain();
+      const busy = await data.trusted.job.count({ where: { leaseOwner: { not: null } } });
+      if (!busy) return;
+      await new Promise((done) => setTimeout(done, 15));
+    }
+    throw new Error('The jobs did not settle.');
+  };
+  const heard = [];
+  runtime.events.on('integrations.received', (event) => heard.push(event.data));
+  return { root, dispose, hub, data, settle, heard };
+}
+
+test('an organization connects a service; its signed requests are counted once and published', async () => {
+  const app = await setup();
+  try {
+    const { hub, data, settle, heard } = app;
     const release = hub.add('acme', acme, 'payments');
     assert.throws(() => hub.add('acme', acme, 'other'), /comes twice/);
     assert.throws(() => hub.add('Acme Pay', acme, 'other'), /no usable name/);
@@ -363,7 +371,69 @@ test('an organization connects a service; its signed requests are counted once a
     release();
     assert.deepEqual(hub.registry(), []);
   } finally {
-    dispose?.();
-    await rm(root, { recursive: true, force: true });
+    app.dispose();
+    await rm(app.root, { recursive: true, force: true });
+  }
+});
+
+test('an app whose rows belong to another owner seals, addresses and publishes for that owner', async () => {
+  // Like KnightCMS: the owner is the request's place (a workspace), not its organization.
+  const app = await setup({ owner: (ctx) => ctx.member?.place, path: '/hooks/{owner}' });
+  try {
+    const { hub, data, settle, heard } = app;
+    hub.add('acme', acme, 'payments');
+    const inPlace = (place) => ({ ...request('alice', 'studio'), member: { place } });
+    const made = await hub.connect(inPlace('place-1'), {
+      integration: 'acme',
+      settings: { account: 'acct_1', apiKey: 'sk_live_1', signingSecret: 'whsec_s' },
+    });
+    assert.match(made.connection.address, /^\/hooks\/place-1\/[A-Za-z0-9_-]{32}$/);
+    assert.deepEqual(made.connection.secrets, { apiKey: true, signingSecret: true });
+    const stored = await data.trusted.integrationConnection.findFirst({ where: {} });
+    assert.equal(stored.ownerId, 'place-1');
+    // The secrets open for the row's owner: the action gets the key, a change keeps it.
+    assert.equal((await hub.run('place-1', 'acme', 'payment-link', { amount: 5 })).key, 'sk_');
+    const changed = await hub.connect(inPlace('place-1'), {
+      integration: 'acme',
+      settings: { account: 'acct_2', apiKey: '', signingSecret: '' },
+      expectedVersion: 1,
+    });
+    assert.deepEqual(changed.connection.secrets, { apiKey: true, signingSecret: true });
+    assert.equal((await hub.overview(inPlace('place-2'))).items[0].connection, null);
+
+    // A keeper is waited for: while it fails, the event is not published and its job stays.
+    const kept = [];
+    let failing = true;
+    hub.onReceived(async (event) => {
+      if (failing) throw new Error('not now');
+      kept.push([event.ownerId, event.id]);
+    });
+    const hook = made.connection.address.split('/').pop();
+    const body = JSON.stringify({ id: 'evt_1', type: 'invoice.paid', data: { amount: 1 } });
+    await assert.rejects(
+      hub.receive({ owner: 'place-2', hook, body, headers: signed('whsec_s', body) }),
+      (error) => error.code === 'NOT_FOUND',
+    );
+    assert.deepEqual(
+      await hub.receive({ owner: 'place-1', hook, body, headers: signed('whsec_s', body) }),
+      { handled: true },
+    );
+    await settle();
+    assert.deepEqual(heard, []);
+    assert.equal(
+      await data.trusted.job.count({ where: { name: 'integrations.publish', status: 'pending' } }),
+      1,
+    );
+    failing = false;
+    await data.trusted.job.updateMany({ where: {}, data: { nextAttemptAt: new Date(0) } });
+    await settle();
+    assert.deepEqual(kept, [['place-1', 'evt_1']]);
+    assert.deepEqual(
+      heard.map((event) => [event.ownerId, event.organizationId, event.id]),
+      [['place-1', 'place-1', 'evt_1']],
+    );
+  } finally {
+    app.dispose();
+    await rm(app.root, { recursive: true, force: true });
   }
 });

@@ -149,6 +149,9 @@ export type IntegrationsOverview = {
 };
 /** The event `integrations.received`: one request a service sent, checked and counted once. */
 export type IntegrationReceived = {
+  /** Whose connection it is: the organization, unless the app keeps the rows of another owner. */
+  ownerId: string;
+  /** The same as `ownerId`, for listeners written before it. */
   organizationId: string;
   integration: string;
   type: string;
