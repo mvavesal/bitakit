@@ -20,6 +20,10 @@
       "types": "./dist/handler.d.ts",
       "node": "./dist/handler.js"
     },
+    "./local": {
+      "types": "./dist/server/contributions/storage-providers/local.d.ts",
+      "node": "./dist/server/contributions/storage-providers/local.js"
+    },
     "./plugin": {
       "types": "./dist/plugin.d.ts",
       "default": "./dist/plugin.js"

@@ -35,6 +35,9 @@ that may remove files.
 - A file's type is read from its bytes, never from the name or what the browser says. A file
   whose type cannot be told, or that looks like a page (HTML), is refused. A file leaves with
   `nosniff`, a sandboxing policy and its stored type; SVG and text only as a download.
+- An app that serves files from its own route (its own tables) uses the same rules:
+  `fileResponse(request, file, bytes, { cacheControl, crossOrigin, disposition })` from
+  `@bitakit/files/handler`. The options are the app's cache decision; the safety headers stay.
 - From server code: `getService(services, files).put(ctx, { name, bytes })`, `.read(ctx, id)`,
   `.get`, `.list`, `.remove`. Store the returned `id` in your own table (a plain id, no relation).
 
@@ -52,6 +55,9 @@ export `defineStorageProvider({ label, config?, create(config) })` answering `pu
 // bitakit.config.ts
 configOverrides: { files: { provider: 'files.local', config: { directory: '/var/app/files' } } }
 ```
+
+An app with its own storage file kind reuses the disk driver: `import local from
+'@bitakit/files/local'` and `local.create({ directory })`.
 
 Every row remembers the provider it was written to, so files written before a change of provider
 still open while that provider stays installed. Keys are built by the server

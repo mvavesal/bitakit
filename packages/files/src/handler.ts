@@ -15,6 +15,15 @@ function disposition(kind: 'inline' | 'attachment', filename: string) {
   const fallback = filename.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
   return `${kind}; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
 }
+/** What the app decides about one response; the safety rules stay the package's. */
+export type FileResponseOptions = {
+  /** Default: inline for images, PDF, audio and video, a download for everything else (SVG included). */
+  disposition?: 'inline' | 'attachment';
+  /** Default `private, no-cache`. A public file can be cached (`public, max-age=300, must-revalidate`). */
+  cacheControl?: string;
+  /** May another site embed it (an image on a storefront)? Default: same origin only. */
+  crossOrigin?: boolean;
+};
 /**
  * How a file leaves the app: the stored type (read from the bytes when it was kept), never
  * sniffed again by the browser, a sandboxing policy (no script even if a file were rendered),
@@ -24,6 +33,7 @@ export function fileResponse(
   request: Request,
   file: Pick<StoredFileView, 'name' | 'mime' | 'checksum'>,
   body: Uint8Array,
+  options: FileResponseOptions = {},
 ): Response {
   const etag = `"${file.checksum}"`;
   const inline = /^(image\/(png|jpeg|gif|webp|avif)|application\/pdf|audio\/|video\/)/.test(
@@ -31,13 +41,16 @@ export function fileResponse(
   );
   const headers = new Headers({
     'Content-Type': file.mime.startsWith('text/') ? `${file.mime}; charset=utf-8` : file.mime,
-    'Content-Disposition': disposition(inline ? 'inline' : 'attachment', file.name),
+    'Content-Disposition': disposition(
+      options.disposition ?? (inline ? 'inline' : 'attachment'),
+      file.name,
+    ),
     'X-Content-Type-Options': 'nosniff',
     'Content-Security-Policy':
       "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox",
-    'Cache-Control': 'private, no-cache',
+    'Cache-Control': options.cacheControl ?? 'private, no-cache',
     ETag: etag,
-    'Cross-Origin-Resource-Policy': 'same-origin',
+    'Cross-Origin-Resource-Policy': options.crossOrigin ? 'cross-origin' : 'same-origin',
   });
   if (request.headers.get('if-none-match') === etag)
     return new Response(null, { status: 304, headers });
