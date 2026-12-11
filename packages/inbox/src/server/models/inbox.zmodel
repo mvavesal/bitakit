@@ -16,6 +16,7 @@ model Notification {
   actorId        String?
   actorName      String?
   groupKey       String?
+  place          String    @default("") // where in the app it happened (an app's place: a workspace); "" = the organization
   count          Int       @default(1)
   readAt         DateTime?
   createdAt      DateTime  @default(now())

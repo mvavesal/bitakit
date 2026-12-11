@@ -1,0 +1,40 @@
+{
+  "inbox": {
+    "title": "Benachrichtigungen",
+    "bellUnread": "Benachrichtigungen, {count} ungelesen",
+    "unread": "Ungelesen",
+    "all": "Alle",
+    "markAll": "Alle als gelesen markieren",
+    "markRead": "Als gelesen markieren",
+    "empty": "Du bist auf dem neuesten Stand.",
+    "emptyAll": "Noch keine Benachrichtigungen.",
+    "failed": "Die Benachrichtigungen konnten nicht geladen werden.",
+    "today": "Heute",
+    "yesterday": "Gestern",
+    "earlier": "Früher",
+    "times": "{count}-mal",
+    "settings": {
+      "title": "Benachrichtigungen",
+      "description": "Was du erfährst, in der App und per E-Mail.",
+      "organizationText": "Was du über die Organisation selbst erfährst, in der App und per E-Mail.",
+      "inApp": "In der App",
+      "email": "E-Mail",
+      "channelLabel": "{channel}: {topic}",
+      "allLabel": "{channel} für alles in {area}",
+      "onCount": "{on} von {total} an",
+      "saveFailed": "Die Einstellung konnte nicht gespeichert werden.",
+      "search": "Benachrichtigungen durchsuchen",
+      "searchPlaceholder": "Suchen …",
+      "topicsFailed": "Die Benachrichtigungsthemen konnten nicht geladen werden.",
+      "loading": "Wird geladen …",
+      "noTopics": "Hier gibt es noch nichts zu wählen.",
+      "noMatch": "Keine Benachrichtigung passt zu deiner Suche."
+    },
+    "place": {
+      "title": "Benachrichtigungen",
+      "subtitle": "Was du von hier erfährst, in der App und per E-Mail.",
+      "switch": "Benachrichtigungen von hier",
+      "switchText": "Aus: nichts von hier, weder in der App noch per E-Mail."
+    }
+  }
+}

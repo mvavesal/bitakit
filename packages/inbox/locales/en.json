@@ -1,0 +1,40 @@
+{
+  "inbox": {
+    "title": "Notifications",
+    "bellUnread": "Notifications, {count} unread",
+    "unread": "Unread",
+    "all": "All",
+    "markAll": "Mark all as read",
+    "markRead": "Mark as read",
+    "empty": "You are all caught up.",
+    "emptyAll": "No notifications yet.",
+    "failed": "The notifications could not be loaded.",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "earlier": "Earlier",
+    "times": "{count} times",
+    "settings": {
+      "title": "Notifications",
+      "description": "What you hear about, in the app and by email.",
+      "organizationText": "What you hear about the organization itself, in the app and by email.",
+      "inApp": "In app",
+      "email": "Email",
+      "channelLabel": "{channel}: {topic}",
+      "allLabel": "{channel} for all of {area}",
+      "onCount": "{on} of {total} on",
+      "saveFailed": "Your choice was not saved.",
+      "search": "Search notifications",
+      "searchPlaceholder": "Search…",
+      "topicsFailed": "The notification topics could not be loaded.",
+      "loading": "Loading…",
+      "noTopics": "Nothing to choose here yet.",
+      "noMatch": "No notification matches."
+    },
+    "place": {
+      "title": "Notifications",
+      "subtitle": "What you hear about from here, in the app and by email.",
+      "switch": "Get notifications from here",
+      "switchText": "Off: nothing from here, in the app or by email."
+    }
+  }
+}
