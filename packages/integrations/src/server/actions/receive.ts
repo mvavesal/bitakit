@@ -10,6 +10,7 @@ import { integrationLimits, integrations, integrationsCaller } from '../../index
 export default defineAction({
   access: 'user',
   input: z.strictObject({
+    owner: z.string().min(1).max(200).optional(),
     hook: z.string().min(1).max(100),
     body: z.string().max(integrationLimits.maxBytes),
     headers: z.record(z.string().max(200), z.string().max(8000)),

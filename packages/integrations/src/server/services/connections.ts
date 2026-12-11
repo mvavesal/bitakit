@@ -50,6 +50,7 @@ type Table<Row> = {
 };
 type Db = { integrationConnection: Table<ConnectionRow>; integrationEvent: Table<EventRow> };
 const tables = (db: unknown) => db as Db;
+type Transactional = { $transaction<T>(work: (tx: unknown) => Promise<T>): Promise<T> };
 
 type Known = { plugin: string; definition: IntegrationDefinition };
 type Parsed = {
@@ -109,6 +110,9 @@ const create = ({ services, config, events }: ServerServiceContext) => {
   const path = () =>
     config.plugin.get<string>(['path'], '/api/integrations').replace(/\/+$/, '') ||
     '/api/integrations';
+  /** A connection's address: the path (where `{owner}` stands for the row's owner) and its key. */
+  const addressOf = (row: ConnectionRow) =>
+    `${path().replaceAll('{owner}', encodeURIComponent(row.ownerId))}/${row.hook}`;
 
   const need = (id: string): Known => {
     const found = known.get(id);
@@ -172,7 +176,7 @@ const create = ({ services, config, events }: ServerServiceContext) => {
               fields.filter((field) => field.secret).map((field) => [field.key, !!kept[field.key]]),
             ),
             version: row.version,
-            address: definition.inbound ? `${path()}/${row.hook}` : null,
+            address: definition.inbound ? addressOf(row) : null,
             lastEventAt: row.lastEventAt?.toISOString() ?? null,
             updatedAt: row.updatedAt.toISOString(),
           }
@@ -260,7 +264,7 @@ const create = ({ services, config, events }: ServerServiceContext) => {
       ctx: RequestContext,
       input: { integration: string; settings: Record<string, string>; expectedVersion?: number },
     ): Promise<IntegrationView> {
-      const ownerId = organizationOf(ctx);
+      organizationOf(ctx);
       const entry = need(input.integration);
       const fields = fieldsOf(entry.definition.settings);
       const row = await mine(ctx, input.integration);
@@ -299,27 +303,36 @@ const create = ({ services, config, events }: ServerServiceContext) => {
           'The app keeps no secrets yet: it needs its secret box (BITAKIT_SECRETS_KEY).',
           { reason: 'NO_SECRETS' },
         );
-      const id = row?.id ?? randomUUID();
-      const sealed = Object.keys(secret).length
-        ? sealer!.seal(JSON.stringify(secret), sealContext(ownerId, id))
-        : '';
+      // Sealed for the row's owner, which the app decides (the organization unless it says
+      // otherwise): a new row learns it from the database, in the same transaction.
+      const sealedFor = (ownerId: string, id: string) =>
+        Object.keys(secret).length
+          ? sealer!.seal(JSON.stringify(secret), sealContext(ownerId, id))
+          : '';
       if (row)
         return view(
           input.integration,
           entry,
-          await changed(ctx, row, { settings, secrets: sealed }),
+          await changed(ctx, row, { settings, secrets: sealedFor(row.ownerId, row.id) }),
         );
       try {
-        await tables(data().as(ctx)).integrationConnection.create({
-          data: {
-            id,
-            integration: input.integration,
-            settings,
-            secrets: sealed,
-            hook: randomBytes(24).toString('base64url'),
-            createdById: ctx.user?.id ?? '',
-            updatedById: ctx.user?.id ?? '',
-          },
+        await (data().as(ctx) as unknown as Transactional).$transaction(async (tx) => {
+          const made = await tables(tx).integrationConnection.create({
+            data: {
+              integration: input.integration,
+              settings,
+              secrets: '',
+              hook: randomBytes(24).toString('base64url'),
+              createdById: ctx.user?.id ?? '',
+              updatedById: ctx.user?.id ?? '',
+            },
+          });
+          const sealed = sealedFor(made.ownerId, made.id);
+          if (sealed)
+            await tables(tx).integrationConnection.updateMany({
+              where: { id: made.id },
+              data: { secrets: sealed },
+            });
         });
       } catch (error) {
         // Connected by someone else at the same moment.
@@ -351,6 +364,8 @@ const create = ({ services, config, events }: ServerServiceContext) => {
      * and dropped, so the service does not send it again.
      */
     async receive(input: {
+      /** The owner named in the address, where the app's path holds `{owner}`. */
+      owner?: string;
       hook: string;
       body: string;
       headers: Record<string, string>;
@@ -359,7 +374,9 @@ const create = ({ services, config, events }: ServerServiceContext) => {
         new OperationError('NOT_FOUND', 'Nothing is connected at this address.');
       if (!/^[A-Za-z0-9_-]{16,64}$/.test(input.hook)) throw missing();
       const db = tables(data().trusted);
-      const row = await db.integrationConnection.findFirst({ where: { hook: input.hook } });
+      const row = await db.integrationConnection.findFirst({
+        where: { hook: input.hook, ...(input.owner ? { ownerId: input.owner } : {}) },
+      });
       const entry = row ? known.get(row.integration) : undefined;
       const inbound = entry?.definition.inbound;
       if (!row || !inbound) throw missing();
@@ -380,9 +397,7 @@ const create = ({ services, config, events }: ServerServiceContext) => {
       const externalId = verified.id.slice(0, 200);
       const eventId = randomUUID();
       // The event and the job that publishes it are written together: one without the other never stays.
-      const trusted = data().trusted as unknown as {
-        $transaction<T>(work: (tx: unknown) => Promise<T>): Promise<T>;
-      };
+      const trusted = data().trusted as unknown as Transactional;
       try {
         await trusted.$transaction(async (tx) => {
           await tables(tx).integrationEvent.create({
@@ -421,6 +436,7 @@ const create = ({ services, config, events }: ServerServiceContext) => {
       });
       if (!row) return;
       const received: IntegrationReceived = {
+        ownerId: row.ownerId,
         organizationId: row.ownerId,
         integration: row.integration,
         type: row.type,
