@@ -1,14 +1,15 @@
 // Counts per hour: how often something happened for an owner, and how much of it. Each server
 // process owns its rows (ids it generated) and writes running totals, so a retried write never
 // counts twice; a reader sums the rows of an hour. `meter` names what is counted (`api`,
-// `<plugin>.<what>`); `subject` is one more key inside the owner (an API key's id). No bodies,
-// addresses, paths or people.
+// `<plugin>.<what>`); `place` is a part of the owner (a workspace), `subject` one more key inside
+// it (an API key's id). No bodies, addresses, paths or people.
 model UsageHour {
   id          String   @id
   instanceId  String
   bucketStart DateTime
   ownerId     String
   meter       String
+  place       String   @default("")
   subject     String   @default("")
   count       Int      @default(0)
   refused     Int      @default(0)

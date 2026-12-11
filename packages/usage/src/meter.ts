@@ -8,6 +8,8 @@ export type UsageEvent = {
   ownerId: string;
   /** What is counted: `api`, `<plugin>.<what>`. */
   meter: string;
+  /** A part of the owner the event belongs to, such as a workspace (the same word as the inbox's places). */
+  place?: string;
   /** One more key inside the owner, such as an API key's id. */
   subject?: string;
   /** How much of it: milliseconds, tokens, bytes. Whole numbers, never negative. */
@@ -21,6 +23,7 @@ export type UsageRow = {
   bucketStart: Date;
   ownerId: string;
   meter: string;
+  place: string;
   subject: string;
   count: number;
   refused: number;
@@ -50,8 +53,9 @@ export class UsageMeter {
   record(event: UsageEvent, now = Date.now()) {
     if (!event.ownerId || !event.meter) return;
     const bucket = Math.floor(now / hourMs) * hourMs;
+    const place = event.place ?? '';
     const subject = event.subject ?? '';
-    const name = `${bucket}|${event.ownerId}|${event.meter}|${subject}`;
+    const name = `${bucket}|${event.ownerId}|${event.meter}|${place}|${subject}`;
     let cell = this.cells.get(name);
     if (!cell) {
       if (this.cells.size >= (this.options.maxCells ?? 20_000)) {
@@ -64,6 +68,7 @@ export class UsageMeter {
         bucketStart: new Date(bucket),
         ownerId: event.ownerId,
         meter: event.meter,
+        place,
         subject,
         count: 0,
         refused: 0,

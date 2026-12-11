@@ -166,7 +166,7 @@ test('the inbox tells people where they chose, and each reads only their own not
         title: 'Welcome',
         link: 'https://evil.example',
       }),
-      { recipients: 1, written: 1, emailed: 0 },
+      { recipients: 1, written: 1, emailed: 0, notified: ['alice'] },
     );
     let page = await inbox.list(alice);
     assert.equal(page.unread, 1);
@@ -292,6 +292,105 @@ test('the inbox tells people where they chose, and each reads only their own not
     // Old notes go; when a person or an organization goes, their notes go with them.
     assert.equal(await inbox.cleanup(90), 0);
     assert.equal(await inbox.cleanup(-1), 4);
+
+    // Places: a note about a place reaches only people who may open it, each chooses per place,
+    // and the bell shows it only while they still may.
+    const open = new Map([
+      ['alice', ['north']],
+      ['bob', ['north', 'south']],
+    ]);
+    const heard = [];
+    const stopHearing = inbox.onNotified((organizationId, ids) =>
+      heard.push([organizationId, [...ids]]),
+    );
+    const removePlaces = inbox.addPlaces({
+      noun: 'workspace',
+      open: async ({ personId }) =>
+        (open.get(personId) ?? []).map((id) => ({ id, name: id.toUpperCase() })),
+      members: async ({ place }) =>
+        [...open].filter(([, ids]) => ids.includes(place)).map(([id]) => id),
+      link: (place, link) => `/open?place=${place}&next=${encodeURIComponent(link)}`,
+    });
+    choices.set('bob', { 'inbox.places': { south: { off: true } } });
+    const placed = inbox.register(
+      'notes.placed',
+      defineNotificationTopic({
+        label: 'Placed',
+        level: 'place',
+        defaults: ['app'],
+        icon: 'document',
+        on: { event: 'notes.placed' },
+        build: (fact) => ({
+          organizationId: 'studio',
+          recipients: ['alice', 'bob', 'carol'],
+          place: fact.data.place,
+          title: 'In a place',
+          link: '/notes/7',
+        }),
+      }),
+    );
+    for (const place of ['north', 'south'])
+      await inbox.dispatch({ event: 'notes.placed' }, { event: 'notes.placed', data: { place } });
+    // north: alice and bob (carol may not open it); south: only bob may, and he switched it off.
+    assert.deepEqual(heard, [['studio', ['alice', 'bob']]]);
+    assert.deepEqual(
+      (await inbox.list(alice)).items.map((item) => [item.place?.name, item.icon, item.link]),
+      [['NORTH', 'document', '/open?place=north&next=%2Fnotes%2F7']],
+    );
+    assert.equal(inbox.topics().find((topic) => topic.id === 'notes.placed')?.level, 'place');
+    assert.deepEqual(
+      channelsFor(
+        undefined,
+        { id: 'x', defaults: ['app'], level: 'place' },
+        { id: 'south', choices: { south: { off: true } } },
+      ),
+      [],
+    );
+    // alice loses north: the note is neither shown nor counted.
+    open.set('alice', []);
+    assert.equal(await inbox.unread(alice), 0);
+    assert.equal((await inbox.list(alice)).total, 0);
+    // An app that sends mail its own way gets the email with the place and the in-app path that
+    // opens inside it (as in the bell).
+    const sent = [];
+    const stopEmails = inbox.emails(async (email) => (sent.push(email), true));
+    const mailed = inbox.register(
+      'notes.mailed',
+      defineNotificationTopic({
+        label: 'Mailed',
+        level: 'place',
+        defaults: ['email'],
+        on: { event: 'notes.mailed' },
+        build: () => ({
+          organizationId: 'studio',
+          recipients: ['bob'],
+          place: 'north',
+          title: 'Hi',
+          link: '/notes/8',
+          sender: { id: 'team' },
+        }),
+      }),
+    );
+    await inbox.dispatch({ event: 'notes.mailed' }, { event: 'notes.mailed' });
+    assert.deepEqual(sent, [
+      {
+        id: 'inbox.notification',
+        to: 'bob@example.test',
+        values: { title: 'Hi', body: null },
+        path: '/open?place=north&next=%2Fnotes%2F8',
+        locale: ['de'],
+        scope: { organizationId: 'studio', place: 'north' },
+        sender: { id: 'team' },
+      },
+    ]);
+    mailed();
+    stopEmails();
+    placed();
+    removePlaces();
+    stopHearing();
+    // Without places named, a note about a place shows to nobody (bob may open both, but who says so now?).
+    assert.equal(await inbox.unread(bob), 0);
+    assert.equal(await inbox.cleanup(-1), 2);
     await inbox.notify({ organizationId: 'studio', recipients: ['alice', 'bob'], title: 'Bye' });
     const data = runtime.services.host.database;
     assert.deepEqual(await data.removePerson('alice'), { Notification: 1 });

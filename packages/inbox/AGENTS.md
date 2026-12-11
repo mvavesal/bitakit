@@ -88,10 +88,52 @@ Operations, for a member in the organization they have open (their own notes, no
 (`{ ids }` or `{ all: true }`) and `inbox.topics` (what the settings page shows). A person's
 choices are the setting `inbox.topics`: topic id → `['app']`, `['email']`, both or `[]`.
 
+## Screens
+
+- The bell, in the Shell's app bar (`app-bar.end`), for a signed-in person inside an
+  organization: the unread number (every minute, when the window comes back, and at once when the
+  app calls `checkInbox()` from `@bitakit/inbox/react`, say on a realtime push), Unread / All by day, a note opens its link and counts as
+  read. A new note shows a toast through the Shell's `notifications`.
+- Settings › Organization › Notifications: the organization topics, one card per group with In app
+  and Email.
+- `PlaceNotifications` from `@bitakit/inbox/react`: a place's own page (one switch for the whole
+  place, a search, its topics). The app puts it on its place's page:
+  `<PlaceNotifications place={workspace.id} navigation="my-app.workspace" />`.
+
+Texts have keys (`inbox.*`): English and German come with the package
+(`@bitakit/inbox/locales/<language>.json`), the code has English. A topic's are
+`inbox.topics.<id>.label` and `.description`, a group's `inbox.sections.<section>` and
+`inbox.sectionTexts.<section>`. A note's value written `@key` is itself a text of the app's
+translations. Add `@bitakit/inbox/styles.css`
+to the app's styles (the Shell lists it for you).
+
+## Places
+
+An app whose organizations hold places (KnightCMS: workspaces) names them once:
+
+```ts
+getService(services, inbox).addPlaces({
+  noun: 'workspace',
+  open: ({ organizationId, personId }) => …, // the places this person may open now
+  members: ({ organizationId, place }) => …, // everyone who may open it now
+  link: (place, link) => `/workspaces/open?workspace=${place}&next=${encodeURIComponent(link)}`,
+});
+```
+
+A topic with `level: 'place'` is about something inside one place; its notes carry `place`. Such
+a note reaches only people who may open that place now (however they were named), each person
+chooses its topics per place (the setting `inbox.places`: place id → `{ off?, topics? }`), and the
+bell shows it only while the reader may still open the place. Its email names the place in
+`scope`, so the app may style it like the place. Organization topics stay on the organization's
+page; nothing is inherited between the two. `onNotified(listener)` hears who got new notes in the
+app (a live bell).
+
+Email goes out as the system email `inbox.notification` (`@bitakit/email`'s system emails). An
+app that sends mail its own way says so once: `emails((email) => …)` gets the values, the in-app
+path, the person's language, the scope (with the place) and the note's `sender`.
+
 ## Limits
 
-- This package has no screen yet: no bell and no settings page. The operations are what a screen
-  would call.
 - `cleanup(days)` removes notes not touched for 90 days; nothing calls it by itself. Call it
   from a scheduled task.
 - Names and titles only in a note: never the content it is about, never a secret.
