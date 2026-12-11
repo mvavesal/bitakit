@@ -1,0 +1,29 @@
+# @bitakit/audit
+
+The audit log for BitaKit apps: what happened in an organization and who did it, kept in the
+app's own database.
+
+```bash
+npm install @bitakit/audit
+npx bitakit generate
+npx bitakit-data migrate
+```
+
+```ts
+// <plugin>/server/contributions/audit-events/shared.ts
+import { defineAuditEvent } from '@bitakit/audit';
+
+export default defineAuditEvent({
+  label: 'Note shared',
+  on: { operation: 'notes.share' },
+  build: ({ input }) => ({ subject: { type: 'note', name: input.title } }),
+});
+```
+
+A plugin says which of its operations are worth a row; the row is written after the operation
+succeeded, with who did it. Code that must keep the event with its change records it in the same
+transaction (`record(ctx, event, tx)`). Reading needs the permission `audit: ['read']`, which the
+app grants in `src/roles.ts`; the operations are `audit.list` and `audit.actions`
+(`server: { publish: ['audit.*'] }`).
+
+This package has no screen yet. See `AGENTS.md` for the details.

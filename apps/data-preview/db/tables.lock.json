@@ -1,0 +1,79 @@
+{
+  "provider": "sqlite",
+  "tables": {
+    "Reminder": {
+      "model": "Reminder",
+      "owner": "reminders",
+      "columns": {
+        "id": "String",
+        "ownerId": "String",
+        "text": "String",
+        "tries": "Int",
+        "sentAt": "DateTime?",
+        "createdAt": "DateTime"
+      },
+      "rowOwner": {
+        "field": "ownerId",
+        "column": "ownerId"
+      }
+    },
+    "Job": {
+      "model": "Job",
+      "owner": "jobs",
+      "columns": {
+        "id": "String",
+        "ownerId": "String",
+        "name": "String",
+        "key": "String",
+        "lane": "String",
+        "input": "Json?",
+        "status": "String",
+        "attempts": "Int",
+        "maxAttempts": "Int",
+        "nextAttemptAt": "DateTime",
+        "leaseOwner": "String?",
+        "leaseUntil": "DateTime?",
+        "lastError": "String?",
+        "createdAt": "DateTime",
+        "finishedAt": "DateTime?"
+      },
+      "rowOwner": {
+        "field": "ownerId",
+        "column": "ownerId"
+      }
+    },
+    "UserSetting": {
+      "model": "UserSetting",
+      "owner": "server-settings",
+      "columns": {
+        "id": "String",
+        "userId": "String",
+        "key": "String",
+        "value": "String",
+        "createdAt": "DateTime",
+        "updatedAt": "DateTime"
+      },
+      "rowPerson": {
+        "field": "userId",
+        "column": "userId"
+      }
+    },
+    "OrganizationSetting": {
+      "model": "OrganizationSetting",
+      "owner": "server-settings",
+      "columns": {
+        "id": "String",
+        "ownerId": "String",
+        "key": "String",
+        "value": "String",
+        "updatedBy": "String?",
+        "createdAt": "DateTime",
+        "updatedAt": "DateTime"
+      },
+      "rowOwner": {
+        "field": "ownerId",
+        "column": "ownerId"
+      }
+    }
+  }
+}

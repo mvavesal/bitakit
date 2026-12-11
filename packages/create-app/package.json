@@ -9,6 +9,7 @@
   },
   "files": [
     "src",
+    "presets",
     "README.md",
     "AGENTS.md",
     "CLAUDE.md",

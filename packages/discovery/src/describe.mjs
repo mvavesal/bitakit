@@ -340,7 +340,8 @@ export async function describeModule(directory, { kinds = [] } = {}) {
   const jsonIn = (folder) =>
     list.filter((file) => path.dirname(file) === path.join(base, folder) && file.endsWith('.json'));
   // `locales/<lang>.json` and `themes/<id>.json`: data a plugin package ships beside its code;
-  // `skills/<name>/SKILL.md`: the agent skills it ships for coding agents (with their files).
+  // `skills/<name>/SKILL.md`: the agent skills it ships for coding agents (with their files);
+  // `server/models/<name>.zmodel`: its data models.
   return {
     directory: base,
     ...entries,
@@ -351,6 +352,11 @@ export async function describeModule(directory, { kinds = [] } = {}) {
       (file) =>
         path.basename(file) === 'SKILL.md' &&
         path.dirname(path.dirname(file)) === path.join(base, 'skills'),
+    ),
+    // `server/models/<name>.zmodel`: the tables the module brings (read by @bitakit/data).
+    models: list.filter(
+      (file) =>
+        file.endsWith('.zmodel') && file.startsWith(path.join(base, 'server', 'models') + path.sep),
     ),
     warnings,
   };

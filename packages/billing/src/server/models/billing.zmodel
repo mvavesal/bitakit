@@ -1,0 +1,56 @@
+// What an organization pays for. All three tables belong to the organization (`@@owner`): a
+// request sees its own rows only. The payment provider's signed notifications write them; the
+// browser never does.
+
+// The organization at the payment provider: one customer per organization and provider.
+model BillingCustomer {
+  id          String   @id @default(uuid())
+  ownerId     String
+  provider    String // stripe
+  customer    String // the provider's id of the customer
+  createdById String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@unique([ownerId, provider])
+  @@unique([provider, customer])
+  @@owner(ownerId)
+}
+
+// A subscription as the provider last said it is. The plan is the one its price belongs to.
+model BillingSubscription {
+  id                String    @id @default(uuid())
+  ownerId           String
+  provider          String
+  subscription      String // the provider's id of the subscription
+  customer          String
+  plan              String    @default("") // "" = its price belongs to no plan
+  price             String    @default("")
+  interval          String    @default("") // month | year
+  status            String // active | trialing | past_due | unpaid | canceled | incomplete | incomplete_expired | paused
+  periodEnd         DateTime?
+  cancelAtPeriodEnd Boolean   @default(false)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([provider, subscription])
+  @@index([ownerId, status])
+  @@owner(ownerId)
+}
+
+// Something paid once. One row per payment: a notification that comes twice adds nothing.
+model BillingPurchase {
+  id        String   @id @default(uuid())
+  ownerId   String
+  provider  String
+  reference String // the provider's id of the payment
+  item      String // `<plugin>.<name>` of the item bought
+  quantity  Int      @default(1)
+  amount    Int // what was paid, in the currency's smallest unit
+  currency  String
+  buyerId   String   @default("")
+  createdAt DateTime @default(now())
+
+  @@unique([provider, reference])
+  @@index([ownerId, item])
+  @@owner(ownerId)
+}

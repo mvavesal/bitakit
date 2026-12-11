@@ -581,3 +581,79 @@
     border-color: var(--border);
   }
 }
+
+/* Message tones (`Alert`, `AlertMessage`, `StatusChip`): the one place for the colours of
+   messages. A subtle wash of the hue behind the text, a light border in it, the icon in the full
+   hue; the text keeps the foreground colours, so it stays readable in both modes. An app theme
+   changes the four hues (`--alert-error`, `--alert-warning`, `--alert-success`, `--alert-info`). */
+:root,
+.dark {
+  --alert-error: var(--destructive);
+  --alert-error-surface: color-mix(in oklch, var(--alert-error) 6%, var(--card));
+  --alert-error-border: color-mix(in oklch, var(--alert-error) 28%, transparent);
+  --alert-warning: oklch(0.7 0.15 70);
+  --alert-warning-surface: color-mix(in oklch, var(--alert-warning) 8%, var(--card));
+  --alert-warning-border: color-mix(in oklch, var(--alert-warning) 35%, transparent);
+  --alert-success: oklch(0.6 0.13 155);
+  --alert-success-surface: color-mix(in oklch, var(--alert-success) 7%, var(--card));
+  --alert-success-border: color-mix(in oklch, var(--alert-success) 30%, transparent);
+  --alert-info: oklch(0.6 0.13 250);
+  --alert-info-surface: color-mix(in oklch, var(--alert-info) 6%, var(--card));
+  --alert-info-border: color-mix(in oklch, var(--alert-info) 28%, transparent);
+}
+@theme inline {
+  --color-alert-error: var(--alert-error);
+  --color-alert-error-surface: var(--alert-error-surface);
+  --color-alert-error-border: var(--alert-error-border);
+  --color-alert-warning: var(--alert-warning);
+  --color-alert-warning-surface: var(--alert-warning-surface);
+  --color-alert-warning-border: var(--alert-warning-border);
+  --color-alert-success: var(--alert-success);
+  --color-alert-success-surface: var(--alert-success-surface);
+  --color-alert-success-border: var(--alert-success-border);
+  --color-alert-info: var(--alert-info);
+  --color-alert-info-surface: var(--alert-info-surface);
+  --color-alert-info-border: var(--alert-info-border);
+}
+
+/* The tracks of `Tabs` and `Segmented` round like the theme's buttons. */
+:root {
+  --radius-control: var(--radius-xl);
+}
+
+/* The active tab panel (`TabsContent`) fades in while the indicator slides. */
+@keyframes tabs-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* A docked `SidePanel` sits beside the page: the page (the Shell's sidebar inset) gives way by the
+   panel's width, and while the panel is dragged the sidebar does not animate. The panel enters in
+   place. */
+@media (min-width: 768px) {
+  html[data-dock-left] [data-slot='sidebar-inset'] {
+    margin-left: var(--dock-left);
+  }
+  html[data-dock-right] [data-slot='sidebar-inset'] {
+    margin-right: var(--dock-right);
+  }
+  html[data-dock-layout-changing] [data-slot='sidebar-gap'],
+  html[data-dock-layout-changing] [data-slot='sidebar-container'] {
+    transition: none;
+  }
+}
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  [data-dock-enter] {
+    animation: dock-enter var(--theme-motion-duration, 200ms) var(--theme-motion-ease, ease);
+  }
+}
+@keyframes dock-enter {
+  from {
+    transform: translateY(3px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}

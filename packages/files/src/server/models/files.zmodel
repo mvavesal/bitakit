@@ -1,0 +1,22 @@
+// The files of an organization. A row is one stored file: its name, its type as the server read
+// it from the bytes (never the client's claim), size, checksum, and where its bytes lie (the
+// storage provider and the server-built key). The bytes are written once and never changed; a
+// removed file keeps its row (`removedAt`) and loses its bytes.
+model StoredFile {
+  id          String    @id @default(uuid())
+  ownerId     String
+  name        String
+  mime        String
+  size        Int
+  checksum    String // sha256, hex
+  width       Int?
+  height      Int?
+  storage     String // the provider that holds the bytes: files.local, …
+  key         String
+  createdById String    @default("")
+  createdAt   DateTime  @default(now())
+  removedAt   DateTime?
+
+  @@index([ownerId, createdAt])
+  @@owner(ownerId)
+}

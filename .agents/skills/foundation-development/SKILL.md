@@ -268,7 +268,12 @@ id, get, update })` is sync or async; pending is set only when a promise is retu
   It also ships `permissions.ts` (which must default-export `definePermissions`) and writes
   `dist/plugin.permissions.json` (declared permissions, literal operation `access`,
   `unresolved` files) for the marketplace, which fills and checks a listing's `permissions` from
-  it. Never maintain the sidecars by hand. Doctor never executes contributions; computed/imported
+  it. An app's build reads `declares` of every selected plugin package too (`packages.mjs`,
+  `permissions`): those resources join the app's permission catalog as data, so `src/roles.ts`
+  may grant them and `PermissionMap` and `bitakit.gen.access.ts` carry them; the same checks
+  apply as for a plugin folder (unknown operation, one resource with two owners). A package
+  without the record adds nothing at build time, although the running app still composes its
+  permissions from the plugin object. Never maintain the sidecars by hand. Doctor never executes contributions; computed/imported
   collections are reported as unresolved, not guessed. Runtime duplicate checks are authoritative.
   `bitakit slots` lists the same set doctor counts, with static `ui/slots` and literal Action
   `slots` contributions; sidecars carry no payload, so package payloads stay `null`.
@@ -773,6 +778,12 @@ options?)` and `preview({ operation: 'replace', ids, plugins })` use the same ex
   Root inheritance must reach portals and lazy components; reduced-motion preference wins.
   Verify both the default appearance and one distinct developer theme in a packed consumer
   across UI, Shell/toasts, App Preferences, Quick Search, native auth and Devtools.
+- Shared screen parts live in `@bitakit/ui/components` and are listed in
+  `packages/ui/AGENTS.md`: choices (`Segmented`, `Tabs`, `Select`, `Switch`, `ChoiceList`),
+  messages and status (`AlertMessage`, `Notice`, `HelpHint`, `StatusChip`, `StatusDot`), details
+  (`DetailsSection`, `DetailsList`, `DetailsItem`), the `SidePanel` (over the page or docked beside
+  it) and copy fields. A plugin's screen is built from these; a look that is missing is added to
+  the part, never rebuilt beside it. Message tones are theme tokens (`--alert-*`).
 - Always use the central components and theme tokens (`@bitakit/ui/theme.css`, Radix Vega
   sizes, Reicon Outline). No local border/radius/shadow/color overrides, no quickly styled
   replacement buttons, dialogs, sidebars, badges or tables. Name a gap instead of inventing
@@ -1501,6 +1512,165 @@ One mechanism replaces UI parts; there is no layout, screen or override registry
   `slotContributions`), so the command, doctor and the rendered page agree; never add a second
   selection rule to a tool.
 - Better Auth screens (`screen.sign-in`, ...) belong to bitakit-integrations after a release.
+
+## Data models (`@bitakit/data`)
+
+Decision D11 is amended (10 December 2026): Core still has no database layer, but a plugin may
+bring its own tables. `<module>/server/models/*.zmodel` is a file kind without code, like themes:
+`describeModule` lists the files as `models`, `bitakit build` copies them to
+`dist/server/models/`, and the watcher regenerates on `.zmodel` changes. Core and Discovery know
+nothing about ZModel.
+
+Discovery offers one generic hook for it: the discovery entry of a package (`bitakit.discovery`)
+may export `generate(context)` beside its default export (the kinds). `generateBitaKit` calls it
+after the app's files are written, with `{ root, directory, modules }`; `modules` are the app,
+every local plugin folder (switched-off ones too) and every selected plugin package, each with
+`id` and `directory`. A step writes only `bitakit.gen.<name>` paths under `directory` (ignored by
+git and by the watcher) and returns `{ warnings }` or nothing. An error stops generation.
+
+`@bitakit/data` uses the hook: it checks each model file with the ZModel parser (names unique in
+the app, no `datasource`/`plugin`, imports and relations only inside the own module, no access
+rule of its own), writes the ruled copies of the model files to `bitakit.gen.data/models/` and
+`bitakit.gen.data/schema.zmodel` (imports of those copies, the app's datasource, the policy
+plugin and the auth type `BitaKitRequest`), runs `zen generate`, and writes `index.ts` (registers
+the schema type on `DataRegister`) and `tables.json`. Nothing is rewritten when the inputs are unchanged (`schema.stamp`).
+`bitakit-data migrate` writes migrations into the app's `db/migrations`, keeps
+`db/tables.lock.json` and refuses removals unless `--allow-removal` is given. The app builds the
+client in one service file (`defineDatabase`), which provides the `data.database` contract.
+`@bitakit/server-settings` is the first plugin with tables (`UserSetting`, `OrganizationSetting`);
+`apps/data-preview` runs it.
+
+Whose rows a table holds (10 December 2026): a model says it in one line, `@@owner(<field>)` or
+`@@person(<field>)` (both allowed; none = shared by the whole app). These are not ZenStack
+attributes: `readModels` reads them from the parse tree, and `ruledModels` replaces each with a
+`@@meta('bitakit.owner' | 'bitakit.person', '<field>')` note, appends
+`@default(auth().ownerId | auth().userId)` to the field and puts `@@allow('all', …)` plus
+`@@allow('post-update', …)` before the model's closing brace. Every edit stays on its own line, so
+a message of the database tool about a copy points at the right line of the model file
+(`generateData` maps the copy's path back). A third line, `@@server` (no field, stands alone), is
+for rows no request may reach (sessions, password hashes, keys): `ruledModels` writes
+`@@meta('bitakit.server', 'true')` and `@@deny('all', true)`, so the request's database finds and
+creates nothing and only `.trusted` holds the table; a table that points at a `@@server` table
+must carry the line too. One table holds one kind of holder: a table whose
+rows are partly a person's and partly an owner's is two tables (Server Settings was split for
+that), because an app may place tables by owner. A model that holds a foreign key to a model with
+a line must carry the same line, and a model with `@@owner` points only at models with `@@owner`:
+KnightCMS keeps a workspace's rows in that workspace's own PostgreSQL schema, behind its own
+login, where a relation to a shared table cannot follow. For the same reason a plugin should keep
+one transaction to rows of one kind of holder (KnightCMS refuses a transaction that holds an
+owner's rows together with other rows) and should not rely on the query builder of the request's
+database (KnightCMS does not offer it there). The contract value is `DataAccess`: `as(ctx)` (policy client
+with `$setAuth({ userId, ownerId })`), `trusted` (no rules), `removeOwner` / `removePerson`
+(`rowTables(schema)` reads the notes; models that point at others are removed first). An app with
+its own schema passes `ruledModels` how its auth type names the two ids, per table, and builds the
+contract value with `dataAccess`. Not done: a composite key that would stop a row from pointing
+at another owner's row, a warning when a table's line changes while it holds rows, and rules
+beyond the two lines.
+
+Relations (agreed 10 December 2026): inside one plugin real relations; to the owner of a row
+(person, organization, an app's own grouping) a plain id field, never a relation; to a table of
+another plugin or of the app a plain id field, the two meeting through services and events.
+`readModels` stops on a field whose type its own model files do not declare, and on a use of
+another file of the same folder without `import "./<file>"` (ZModel resolves names through
+imports only).
+
+An app with its own ZenStack schema (KnightCMS: content types, published copies, three databases,
+access rules) keeps its generator and uses the library half only (`@bitakit/data/generate`:
+`collectModels`, `readModels`, `ruledModels`, `writeModels`, `modelImports`, `removals`), with the
+generation step switched
+off (`packages: { '@bitakit/data': false }`) and its own client provided under the `database`
+contract. Do not move such an app's schema logic into this package.
+
+Rules when changing it:
+
+- Every file reachable from a package's `exports` is style-audited, and the audit rejects a
+  computed `import()`. `project.mjs` imports the app's Discovery by path, so it is reached from
+  the bin only; keep it out of `exports`.
+- Models stay in the schema while the module is in the build, also when the plugin is switched
+  off: switching off never drops data. A package excluded in `bitakit.config.ts` leaves the
+  schema; the removal guard then stops the migration.
+- A package's operations reach the browser only when the app lists them in `server.publish`. A
+  plugin whose browser half calls its own operations checks `Object.hasOwn(remote, '<id>')` and
+  falls back, as Marketplace and Server Settings do.
+- SQLite is covered by tests in every run. PostgreSQL is covered by the same scenarios when
+  `BITAKIT_DATA_POSTGRES_URL` names a server (a throwaway container; each run creates and drops
+  its own database): `packages/data/tests/migrate.test.mjs` and
+  `packages/server-settings/tests/store.test.mjs`. Verified on PostgreSQL 17 on 10 December 2026.
+  MySQL is not verified.
+- Removing a table or column that still holds data makes the database tool ask a person, so
+  `--allow-removal` then needs a terminal; without one nothing is written and `migrate` says why.
+
+## Secrets at rest (`@bitakit/secrets`)
+
+A plugin that stores a value it must never show again (a token, an SMTP password, a signing
+secret) seals it with the app's secret box: `getService(services, secrets).seal(value, context)`
+and `.open(sealed, context)`, where `context` names the row. The package is plain code plus one
+contract (`secrets.box`), in the same shape as the database:
+
+- The app provides the box with one server service, `src/server/services/secrets.ts`:
+  `export default defineSecrets()`. The key is `BITAKIT_SECRETS_KEY` (never config: config reaches
+  the browser). Without a key the server refuses to start and names the variable.
+- An app that sealed values before it used the package passes the two fixed texts its key was
+  derived with (`labels`), or provides the contract itself with `createSecretBox(secret, labels)`.
+  KnightCMS does the second; `packages/secrets/tests/box.test.mjs` holds a value its old code
+  sealed and must keep opening it.
+- The package has no plugin manifest and is not discovered: nothing runs unless the app adds the
+  service. A plugin that can work without sealing asks with `findService`.
+- Not built: opening with an older key after the key changed. Today another key means every
+  stored value is entered again.
+
+## Work that must not be lost (`@bitakit/jobs`)
+
+Follow-up work of a change that has to happen even if the server stops in between (send the
+email, call the webhook, make the image sizes) is a job, never a fire-and-forget promise and
+never a table of the plugin's own with its own retry loop:
+
+- A job is a file: `server/contributions/jobs/<name>.ts`, `defineJob({ input?, retry?, execute })`,
+  named `<plugin>.<file>`. It is added in the transaction of the change:
+  `getService(services, jobs).add(tx, 'notes.remind', { noteId })`, then `void queue.kick()` after
+  the commit.
+- The package owns the table `Job` and everything around a try: a lease, the growing wait between
+  tries, dead jobs, lanes (one slow target only delays itself), take-over after a crash, cleanup.
+  A job may run more than once; `job.id` stays the same for every try.
+- A job belongs to an owner (`@@owner`) and has no request: read with `database.trusted` and
+  `job.owner`.
+- Work that starts by the clock stays with `@bitakit/scheduler`; a scheduled task may add jobs.
+- An app that keeps its owners' rows in several places switches the plugin's timer off
+  (`configOverrides: { jobs: { timer: false } }`) and calls `queue.drain()` in each place.
+  KnightCMS does this, once per workspace schema.
+- Not built: a record table for "something happened" (planned with the audit log), a heartbeat
+  for long jobs, a screen for dead jobs. MySQL is not verified.
+
+`packages/jobs/AGENTS.md` is the full guide; `apps/data-preview/src/plugins/reminders` is the
+smallest working example.
+
+## Presets (`create-app --preset`)
+
+A preset is a ready set of plugins a new app starts from by name: `npx @bitakit/create-app my-app
+--preset saas`. It is a template (`bitakit.template.json` plus files) that ships with the
+generator in `packages/create-app/presets/<name>/`; there is no second mechanism.
+
+- `saas`: Shell, sign-in (Better Auth; accounts in `.data/auth.db`, which Better Auth creates
+  itself), organizations and roles (`src/roles.ts`), the request context, the app's database
+  (`@bitakit/data`), server-kept settings, jobs. In development it needs no set-up; a deployed app
+  sets `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`.
+- The test app `apps/data-preview` is the preset plus demo plugins and uses its files unchanged:
+  `node scripts/check-preset.mjs` (part of `npm test`) fails when the two differ. Change both
+  sides together and prove the change in the test app's browser.
+- The apps of this repository stay on the 0.2 line of `@bitakit/better-auth` and
+  `@bitakit/better-auth-ui`: from 0.3 on they name `@bitakit/organizations` and `@bitakit/email`
+  as optional peers, and npm (10 and 11) then drops those two workspace packages from the
+  install. Never raise the apps' ranges before that is solved in the integration packages; a
+  broken install shows as missing links in `node_modules/@bitakit`. The preset names the current
+  line, so a change to it is also proven in a freshly generated app (`scripts/pack-packages.mjs`,
+  `npm pack` of the two sign-in packages, `create-app --preset saas --packages-dir`).
+- A preset's `@bitakit/*` ranges follow the generator's release line (`packageRange`); a test
+  keeps them equal.
+- When a part becomes a plugin of its own (sign-in set-up, mail, API keys), the preset installs
+  the plugin and loses the hand-written file it replaces. A preset never holds logic a plugin
+  should own.
+- `scripts/pack-packages.mjs` packs every package for an isolated run
+  (`create-app --packages-dir`); a new package must be added to its list in dependency order.
 
 ## Package agent guides
 

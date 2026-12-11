@@ -1,0 +1,315 @@
+@source "./dist";
+
+/* The designer draws with the app theme: no colours or radii of its own. The class names keep their first
+   prefix, because saved blocks and the blocks of installed plugins are drawn with them. */
+.cms-email-designer {
+  --email-preview-mobile: 375px;
+  --email-preview-tablet: 768px;
+  --email-preview-desktop: 680px;
+}
+.cms-email-designer h2 {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  font-weight: 600;
+}
+.cms-email-caption {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+.cms-email-paper {
+  width: 100%;
+  max-width: var(--email-preview-desktop);
+  margin-inline: auto;
+  min-height: 520px;
+  background: var(--card);
+  color: var(--card-foreground);
+}
+.cms-email-paper[data-device='mobile'] {
+  max-width: var(--email-preview-mobile);
+}
+.cms-email-paper[data-device='tablet'] {
+  max-width: var(--email-preview-tablet);
+}
+.cms-email-block {
+  position: relative;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-lg);
+}
+.cms-email-block:hover {
+  border-color: var(--border);
+}
+
+.cms-email-select {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  text-align: inherit;
+  cursor: pointer;
+  outline: none;
+}
+.cms-email-select:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.cms-email-content-heading {
+  display: block;
+  font-size: 1.75rem;
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+.cms-email-content-text,
+.cms-email-content-footer {
+  display: block;
+  white-space: pre-wrap;
+  line-height: 1.65;
+  font-size: 0.875rem;
+}
+.cms-email-content-footer {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+.cms-email-content-button {
+  display: inline-flex;
+  padding: 0.65rem 1.25rem;
+  border-radius: var(--radius-xl);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.cms-email-content-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  font-size: 0.875rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+.cms-email-paper[data-device='mobile'] .cms-email-content-columns {
+  grid-template-columns: 1fr;
+}
+.cms-email-content-divider {
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.cms-email-content-spacer {
+  display: grid;
+  place-content: center;
+  min-height: 8px;
+  color: var(--muted-foreground);
+}
+.cms-email-content-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+.cms-email-content-image-placeholder[hidden] {
+  display: none;
+}
+.cms-email-content-image-placeholder {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.375rem;
+  min-height: 100px;
+  padding: 0.75rem;
+  text-align: center;
+  color: var(--muted-foreground);
+  background: var(--muted);
+  border-radius: var(--radius-field, var(--radius-md));
+  font-size: 0.75rem;
+}
+.cms-email-stage-note {
+  text-align: center;
+  margin-top: 1rem;
+}
+.cms-email-variables {
+  padding: 1rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.cms-email-variables code {
+  font-size: 0.7rem;
+  overflow-wrap: anywhere;
+  color: var(--muted-foreground);
+}
+.cms-email-rendered {
+  display: block;
+  border: 0;
+  width: 100%;
+  height: 720px;
+  background: var(--card);
+}
+/* 2026-11-11: in the preview the stage scrolls – one thin bar at its very right edge –, never the email inside its paper. */
+.cms-email-stage-scroll {
+  overflow-y: auto;
+  max-height: calc(100vh - 13rem);
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--foreground) 25%, transparent) transparent;
+}
+.cms-email-stage-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.cms-email-stage-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--foreground) 25%, transparent);
+  border-radius: 999px;
+}
+.cms-email-stage-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.cms-email-stage-scroll .cms-email-paper {
+  min-height: 0;
+}
+.cms-email-empty {
+  padding: 4rem 1rem;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+/* 2026-11-11: the email's three areas on the canvas (header, body, footer): a quiet label row above each list; the header and
+   footer lists stay small while empty, the body keeps its room. */
+/* The email's three areas on the canvas (2026-11-11). User: the grey bar „is not looking good … your previous style was better“ –
+   so no background: a plain, light row per area (name, hint or linked component, actions on the right), a hairline between
+   areas, and room under the row for a selected block's floating toolbar. */
+.cms-email-zone + .cms-email-zone {
+  border-top: var(--border-width) dashed var(--border);
+}
+.cms-email-zone-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.75rem;
+  padding: 0.5rem 0.75rem 0;
+}
+.cms-email-zone-name {
+  flex: none;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.cms-email-zone-hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  opacity: 0.8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cms-email-zone-list {
+  padding: 1.5rem 0.75rem 0.75rem;
+}
+.cms-email-zone-list:has(.cms-email-empty[data-zone]) {
+  padding-top: 0.25rem;
+}
+.cms-email-zone[data-linked] .cms-email-zone-list {
+  padding-top: 0.5rem;
+}
+.cms-email-empty[data-zone='header'],
+.cms-email-empty[data-zone='footer'] {
+  padding: 0.75rem 0.5rem;
+  font-size: 0.8125rem;
+}
+.cms-email-empty[data-zone='body'] {
+  padding: 3rem 1rem;
+}
+/* 2026-11-11: a header / footer linked to the workspace's default component – shown as it looks, not editable in the email. */
+.cms-email-zone-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 0.75rem;
+  color: var(--primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cms-email-zone-link svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex: none;
+}
+/* A linked component block in an area's own list (2026-11-11): its name above the component as it looks. */
+.cms-email-component-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem 0;
+  text-align: start;
+}
+/* A linked component without a version in the email's language (2026-11-11): a quiet warning beside its name. */
+.cms-email-missing {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: 0.75rem;
+  color: var(--alert-warning);
+}
+.cms-email-missing svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex: none;
+}
+.cms-email-linked {
+  pointer-events: none;
+  user-select: none;
+  border-radius: var(--radius-field, var(--radius-md));
+  outline: var(--border-width) dashed color-mix(in oklab, var(--primary) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.cms-email-rich-content {
+  display: block;
+  line-height: 1.65;
+}
+.cms-email-rich-content ul {
+  list-style: disc;
+  padding-inline-start: 1.5em;
+}
+.cms-email-rich-content ol {
+  list-style: decimal;
+  padding-inline-start: 1.5em;
+}
+.cms-email-rich-content p {
+  margin-block: 0.5em;
+}
+.cms-email-rich-content a,
+.cms-email-content-link {
+  text-decoration: underline;
+}
+.cms-email-content-text,
+.cms-email-content-footer,
+.cms-email-content-columns,
+.cms-email-content-heading {
+  font-size: inherit;
+  color: inherit;
+}
+.cms-email-column-grid {
+  display: grid;
+  gap: 0.5rem;
+}
+.cms-email-column-grid .cms-email-empty {
+  padding: 1.5rem 0.25rem;
+}
+.cms-email-data-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  padding: 0.625rem 0.75rem;
+}
+.cms-email-content-heading,
+.cms-email-content-button {
+  font-weight: inherit;
+  font-style: inherit;
+}

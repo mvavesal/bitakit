@@ -59,6 +59,36 @@ A selected choice (choice card, pressed toggle) uses the theme's one selected st
 `bg-selected` and `border-selected-border` (`--selected`, `--selected-border`); an app theme
 changes those two tokens, never a component.
 
+Shared screen parts, also from `@bitakit/ui/components` (use these before building a variant):
+
+- **Choices:** `Segmented` (a few options in a track; pass the value type, `<Segmented<View> …>`),
+  `Tabs`, `Select`, `Switch`, `ChoiceList` (one of a few, as a list or cards), `Textarea`.
+- **Messages and status:** `AlertMessage` (`tone` neutral, info, success, warning or error; optional
+  `title`, `details`, `action`, `onDismiss`) and its quiet form `Notice`; `HelpHint` (an info mark
+  with a tooltip); `StatusChip` (a tone and a word, `pulse` while something runs); `StatusDot`;
+  `Spinner`. The tones come from the theme (`--alert-*`); a part never sets a colour of its own.
+- **Details:** `DetailsSection` (title, icon, `aside`, `collapsible`), `DetailsList` and
+  `DetailsItem` for a read-mostly panel: sections under each other, facts as label and value.
+- **Side panel:** `SidePanel` (`open`, `onOpenChange`, `title`, `description`, `footer`) opens over
+  the page from the right, as a bottom sheet on phones; `docked` puts it beside the page, which
+  gives way (the rules are in the theme). Details and forms that belong to a list open here, not
+  in a dialog.
+- **Small things:** `CopyField`, `CopyValue` and `CopyButton`; `Popover` (modal by default, so it
+  works inside a side panel), `HoverCard`, `Accordion`, `Collapsible`, `ScrollArea`, `Table`,
+  `ResizablePanelGroup`.
+
+Their own texts (Close, Copy, Show more) are in this package's `locales`, like the dialog's.
+
+**A designer screen** (a canvas with a toolbar and a properties panel beside it) is built from
+`@bitakit/ui/designer`, an entry of its own so other screens do not load drag and drop:
+`DesignerFrame` (toolbar, canvas, a resizable properties panel that becomes a drawer on narrow
+screens, full screen; `useDesignerProperties()` and `useDesignerFullscreenToggle()` inside it),
+`DesignerToolbar`, `DesignerPropertyPanel` and `DesignerPropertyHead`, `SelectionFrame` (the
+outline of the selected thing), `DesignerFloatingToolbar`, `DesignerInsertButton`, and `Sortable`,
+`SortableItem`, `SortableItemHandle`, `SortableOverlay` for reordering by drag and drop. Cards and
+list frames share one look: `cardSurface` and `cardInteractive` from `@bitakit/ui/components`
+(class names, for browser-side code).
+
 ## Testing
 
 `renderWithBitaKit(element, { plugins, config, services })` from `@bitakit/ui/testing` mounts the

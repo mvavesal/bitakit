@@ -228,6 +228,14 @@ edit it; the marketplace reads it from the npm tarball. Write permissions and `a
 literals (a local `const` is fine). Name other code anything but `permissions.ts`: a
 `permissions.ts` without a default export fails the build.
 
+`bitakit build` puts a package's files of server kinds into its server half
+(`dist/server.js`, `contributions`): the kinds the package declares itself
+(`bitakit.discovery`) and those of the packages it depends on. So a package brings a job
+(`server/contributions/jobs/<name>.ts` with `@bitakit/jobs` as a dependency), a notification
+topic or an audit event as a file, named `<plugin>.<file>` like an app plugin's. Kinds that run
+in the browser are not part of it, and a typed name map (`JobMap`) does not list a package's
+files yet.
+
 `bitakit build` also records `dist/plugin.provides.json`: the package's pages, Actions,
 services, settings with defaults, configs, slots defined and filled, events, server operations
 and themes (id and name), read from its files. Keep it in the published `dist` and never edit it.

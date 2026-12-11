@@ -26,6 +26,8 @@ Files under `server/` import the same helpers from `@bitakit/core/server` (see b
 | `setup.ts`               | `Setup` function (`scope.slots.attach`, cleanup)               | —                  |
 
 The app declares its base roles once in `src/roles.ts` with `defineRoles({ ... }, { customRoles })`.
+Its grants may name the resources of the app's own plugins and of installed plugin packages (a package
+brings them in its build's `plugin.permissions.json`).
 
 ## The server half (`@bitakit/core/server`)
 

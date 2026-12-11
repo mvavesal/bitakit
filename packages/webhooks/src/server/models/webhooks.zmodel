@@ -1,0 +1,45 @@
+// The addresses an organization has its events sent to, and what was sent. A webhook is managed
+// by those of the organization who may manage webhooks; its signing secret is kept sealed and
+// never read by a request. A delivery is one event for one webhook: its body exactly as sent,
+// and how the last try went (status, duration, a short excerpt; never the whole answer).
+model Webhook {
+  id               String    @id @default(uuid())
+  ownerId          String
+  name             String
+  url              String
+  events           Json // ["notes.shared", …] or ["*"]
+  status           String    @default("active") // active | paused
+  secret           String // sealed
+  createdById      String    @default("")
+  lastDeliveryAt   DateTime?
+  lastDeliveryOk   Boolean?
+  lastDeliveryCode Int?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deliveries       WebhookDelivery[]
+
+  @@index([ownerId, createdAt])
+  @@owner(ownerId)
+}
+
+model WebhookDelivery {
+  id           String   @id @default(uuid()) // = the delivery header: the receiver tells a repeat by it
+  ownerId      String
+  webhookId    String
+  webhook      Webhook  @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  event        String // ping | notes.shared | …
+  redeliveryOf String?
+  state        String   @default("waiting") // waiting | sent | failed
+  attempts     Int      @default(0)
+  httpStatus   Int?
+  durationMs   Int?
+  error        String?
+  excerpt      String?
+  payload      Json // exactly the sent body
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([webhookId, createdAt])
+  @@index([ownerId, createdAt])
+  @@owner(ownerId)
+}

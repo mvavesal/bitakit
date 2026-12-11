@@ -51,6 +51,13 @@ export async function installedContributions(
   const unresolvedSlots = [];
   /** The theme files of selected plugin packages, by plugin entry (`themes/` beside the entry). */
   const themes = {};
+  /** Where each selected plugin package's files lie (the folder of its entry), by plugin entry. */
+  const directories = {};
+  // What each selected plugin package declares in its permission record: the app's roles may
+  // grant it, so it joins the app's permission catalog (`generate.mjs`).
+  const permissions = [];
+  /** Generation steps of selected packages (`generate` exported by their discovery entry). */
+  const generators = [];
   /** The agent skill folders of selected plugin packages (`skills/<name>/` beside the entry). */
   const skills = [];
   const metadataWarnings = [];
@@ -205,9 +212,33 @@ export async function installedContributions(
                 file: `${name}/${item.file}`,
               });
       }
+      if (selected && entryFile) {
+        // `bitakit build` (or the package's own build) writes the record beside the entry. A
+        // package without one, or one that declares nothing, adds nothing.
+        const recordFile = path.join(path.dirname(entryFile), 'plugin.permissions.json');
+        const record = await readFile(recordFile, 'utf8')
+          .then(JSON.parse)
+          .catch((error) => {
+            if (error.code === 'ENOENT') return undefined;
+            throw new Error(`Cannot read ${location}'s permission record: ${error.message}`);
+          });
+        const declares = record?.declares;
+        if (declares && typeof declares === 'object' && !Array.isArray(declares)) {
+          if (Object.keys(declares).length && (pluginId ?? record.pluginId))
+            permissions.push({
+              owner: pluginId ?? record.pluginId,
+              declares,
+              source: `${name}/${path.relative(path.dirname(file), recordFile).replaceAll(path.sep, '/')}`,
+            });
+        } else if (record)
+          throw new Error(
+            `${location}'s permission record needs "declares" as a record: { "resource": ["operation"] }.`,
+          );
+      }
       // `bitakit build` copies the package's `src/themes/<id>.json` to `dist/themes/`, beside
       // the entry; a source entry finds them in its own folder the same way.
       if (selected && pluginId && entryFile) {
+        directories[plugin] = { id: pluginId, directory: path.dirname(entryFile) };
         const folder = path.join(path.dirname(entryFile), 'themes');
         const names = await readdir(folder).catch((error) => {
           if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return [];
@@ -277,7 +308,12 @@ export async function installedContributions(
         const operations = Array.isArray(sidecar.operations)
           ? sidecar.operations.filter((item) => typeof item?.id === 'string')
           : [];
-        servers[plugin] = { specifier: serverEntry, operations };
+        servers[plugin] = {
+          specifier: serverEntry,
+          operations,
+          // The server half's own plugin ID, as `bitakit build` wrote it beside the entry.
+          ...(typeof sidecar.pluginId === 'string' ? { pluginId: sidecar.pluginId } : {}),
+        };
       }
     }
     if (selected)
@@ -300,11 +336,17 @@ export async function installedContributions(
       if (!slots.includes(slot)) slots.push(slot);
     }
     if (selected && metadata.discovery && !metadataOnly) {
-      const discover = await jiti.import(
-        createRequire(from).resolve(specifier(metadata.discovery)),
-        { default: true },
-      );
-      kinds.push(...discover());
+      const entry = await jiti.import(createRequire(from).resolve(specifier(metadata.discovery)));
+      // The default export lists the package's contribution kinds. `generate` is a generation
+      // step: it runs at the end of generateBitaKit and may write its own `bitakit.gen.*` files.
+      const discover = typeof entry === 'function' ? entry : entry?.default;
+      if (typeof discover === 'function') kinds.push(...discover());
+      else if (typeof entry?.generate !== 'function')
+        throw new Error(
+          `The discovery entry of package "${name}" exports neither contribution kinds (default) nor a generate step.`,
+        );
+      if (typeof entry?.generate === 'function')
+        generators.push({ package: canonicalName, generate: entry.generate });
     }
     // Plugin packages activate the plugin packages they depend on.
     for (const dependency of Object.keys({
@@ -331,6 +373,9 @@ export async function installedContributions(
     slotContributions,
     unresolvedSlots,
     themes,
+    directories,
+    permissions,
+    generators,
     skills,
     warnings: [...metadataWarnings, ...packageWarnings],
     metadataWarnings,

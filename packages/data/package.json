@@ -1,0 +1,102 @@
+{
+  "name": "@bitakit/data",
+  "version": "0.3.0",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "bin",
+    "README.md",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "discovery.mjs",
+    "generate.mjs",
+    "generate.d.ts",
+    "migrate.mjs",
+    "project.mjs"
+  ],
+  "bin": {
+    "bitakit-data": "./bin/bitakit-data.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "default": "./dist/server/index.js"
+    },
+    "./sqlite": {
+      "types": "./dist/sqlite.d.ts",
+      "default": "./dist/sqlite.js"
+    },
+    "./postgres": {
+      "types": "./dist/postgres.d.ts",
+      "default": "./dist/postgres.js"
+    },
+    "./discovery": "./discovery.mjs",
+    "./generate": {
+      "types": "./generate.d.ts",
+      "default": "./generate.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@bitakit/core": "^0.3.8",
+    "@zenstackhq/cli": "^3.10.0",
+    "@zenstackhq/language": "^3.10.0",
+    "@zenstackhq/orm": "^3.10.0",
+    "@zenstackhq/plugin-policy": "^3.10.0",
+    "@zenstackhq/schema": "^3.10.0"
+  },
+  "peerDependencies": {
+    "@bitakit/discovery": "^0.3.2",
+    "better-sqlite3": ">=11",
+    "pg": ">=8"
+  },
+  "peerDependenciesMeta": {
+    "@bitakit/discovery": {
+      "optional": true
+    },
+    "better-sqlite3": {
+      "optional": true
+    },
+    "pg": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@bitakit/discovery": "^0.3.3",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "better-sqlite3": "^12.5.0",
+    "pg": "^8.16.3",
+    "typescript": "^5.9.3"
+  },
+  "description": "Data models in plugin folders for BitaKit: every plugin brings its own tables, joined into one schema with migrations.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mvavesal/bitakit.git",
+    "directory": "packages/data"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "bitakit",
+    "database",
+    "models",
+    "migrations"
+  ],
+  "bitakit": {
+    "discovery": "./discovery"
+  }
+}

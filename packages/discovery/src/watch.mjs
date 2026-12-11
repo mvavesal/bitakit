@@ -39,7 +39,7 @@ export function watchBitaKit(root, onError = console.error) {
   const listener = (event, file, external = false) => {
     if (!file || ignored.test(file)) return;
     // Directory creation may be the only event before recursive watching attaches.
-    if (event !== 'rename' && !/\.(?:[cm]?[jt]sx?|json|css)$/.test(file)) return;
+    if (event !== 'rename' && !/\.(?:[cm]?[jt]sx?|json|css|zmodel)$/.test(file)) return;
     if (
       external ||
       !/^src(?:[\\/]|$)/.test(file) ||

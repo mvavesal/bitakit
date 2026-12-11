@@ -171,6 +171,19 @@ for (const [name, entry, extra, message] of [
     await assert.rejects(f.generate(), message);
   });
 
+test('an entry with only the node condition never reaches the browser and is not audited', async (t) => {
+  const f = await fixture(t, '.fixture {}', {
+    'node_modules/test-plugin/sign-in.js': 'export const load = (name) => import(name);',
+  });
+  f.manifest.exports['./sign-in'] = { types: './sign-in.d.ts', node: './sign-in.js' };
+  await f.put('node_modules/test-plugin/package.json', f.manifest);
+  await f.generate();
+  // With `default` the browser could import it, so it is audited again.
+  f.manifest.exports['./sign-in'] = { types: './sign-in.d.ts', default: './sign-in.js' };
+  await f.put('node_modules/test-plugin/package.json', f.manifest);
+  await assert.rejects(f.generate(), /sign-in.js.*Computed runtime imports/);
+});
+
 test('audits emitted wildcard exports even when not reached by the main entry', async (t) => {
   const f = await fixture(t, '.fixture {}', {
     'node_modules/test-plugin/chunks/bad.js': 'import "../styles.css";',

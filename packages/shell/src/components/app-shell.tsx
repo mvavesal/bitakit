@@ -405,8 +405,10 @@ function AppShellSidebar({
       <TooltipProvider>
         <SidebarLook.Provider value={look}>
           {header != null || top.items.length || brand.items.length ? (
-            // Collapsed to icons, the header and footer keep their leading icon or picture.
-            <SidebarHeader className="group-data-[collapsible=icon]:overflow-hidden">
+            // Collapsed to icons, the header and footer keep their leading icon or picture. What the
+            // app puts here (the brand, the account menu) is never wider than the sidebar: a long
+            // name ends in "…" inside it instead of running out of the frame.
+            <SidebarHeader className="*:max-w-full group-data-[collapsible=icon]:overflow-hidden">
               {header}
               <PluginSlot name="shell.brand" />
               {renderRegion('sidebar.header', top)}
@@ -436,7 +438,7 @@ function AppShellSidebar({
             <PluginSlot name="sidebar.body" payload={payload} />
           </SidebarContent>
           {bottom.items.length || footer != null ? (
-            <SidebarFooter className="group-data-[collapsible=icon]:overflow-hidden">
+            <SidebarFooter className="*:max-w-full group-data-[collapsible=icon]:overflow-hidden">
               {renderRegion('sidebar.footer', bottom)}
               {footer}
             </SidebarFooter>

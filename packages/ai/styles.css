@@ -1,0 +1,2 @@
+/* No rules of its own: the app's Tailwind generates the utilities this package's screens use. */
+@source './dist';

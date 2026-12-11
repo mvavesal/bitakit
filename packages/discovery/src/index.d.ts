@@ -27,6 +27,33 @@ export type ContributionKindSpec = {
    */
   movedFrom?: 'client';
 };
+/** A module in the build, as a generation step sees it. */
+export type GenerationModule = {
+  /** The module ID: the app's, a plugin folder's or a plugin package's. */
+  id: string;
+  /** The folder its files lie in: `src/`, the plugin folder, or the folder of a package's entry. */
+  directory: string;
+  /** The package name, for a plugin package. */
+  package?: string;
+};
+/** What a generation step receives. */
+export type GenerationContext = {
+  /** The project root. */
+  root: string;
+  /** Where generated files are written (`src/` by default). A step writes only `bitakit.gen.*` there. */
+  directory: string;
+  /** The app, every local plugin folder (switched-off ones too) and every selected plugin package. */
+  modules: readonly GenerationModule[];
+};
+/**
+ * A generation step of an optional package: the named export `generate` of its discovery entry
+ * (`bitakit.discovery` in package.json), beside the default export that lists its contribution
+ * kinds. It runs at the end of `generateBitaKit`. A thrown error stops generation, so its message
+ * names the file that is wrong.
+ */
+export type GenerationStep = (
+  context: GenerationContext,
+) => void | { warnings?: readonly string[] } | Promise<void | { warnings?: readonly string[] }>;
 export type DiscoveryConfig = {
   /** Known application bundles and optional display labels; IDs compare in lowercase. */
   bundles?: readonly { id: string; label?: string }[];
@@ -315,6 +342,8 @@ export function describeModule(
     locales: string[];
     themes: string[];
     skills: string[];
+    /** The module's data model files (`server/models/<name>.zmodel`). */
+    models: string[];
     warnings: string[];
   }
 >;

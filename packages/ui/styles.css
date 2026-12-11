@@ -2,3 +2,18 @@
 @import 'tw-animate-css';
 /* Tailwind sources owned by this installed package; host theme stays authoritative. */
 @source "./dist";
+/* shadcn's state variants: the parts taken from the shadcn and ReUI registries (accordion, popover,
+   hover card) write `data-open:` / `data-closed:`, which Radix exposes as data-state="open|closed".
+   Without these their open and close animations never run. */
+@custom-variant data-open {
+  &:where([data-state='open']),
+  &:where([data-open]:not([data-open='false'])) {
+    @slot;
+  }
+}
+@custom-variant data-closed {
+  &:where([data-state='closed']),
+  &:where([data-closed]:not([data-closed='false'])) {
+    @slot;
+  }
+}

@@ -1,0 +1,42 @@
+// Emails, the pieces they share and the looks they use. One row per document and language holds
+// the working copy; every change adds an entry to its history, and a published document names the
+// entry that is sent. Both tables belong to the organization that owns the document.
+model EmailDocument {
+  id                String    @id @default(uuid())
+  ownerId           String
+  kind              String // email-templates | email-components | email-styles
+  documentId        String // the same in every language
+  locale            String
+  name              String    @default("")
+  data              Json
+  version           Int       @default(1) // grows with every change: the guard against overwriting
+  revision          Int       @default(1) // the working copy's entry in the history
+  publishedRevision Int?
+  publishedAt       DateTime?
+  archivedAt        DateTime?
+  createdById       String    @default("")
+  updatedById       String    @default("")
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  versions          EmailDocumentVersion[]
+
+  @@unique([ownerId, kind, documentId, locale])
+  @@index([ownerId, kind, locale, name])
+  @@owner(ownerId)
+}
+
+model EmailDocumentVersion {
+  id            String        @id @default(uuid())
+  ownerId       String
+  documentRowId String
+  document      EmailDocument @relation(fields: [documentRowId], references: [id], onDelete: Cascade)
+  revision      Int
+  action        String // created | updated | restored
+  data          Json
+  authorId      String        @default("")
+  restoredFrom  Int?
+  createdAt     DateTime      @default(now())
+
+  @@unique([documentRowId, revision])
+  @@owner(ownerId)
+}

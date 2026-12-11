@@ -34,6 +34,26 @@
       "composition": "Diese Änderung erfordert einen Neustart der Anwendung mit einer neuen Konfiguration.",
       "invalid": "Diese Änderung ist mit der aktuellen Plugin-Konfiguration nicht verfügbar. Prüfe die Abhängigkeiten.",
       "pending-settings": "Warte, bis die Einstellungen gespeichert sind, bevor du das Plugin änderst."
+    },
+    "alert": {
+      "showLess": "Weniger anzeigen",
+      "showMore": "Mehr anzeigen",
+      "dismiss": "Ausblenden"
+    },
+    "help": {
+      "learnMore": "Mehr erfahren"
+    },
+    "sidePanel": {
+      "close": "Schließen",
+      "resize": "Breite ändern",
+      "normalSize": "Normale Größe",
+      "fullScreen": "Vollbild"
+    },
+    "copy": {
+      "copied": "Kopiert",
+      "copy": "Kopieren",
+      "copiedStatus": "In die Zwischenablage kopiert.",
+      "failedStatus": "Kopieren nicht möglich – bitte markieren und selbst kopieren."
     }
   }
 }

@@ -114,9 +114,10 @@ async function assertServerCore(root, reason) {
  * through type-only references (never imported), so their own files and optional references from
  * other plugins compile; a name an enabled module holds wins.
  *
- * Package plugins have no server entries yet and stay out, so a dependency or parent naming one
- * is dropped, and so is a `configOverrides` entry for any module outside the file (the kernel
- * would refuse to boot on it; the client file still checks the whole object). A dependency or
+ * A dependency or parent naming a package plugin is dropped, and so is a `configOverrides` entry
+ * for any module outside the file (the kernel would refuse to boot on it; the client file still
+ * checks the whole object). An entry for a package plugin whose server half is started here
+ * (`packageServers`) stays: that is how an app configures a package's server services. A dependency or
  * parent naming a disabled local plugin stays, so the kernel refuses to start exactly as the
  * client runtime does. The server Actions are checked statically first (see
  * `serverActionsOf`); duplicates, also ones that differ only in case, are an error.
@@ -200,7 +201,12 @@ export async function serverHalf({
   const local = new Set(localPlugins.map((id) => id.toLowerCase()));
   // Package plugins are absent by design; a disabled local plugin must still fail the boot.
   const kept = (id) => ids.has(id) || local.has(id.toLowerCase());
-  const lowerIds = new Set([...ids].map((id) => id.toLowerCase()));
+  // A started package server half is a module of this file too: the app's settings for it stay.
+  const lowerIds = new Set(
+    [...ids, ...packageServers.map((item) => item.id).filter(Boolean)].map((id) =>
+      id.toLowerCase(),
+    ),
+  );
   // Core matches override keys case-insensitively and rejects one naming a missing module.
   const serverOverrides = Object.fromEntries(
     Object.entries(configOverrides).filter(([id]) => lowerIds.has(id.toLowerCase())),

@@ -1,0 +1,54 @@
+import { defineService } from '@bitakit/core';
+import type {
+  WorkflowCatalog,
+  WorkflowGraph,
+  WorkflowRunDetails,
+  WorkflowRunView,
+  WorkflowSummary,
+  WorkflowView,
+} from '../index.js';
+
+type Change = { id: string; expectedVersion: number };
+/** The plugin's exposed operations as the screens call them (`workflows.manage`). */
+export type WorkflowsManage = {
+  catalog(): Promise<WorkflowCatalog>;
+  list(): Promise<WorkflowSummary[]>;
+  get(input: { id: string }): Promise<WorkflowView>;
+  create(input: { name: string; description?: string; trigger: string }): Promise<WorkflowView>;
+  /** The draft's name, description or steps; the published version stays as it is. */
+  save(
+    input: Change & { name?: string; description?: string; graph?: WorkflowGraph },
+  ): Promise<WorkflowView>;
+  publish(input: Change): Promise<WorkflowView>;
+  switch(input: Change & { enabled: boolean }): Promise<WorkflowView>;
+  remove(input: Change): Promise<void>;
+  start(input: { id: string }): Promise<WorkflowRunView>;
+  runs(input: { workflowId: string; before?: string }): Promise<WorkflowRunView[]>;
+  run(input: { id: string }): Promise<WorkflowRunDetails>;
+  cancel(input: { id: string }): Promise<WorkflowRunDetails>;
+};
+
+export default defineService(({ remote }): WorkflowsManage => {
+  const api = (): WorkflowsManage => {
+    const found = (remote as unknown as Record<string, WorkflowsManage | undefined>).workflows;
+    if (!found?.list)
+      throw new Error(
+        "The workflows' operations are not published: add 'workflows.*' to `server.publish` in bitakit.config.ts.",
+      );
+    return found;
+  };
+  return {
+    catalog: () => api().catalog(),
+    list: () => api().list(),
+    get: (input) => api().get(input),
+    create: (input) => api().create(input),
+    save: (input) => api().save(input),
+    publish: (input) => api().publish(input),
+    switch: (input) => api().switch(input),
+    remove: (input) => api().remove(input),
+    start: (input) => api().start(input),
+    runs: (input) => api().runs(input),
+    run: (input) => api().run(input),
+    cancel: (input) => api().cancel(input),
+  };
+});

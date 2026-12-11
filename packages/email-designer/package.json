@@ -1,0 +1,120 @@
+{
+  "name": "@bitakit/email-designer",
+  "version": "0.3.0",
+  "description": "BitaKit email designer: design emails from blocks – the canvas, the standard blocks and starting emails, a store with versions, languages and publishing, the rendering to HTML and the sending.",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "!dist/bitakit.gen.data",
+    "discovery.mjs",
+    "styles.css",
+    "README.md",
+    "AGENTS.md",
+    "CLAUDE.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "default": "./dist/react.js"
+    },
+    "./steps": {
+      "types": "./dist/steps.d.ts",
+      "default": "./dist/steps.js"
+    },
+    "./standard": {
+      "types": "./dist/standard.d.ts",
+      "default": "./dist/standard.js"
+    },
+    "./blocks": {
+      "types": "./dist/blocks/index.d.ts",
+      "default": "./dist/blocks/index.js"
+    },
+    "./blocks/*": {
+      "types": "./dist/blocks/*.d.ts",
+      "default": "./dist/blocks/*.js"
+    },
+    "./templates": {
+      "types": "./dist/templates/index.d.ts",
+      "default": "./dist/templates/index.js"
+    },
+    "./templates/*": {
+      "types": "./dist/templates/*.d.ts",
+      "default": "./dist/templates/*.js"
+    },
+    "./render": {
+      "types": "./dist/render.d.ts",
+      "node": "./dist/render.js"
+    },
+    "./plugin": {
+      "types": "./dist/plugin.d.ts",
+      "default": "./dist/plugin.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./discovery": "./discovery.mjs",
+    "./styles.css": "./styles.css",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "bitakit-data generate && bitakit build",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "prepack": "npm run build"
+  },
+  "bitakit": {
+    "id": "email-designer",
+    "plugin": "./plugin",
+    "server": "./server",
+    "discovery": "./discovery",
+    "styles": "./styles.css"
+  },
+  "dependencies": {
+    "mjml": "^5.4.1",
+    "reicon-react": "1.2.5",
+    "sanitize-html": "^2.18.1",
+    "zod": "^4.0.0"
+  },
+  "peerDependencies": {
+    "@bitakit/core": "^0.3.8",
+    "@bitakit/data": "^0.3.0",
+    "@bitakit/discovery": "^0.3.7",
+    "@bitakit/email": "^0.3.1",
+    "@bitakit/property-inspector": "^0.3.0",
+    "@bitakit/ui": "^0.3.7",
+    "react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@bitakit/discovery": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@bitakit/cli": "^0.3.12",
+    "@bitakit/core": "^0.3.9",
+    "@bitakit/data": "^0.3.0",
+    "@bitakit/discovery": "^0.3.7",
+    "@bitakit/email": "^0.3.1",
+    "@bitakit/property-inspector": "^0.3.0",
+    "@bitakit/ui": "^0.3.7",
+    "@types/mjml": "^5.4.2",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19",
+    "@types/sanitize-html": "^2.16.2",
+    "typescript": "^5.9.3"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mvavesal/bitakit.git",
+    "directory": "packages/email-designer"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

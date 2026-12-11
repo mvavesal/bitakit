@@ -1,0 +1,11 @@
+{
+  "level": "organization",
+  "title": "Notification",
+  "description": "A note of the app that a person chose to get by email.",
+  "values": {
+    "title": "text",
+    "body": "text",
+    "link": "link"
+  },
+  "required": ["title"]
+}

@@ -58,6 +58,7 @@ the minimal app above needs no additional options.
 | `--framework next\|tanstack` | The framework. Default: `next`. TanStack Start is experimental.                                                                                                          |
 | `--features <list>`          | Comma-separated `preferences`, `shell`, `quick-search`, or `none`. Default: `shell,quick-search`.                                                                        |
 | `--sample` / `--no-sample`   | Add the Todo sample: `src/plugins/todos` and `src/plugins/activity`, which extends it. Asked interactively; off with `--yes`.                                            |
+| `--preset <name>`            | Start from a preset, a ready set of plugins that comes with the generator: `saas`. See [Presets](#presets).                                                              |
 | `--template <directory>`     | Start from a template: a folder with `bitakit.template.json` and the files it adds. See [Templates](#templates).                                                         |
 | `--with <items>`             | Add items of the BitaKit marketplace to the app: comma-separated ids such as `acme/rail,acme/notes@1.2.0`; may be repeated. See [Marketplace items](#marketplace-items). |
 | `--starter <id>`             | Start from a complete app of the BitaKit marketplace, such as `acme/storefront`. See [Starters](#starters).                                                              |
@@ -159,6 +160,47 @@ left as it is. `--starter` cannot be combined with `--framework`, `--features`, 
 app as a starter, run `npx bitakit publish --starter` in its folder (see
 [`@bitakit/cli`](https://www.npmjs.com/package/@bitakit/cli)).
 
+## Presets
+
+A preset is a ready set of plugins: one name instead of a list of installs and wiring. It comes
+with the generator, so it always fits the release you create the app with.
+
+```sh
+npx @bitakit/create-app my-app --preset saas
+cd my-app
+npx bitakit-data migrate
+npm run dev
+```
+
+| Preset | What the app has                                                                                                                                                                      |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `saas` | Sign-in and accounts, organizations with roles and invitations, settings for each person and organization, the tables plugins bring themselves, and work that runs in the background. |
+
+What `saas` sets up, all as ordinary files you own:
+
+- **Sign-in** with Better Auth (`src/server/auth.ts`): email and password, two-step sign-in,
+  organizations with teams. Accounts live in their own SQLite file, `.data/auth.db`; Better Auth
+  creates its tables at the first start. The frame (`src/components/workspace.tsx`) sends anyone
+  who is not signed in to the sign-in page, which shows in the Shell's sign-in frame.
+- **Who is calling** (`src/server/request-context.ts`): every server operation gets the verified
+  person and, when they are an enabled member, their organization. `src/roles.ts` says what each
+  role may do.
+- **The app's database** (`src/server/services/database.ts`, `@bitakit/data`): each plugin's own
+  tables from `server/models/*.zmodel`, in `.data/app.db`. `npx bitakit-data migrate` creates and
+  updates them.
+- **Settings** kept on the server (`@bitakit/server-settings`), per person and per organization.
+- **Background work** that survives a restart (`@bitakit/jobs`).
+
+In development nothing has to be filled in: the key that signs sessions is made once in `.data/`
+and any local port is accepted. A deployed app sets `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`
+(see `.env.example`) and does not start without them. `.data/` is ignored by Git. After changing
+`src/server/auth.ts` restart the dev server.
+
+A preset is a [template](#templates) that ships with the generator: `--features`, `--with` and
+`--yes` work with it as they do with `--template`. It needs the Shell and Next.js, and it cannot
+be combined with `--template`, `--starter` or `--plugin`. The Todo sample is added only with
+`--sample`.
+
 ## Templates
 
 A template is a starting point for a new app: plugin folders and other files, the packages they
@@ -179,6 +221,7 @@ new app at the same path:
   "features": ["shell"],
   "dependencies": { "notes-client": "^1.0.0" },
   "env": { "NOTES_URL": "https://notes.example" },
+  "ignore": [".data/"],
   "next": ["Fill in NOTES_URL in .env.local."]
 }
 ```
@@ -191,6 +234,7 @@ new app at the same path:
 | `features`                        | The features it needs, for example `shell`; a missing one stops before anything is written. |
 | `dependencies`, `devDependencies` | Packages added to `package.json`. A package the app already has keeps its version.          |
 | `env`                             | Names and example values written to `.env.example`.                                         |
+| `ignore`                          | Lines added to `.gitignore`: paths the template's code writes while the app runs.           |
 | `next`                            | Lines printed after "Next steps".                                                           |
 
 - A template's file wins over the generator's starter file at the same path, for example the home

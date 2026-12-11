@@ -1,0 +1,30 @@
+{
+  "name": "SaaS base",
+  "description": "An app people sign in to: accounts, organizations with roles, settings for each person and organization, and work that runs in the background.",
+  "frameworks": ["next"],
+  "features": ["shell"],
+  "dependencies": {
+    "@bitakit/better-auth": "^0.3.4",
+    "@bitakit/better-auth-ui": "^0.3.8",
+    "@bitakit/organizations": "^0.3.0",
+    "@bitakit/data": "^0.3.0",
+    "@bitakit/server-settings": "^0.3.0",
+    "@bitakit/jobs": "^0.3.0",
+    "better-auth": "^1.7.5",
+    "@better-auth/api-key": "^1.7.5",
+    "better-sqlite3": "^12.5.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13"
+  },
+  "env": {
+    "BETTER_AUTH_SECRET": "",
+    "BETTER_AUTH_URL": "http://localhost:3000"
+  },
+  "ignore": [".data/"],
+  "next": [
+    "Create the tables: npx bitakit-data migrate",
+    "Start the app and create the first account on the sign-in page.",
+    "Before going live set BETTER_AUTH_SECRET and BETTER_AUTH_URL (see .env.example)."
+  ]
+}

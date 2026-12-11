@@ -18,6 +18,7 @@ import { writeProjectFiles } from './project-files.mjs';
 import { createInExistingFolder, existingFolder, failUnchanged } from './existing-folder.mjs';
 import { detectPackageManager, packageManagers } from './package-manager.mjs';
 import { applyTemplate, readTemplate, templateMismatch } from './template.mjs';
+import { presetDirectory } from './presets.mjs';
 import { createStarterApp } from './starter.mjs';
 import { addItemPackages, chooseItems, itemFeatures } from './items.mjs';
 
@@ -102,16 +103,26 @@ export async function planProject(directory, options = {}) {
     throw new Error('A plugin package uses npm workspaces; create it with npm.');
   if (options.starter && type === 'plugin')
     throw new Error('A starter is a complete app; it cannot be combined with --plugin.');
-  if (options.starter && options.template)
-    throw new Error('A starter is a complete app; it cannot be combined with --template.');
+  if (options.starter && (options.template || options.preset))
+    throw new Error(
+      `A starter is a complete app; it cannot be combined with ${options.preset ? '--preset' : '--template'}.`,
+    );
+  if (options.preset && options.template)
+    throw new Error(
+      'A preset is a template that comes with the generator: choose --preset or --template, not both.',
+    );
+  if (options.preset && type === 'plugin')
+    throw new Error('A preset starts an app; it cannot be combined with --plugin.');
   // A template is read and checked here, so a template that does not fit stops before anything is written.
   if (options.template && type === 'plugin')
     throw new Error('A template starts an app; it cannot be combined with --plugin.');
-  const template = options.template
-    ? await readTemplate(
-        typeof options.template === 'string' ? options.template : options.template.directory,
-      )
-    : undefined;
+  const template = options.preset
+    ? { ...(await readTemplate(await presetDirectory(options.preset))), preset: options.preset }
+    : options.template
+      ? await readTemplate(
+          typeof options.template === 'string' ? options.template : options.template.directory,
+        )
+      : undefined;
   const mismatch = template && templateMismatch(template, { framework, features });
   if (mismatch) throw new Error(mismatch);
   return {

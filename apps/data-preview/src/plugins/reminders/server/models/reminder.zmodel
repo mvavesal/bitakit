@@ -1,0 +1,12 @@
+// A reminder to send. Sending is a job (`server/contributions/jobs/send.ts`): it is kept with
+// the reminder, survives a restart and is tried again when the first try fails.
+model Reminder {
+  id        String    @id @default(uuid())
+  ownerId   String
+  text      String
+  tries     Int       @default(0)
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@owner(ownerId)
+}

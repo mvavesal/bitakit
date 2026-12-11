@@ -239,8 +239,9 @@ test('the AppBar trigger is compact below sm: icon only, the label stays its acc
     const triggers = container.querySelectorAll('.quick-search-trigger');
     assert.equal(triggers.length, 1, 'one trigger at every width, never a second phone button');
     const [trigger] = triggers;
-    // A native button: the central Button's default size and the input surface; below `sm` the
-    // central icon Button's square (`size-9`) instead of a local dimension.
+    // A native button: the central Button's default size and the input surface; below `sm`, and
+    // in an app bar narrower than 28rem (beside a docked assistant), the central icon Button's
+    // square (`size-9`) instead of a local dimension.
     assert.equal(trigger.tagName, 'BUTTON');
     assert.equal(trigger.type, 'button');
     assert.equal(trigger.disabled, false);
@@ -248,7 +249,13 @@ test('the AppBar trigger is compact below sm: icon only, the label stays its acc
     assert.equal(trigger.dataset.slot, 'input');
     assert.equal(trigger.dataset.size, 'default');
     const classes = trigger.className.split(/\s+/);
-    for (const name of ['h-9', 'max-sm:size-9', 'max-sm:px-0'])
+    for (const name of [
+      'h-9',
+      'max-sm:size-9',
+      'max-sm:px-0',
+      '@max-md/app-bar:size-9',
+      '@max-md/app-bar:px-0',
+    ])
       assert.ok(classes.includes(name), `trigger class ${name}`);
     // Icon, label, keyboard hint: on phones only the icon shows; the label is visually hidden but
     // remains the accessible name, and the hint is not rendered.
@@ -257,11 +264,13 @@ test('the AppBar trigger is compact below sm: icon only, the label stays its acc
     assert.equal(icon.getAttribute('aria-hidden'), 'true');
     assert.ok(label.classList.contains('quick-search-trigger-label'));
     assert.ok(label.classList.contains('max-sm:sr-only'));
+    assert.ok(label.classList.contains('@max-md/app-bar:sr-only'));
     assert.equal(label.getAttribute('aria-hidden'), null);
     assert.equal(label.textContent, 'Find anything');
     assert.equal(hint.tagName, 'KBD');
     assert.ok(hint.classList.contains('quick-search-shortcut'));
     assert.ok(hint.classList.contains('max-sm:hidden'));
+    assert.ok(hint.classList.contains('@max-md/app-bar:hidden'));
     assert.equal(trigger.children.length, 3);
   } finally {
     await act(async () => root.unmount());

@@ -56,6 +56,10 @@ const program = new Command()
     'start from a template: a folder with bitakit.template.json and the files it adds',
   )
   .option(
+    '--preset <name>',
+    'start from a preset, a ready set of plugins that comes with the generator: saas (sign-in, organizations, settings)',
+  )
+  .option(
     '--starter <id>',
     'start from a complete app of the BitaKit marketplace, such as acme/storefront (or acme/storefront@1.2.0)',
   )
@@ -87,6 +91,7 @@ Examples:
   npx @bitakit/create-app my-app
   npx @bitakit/create-app . --yes
   npx @bitakit/create-app my-app --framework tanstack --sample --yes
+  npx @bitakit/create-app my-app --preset saas
   npx @bitakit/create-app my-app --template ./my-template --yes
   npx @bitakit/create-app my-shop --starter acme/storefront
   npx @bitakit/create-app my-app --with bitakit/layout-01,bitakit/scheduler
@@ -210,7 +215,7 @@ Examples:
         )) || undefined;
     let sample = options.sample;
     // A template is its own starting point: the sample is added only when asked for explicitly.
-    if (options.template && sample === undefined) sample = false;
+    if ((options.template || options.preset) && sample === undefined) sample = false;
     if (type === 'app' && sample === undefined)
       sample = interactive
         ? await answer(
@@ -256,7 +261,9 @@ Examples:
             `Features:  ${plan.features.join(', ') || 'none'}`,
             `Sample:    ${plan.sample ? 'Todo (todos + activity plugins)' : 'no'}`,
             ...(plan.template
-              ? [`Template:  ${plan.template.name} (${plan.template.files.length} files)`]
+              ? [
+                  `${plan.template.preset ? 'Preset:   ' : 'Template: '} ${plan.template.name} (${plan.template.files.length} files)`,
+                ]
               : []),
             ...itemSummary(items, { missing }),
           ]
@@ -389,6 +396,7 @@ async function fromStarter(directory, options, { interactive, answer }) {
     ['--repository', options.repository],
     ['--homepage', options.homepage],
     ['--template', options.template],
+    ['--preset', options.preset],
     ['--framework', options.framework],
     ['--features', options.features],
     ['--sample', options.sample === true],

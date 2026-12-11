@@ -97,6 +97,12 @@ no static ID remain supported. `describeBitaKit(root, { packageMetadataOnly: tru
 package discovery hooks and stylesheet auditing; `auditPackageStyles: true` retains the audit.
 No package entry is executed. Upgrade Core and Discovery together.
 
+The style audit walks every export of a selected plugin package that the browser could import:
+all conditions except `types` and `node`, and not the `bitakit.server` entry. A package marks a
+further server-only entry by giving it the `node` condition and no `default`
+(`"./sign-in": { "types": "…", "node": "./dist/sign-in.js" }`): a browser bundle cannot resolve
+it, so its server graph (database drivers, computed imports) is not audited.
+
 `describeBitaKit` also returns `slotContributions`: the components selected packages put into
 slots (`{ slot, key?, plugin, file }`), read from the `contributions` their build records in
 `dist/plugin.slots.json`. A package's layout file is a candidate for `layout.<family>` there,
@@ -126,3 +132,5 @@ always retains the canonical package name. Nested TypeScript source entries use 
 generated imports. Code and CSS follow the selected physical copy, which may differ from the
 hoisted version older bare imports accidentally executed. The app module does not acquire its
 npm name as a display label; its existing default/explicit labels remain intact.
+
+- `configOverrides` entries for a plugin package whose server half is started reach the generated server file, so the app's settings reach the package's server services (`config.plugin.get`). The whole object is also in the client file: never put a secret there.

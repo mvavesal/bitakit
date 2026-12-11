@@ -1,0 +1,69 @@
+{
+  "name": "@bitakit/billing-stripe",
+  "version": "0.3.0",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "!dist/bitakit.gen.data",
+    "README.md",
+    "AGENTS.md",
+    "CLAUDE.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./plugin": {
+      "types": "./dist/plugin.d.ts",
+      "default": "./dist/plugin.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "bitakit build",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "@bitakit/billing": "^0.3.0",
+    "@bitakit/core": "^0.3.8"
+  },
+  "devDependencies": {
+    "@bitakit/billing": "^0.3.0",
+    "@bitakit/cli": "^0.3.12",
+    "@bitakit/core": "^0.3.9",
+    "@bitakit/data": "^0.3.0",
+    "@bitakit/plans": "^0.3.0",
+    "@bitakit/ui": "^0.3.7",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.3"
+  },
+  "description": "BitaKit billing with Stripe: Stripe's hosted payment and billing pages and its signed notifications for @bitakit/billing, without the Stripe SDK. Keys from STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mvavesal/bitakit.git",
+    "directory": "packages/billing-stripe"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "bitakit",
+    "billing",
+    "stripe",
+    "payments",
+    "plugin"
+  ],
+  "bitakit": {
+    "id": "billing-stripe",
+    "plugin": "./plugin",
+    "server": "./server"
+  }
+}

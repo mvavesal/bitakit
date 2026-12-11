@@ -1,0 +1,24 @@
+{
+  "subject": "{{title}}",
+  "blocks": [
+    {
+      "type": "heading",
+      "text": "{{title}}"
+    },
+    {
+      "type": "text",
+      "text": "{{body}}",
+      "when": "body"
+    },
+    {
+      "type": "button",
+      "text": "Öffnen",
+      "href": "{{link}}",
+      "when": "link"
+    },
+    {
+      "type": "note",
+      "text": "Du bekommst diese E-Mail, weil du es unter Einstellungen › Benachrichtigungen so gewählt hast."
+    }
+  ]
+}

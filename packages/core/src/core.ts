@@ -83,6 +83,7 @@ export {
   type SettingHandle,
 } from './settings/access.js';
 export { validateSync, validate, schemaErrorMessage } from './schema.js';
+export { describeFields, readableName, type DescribedField } from './fields.js';
 export { defineInterceptor, matchesTarget, isServiceInterceptor } from './interceptors/define.js';
 export type * from './interceptors/define.js';
 export {

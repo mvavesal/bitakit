@@ -290,3 +290,129 @@ test('discovery fails before the app runs: duplicate resources, unknown grants a
       /src\/roles\.ts: Roles "a" and "b"/,
     );
   }));
+
+test("an installed package's permissions join the catalog: the app's roles grant them, the build checks and types them", () =>
+  fixture(async (root, put) => {
+    const record = 'node_modules/@acme/settings/dist/plugin.permissions.json';
+    await put(
+      'package.json',
+      JSON.stringify({ name: 'demo', dependencies: { '@acme/settings': '1.0.0' } }),
+    );
+    await put(
+      'node_modules/@acme/settings/package.json',
+      JSON.stringify({
+        name: '@acme/settings',
+        version: '1.0.0',
+        exports: { './package.json': './package.json', './plugin': './dist/plugin.js' },
+        bitakit: { id: 'settings', plugin: './plugin' },
+      }),
+    );
+    // What a built package's plugin object carries at run time; the record below is its build's copy.
+    await put(
+      'node_modules/@acme/settings/dist/plugin.js',
+      `export default function plugin() { return { id: 'settings', permissions: { kind: 'permissions', permissions: { organizationSettings: ['manage', 'read'] } } }; }\n`,
+    );
+    await put(
+      'node_modules/@acme/settings/dist/plugin.d.ts',
+      `export default function plugin(): { id: 'settings' };\n`,
+    );
+    await plugin(put, 'content', `{ content: ['read', 'edit'] }`);
+    const grant = (grants) =>
+      put(
+        'src/roles.ts',
+        `import { defineRoles } from '@bitakit/core';\nexport default defineRoles({ owner: { standard: 'owner', grants: ${grants} }, member: { standard: 'member', grants: { content: ['read'] } } });\n`,
+      );
+
+    // A package without a record adds nothing: the grant is unknown, as before.
+    const roles = await grant(`{ content: ['read', 'edit'], organizationSettings: ['manage'] }`);
+    await assert.rejects(
+      generateBitaKit(root, { quiet: true }),
+      /Role "owner" in src\/roles\.ts grants unknown resource "organizationSettings"/,
+    );
+
+    await put(
+      record,
+      JSON.stringify({
+        version: 1,
+        pluginId: 'settings',
+        declares: { organizationSettings: ['manage', 'read'] },
+        operations: [],
+        unresolved: [],
+      }),
+    );
+    const result = await generateBitaKit(root, { quiet: true });
+    const source = await readFile(result.generated, 'utf8');
+    assert.match(source, /interface PermissionMap extends DiscoveredPermissions \{\}/);
+    const consumer = await put(
+      'consumer.ts',
+      `import { defineRoles, type PermissionMap } from '@bitakit/core';
+const own: PermissionMap['content'] = 'edit';
+const packaged: PermissionMap['organizationSettings'] = 'manage';
+// @ts-expect-error unknown operation of a package's resource
+defineRoles({ x: { grants: { organizationSettings: ['fly'] } } });
+export { own, packaged };
+`,
+    );
+    assert.deepEqual(typeErrors([result.generated, roles, consumer], root), []);
+    const { createBitaKitConfig } = await createJiti(import.meta.url, {
+      moduleCache: false,
+      alias: { '@bitakit/core': coreRuntime },
+    }).import(result.generated);
+    assert.doesNotThrow(() => createRuntime(createBitaKitConfig()));
+
+    // The file authorization adapters read knows the package's resource and who declared it.
+    const accessFile = path.join(root, 'src/bitakit.gen.access.ts');
+    assert.doesNotMatch(await readFile(accessFile, 'utf8'), /@acme\/settings\/(dist\/)?plugin['"]/);
+    const { accessConfiguration } = await createJiti(import.meta.url, {
+      moduleCache: false,
+      alias: { '@bitakit/core': coreRuntime },
+    }).import(accessFile);
+    assert.deepEqual(Object.keys(accessConfiguration.permissions), [
+      'content',
+      'organizationSettings',
+    ]);
+    assert.equal(accessConfiguration.permissions.organizationSettings.owner, 'settings');
+    assert.deepEqual(accessConfiguration.permissions.organizationSettings.actions, [
+      'manage',
+      'read',
+    ]);
+    assert.deepEqual(accessConfiguration.roles.roles.owner.grants.organizationSettings, ['manage']);
+    assert.deepEqual(typeErrors([accessFile], root), []);
+
+    // The same checks as for a plugin folder: an unknown operation, and one resource with two owners.
+    await grant(`{ organizationSettings: ['manage', 'fly'] }`);
+    await assert.rejects(
+      generateBitaKit(root, { quiet: true }),
+      /Role "owner" in src\/roles\.ts grants unknown operations "fly" of "organizationSettings" \(declared by "settings" \(@acme\/settings\/dist\/plugin\.permissions\.json\)/,
+    );
+    await grant(`{ organizationSettings: ['manage'] }`);
+    await plugin(put, 'admin', `{ organizationSettings: ['manage'] }`);
+    await assert.rejects(
+      generateBitaKit(root, { quiet: true }),
+      /resource "organizationSettings" is declared by .*"settings" \(@acme\/settings\/dist\/plugin\.permissions\.json\)/,
+    );
+    await rm(path.join(root, 'src/plugins/admin'), { recursive: true });
+
+    // A record that is not a record of resources is refused with the package's name.
+    await put(record, JSON.stringify({ version: 1, pluginId: 'settings', declares: ['manage'] }));
+    await assert.rejects(
+      generateBitaKit(root, { quiet: true }),
+      /permission record needs "declares"/,
+    );
+    await put(
+      record,
+      JSON.stringify({ version: 1, pluginId: 'settings', declares: { 'Bad Name': ['x'] } }),
+    );
+    await assert.rejects(
+      generateBitaKit(root, { quiet: true }),
+      /@acme\/settings\/dist\/plugin\.permissions\.json: Invalid permission resource "Bad Name"/,
+    );
+
+    // A package that declares nothing, and an app without roles: nothing is generated for access.
+    await put(record, JSON.stringify({ version: 1, pluginId: 'settings', declares: {} }));
+    await rm(path.join(root, 'src/roles.ts'));
+    await rm(path.join(root, 'src/plugins/content/permissions.ts'));
+    const plain = await readFile((await generateBitaKit(root, { quiet: true })).generated, 'utf8');
+    assert.doesNotMatch(plain, /PermissionMap|discoverRoles|RoleMap/);
+    await assert.rejects(readFile(accessFile), /ENOENT/);
+  }));

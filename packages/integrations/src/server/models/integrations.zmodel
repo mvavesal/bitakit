@@ -1,0 +1,39 @@
+// An organization's connections to outside services, and what those services sent. Both tables
+// belong to the organization (`@@owner`): a request sees its own rows only. Secret fields are kept
+// sealed and never answered; an event's id counts once.
+
+// One connection per organization and integration (the integration's id is its file name).
+model IntegrationConnection {
+  id          String    @id @default(uuid())
+  ownerId     String
+  integration String // stripe
+  enabled     Boolean   @default(true)
+  settings    Json // the fields that are not secret
+  secrets     String    @default("") // the secret fields, sealed together; "" = none
+  hook        String // random: the key in the incoming address /api/integrations/<hook>
+  version     Int       @default(1)
+  createdById String    @default("")
+  updatedById String    @default("")
+  lastEventAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt(ignore: [lastEventAt]) // an incoming event is no change
+
+  @@unique([ownerId, integration])
+  @@unique([hook])
+  @@owner(ownerId)
+}
+
+// One event a service sent: the same id again is answered and dropped.
+model IntegrationEvent {
+  id          String   @id @default(uuid())
+  ownerId     String
+  integration String
+  externalId  String // the service's own id of the event
+  type        String // invoice.paid
+  data        Json // the few plain facts the integration kept
+  receivedAt  DateTime @default(now())
+
+  @@unique([ownerId, integration, externalId])
+  @@index([ownerId, receivedAt])
+  @@owner(ownerId)
+}

@@ -413,7 +413,7 @@ test('a package plugin ships its server half through bitakit.server; the app pub
     await put(
       'node_modules/@acme/billing/server.mjs',
       `import { defineAction, defineService, discoveredFile, discoverActions, discoverServices } from '@bitakit/core/server';
-const ledger = defineService(() => ({ total: () => 42 }));
+const ledger = defineService(({ config }) => ({ total: () => config.plugin.get(['total'], 42) }));
 const charge = defineAction({ access: 'public', expose: true, execute: ({ services }) => services.billing.ledger.total() });
 const audit = defineAction({ access: 'public', execute: () => 'private' });
 export default function serverPlugin() {
@@ -461,9 +461,14 @@ export default function serverPlugin() {
       await loaded.server.stop();
     }
     // The app publishes it: now it is served over HTTP and remote knows it; private ones never.
-    await put('bitakit.config.ts', `export default { server: { publish: ['billing.*'] } };`);
+    // The app's settings for the package reach its server services.
+    await put(
+      'bitakit.config.ts',
+      `export default { server: { publish: ['billing.*'] }, configOverrides: { billing: { total: 7 } } };`,
+    );
     result = await generateBitaKit(root, { quiet: true });
     source = await readFile(result.server, 'utf8');
+    assert.match(source, /const configOverrides[^\n]* = \{"billing":\{"total":7\}\};/);
     assert.deepEqual(operationsOf(source), ['billing.charge']);
     assert.match(source, /publish: \["billing\.\*"\],/);
     assert.match(
@@ -473,6 +478,7 @@ export default function serverPlugin() {
     assert.deepEqual(typeErrors([result.server, result.generated], root), []);
     loaded = await loadGenerated(result.server);
     try {
+      assert.equal(await loaded.server.as(new Headers()).billing.charge(), 7);
       assert.deepEqual(
         (await loaded.server.operations()).map(({ id, exposed }) => [id, exposed]),
         [

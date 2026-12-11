@@ -1,0 +1,75 @@
+// An organization's workflows and their runs. All three tables belong to the organization
+// (`@@owner`): a request sees its own rows only. A run pins the published graph it started with,
+// so a later change never alters a run; one start key (an event's id, a schedule's slot, a
+// request) starts a workflow once.
+
+// A workflow: the draft being edited and the published version that runs.
+model Workflow {
+  id                String        @id @default(uuid())
+  ownerId           String
+  name              String
+  description       String        @default("")
+  draft             Json // the graph being edited (blocks, links, groups)
+  published         Json? // the graph that runs; none until published
+  revision          Int           @default(1) // the draft's number: every change of the steps adds one
+  publishedRevision Int           @default(0) // the revision that runs; 0 = never published
+  enabled           Boolean       @default(false) // runs start only when published and on
+  version           Int           @default(1) // every change adds one: "changed meanwhile"
+  createdById       String        @default("")
+  updatedById       String        @default("")
+  publishedAt       DateTime?
+  lastRunStatus     String?
+  lastRunAt         DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt(ignore: [lastRunStatus, lastRunAt]) // a run is no change
+  runs              WorkflowRun[]
+
+  @@index([ownerId, enabled])
+  @@owner(ownerId)
+}
+
+// One run: the graph and the data it started with, and how it ended.
+model WorkflowRun {
+  id          String         @id @default(uuid())
+  ownerId     String
+  workflowId  String
+  workflow    Workflow       @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  revision    Int
+  graph       Json // the published graph, pinned
+  trigger     String // the block it started from
+  input       Json // the data that started it
+  key         String // what started it: event:<block>:<id>, schedule:<block>:<slot>, manual:<id>
+  status      String         @default("queued") // queued, running, succeeded, failed, cancelled
+  error       String?
+  startedById String?
+  createdAt   DateTime       @default(now())
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  steps       WorkflowStep[]
+
+  @@unique([ownerId, workflowId, key])
+  @@index([ownerId, workflowId, createdAt])
+  @@owner(ownerId)
+}
+
+// One block of a run: a finished step never runs again, a retry goes on from here.
+model WorkflowStep {
+  id         String      @id @default(uuid())
+  ownerId    String
+  runId      String
+  run        WorkflowRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  block      String
+  definition String
+  status     String // running, succeeded, failed
+  input      Json?
+  output     Json?
+  way        String? // the way it left by; none = the run ends here
+  error      String?
+  attempts   Int         @default(1)
+  startedAt  DateTime    @default(now())
+  finishedAt DateTime?
+
+  @@unique([runId, block])
+  @@index([ownerId, runId])
+  @@owner(ownerId)
+}
