@@ -1,7 +1,8 @@
 // Vendored from the official ReUI registry (@reui/alert) with BitaKit adapters: the surface radius comes from the
 // theme (`rounded-card`), the tones read the theme's message tones (`--alert-*`, theme.css) instead of ReUI's
-// info/success/warning colours, `destructive` is the error tone and `muted` the quiet hint. Keep these adapters when updating
-// from the registry.
+// info/success/warning colours, `destructive` is the error tone and `muted` the quiet hint; the actions sit under the text and
+// wrap, and move beside it only in a page-wide box (`@2xl`, not ReUI's `@sm`: in a side panel they squeezed the text).
+// Keep these adapters when updating from the registry.
 import { cva, type VariantProps } from 'class-variance-authority';
 
 import { cn } from 'cn';
@@ -9,7 +10,7 @@ import { cn } from 'cn';
 const alertVariants = cva(
   [
     '@container relative w-full text-sm border-(length:--border-width) has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] grid-cols-[0_1fr] grid gap-y-0.5 items-center [&>svg:not([class*=size-])]:size-4',
-    'has-[>[data-slot=alert-title]+[data-slot=alert-description]]:[&_[data-slot=alert-action]]:@sm:row-end-3',
+    'has-[>[data-slot=alert-title]+[data-slot=alert-description]]:[&_[data-slot=alert-action]]:@2xl:row-end-3',
     'has-[>[data-slot=alert-title]+[data-slot=alert-description]]:items-start',
     'has-[>[data-slot=alert-title]+[data-slot=alert-description]]:[&_svg]:translate-y-0.5',
     'rounded-card',
@@ -80,7 +81,7 @@ function AlertAction({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="alert-action"
       className={cn(
-        'flex gap-1.5 col-start-2 mt-2 justify-start @sm:mt-0 @sm:col-start-3 @sm:row-start-1 @sm:justify-end @sm:self-center',
+        'flex flex-wrap gap-1.5 col-start-2 mt-2 justify-start @2xl:mt-0 @2xl:col-start-3 @2xl:row-start-1 @2xl:justify-end @2xl:self-center',
         className,
       )}
       {...props}
