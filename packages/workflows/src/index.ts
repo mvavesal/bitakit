@@ -123,6 +123,14 @@ export type WorkflowTriggerDefinition<Settings = any, Data = any> = {
   start(data: Data): WorkflowStart | null | undefined;
   /** Whether a workflow with these settings starts from it; default: always. */
   matches?(settings: Settings, data: Record<string, unknown>): boolean;
+  /**
+   * Fills in what the runs start from (a record the event names, say), once per event and only
+   * when a workflow starts from it; none: nothing starts.
+   */
+  load?(
+    data: Record<string, unknown>,
+    context: { owner: string; services: ServerServices },
+  ): Record<string, unknown> | null | Promise<Record<string, unknown> | null>;
   requires?: readonly string[];
 };
 export function defineWorkflowTrigger<Settings = Record<string, unknown>, Data = any>(

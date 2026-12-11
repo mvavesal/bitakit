@@ -13,6 +13,7 @@ import {
   bindingFromText,
   builtIn,
   defineWorkflowStep,
+  defineWorkflowTrigger,
   nextSlot,
   scheduleSettings,
 } from '../dist/index.js';
@@ -504,6 +505,37 @@ test('tries, test runs, reusable flows, for-each and replays', async () => {
       engine.searchRuns(alice, { workflowId: order.id, filter: { input: { equals: 1 } } }),
       (error) => error.reason === 'WORKFLOW_RUN_SEARCH',
     );
+
+    // An app event given to the triggers and awaited; the record it names is read only when a
+    // workflow starts from it.
+    const loads = [];
+    engine.addTrigger(
+      'test.happened',
+      defineWorkflowTrigger({
+        label: 'Something happened',
+        event: 'test.happened',
+        start: (event) => ({ owner: event.owner, key: event.id, data: { id: event.id } }),
+        matches: (settings, event) => !settings.only || settings.only === event.id,
+        load: (event, { owner }) => {
+          loads.push(owner);
+          return { ...event, record: { id: event.id, title: 'Loaded' } };
+        },
+      }),
+    );
+    assert.equal(await engine.dispatch('test.happened', { owner: 'studio', id: 'e1' }), 0);
+    assert.equal(loads.length, 0, 'nothing listens yet: nothing is read');
+    const listener = await engine.create(alice, {
+      name: 'Listener',
+      graph: { blocks: [block('start', 'test.happened', { only: 'e2' })], links: [] },
+    });
+    await engine.publish(alice, { id: listener.id, expectedVersion: listener.version });
+    assert.equal(await engine.dispatch('test.happened', { owner: 'studio', id: 'e1' }), 0);
+    assert.equal(await engine.dispatch('test.happened', { owner: 'studio', id: 'e2' }), 1);
+    assert.equal(await engine.dispatch('test.happened', { owner: 'studio', id: 'e2' }), 0, 'once');
+    assert.deepEqual(loads, ['studio', 'studio']);
+    await settle();
+    const [heard] = await engine.runs(alice, { workflowId: listener.id });
+    assert.equal((await engine.run(alice, heard.id)).input.record.title, 'Loaded');
 
     // Old finished runs go with their steps; newer ones stay.
     const before = await data.trusted.workflowRun.count({});

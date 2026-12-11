@@ -151,8 +151,10 @@ type TriggerEntry = {
   fields: DescribedField[];
   settings?: ZodLike;
   kind: 'manual' | 'schedule' | 'event';
+  event?: string;
   start?(data: unknown): WorkflowStart | null | undefined;
   matches?(settings: any, data: Record<string, unknown>): boolean;
+  load?: WorkflowTriggerDefinition['load'];
   requires: readonly string[];
 };
 type StepEntry = {
@@ -842,11 +844,12 @@ const create = ({ services, events }: ServerServiceContext) => {
   };
 
   /** One app event: the matching workflows of its owner start, each once per event. */
-  const started = async (entry: TriggerEntry, value: unknown) => {
+  /** Starts the workflows that begin with this trigger and match the event; returns how many. */
+  const started = async (entry: TriggerEntry, value: unknown): Promise<number> => {
     const start = entry.start?.(value);
-    if (!start) return;
+    if (!start) return 0;
     const rows = await db().workflow.findMany({ where: { ownerId: start.owner, enabled: true } });
-    let added = false;
+    const matched: { row: WorkflowRow; graph: WorkflowGraph; blocks: WorkflowBlock[] }[] = [];
     for (const row of rows) {
       const graph = graphOf(row.published);
       if (!graph) continue;
@@ -855,14 +858,23 @@ const create = ({ services, events }: ServerServiceContext) => {
         const { inputBindings: _bindings, ...settings } = block.values;
         return !entry.matches || entry.matches(settings, start.data);
       });
-      if (!blocks.length) continue;
+      if (blocks.length) matched.push({ row, graph, blocks });
+    }
+    if (!matched.length) return 0;
+    // What the runs start from is read once, and only now that a workflow starts from it.
+    const input = entry.load
+      ? await entry.load(start.data, { owner: start.owner, services })
+      : start.data;
+    if (!input) return 0;
+    let added = 0;
+    for (const { row, graph, blocks } of matched) {
       const ready = await pinnedOrReason(row.ownerId, graph);
       for (const block of blocks) {
         const run = await begin({
           row,
           graph: ready.graph,
           block: block.id,
-          input: start.data,
+          input,
           key: `event:${block.id}:${start.key}`,
           revision: row.publishedRevision,
           mode: modeOf(graph),
@@ -870,17 +882,18 @@ const create = ({ services, events }: ServerServiceContext) => {
           actorId: row.publishedById || null,
           refused: ready.refused,
         });
-        added ||= run.created;
+        if (run.created) added++;
       }
     }
     if (added) void queue().kick();
+    return added;
   };
   listen('integrations.received', (event) => {
     const item = (event.data as IntegrationReceived | undefined)?.integration;
     const entry = item
       ? integrationTriggers().find((found) => found.id === `integrations.${item}`)
       : undefined;
-    if (entry) return started(entry, event.data);
+    if (entry) return started(entry, event.data).then(() => undefined);
   });
 
   /** Runs one block of a run and records it. `rootId`: the run of its own this run belongs to. */
@@ -1264,18 +1277,32 @@ const create = ({ services, events }: ServerServiceContext) => {
         fields: describeFields(definition.settings),
         settings: definition.settings as unknown as ZodLike | undefined,
         kind: 'event',
+        event: definition.event,
         start: definition.start,
         matches: definition.matches,
+        load: definition.load,
         requires: definition.requires ?? [],
       };
       fileTriggers.set(id, entry);
       const stop = listen(definition.event, (event) =>
-        available(entry) ? started(entry, event.data) : undefined,
+        available(entry) ? started(entry, event.data).then(() => undefined) : undefined,
       );
       return () => {
         stop();
         fileTriggers.delete(id);
       };
+    },
+
+    /**
+     * An app event, given to the triggers that listen for it as the bus would, but awaited: for an
+     * app that wants to know the runs are written (or that opens the owner's place around it).
+     * Returns how many runs it started.
+     */
+    async dispatch(event: string, data: unknown): Promise<number> {
+      let count = 0;
+      for (const entry of [...fileTriggers.values()])
+        if (entry.event === event && available(entry)) count += await started(entry, data);
+      return count;
     },
 
     catalog(): WorkflowCatalog {

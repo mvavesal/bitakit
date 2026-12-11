@@ -111,6 +111,11 @@ built-in starts are `workflows.manual` and `workflows.schedule`: `kind` `cron` (
 `start`, until `end`); moments are written in the schedule's time zone, like `2026-12-24T09:00`.
 `scheduleSlots(settings, after)` gives its next times.
 
+A trigger may `load` what the runs start from (a record the event names) – once per event and
+only when a workflow starts from it. `engine.dispatch(event, data)` gives an app event to the
+triggers as the bus would, but awaited (an app that opens the owner's place around it, or waits
+for the runs to be written); it returns how many runs started.
+
 A run of its own that ends is announced as the event `workflows.finished` (owner, workflow, its
 name, run, status, error, mode, actor): tell people about a failed workflow from it.
 
