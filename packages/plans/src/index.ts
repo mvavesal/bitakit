@@ -7,7 +7,12 @@ import type { Plans } from './server/services/plans.js';
 // This entry is browser-safe: the shape of a plan set, the question service and the file kind.
 
 export * from './model.js';
-export { PlanService, type PlanMembership, type PlanSource } from './plan-service.js';
+export {
+  PlanService,
+  type PlanAssignment,
+  type PlanMembership,
+  type PlanSource,
+} from './plan-service.js';
 export type { Plans } from './server/services/plans.js';
 
 /** The plans: `await getService(services, plans).allows(organizationId, 'voice-calls')`. */

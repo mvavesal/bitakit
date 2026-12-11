@@ -23,6 +23,15 @@ export type PlanSource = {
    *  set uses 10, so it wins over the configuration whatever order the plugins start in. */
   priority?: number;
 };
+/**
+ * Where an organization's plan comes from besides the set's own `organizations` list: the plan it
+ * pays for (`@bitakit/billing`). `planOf` answers a plan id, or null when it has none there. A plan
+ * the set names for the organization wins; an id the set does not define is passed over.
+ */
+export type PlanAssignment = {
+  id: string;
+  planOf(organizationId: string): string | null | Promise<string | null>;
+};
 /** An organization's plan, and whether it is there by default or was named for it. */
 export type PlanMembership = { plan: PlanDefinition; isDefault: boolean };
 type Person = { organizationId: string };
@@ -38,6 +47,7 @@ export class PlanService {
     },
   ) {}
   private readonly sources: PlanSource[] = [];
+  private readonly assignments: PlanAssignment[] = [];
 
   /** Adds a source; the returned function removes it. The last one added is asked first. */
   addSource(source: PlanSource): () => void {
@@ -47,6 +57,16 @@ export class PlanService {
     return () => {
       const at = this.sources.indexOf(source);
       if (at >= 0) this.sources.splice(at, 1);
+    };
+  }
+  /** Adds a place an organization's plan comes from; the returned function removes it. */
+  addAssignment(assignment: PlanAssignment): () => void {
+    if (this.assignments.some((item) => item.id === assignment.id))
+      throw new Error(`Plans: the assignment ${assignment.id} is installed twice.`);
+    this.assignments.push(assignment);
+    return () => {
+      const at = this.assignments.indexOf(assignment);
+      if (at >= 0) this.assignments.splice(at, 1);
     };
   }
   /** The plans in force: the first source that has a set, checked; null without one. */
@@ -68,9 +88,15 @@ export class PlanService {
   async of(organizationId: string): Promise<PlanMembership | null> {
     const set = await this.set();
     if (!set) return null;
-    const named = Object.hasOwn(set.organizations, organizationId)
+    let named = Object.hasOwn(set.organizations, organizationId)
       ? set.organizations[organizationId]
       : undefined;
+    // Then the plan it pays for. An assignment that throws stops the question, like a source.
+    for (const assignment of [...this.assignments].reverse()) {
+      if (named !== undefined) break;
+      const id = await assignment.planOf(organizationId);
+      if (id && set.plans.some((item) => item.id === id)) named = id;
+    }
     const plan = set.plans.find((item) => item.id === (named ?? set.default))!;
     return { plan, isDefault: named === undefined || named === set.default };
   }
@@ -108,7 +134,10 @@ export class PlanService {
     const { organizationId } = this.deps.organization(identity);
     const membership = await this.of(organizationId);
     if (!membership) return { plan: null };
-    const { plan } = membership;
+    return { plan: this.viewOf(membership.plan) };
+  }
+  /** One plan as people see it: its words and the features it sets that an installed plugin declares. */
+  viewOf(plan: PlanDefinition): PlanView {
     const declared = new Map(this.features().map((feature) => [feature.id, feature]));
     const features = Object.entries(plan.features).flatMap(([id, value]) => {
       const feature = declared.get(id);
@@ -125,15 +154,13 @@ export class PlanService {
         : [];
     });
     return {
-      plan: {
-        id: plan.id,
-        name: plan.name,
-        summary: plan.summary,
-        badge: plan.badge,
-        contact: plan.contact,
-        ...(plan.de ? { de: plan.de } : {}),
-        features,
-      },
+      id: plan.id,
+      name: plan.name,
+      summary: plan.summary,
+      badge: plan.badge,
+      contact: plan.contact,
+      ...(plan.de ? { de: plan.de } : {}),
+      features,
     };
   }
 }

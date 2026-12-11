@@ -89,8 +89,12 @@ function create({ services, config }: ServerServiceContext) {
     organizationsReached: (owned: readonly string[]) => book.organizationsReached(owned),
     /** The plan of the request's organization as its people see it. */
     view: (ctx: RequestContext) => book.view(ctx),
+    /** One plan as people see it, with the labels of its features. */
+    viewOf: book.viewOf.bind(book),
     /** One more place plans come from; the returned function removes it. */
     addSource: book.addSource.bind(book),
+    /** One more place an organization's plan comes from (the plan it pays for); returns its removal. */
+    addAssignment: book.addAssignment.bind(book),
     /** Trusted: the plans in force, whether an admin stored them, the version to save against, and the features. */
     async state() {
       const [set, saved] = await Promise.all([book.set(), storedRow()]);

@@ -27,6 +27,8 @@ const planId = z
   .string()
   .regex(/^[a-z][a-z0-9-]{0,39}$/, 'A plan id is lower-case letters, digits and hyphens.');
 const words = (max: number) => z.string().trim().max(max);
+/** A price as the app's payment provider names it (`price_…` at Stripe). */
+const priceId = z.string().trim().min(1).max(200);
 export const planSchema = z.strictObject({
   id: planId,
   /** As people read it: „Demo“, „Standard“. */
@@ -46,6 +48,11 @@ export const planSchema = z.strictObject({
       z.union([z.boolean(), z.number().finite().min(0).max(1_000_000_000)]),
     )
     .default({}),
+  /**
+   * What the plan costs, as the payment provider's price ids (`@bitakit/billing`): per month and
+   * per year. A plan without prices is not sold; the amounts are read from the provider.
+   */
+  prices: z.strictObject({ month: priceId.optional(), year: priceId.optional() }).optional(),
   /** The same words in German (the interface's other language); left out = the English ones. */
   de: z
     .strictObject({ name: words(40).min(1).optional(), summary: words(400).optional() })
@@ -80,6 +87,22 @@ export const planSetSchema = z
         message: `The default plan “${set.default}” is not defined.`,
         path: ['default'],
       });
+    // A price leads to one plan only: that is how a payment names the plan it pays for.
+    const seen = new Map<string, string>();
+    for (const plan of set.plans)
+      for (const price of Object.values(plan.prices ?? {})) {
+        if (!price) continue;
+        const other = seen.get(price);
+        if (other && other !== plan.id) {
+          context.addIssue({
+            code: 'custom',
+            message: `The price “${price}” belongs to the plans “${other}” and “${plan.id}”.`,
+            path: ['plans'],
+          });
+          return;
+        }
+        seen.set(price, plan.id);
+      }
     for (const [organization, plan] of Object.entries(set.organizations))
       if (!ids.includes(plan))
         context.addIssue({

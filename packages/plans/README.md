@@ -16,5 +16,5 @@ await getService(services, plans).value(ctx.organization.id, 'shared-notes');
 ```
 
 The app defines the plans in `bitakit.config.ts` (`configOverrides.plans.set`); an admin app can
-store another set over `@bitakit/admin-api`. No prices or checkout: only the question. See
-`AGENTS.md`.
+store another set over `@bitakit/admin-api`. A plan names its prices for `@bitakit/billing`, which
+sells it; the question stays here. See `AGENTS.md`.

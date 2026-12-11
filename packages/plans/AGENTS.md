@@ -83,10 +83,24 @@ the app.
 `getService(services, plans).addSource({ id, priority?, read })`: `read` answers a whole set or
 null. Higher priority is asked first (the stored set uses 10, the configuration 0).
 
+`addAssignment({ id, planOf })` is a place an organization's plan comes from: `planOf(id)` answers
+a plan id or null. `@bitakit/billing` installs one for the plan an organization pays for. The
+set's own `organizations` win over every assignment (an admin's choice stays); a plan id the set
+does not define is ignored; the last one installed is asked first.
+
+## Prices
+
+A plan sold through `@bitakit/billing` names the payment provider's prices:
+`prices: { month: 'price_…', year: 'price_…' }`. The amounts are read from the provider, never
+written here. A price belongs to one plan only (a start error otherwise): that is how a payment
+names the plan it pays for.
+
+`viewOf(plan)` answers any plan as people see it (its words and the labels of its features), for
+screens that show the plans to choose from.
+
 ## Limits
 
-- No prices, no checkout, no subscriptions: this is only the question "what may this
-  organization do". Billing sets the plan of an organization through a source of its own.
+- Prices are ids only; checkout and subscriptions are `@bitakit/billing`'s.
 - `organizations` lives inside the set: fine for the organizations that are not on the default
   plan, not for hundreds of thousands of them.
 - The words of a plan are English with an optional German copy (`de`); other languages are open.

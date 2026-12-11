@@ -1,0 +1,163 @@
+import { defineService } from '@bitakit/core/server';
+import {
+  billingProvider,
+  type BillingNotification,
+  type BillingProvider,
+  type ProviderPrice,
+  type ProviderSubscription,
+  type SubscriptionStatus,
+} from '@bitakit/billing';
+import {
+  createCustomer,
+  eventOf,
+  getPrice,
+  getSubscription,
+  paidSession,
+  paymentCheckout,
+  portalSession,
+  signedByStripe,
+  stripeConfig,
+  StripeError,
+  subscriptionCheckout,
+  type StripeConfig,
+} from '../../stripe.js';
+
+// Stripe as billing's payment provider. The keys are read from the environment on every call, so
+// the app starts without them and billing shows the plan only until both are set.
+
+const statuses: readonly SubscriptionStatus[] = [
+  'active',
+  'trialing',
+  'past_due',
+  'unpaid',
+  'canceled',
+  'incomplete',
+  'incomplete_expired',
+  'paused',
+];
+/** The events that say a subscription changed; each is answered by asking Stripe for it again. */
+const subscriptionEvents = new Set([
+  'customer.subscription.created',
+  'customer.subscription.updated',
+  'customer.subscription.deleted',
+  'customer.subscription.paused',
+  'customer.subscription.resumed',
+]);
+
+function create(): BillingProvider {
+  const keys = (): StripeConfig => {
+    const found = stripeConfig(process.env);
+    if (!found)
+      throw new Error('Stripe is not set up: STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET.');
+    return found;
+  };
+  /** The subscription as Stripe has it now, whatever the event said. */
+  const fresh = async (config: StripeConfig, id: string): Promise<ProviderSubscription> => {
+    const subscription = await getSubscription(config, id);
+    return {
+      id: subscription.id,
+      customer: subscription.customer,
+      organizationId: subscription.metadata.organizationId || null,
+      plan: subscription.metadata.plan || null,
+      status: statuses.includes(subscription.status as SubscriptionStatus)
+        ? (subscription.status as SubscriptionStatus)
+        : 'incomplete',
+      price: subscription.price,
+      interval: subscription.interval,
+      periodEnd: subscription.periodEnd,
+      cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+    };
+  };
+  return {
+    id: 'stripe',
+    ready: () => stripeConfig(process.env) !== null,
+    async createCustomer(input) {
+      const { id } = await createCustomer(keys(), input);
+      return { customer: id };
+    },
+    async subscriptionPage(input) {
+      const { url } = await subscriptionCheckout(keys(), {
+        organizationId: input.organizationId,
+        userId: input.userId,
+        customer: input.customer,
+        price: input.price,
+        successUrl: input.successUrl,
+        cancelUrl: input.cancelUrl,
+        metadata: { plan: input.plan },
+      });
+      return { url };
+    },
+    async paymentPage(input) {
+      const { url } = await paymentCheckout(keys(), {
+        organizationId: input.organizationId,
+        userId: input.userId,
+        customer: input.customer,
+        name: input.name,
+        amount: input.amount,
+        currency: input.currency,
+        quantity: input.quantity,
+        successUrl: input.successUrl,
+        cancelUrl: input.cancelUrl,
+        metadata: { item: input.item, quantity: String(input.quantity) },
+      });
+      return { url };
+    },
+    portalPage: (input) => portalSession(keys(), input),
+    async prices(ids) {
+      const config = keys();
+      const found = await Promise.all(
+        ids.map(async (id): Promise<[string, ProviderPrice] | null> => {
+          try {
+            const price = await getPrice(config, id);
+            return price.active
+              ? [id, { amount: price.amount, currency: price.currency, interval: price.interval }]
+              : null;
+          } catch (error) {
+            // A price Stripe does not know (deleted, or from the other mode) is not offered.
+            if (error instanceof StripeError && (error.status === 404 || error.status === 400))
+              return null;
+            throw error;
+          }
+        }),
+      );
+      return Object.fromEntries(found.filter((entry) => entry !== null));
+    },
+    async notification({ body, headers }): Promise<BillingNotification | null> {
+      const config = keys();
+      if (!signedByStripe(headers['stripe-signature'], body, config.webhookSecret)) return null;
+      const event = eventOf(body);
+      if (!event) return { kind: 'other' };
+      if (subscriptionEvents.has(event.type)) {
+        const id = event.object.id;
+        return typeof id === 'string' && id.startsWith('sub_')
+          ? { kind: 'subscription', subscription: await fresh(config, id) }
+          : { kind: 'other' };
+      }
+      const paid = paidSession(body);
+      if (!paid) return { kind: 'other' };
+      if (paid.mode === 'subscription')
+        return paid.subscription.startsWith('sub_')
+          ? { kind: 'subscription', subscription: await fresh(config, paid.subscription) }
+          : { kind: 'other' };
+      const quantity = Number(paid.metadata.quantity ?? '1');
+      return paid.metadata.item
+        ? {
+            kind: 'payment',
+            payment: {
+              id: paid.sessionId,
+              customer: paid.customer,
+              organizationId: paid.organizationId,
+              userId: paid.userId,
+              item: paid.metadata.item,
+              quantity: Number.isInteger(quantity) ? quantity : 0,
+              amount: paid.amount,
+              currency: paid.currency,
+            },
+          }
+        : { kind: 'other' };
+    },
+  };
+}
+export default defineService(create as never, { provides: billingProvider }) as ReturnType<
+  typeof defineService<BillingProvider>
+>;

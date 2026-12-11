@@ -201,3 +201,52 @@ test('plans answer per organization; a stored set wins over the configured one a
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('a plan names its prices; an organization’s paid plan comes after the one an admin set', async () => {
+  const priced = {
+    default: 'free',
+    plans: [
+      { id: 'free', name: 'Free', features: { notes: 3 } },
+      {
+        id: 'team',
+        name: 'Team',
+        features: { notes: 0 },
+        prices: { month: 'price_m', year: 'price_y' },
+      },
+    ],
+    organizations: { agency: 'free' },
+  };
+  assert.equal(planSetSchema.safeParse(priced).success, true);
+  // A price leads to one plan only.
+  const twice = planSetSchema.safeParse({
+    ...priced,
+    plans: [...priced.plans, { id: 'more', name: 'More', prices: { month: 'price_m' } }],
+  });
+  assert.match(twice.error.issues[0].message, /belongs to the plans “team” and “more”/);
+
+  const book = new PlanService({
+    features: () => [{ id: 'notes', kind: 'number', label: 'Notes', default: 1 }],
+    organization: () => ({ organizationId: 'studio' }),
+  });
+  const set = planSetSchema.parse(priced);
+  book.addSource({ id: 'configured', read: () => set });
+  const paid = { studio: 'team', agency: 'team', ghost: 'gone' };
+  const remove = book.addAssignment({ id: 'billing', planOf: (id) => paid[id] ?? null });
+  assert.throws(() => book.addAssignment({ id: 'billing', planOf: () => null }), /billing/);
+  assert.deepEqual(
+    [(await book.of('studio')).plan.id, (await book.of('studio')).isDefault],
+    ['team', false],
+  );
+  assert.equal((await book.of('agency')).plan.id, 'free', 'the admin’s choice wins');
+  assert.equal(
+    (await book.of('ghost')).plan.id,
+    'free',
+    'a plan the set does not define is ignored',
+  );
+  assert.equal((await book.of('nobody')).plan.id, 'free');
+  assert.deepEqual(book.viewOf(set.plans[1]).features, [
+    { id: 'notes', kind: 'number', label: 'Notes', value: 0 },
+  ]);
+  remove();
+  assert.equal((await book.of('studio')).plan.id, 'free');
+});
