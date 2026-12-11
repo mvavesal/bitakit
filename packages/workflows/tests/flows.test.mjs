@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRuntime, definePlugin } from '@bitakit/core';
+import { defineService } from '@bitakit/core/server';
 import { defineDatabase } from '@bitakit/data/server';
 import jobsPlugin from '@bitakit/jobs/server';
 import { z } from 'zod';
@@ -16,6 +17,7 @@ import {
   defineWorkflowTrigger,
   nextSlot,
   scheduleSettings,
+  workflowSources,
 } from '../dist/index.js';
 import workflowsServer from '../dist/server.js';
 
@@ -136,6 +138,12 @@ test('tries, test runs, reusable flows, for-each and replays', async () => {
           id: 'host',
           services: {
             database: defineDatabase(schema, sqlite({ file: join(root, '.data/app.db') })),
+            sources: defineService(
+              () => ({ read: ({ ownerId }) => ({ variables: { owner: ownerId } }) }),
+              {
+                provides: workflowSources,
+              },
+            ),
           },
         }),
         jobsPlugin(),
@@ -536,6 +544,31 @@ test('tries, test runs, reusable flows, for-each and replays', async () => {
     await settle();
     const [heard] = await engine.runs(alice, { workflowId: listener.id });
     assert.equal((await engine.run(alice, heard.id)).input.record.title, 'Loaded');
+
+    // The app's own values: references read them, and a step gets every source.
+    const seen = [];
+    engine.addStep(
+      'test.look',
+      defineWorkflowStep({
+        label: 'Look',
+        run: ({ settings, sources }) => {
+          seen.push([settings.owner, sources.variables.owner, sources.steps.start !== undefined]);
+        },
+      }),
+    );
+    const looker = await engine.create(alice, {
+      name: 'Looker',
+      graph: {
+        blocks: [
+          block('start', builtIn.manual),
+          block('look', 'test.look', { inputBindings: bound({ owner: '{{variables.owner}}' }) }),
+        ],
+        links: [link('start', 'look')],
+      },
+    });
+    await engine.try(alice, { id: looker.id });
+    await settle();
+    assert.deepEqual(seen, [['studio', 'studio', true]]);
 
     // Old finished runs go with their steps; newer ones stay.
     const before = await data.trusted.workflowRun.count({});

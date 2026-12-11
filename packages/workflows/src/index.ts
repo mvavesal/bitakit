@@ -62,6 +62,11 @@ export type WorkflowStepContext<Settings = Record<string, unknown>> = {
   data: Record<string, unknown>;
   /** Earlier steps' results, by block id. */
   steps: Record<string, unknown>;
+  /**
+   * Everything a reference in this step may read: the data's fields, `steps`, `run`, `workflow`
+   * and the app's own values (`workflowSources`) – for a step that fills in values of its own.
+   */
+  sources: Record<string, unknown>;
   run: { id: string; workflowId: string; revision: number; startedAt: string };
   /** Whose run it is: the organization. */
   ownerId: string;
@@ -80,6 +85,21 @@ export type WorkflowStepContext<Settings = Record<string, unknown>> = {
   /** The server's services, as an operation gets them. */
   services: ServerServices;
 };
+/**
+ * The app's own values every run's references may read besides its data, `steps`, `run` and
+ * `workflow` (its settings, say), read once per run by the service an app provides under this
+ * key. They win over the run's data of the same name.
+ */
+export type WorkflowSources = {
+  read(run: {
+    ownerId: string;
+    workflowId: string;
+    runId: string;
+    actorId: string | null;
+    test: boolean;
+  }): Record<string, unknown> | Promise<Record<string, unknown>>;
+};
+export const workflowSources = serviceKey<WorkflowSources>('workflows.sources');
 /** A step's result and the way it leaves by (its first way when none is named). */
 export type WorkflowStepResult = { output?: Record<string, unknown>; way?: string } | void;
 
@@ -219,6 +239,8 @@ export type WorkflowView = WorkflowSummary & {
   /** The draft. */
   graph: WorkflowGraph;
   publishedAt: string | null;
+  /** Who published the version that runs: its runs act for them. */
+  publishedById: string;
   /** The published version starts by hand ("Run now"). */
   manual: boolean;
 };

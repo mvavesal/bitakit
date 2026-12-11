@@ -25,6 +25,7 @@ import { nextSlot, scheduleSettings } from '../../schedule.js';
 import {
   builtIn,
   workflowLimits,
+  workflowSources,
   type WorkflowCatalog,
   type WorkflowCatalogEntry,
   type WorkflowFinished,
@@ -517,6 +518,7 @@ const create = ({ services, events }: ServerServiceContext) => {
       ...summary(row),
       graph: graphOf(row.draft) ?? { blocks: [], links: [], groups: [] },
       publishedAt: iso(row.publishedAt),
+      publishedById: row.publishedById,
       manual: !!published?.blocks.some((block) => block.definition === builtIn.manual),
     };
   };
@@ -904,6 +906,7 @@ const create = ({ services, events }: ServerServiceContext) => {
     previous: StepRow | undefined,
     signal: AbortSignal,
     rootId: string,
+    own: Record<string, unknown>,
   ): Promise<{ ok: true; output: unknown; way: string | null } | { ok: false; error: string }> => {
     const entry = stepOf(block.definition);
     const startedAt = new Date();
@@ -946,6 +949,7 @@ const create = ({ services, events }: ServerServiceContext) => {
     if (!entry || !available(entry)) return fail('This step is no longer offered in this app.');
     const sources = {
       ...record(run.input),
+      ...own,
       steps: outputs,
       run: { id: run.id, startedAt: (run.startedAt ?? startedAt).toISOString() },
       workflow: { id: run.workflowId, revision: run.revision },
@@ -987,6 +991,7 @@ const create = ({ services, events }: ServerServiceContext) => {
                   revision: run.revision,
                   startedAt: (run.startedAt ?? startedAt).toISOString(),
                 },
+                sources,
                 ownerId: run.ownerId,
                 key: `${run.id}:${block.id}`,
                 test: run.mode === 'test',
@@ -1137,6 +1142,15 @@ const create = ({ services, events }: ServerServiceContext) => {
   ): Promise<Ending> => {
     const startedAt = run.startedAt ?? new Date();
     const running = { ...run, startedAt };
+    // The app's own values its references may read, once per walk.
+    const own =
+      (await findService(services, workflowSources)?.read({
+        ownerId: run.ownerId,
+        workflowId: run.workflowId,
+        runId: run.id,
+        actorId: run.actorId,
+        test: run.mode === 'test',
+      })) ?? {};
     const recorded = new Map(
       (await db().workflowStep.findMany({ where: { ownerId: run.ownerId, runId: run.id } })).map(
         (step) => [step.block, step],
@@ -1183,7 +1197,7 @@ const create = ({ services, events }: ServerServiceContext) => {
             },
           });
       } else {
-        const step = await runStep(running, current, outputs, previous, signal, rootId);
+        const step = await runStep(running, current, outputs, previous, signal, rootId, own);
         if (!step.ok) return { status: 'failed', error: step.error, result };
         outputs[current.id] = step.output;
         way = step.way;
