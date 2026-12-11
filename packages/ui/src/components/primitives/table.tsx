@@ -2,16 +2,35 @@
 
 import * as React from 'react';
 import { cn } from 'cn';
+import { cardSurface } from './card-surface.js';
 
-function Table({ className, ...props }: React.ComponentProps<'table'>) {
+/** Whether the table has its own frame (`<Table framed>`). */
+const Framed = React.createContext(false);
+
+/**
+ * A table. Plain by default: the outer columns line up with the text around it, as in a card, a
+ * panel or a reply. `framed` for a list that stands on a page: the card frame, a muted header band,
+ * comfortable rows and padding inside the frame; it scrolls sideways when the screen is narrow.
+ */
+function Table({
+  className,
+  framed = false,
+  ...props
+}: React.ComponentProps<'table'> & { framed?: boolean }) {
   return (
-    <div data-slot="table-container" className="relative w-full">
-      <table
-        data-slot="table"
-        className={cn('w-full caption-bottom text-sm', className)}
-        {...props}
-      />
-    </div>
+    <Framed.Provider value={framed}>
+      <div
+        data-slot="table-container"
+        data-framed={framed ? '' : undefined}
+        className={cn('relative w-full', framed && cn(cardSurface, 'overflow-x-auto'))}
+      >
+        <table
+          data-slot="table"
+          className={cn('w-full caption-bottom text-sm', className)}
+          {...props}
+        />
+      </div>
+    </Framed.Provider>
   );
 }
 
@@ -29,10 +48,16 @@ function TableHeader({ className, ...props }: React.ComponentProps<'thead'>) {
 }
 
 function TableBody({ className, ...props }: React.ComponentProps<'tbody'>) {
+  const framed = React.useContext(Framed);
   return (
     <tbody
       data-slot="table-body"
-      className={cn(' [&_tr]:border-b-(length:--border-width)', className)}
+      className={cn(
+        '[&_tr]:border-b-(length:--border-width)',
+        // The frame closes the list; the last row needs no line of its own.
+        framed && '[&_tr:last-child]:border-b-0',
+        className,
+      )}
       {...props}
     />
   );
@@ -65,11 +90,13 @@ function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
 }
 
 function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
+  const framed = React.useContext(Framed);
   return (
     <th
       data-slot="table-head"
       className={cn(
-        'h-11 px-3 first:pl-0 last:pr-0 text-left align-middle font-normal whitespace-nowrap text-muted-foreground [&:has([role=checkbox])]:pr-0',
+        'h-11 px-3 text-left align-middle font-normal whitespace-nowrap text-muted-foreground [&:has([role=checkbox])]:pr-0',
+        framed ? 'bg-[color-mix(in_oklab,var(--muted)_55%,var(--card))]' : 'first:pl-0 last:pr-0',
         className,
       )}
       {...props}
@@ -78,11 +105,13 @@ function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
 }
 
 function TableCell({ className, ...props }: React.ComponentProps<'td'>) {
+  const framed = React.useContext(Framed);
   return (
     <td
       data-slot="table-cell"
       className={cn(
-        'px-3 py-3 first:pl-0 last:pr-0 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0',
+        'px-3 py-3 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0',
+        framed ? 'h-14' : 'first:pl-0 last:pr-0',
         className,
       )}
       {...props}

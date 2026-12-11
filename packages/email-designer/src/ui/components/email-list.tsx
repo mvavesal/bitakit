@@ -159,7 +159,7 @@ export function EmailList() {
       )}
       {list.status === 'ready' && !empty && (
         <div className="min-w-0">
-          <Table>
+          <Table framed>
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
