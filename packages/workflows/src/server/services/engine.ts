@@ -1672,7 +1672,7 @@ const create = ({ services, events }: ServerServiceContext) => {
       return rows.map(runView);
     },
     /**
-     * One page of a workflow's runs with their steps and how many runs match: `filter` keeps runs
+     * One page of a workflow's runs with their steps and pinned graphs and how many runs match: `filter` keeps runs
      * by their fields, `search` finds a run's id or a word of its error.
      */
     async searchRuns(
@@ -1719,7 +1719,7 @@ const create = ({ services, events }: ServerServiceContext) => {
           ...runView(row),
           input: row.input,
           steps: stepRows.filter((step) => step.runId === row.id).map(stepView),
-          graph: null,
+          graph: graphOf(row.graph), // read with the row anyway: a run shows its steps on the graph it ran
         })),
       };
     },
