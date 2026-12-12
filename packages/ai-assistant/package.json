@@ -87,6 +87,9 @@
     "title": "AI assistant",
     "id": "ai-assistant",
     "plugin": "./plugin",
+    "dependencies": [
+      "ai"
+    ],
     "server": "./server",
     "styles": "./styles.css"
   }

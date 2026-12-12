@@ -71,6 +71,9 @@
     "title": "Email designer",
     "id": "email-designer",
     "plugin": "./plugin",
+    "dependencies": [
+      "property-inspector"
+    ],
     "server": "./server",
     "discovery": "./discovery",
     "styles": "./styles.css"

@@ -91,6 +91,9 @@
     "title": "Integrations",
     "id": "integrations",
     "plugin": "./plugin",
+    "dependencies": [
+      "jobs"
+    ],
     "server": "./server",
     "discovery": "./discovery",
     "styles": "./styles.css"
