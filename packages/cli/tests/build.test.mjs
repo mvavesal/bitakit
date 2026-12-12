@@ -239,6 +239,56 @@ export default defineAction({ access: 'public', execute: () => 'private' });
   }
 });
 
+test('each half names only the dependencies that have that half', async (t) => {
+  const half = (id, halves) => ({
+    name: `@acme/${id}`,
+    version: '1.0.0',
+    exports: { './package.json': './package.json' },
+    bitakit: { id, ...halves },
+  });
+  const root = await project(
+    {
+      'package.json': {
+        name: '@acme/bitakit-designer',
+        version: '0.1.0',
+        type: 'module',
+        exports: {
+          './package.json': './package.json',
+          './plugin': { types: './dist/plugin.d.ts', default: './dist/plugin.js' },
+          './server': { types: './dist/server.d.ts', default: './dist/server.js' },
+        },
+        bitakit: {
+          plugin: './plugin',
+          server: './server',
+          id: 'designer',
+          dependencies: ['inspector', 'queue', 'unknown'],
+        },
+        dependencies: { '@acme/inspector': '1.0.0', '@acme/queue': '1.0.0' },
+        peerDependencies: { '@bitakit/core': '^0.3.0' },
+      },
+      // Browser only (like Property inspector), and both halves (like Jobs).
+      'node_modules/@acme/inspector/package.json': half('inspector', { plugin: './plugin' }),
+      'node_modules/@acme/queue/package.json': half('queue', {
+        plugin: './plugin',
+        server: './server',
+      }),
+      'tsconfig.json': tsconfig,
+      ...under('src', pluginFiles('designer', { minimal: true })),
+      'src/server/services/store.ts': `import { defineService } from '@bitakit/core/server';
+export default defineService(() => ({ ready: () => true }));
+`,
+    },
+    t,
+  );
+  await toolchain(root);
+  await buildPlugin({ cwd: root });
+  const browser = await readFile(path.join(root, 'dist/plugin.js'), 'utf8');
+  const server = await readFile(path.join(root, 'dist/server.js'), 'utf8');
+  assert.match(browser, /dependencies: \["inspector","queue","unknown"\],/);
+  // The server half does not wait for a plugin without a server half; one it cannot find stays.
+  assert.match(server, /dependencies: \["queue","unknown"\],/);
+});
+
 test('build ships permissions.ts and records what the plugin declares and checks', async (t) => {
   const root = await project(
     {

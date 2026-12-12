@@ -34,6 +34,7 @@ export async function buildPlugin({ cwd, check = false } = {}) {
     );
   const { root, pluginId: id, moduleRoot, manifest, metadata } = project;
   const kinds = await serverKinds(root, manifest);
+  const needs = await halfDependencies(root, manifest, metadata?.dependencies ?? []);
   const module = await describeModule(moduleRoot, { kinds });
   for (const warning of module.warnings) console.warn(`[bitakit] ${warning}`);
   // Discovery resolves symlinks (macOS /var → /private/var); relate the files to the real root,
@@ -113,7 +114,10 @@ export async function buildPlugin({ cwd, check = false } = {}) {
       .split(path.sep)
       .join('/')
       .replace(/\.tsx?$/, '.js')}`;
-  await writeFile(path.join(dist, 'plugin.js'), entry(id, module, manifest, metadata, local));
+  await writeFile(
+    path.join(dist, 'plugin.js'),
+    entry(id, module, manifest, { ...metadata, dependencies: needs.plugin }, local),
+  );
   // Derived tooling hints travel with the entry; the source declarations remain the authority.
   const slotInfo = await describeDefinitions(module.slotDefinitions, {
     helper: 'defineSlot',
@@ -163,7 +167,7 @@ export default plugin;
   if (serverFiles) {
     await writeFile(
       path.join(dist, 'server.js'),
-      serverEntry(id, module, metadata, local, kinds, manifest),
+      serverEntry(id, module, { ...metadata, dependencies: needs.server }, local, kinds, manifest),
     );
     await writeFile(
       path.join(dist, 'server.d.ts'),
@@ -392,6 +396,41 @@ export default function plugin() {
   });
 }
 `;
+}
+
+/**
+ * The plugins each half of the package waits for: `bitakit.dependencies`, without a plugin whose
+ * package (one this package depends on) has no such half. Property inspector has no server half,
+ * so the email designer's server half does not name it, while its browser half does. A dependency
+ * the build cannot find stays in both: the app then says what is missing.
+ */
+async function halfDependencies(root, manifest, dependencies) {
+  if (!dependencies.length) return { plugin: [], server: [] };
+  const require = createRequire(path.join(root, 'package.json'));
+  const halves = new Map();
+  const names = Object.keys({
+    ...manifest.dependencies,
+    ...manifest.peerDependencies,
+    ...manifest.devDependencies,
+  });
+  for (const name of names) {
+    try {
+      const found = JSON.parse(await readFile(require.resolve(`${name}/package.json`), 'utf8'));
+      const metadata = found?.bitakit ?? found?.foundation;
+      if (typeof metadata?.id === 'string')
+        halves.set(metadata.id, {
+          plugin: Boolean(metadata.plugin),
+          server: Boolean(metadata.server),
+        });
+    } catch (error) {
+      if (!['MODULE_NOT_FOUND', 'ERR_PACKAGE_PATH_NOT_EXPORTED'].includes(error?.code)) throw error;
+    }
+  }
+  const keeps = (half) => (id) => !halves.has(id) || halves.get(id)[half];
+  return {
+    plugin: dependencies.filter(keeps('plugin')),
+    server: dependencies.filter(keeps('server')),
+  };
 }
 
 /** The published server half: the server normalizers over `server/` and the shared declarations. */

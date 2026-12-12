@@ -271,6 +271,8 @@ test('model calls use up the credits; limits, packs and alerts work around them'
 
     // Owners and admins are told through the inbox's topics.
     assert.deepEqual([...topics.keys()].sort(), ['ai-credits.empty', 'ai-credits.low']);
+    // Their group has its own title, not the plugin id.
+    for (const topic of topics.values()) assert.equal(topic.sectionLabel, 'AI credits');
     const note = topics.get('ai-credits.low').build({
       event: 'ai-credits.low',
       data: { organizationId: 'studio', level: 'low', balance: 2, reference: 10 },
