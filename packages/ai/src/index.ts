@@ -268,7 +268,7 @@ type PeopleTables = {
   };
 };
 /**
- * The app's people: the contract `people` of `@bitakit/core`, asked by its name and with only the
+ * The app's people: the contract `organizationPeople` of `@bitakit/core`, asked by its name and with only the
  * part read here, so this package needs no newer core and an app whose sign-in does not answer
  * yet still starts.
  */
@@ -278,13 +278,13 @@ type PeopleAnswer = {
     ids?: readonly string[],
   ): Promise<{ id: string; name?: string | null; image?: string | null }[]>;
 };
-const people = serviceKey<PeopleAnswer>('people');
+const people = serviceKey<PeopleAnswer>('organizationPeople');
 /**
  * Trusted server code: the names of an organization's members (all of them, or `ids`), asked of
- * the app's sign-in (`people`, the contract of `@bitakit/core`). Never someone outside it. This
+ * the app's sign-in (`organizationPeople`, the contract of `@bitakit/core`). Never someone outside it. This
  * package knows no sign-in engine and no sign-in table.
  *
- * `tables` is for one more release: where the app's sign-in does not answer `people` yet, the
+ * `tables` is for one more release: where the app's sign-in does not answer yet, the
  * names are read from the sign-in tables as before (`memberNames`).
  */
 export async function peopleNames(

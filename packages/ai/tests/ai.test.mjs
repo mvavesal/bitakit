@@ -262,7 +262,7 @@ test('people’s names are asked of the app’s sign-in, not read from its table
           : [];
       },
     }),
-    { exposeAs: 'people' },
+    { exposeAs: 'organizationPeople' },
   );
   const forbidden = {
     member: {

@@ -40,11 +40,11 @@ export type OrganizationPerson = {
  * (`@bitakit/better-auth`'s sign-in service does, another engine's adapter the same way); a package
  * asks it and never reads a sign-in table itself:
  *
- *     const members = await findService(services, people)?.members(organizationId, ids);
+ *     const members = await findService(services, organizationPeople)?.members(organizationId, ids);
  *
  * Never hand its answers to a request that may not see the organization's members.
  */
-export interface People {
+export interface OrganizationPeople {
   /**
    * The organization's members: those among `ids`, or all of them (the first 1,000) without
    * `ids`. Never someone outside the organization, and nothing for an empty `ids`.
@@ -55,4 +55,5 @@ export interface People {
 import { defineContract } from './service-key.js';
 export const authService = defineContract('auth').of<AuthService>();
 export const translationService = defineContract('i18n').of<TranslationService>();
-export const people = defineContract('people').of<People>();
+// Two words on purpose: a one-word name would stop an app with a plugin folder of that name.
+export const organizationPeople = defineContract('organizationPeople').of<OrganizationPeople>();
