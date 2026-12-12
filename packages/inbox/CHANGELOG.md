@@ -1,5 +1,12 @@
 # @bitakit/inbox
 
+## 0.3.5
+
+### Patch Changes
+
+- 0207b83: Two notification topics of the same event no longer write each note twice: an event runs each topic once. Before, every topic's listener ran all topics of that event, so N topics wrote N copies.
+- 69f083d: The package ships its marketplace page (`marketplace/`): its listing with the setup it needs, the page text, a cover, an icon and screenshots of the real screens with made-up data. `homepage` points to its README.
+
 ## 0.3.4
 
 ### Patch Changes

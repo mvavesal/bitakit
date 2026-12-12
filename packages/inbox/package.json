@@ -1,6 +1,6 @@
 {
   "name": "@bitakit/inbox",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -58,8 +58,8 @@
     }
   },
   "devDependencies": {
-    "@bitakit/cli": "^0.3.13",
-    "@bitakit/core": "^0.3.12",
+    "@bitakit/cli": "^0.3.14",
+    "@bitakit/core": "^0.3.13",
     "@bitakit/data": "^0.3.1",
     "@bitakit/discovery": "^0.3.8",
     "@bitakit/ui": "^0.3.8",
