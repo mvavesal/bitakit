@@ -18,6 +18,10 @@ Each person's notes inside an organization: a bell in the app bar with what is n
 
 <!-- END:bitakit-provides -->
 
+## Set it up
+
+Publish its operations in `bitakit.config.ts` (`server: { publish: ['inbox.*'] }`): the bell and the settings page call them from the browser. Email copies go out through the app's system emails (`@bitakit/email`) when the app has them.
+
 ## How to use it
 
 1. Open the bell in the app bar: new notes come first, similar ones are grouped ("3 times").
@@ -34,4 +38,4 @@ A plugin adds a topic as a file, `server/contributions/notification-topics/<name
 
 - Every person reads only their own notes, inside the organization they are in.
 - Without an email service, notes stay in the app; with one, the email copy uses the app's own email.
-- Old notes are removed after a while; a person's or an organization's notes go when they are deleted.
+- Old notes stay until the app removes them: the service's `cleanup`, called from a schedule, removes notes not touched for 90 days (the default).

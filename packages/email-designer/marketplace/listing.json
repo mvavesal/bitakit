@@ -1,4 +1,9 @@
 {
   "title": "Email designer",
-  "summary": "Design your app's emails from blocks, keep drafts and versions, and publish them when they are ready."
+  "summary": "Design your app's emails from blocks, keep drafts and versions, and publish them when they are ready.",
+  "needs": {
+    "setup": [
+      "Publish its operations: `server: { publish: ['email-designer.*'] }` in `bitakit.config.ts`."
+    ]
+  }
 }

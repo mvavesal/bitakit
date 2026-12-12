@@ -18,6 +18,10 @@ Design the emails your app sends from blocks on a canvas: headings, text, pictur
 
 <!-- END:bitakit-provides -->
 
+## Set it up
+
+Publish its operations in `bitakit.config.ts` (`server: { publish: ['email-designer.*'] }`): the list and the designer call them from the browser, and an app or a plugin sends a published email through `email-designer.send`. Emails go out through the app's email provider (`@bitakit/email`).
+
 ## How to use it
 
 1. Open **Emails** and start a new email from a starting design, or open an existing one.

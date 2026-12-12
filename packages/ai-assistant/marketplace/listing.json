@@ -1,4 +1,11 @@
 {
   "title": "AI assistant",
-  "summary": "A chat beside every page that answers from your app's own data and asks before it changes anything."
+  "summary": "A chat beside every page that answers from your app's own data and asks before it changes anything.",
+  "needs": {
+    "setup": [
+      "Add the route `src/app/api/ai-assistant/route.ts`: `export const { POST } = assistantHandler(server);`.",
+      "Publish its operations: `server: { publish: ['ai-assistant.*'] }` in `bitakit.config.ts`.",
+      "Name the operations it may use in `configOverrides['ai-assistant'].tools`; each needs a title and a description."
+    ]
+  }
 }

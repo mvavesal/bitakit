@@ -19,7 +19,7 @@ One model connection for the whole app, and for every organization a choice of t
 
 ## Set it up
 
-The app reaches the models through OpenRouter or OpenAI: set `OPENROUTER_API_KEY` or `OPENAI_API_KEY` in the server's environment (OpenRouter wins when both are set). Without a key, AI features answer that no AI model is connected. The models the app offers, the default model and the calls a person may make per minute are options in `bitakit.config.ts`.
+Publish its operations in `bitakit.config.ts` (`server: { publish: ['ai.*'] }`), so its settings page can call them. The app reaches the models through OpenRouter or OpenAI: set `OPENROUTER_API_KEY` or `OPENAI_API_KEY` in the server's environment (OpenRouter wins when both are set). Without a key, AI features answer that no AI model is connected. The models the app offers, the default model and the calls a person may make per minute are options in `bitakit.config.ts`.
 
 ## How to use it
 
@@ -43,7 +43,7 @@ The app reaches the models through OpenRouter or OpenAI: set `OPENROUTER_API_KEY
 
 ## Permissions
 
-- `ai` (read): owners and admins see the organization's models and usage, and choose the models.
+- `ai` (read): see the organization's AI usage. The models people may use are an organization setting, chosen by whoever may change the organization's settings.
 
 ## Extend it
 

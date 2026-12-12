@@ -19,7 +19,7 @@ Connect an organization to the services it works with: payments, shipping, a tea
 
 ## Set it up
 
-Connections with secret keys need `@bitakit/secrets` and the app's secret box (`src/server/services/secrets.ts`): keys are sealed for their organization and never shown again. The services send their requests to `/api/integrations/<key>`, one address per connection.
+Publish its operations in `bitakit.config.ts` (`server: { publish: ['integrations.*'] }`), and add the route for the services' requests, `src/app/api/integrations/[hook]/route.ts` with `export const { POST } = integrationsWebhook(server);`. Connections with secret keys need `@bitakit/secrets` and the app's secret box (`src/server/services/secrets.ts`): keys are sealed for their organization and never shown again. The services send their requests to `/api/integrations/<key>`, one address per connection.
 
 ## How to use it
 

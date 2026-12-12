@@ -19,6 +19,10 @@ Say what should happen when something happens: a trigger (by hand, on a schedule
 
 <!-- END:bitakit-provides -->
 
+## Set it up
+
+Publish its operations in `bitakit.config.ts` (`server: { publish: ['workflows.*'] }`): the list and the editor call them from the browser. Runs are jobs of `@bitakit/jobs` in the app's own database.
+
 ## How to use it
 
 1. Open **Workflows** and create a workflow.

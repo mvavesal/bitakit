@@ -2,6 +2,9 @@
   "title": "AI credits",
   "summary": "One balance of AI credits per organization, with daily use, monthly limits per person and packs to buy.",
   "needs": {
-    "setup": ["Optional: add `@bitakit/billing` with a payment provider to sell credit packs."]
+    "setup": [
+      "Publish its operations: `server: { publish: ['ai.*', 'ai-credits.*'] }` in `bitakit.config.ts`.",
+      "Optional: add `@bitakit/billing` with a payment provider to sell credit packs."
+    ]
   }
 }

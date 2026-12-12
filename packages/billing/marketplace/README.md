@@ -18,7 +18,7 @@ What an organization pays for: plans sold through a payment provider's own pages
 
 ## Set it up
 
-Billing takes no payments itself: add a payment provider plugin, for example `@bitakit/billing-stripe`, and give the plans their provider prices in the plans' options. Set `BETTER_AUTH_URL` to the app's address, because the provider's pages send people back there. The provider's notifications reach the app at `/api/billing/webhook`; the plan changes only from a signed notification, never from the browser.
+Publish its operations and the plans' in `bitakit.config.ts` (`server: { publish: ['billing.*', 'plans.*'] }`), and add the route for the provider's notifications, `src/app/api/billing/webhook/route.ts` with `export const { POST } = billingWebhook(server);`. Billing takes no payments itself: add a payment provider plugin, for example `@bitakit/billing-stripe`, and give the plans their provider prices in the plans' options. Set `BETTER_AUTH_URL` to the app's address, because the provider's pages send people back there. The provider's notifications reach the app at `/api/billing/webhook`; the plan changes only from a signed notification, never from the browser.
 
 ## How to use it
 

@@ -1,4 +1,9 @@
 {
   "title": "Workflows",
-  "summary": "Let things happen by themselves: when an event comes in, on a schedule or by hand, with steps and branches."
+  "summary": "Let things happen by themselves: when an event comes in, on a schedule or by hand, with steps and branches.",
+  "needs": {
+    "setup": [
+      "Publish its operations: `server: { publish: ['workflows.*'] }` in `bitakit.config.ts`."
+    ]
+  }
 }

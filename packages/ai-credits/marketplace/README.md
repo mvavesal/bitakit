@@ -19,7 +19,7 @@ Give every organization one balance of AI credits that model calls use up. Owner
 
 ## Set it up
 
-Credit packs are sold through `@bitakit/billing` and its payment provider; without billing, credits come from the starter amount and the plans only. A model's price in credits per thousand tokens, the starter credits and the packs are options in `bitakit.config.ts`.
+Publish its operations and AI's in `bitakit.config.ts` (`server: { publish: ['ai.*', 'ai-credits.*'] }`). Credit packs are sold through `@bitakit/billing` and its payment provider; without billing, credits come from the starter amount and the plans only. A model's price in credits per thousand tokens, the starter credits and the packs are options in `bitakit.config.ts`.
 
 ## How to use it
 
