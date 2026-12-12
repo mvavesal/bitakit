@@ -88,14 +88,24 @@ export type AiUsageReport = {
   /** Most tokens first. Someone who left keeps the id and an empty name. */
   people: ({ id: string; name: string; image: string | null } & AiUsageSum)[];
   models: ({ provider: string; model: string } & AiUsageSum)[];
-  /** Only when the app passes places; '' (no place) is left out. */
-  places: ({ id: string } & AiUsageSum)[];
+  /** Only when the app passes places; '' (no place) is left out. `name` comes from the app's
+   *  places (`addPlaces`), else ''. */
+  places: ({ id: string; name: string } & AiUsageSum)[];
+  /** The places' heading from `addPlaces` ('Workspaces'), else ''. */
+  placeLabel: string;
 };
 /** What the AI section shows next to the organization's own settings. */
 export type AiModelsView = {
   provider: AiProvider | null;
   models: AiModelChoice[];
   default: string;
+};
+
+/** Where in the app calls happen, named by the app (a workspace, a project): the usage shows them. */
+export type AiPlaces = {
+  /** A heading: 'Workspaces'. */
+  label: string;
+  list(ownerId: string): Promise<{ id: string; name: string }[]>;
 };
 
 /** The `ai.models` service. Server code only. */
@@ -126,6 +136,8 @@ export type AiModels = {
   ): Promise<{ text: string; call: AiCallRecord | null }>;
   /** Adds a rule before every model call; returns its removal. */
   addGate(gate: AiGate): () => void;
+  /** Names the app's places for the usage; returns its removal. One at a time. */
+  addPlaces(source: AiPlaces): () => void;
   /** Reacts to every recorded call (credits charge here); returns its removal. */
   onUsed(listener: (call: AiCallRecord) => void | Promise<void>): () => void;
   view(ctx: RequestContext): Promise<AiModelsView>;

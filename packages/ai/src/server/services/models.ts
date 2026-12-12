@@ -16,6 +16,7 @@ import {
   type AiGate,
   type AiModelChoice,
   type AiModels,
+  type AiPlaces,
   type AiProvider,
   type AiQuestion,
   type AiUsageSum,
@@ -78,6 +79,7 @@ function create({ services, config, onStart, onStop }: ServerServiceContext): Ai
   const gates: AiGate[] = [];
   const listeners = new Set<(call: AiCallRecord) => void | Promise<void>>();
   const recent = new Map<string, number[]>();
+  let places: AiPlaces | null = null;
 
   const link = (): Link | null => {
     const openrouter = process.env.OPENROUTER_API_KEY?.trim();
@@ -239,6 +241,13 @@ function create({ services, config, onStart, onStop }: ServerServiceContext): Ai
       }
       return { text: result.text, call: await call.used(result.usage) };
     },
+    addPlaces(source) {
+      if (places) throw new Error('AI: the places are named twice.');
+      places = source;
+      return () => {
+        if (places === source) places = null;
+      };
+    },
     addGate(gate) {
       if (gates.some((item) => item.id === gate.id))
         throw new Error(`AI: the gate "${gate.id}" is installed twice.`);
@@ -285,6 +294,11 @@ function create({ services, config, onStart, onStop }: ServerServiceContext): Ai
         ownerId,
         people.map((person) => person.id).filter((id) => !id.startsWith('system:')),
       ).catch(() => new Map<string, { name: string; image: string | null }>());
+      const placeNames = new Map(
+        (places && perPlace.length ? await places.list(ownerId).catch(() => []) : []).map(
+          (place) => [place.id, place.name],
+        ),
+      );
       return {
         range: input.range,
         granularity,
@@ -308,9 +322,10 @@ function create({ services, config, onStart, onStop }: ServerServiceContext): Ai
           .sort(byTokens)
           .slice(0, 50),
         places: perPlace
-          .map((row) => ({ id: row.place!, ...sumOf(row) }))
+          .map((row) => ({ id: row.place!, name: placeNames.get(row.place!) ?? '', ...sumOf(row) }))
           .sort(byTokens)
           .slice(0, listed),
+        placeLabel: places?.label ?? '',
       };
     },
     dayOf: (at) => dayOf(at, zone()),

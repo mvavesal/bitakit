@@ -214,9 +214,21 @@ test('a call passes the gates, is recorded once with its tokens and shows in the
       ['small', 1],
     ]);
     assert.deepEqual(
-      report.places.map((row) => [row.id, row.calls]),
-      [['blog', 1]],
+      report.places.map((row) => [row.id, row.name, row.calls]),
+      [['blog', '', 1]],
     );
+    // The app names its places: the usage shows the names and the heading.
+    const named = ai.addPlaces({
+      label: 'Projects',
+      list: async () => [{ id: 'blog', name: 'The blog' }],
+    });
+    assert.throws(() => ai.addPlaces({ label: 'Twice', list: async () => [] }), /named twice/);
+    const withNames = await ai.report(ada, { range: '7d' });
+    assert.deepEqual(
+      [withNames.placeLabel, withNames.places.map((row) => [row.id, row.name])],
+      ['Projects', [['blog', 'The blog']]],
+    );
+    named();
     assert.equal(report.series.length, 7);
     assert.equal(report.series.at(-1).calls, 2);
     assert.deepEqual(
