@@ -3,7 +3,7 @@ import { textAttributes, color, size } from '../style.js';
 export default block(
   'button',
   {
-    text: 'Explore your workspace',
+    text: 'Get started',
     href: 'https://example.com',
     color: '#4f46e5',
     foreground: '#ffffff',

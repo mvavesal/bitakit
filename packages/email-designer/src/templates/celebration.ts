@@ -81,7 +81,7 @@ export default defineEmailTemplate({
       {
         id: 'footer',
         type: 'email-blocks.footer',
-        values: { text: 'With love, {{workspace.name}}', align: 'center', padding: 28 },
+        values: { text: 'With love, {{organization.name}}', align: 'center', padding: 28 },
       },
     ],
   },

@@ -16,7 +16,7 @@ export default defineEmailTemplate({
         id: 'brand',
         type: 'email-blocks.footer',
         values: {
-          text: '{{workspace.name}} / NEW COLLECTION',
+          text: '{{organization.name}} / NEW COLLECTION',
           background: '#173E35',
           foreground: '#D9F7A3',
           padding: 28,
@@ -87,7 +87,7 @@ export default defineEmailTemplate({
       {
         id: 'footer',
         type: 'email-blocks.footer',
-        values: { text: '{{workspace.name}} · New possibilities.', padding: 24 },
+        values: { text: '{{organization.name}} · New possibilities.', padding: 24 },
       },
     ],
   },
