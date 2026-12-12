@@ -87,6 +87,17 @@ export type AssistantHistory = {
   get(ctx: RequestContext, key: string): Promise<AssistantChatView>;
   rename(ctx: RequestContext, key: string, title: string): Promise<AssistantChatSummary>;
   remove(ctx: RequestContext, key: string): Promise<{ removed: boolean }>;
+  /**
+   * Keeps a chat's messages in the person's history – what a finished answer does (`open(…).save`),
+   * for an app that answers in a route of its own. `title` names a new chat (otherwise its first
+   * question does); a chat that exists keeps its name.
+   */
+  save(
+    ctx: RequestContext,
+    key: string,
+    messages: readonly unknown[],
+    options?: { title?: string },
+  ): Promise<void>;
   /** Everything one answer needs; throws the refusal when no model may answer. */
   open(
     ctx: RequestContext,

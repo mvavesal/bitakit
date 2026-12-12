@@ -82,6 +82,10 @@ onStop(() => withdraw?.());
 - At most 200 chats per person and organization (the oldest leave), 512 KB per chat (the oldest
   answers leave, the first question stays), titles of 80 characters from the first question.
   A renamed chat keeps its name.
+- An app that answers in a route of its own keeps a chat with the server service
+  `ai-assistant.history`: `save(ctx, key, messages, { title })` (with `list`, `get`, `rename`,
+  `remove`); the same limits apply. Without `ai-assistant.*` in `server.publish` the button and
+  the panel stay away.
 - Operations: `ai-assistant.about`, `ai-assistant.chats`, `ai-assistant.chat`, `ai-assistant.rename`,
   `ai-assistant.remove` (published) and `ai-assistant.open` (private: the route's turn, holds functions).
 

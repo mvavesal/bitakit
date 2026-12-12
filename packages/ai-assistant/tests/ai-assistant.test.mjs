@@ -25,6 +25,7 @@ import serverPlugin from '../dist/server.js';
 import { assistantHandler } from '../dist/route.js';
 import {
   assistantLimits,
+  assistantHistory,
   assistantTools,
   fitted,
   instructionsOf,
@@ -258,6 +259,18 @@ test('the assistant answers with the app’s operations; changes wait for the pe
               where: { feature: 'assistant' },
             }),
         }),
+        // An app that answers in a route of its own keeps the chat through the service.
+        keep: defineAction({
+          access: 'organization',
+          input: z.object({ id: z.string(), title: z.string().optional(), text: z.string() }),
+          execute: ({ ctx, services, input }) =>
+            getService(services, assistantHistory).save(
+              ctx,
+              input.id,
+              [{ id: 'q1', role: 'user', parts: [{ type: 'text', text: input.text }] }],
+              input.title ? { title: input.title } : undefined,
+            ),
+        }),
       },
       services: {
         database: defineDatabase(schema, sqlite({ file: join(root, '.data/app.db') })),
@@ -483,6 +496,40 @@ test('the assistant answers with the app’s operations; changes wait for the pe
       return chat;
     });
     assert.equal(kept.title, 'Milk');
+    // An app's own route keeps a chat through the service: the app's title names a new chat, a
+    // chat that exists keeps its name, and the chat is the caller's own.
+    await server.call(
+      'host.keep',
+      { id: 'chat-own-1234', title: '  Own   title ', text: 'Hi' },
+      as('ada'),
+      { exposedOnly: false },
+    );
+    await server.call(
+      'host.keep',
+      { id: 'chat-own-1234', title: 'Another', text: 'Hi again' },
+      as('ada'),
+      { exposedOnly: false },
+    );
+    const own = await server.call('ai-assistant.chat', { id: 'chat-own-1234' }, as('ada'));
+    assert.equal(own.title, 'Own title');
+    assert.equal(own.messages[0].parts[0].text, 'Hi again');
+    await server.call(
+      'host.keep',
+      { id: 'chat-own-5678', text: 'What is on the list?' },
+      as('ada'),
+      { exposedOnly: false },
+    );
+    assert.equal(
+      (await server.call('ai-assistant.chat', { id: 'chat-own-5678' }, as('ada'))).title,
+      'What is on the list?',
+    );
+    await assert.rejects(
+      server.call('ai-assistant.chat', { id: 'chat-own-1234' }, as('bob')),
+      /NOT_FOUND|does not exist/,
+    );
+    await assert.rejects(
+      server.call('host.keep', { id: 'bad id', text: 'Hi' }, as('ada'), { exposedOnly: false }),
+    );
     // The private operation never answers over HTTP.
     assert.ok(!(await server.operations()).find((item) => item.id === 'ai-assistant.open').exposed);
   } finally {

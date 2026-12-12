@@ -86,11 +86,16 @@ function create({ services, config }: ServerServiceContext): AssistantHistory {
       await chats(ctx).deleteMany({ where: { id: { in: old.map((row) => row.id) } } });
   };
 
-  const save = async (ctx: RequestContext, key: string, messages: readonly unknown[]) => {
+  const save = async (
+    ctx: RequestContext,
+    key: string,
+    messages: readonly unknown[],
+    options: { title?: string } = {},
+  ) => {
     const kept = fitted(messages);
     if (!kept.length) return;
     const first = kept.find((message) => (message as { role?: string })?.role === 'user');
-    const title = titleOf(textOf(first)) || 'Chat';
+    const title = titleOf(options.title ?? '') || titleOf(textOf(first)) || 'Chat';
     const data = JSON.stringify(kept);
     const write = async () => {
       const found = await chats(ctx).findFirst({
@@ -167,6 +172,10 @@ function create({ services, config }: ServerServiceContext): AssistantHistory {
       check(key);
       const { count } = await chats(ctx).deleteMany({ where: { key } });
       return { removed: count > 0 };
+    },
+    async save(ctx, key, messages, options) {
+      check(key);
+      await save(ctx, key, messages, options);
     },
     async open(ctx, input) {
       check(input.chat);
