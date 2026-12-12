@@ -1,10 +1,10 @@
 import { getService } from '@bitakit/core';
 import { defineAction } from '@bitakit/core/server';
-import { manageWorkflows, workflows } from '../../index.js';
+import { workflows } from '../../index.js';
 
 /** workflows.list: the organization's workflows. */
 export default defineAction({
-  access: { permission: manageWorkflows },
+  access: { permission: { workflows: ['manage'] } },
   expose: true,
   title: "The organization's workflows",
   description:

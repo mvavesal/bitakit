@@ -1,11 +1,11 @@
 import { getService } from '@bitakit/core';
 import { defineAction } from '@bitakit/core/server';
 import { z } from 'zod';
-import { manageWorkflows, workflows } from '../../index.js';
+import { workflows } from '../../index.js';
 
 /** workflows.runs: a workflow's latest runs, 30 at a time. */
 export default defineAction({
-  access: { permission: manageWorkflows },
+  access: { permission: { workflows: ['manage'] } },
   expose: true,
   type: 'query',
   input: z.strictObject({

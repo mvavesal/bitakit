@@ -1,10 +1,10 @@
 import { getService } from '@bitakit/core';
 import { defineAction } from '@bitakit/core/server';
-import { manageWorkflows, workflows } from '../../index.js';
+import { workflows } from '../../index.js';
 
 /** workflows.catalog: the triggers and steps this app offers, with their fields. */
 export default defineAction({
-  access: { permission: manageWorkflows },
+  access: { permission: { workflows: ['manage'] } },
   expose: true,
   title: 'What workflows can be made of',
   description:

@@ -1,9 +1,9 @@
 import { defineAction } from '@bitakit/core/server';
-import { manageOrganization, saveInput } from '../../rules.js';
+import { saveInput } from '../../rules.js';
 
 /** server-settings.organization.save: changes one setting of the active organization. */
 export default defineAction({
-  access: { permission: manageOrganization },
+  access: { permission: { organizationSettings: ['manage'] } },
   expose: true,
   input: saveInput,
   async execute({ input, ctx, services }) {

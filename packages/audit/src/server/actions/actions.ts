@@ -1,9 +1,8 @@
 import { defineAction } from '@bitakit/core/server';
-import { readAudit } from '../../index.js';
 
 /** audit.actions: the actions plugins declared, for the log's filter. */
 export default defineAction({
-  access: { permission: readAudit },
+  access: { permission: { audit: ['read'] } },
   expose: true,
   execute: ({ services }) => ({ actions: services.audit.log.actions() }),
 });

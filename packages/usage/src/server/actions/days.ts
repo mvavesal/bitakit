@@ -1,10 +1,10 @@
 import { defineAction } from '@bitakit/core/server';
 import { z } from 'zod';
-import { readUsage, usageLimits } from '../../index.js';
+import { usageLimits } from '../../index.js';
 
 /** usage.days: the organization's usage day by day per meter, for a chart. */
 export default defineAction({
-  access: { permission: readUsage },
+  access: { permission: { usage: ['read'] } },
   expose: true,
   input: z.strictObject({
     meter: z.string().min(1).max(120).optional(),
