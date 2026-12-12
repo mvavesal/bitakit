@@ -4,13 +4,14 @@ import { createRuntime, definePlugin, getService, settingsStorage } from '@bitak
 import storage from '../dist/services/storage.js';
 
 /** The browser part on a runtime: `stored` is what the server keeps (key → value); calls are recorded. */
-async function browser({ served, stored = {}, startingValues }) {
+async function browser({ served, stored = {}, startingValues, refuses = false }) {
   const calls = [];
   const fetchBefore = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
     const operation = String(url).split('/api/rpc/')[1];
     const input = JSON.parse(init.body);
     calls.push([operation, input]);
+    if (refuses) return Response.json({ error: { code: 'UNAUTHORIZED' } }, { status: 401 });
     if (operation.endsWith('load'))
       return Response.json({
         data: Object.fromEntries(
@@ -100,6 +101,27 @@ test('without published operations every value stays in the browser, and nothing
     assert.match(warnings.join('\n'), /server\.publish/);
   } finally {
     console.warn = warn;
+    app.close();
+  }
+});
+
+test('a refused request for many settings is not repeated key by key; this browser answers', async () => {
+  const app = await browser({
+    served: true,
+    refuses: true,
+    startingValues: { 'demo.size': 'medium' },
+  });
+  try {
+    const many = await app.settings.loadMany([
+      { key: 'demo.size', context: person },
+      { key: 'demo.color', context: person },
+      { key: 'demo.shape', context: person },
+    ]);
+    assert.equal(app.calls.length, 1, 'one request, however many settings');
+    assert.equal(many['demo.size'].value, 'medium');
+    assert.equal(many['demo.color'].value, undefined);
+    assert.deepEqual(Object.keys(many).sort(), ['demo.color', 'demo.shape', 'demo.size']);
+  } finally {
     app.close();
   }
 });

@@ -51,3 +51,46 @@ test('the plugin provider starts the update count once the app runs, and the bad
     container.remove();
   }
 });
+
+test('where the app serves the operations, nothing is asked until someone is signed in', async (t) => {
+  const { defineService, authService } = await import('@bitakit/core');
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    calls.push(String(url));
+    return Response.json({ data: { items: [], facets } });
+  });
+  let session;
+  const identity = {
+    id: 'identity',
+    services: {
+      session: defineService(
+        ({ store }) => {
+          session = store({ user: null, organizationId: null, pending: false, error: null });
+          return { getSnapshot: session.get, subscribe: session.subscribe, async signOut() {} };
+        },
+        { provides: authService },
+      ),
+    },
+  };
+  const config = {
+    plugins: [identity, marketplacePlugin()],
+    bundle: 'knightcms',
+    remote: { endpoint: 'https://app.example/api/rpc', operations: ['marketplace.items'] },
+  };
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(h(BitaKitRuntimeProvider, { config })));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    assert.deepEqual(calls, [], 'signed out: the sign-in page asks nothing');
+    await act(async () =>
+      session.set({ user: { id: 'ada' }, organizationId: 'one', pending: false, error: null }),
+    );
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    assert.deepEqual(calls, ['https://app.example/api/rpc/marketplace.items']);
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+  }
+});
