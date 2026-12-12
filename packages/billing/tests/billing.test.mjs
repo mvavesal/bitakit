@@ -106,6 +106,7 @@ test('a plan is paid through the provider and follows its signed notifications o
     let signed = true;
     const calls = [];
     const confirmations = {};
+    const failing = { pay: null };
     const provider = {
       id: 'fake',
       ready: () => keys,
@@ -119,6 +120,7 @@ test('a plan is paid through the provider and follows its signed notifications o
       },
       async paymentPage(input) {
         calls.push(['pay', input]);
+        if (failing.pay) throw failing.pay;
         return { url: 'https://pay.example/pay' };
       },
       async portalPage(input) {
@@ -364,6 +366,22 @@ test('a plan is paid through the provider and follows its signed notifications o
       billing.buy(ada, { item: 'ai.nothing' }),
       reason('BILLING_UNKNOWN_ITEM', 400),
     );
+    // The provider is down: try again. The provider refused the request: trying again is no help.
+    failing.pay = new Error('socket hang up');
+    await assert.rejects(
+      billing.buy(ada, { item: 'ai.credits-500' }),
+      (error) =>
+        reason('BILLING_PROVIDER', 503)(error) && /Try again in a moment/.test(error.message),
+    );
+    failing.pay = Object.assign(new Error('the product tax code is missing'), { refused: true });
+    await assert.rejects(
+      billing.buy(ada, { item: 'ai.credits-500' }),
+      (error) =>
+        reason('BILLING_REFUSED', 409)(error) &&
+        /Trying again will not help/.test(error.message) &&
+        !/tax code/.test(error.message),
+    );
+    failing.pay = null;
     await assert.rejects(
       billing.buy(ada, { item: 'ai.credits-500', quantity: 6 }),
       reason('BILLING_UNKNOWN_ITEM', 400),
@@ -424,4 +442,44 @@ test('a plan is paid through the provider and follows its signed notifications o
     dispose?.();
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test('every text of the screen is in the English and the German catalog', async () => {
+  const { readFile, readdir } = await import('node:fs/promises');
+  const here = new URL('..', import.meta.url);
+  const source = (
+    await Promise.all(
+      (await readdir(new URL('src/ui', here), { recursive: true }))
+        .filter((file) => /\.tsx?$/.test(file))
+        .map((file) => readFile(new URL(`src/ui/${file}`, here), 'utf8')),
+    )
+  ).join('\n');
+  const used = new Set(
+    [...source.matchAll(/\bt\(\s*['"`]billing\.([\w.]+)['"`]/g)].map((match) => match[1]),
+  );
+  assert.ok(used.size > 30, 'the screen asks for its texts by key');
+  // The catalogs as dotted keys (`settings.title` is the section's name in Settings).
+  const flat = (words, prefix = '') =>
+    Object.entries(words).flatMap(([key, value]) =>
+      typeof value === 'string' ? [[prefix + key, value]] : flat(value, `${prefix}${key}.`),
+    );
+  const catalog = async (language) =>
+    Object.fromEntries(
+      flat(JSON.parse(await readFile(new URL(`locales/${language}.json`, here), 'utf8')).billing),
+    );
+  const [en, de] = [await catalog('en'), await catalog('de')];
+  assert.deepEqual(Object.keys(de), Object.keys(en));
+  assert.deepEqual(
+    [...used].filter((key) => !en[key]),
+    [],
+  );
+  // The same placeholders in both languages, and the English catalog says what the code says.
+  const holes = (text) => [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
+  for (const key of Object.keys(en)) assert.deepEqual(holes(de[key]), holes(en[key]), key);
+  const settings = (await readFile(new URL('src/settings.ts', here), 'utf8')).replaceAll('"', "'");
+  assert.ok(settings.includes(`title: '${en['settings.title']}'`), 'the section’s English name');
+  assert.deepEqual(
+    [en.title, de.title, de['settings.title']],
+    ['Plan and billing', 'Plan und Abrechnung', 'Plan und Abrechnung'],
+  );
 });

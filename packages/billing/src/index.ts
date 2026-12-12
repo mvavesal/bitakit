@@ -74,6 +74,11 @@ type Pages = { successUrl: string; cancelUrl: string };
  * records and decides the plan. (No method is called `subscribe`: BitaKit takes a service with one
  * for a store it observes.)
  */
+/**
+ * A method that fails throws. When the provider refused the request itself (a mistake in the
+ * payment setup, not an outage), its error carries `refused: true`: billing then tells the person
+ * that trying again will not help (`BILLING_REFUSED`) instead of "try again in a moment".
+ */
 export type BillingProvider = {
   /** Stored with every record: `stripe`. */
   readonly id: string;

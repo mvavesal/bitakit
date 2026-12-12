@@ -93,6 +93,7 @@ export type BillingErrorReason =
   | 'BILLING_NO_CUSTOMER'
   | 'BILLING_UNKNOWN_ITEM'
   | 'BILLING_PROVIDER'
+  | 'BILLING_REFUSED'
   | 'BILLING_SIGNATURE'
   | 'BILLING_NO_ADDRESS';
 const refuse = (
@@ -150,6 +151,14 @@ function create({ services, config }: ServerServiceContext) {
     } catch (error) {
       if (error instanceof OperationError) throw error;
       console.error(`[billing] The payment provider failed: ${(error as Error).message}`);
+      // The provider refused the request itself (`refused: true` on its error): a mistake in the
+      // payment setup. Asking again gets the same answer, so nobody is told to try again.
+      if ((error as { refused?: unknown } | null)?.refused === true)
+        throw refuse(
+          'CONFLICT',
+          'BILLING_REFUSED',
+          'The payment provider refused this request, so paying is not possible right now. Trying again will not help. Please tell support.',
+        );
       throw refuse(
         'SERVICE_UNAVAILABLE',
         'BILLING_PROVIDER',

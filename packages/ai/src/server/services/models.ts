@@ -6,7 +6,7 @@ import { generateText } from 'ai';
 import {
   chooseModel,
   dayOf,
-  memberNames,
+  peopleNames,
   offeredModels,
   tokensOf,
   usagePeriod,
@@ -64,8 +64,10 @@ const byTokens = (a: AiUsageSum, b: AiUsageSum) =>
   b.inputTokens + b.outputTokens - (a.inputTokens + a.outputTokens) || b.calls - a.calls;
 const listed = 500;
 
-/** The assistant's tool list, when the assistant is installed (an optional neighbour). */
-const assistantTools = serviceKey<{ offer(ids: readonly string[]): () => void }>('assistant.tools');
+/** The AI assistant's tool list (@bitakit/ai-assistant), when it is installed (an optional neighbour). */
+const assistantTools = serviceKey<{ offer(ids: readonly string[]): () => void }>(
+  'ai-assistant.tools',
+);
 
 function create({ services, config, onStart, onStop }: ServerServiceContext): AiModels {
   let withdraw: (() => void) | undefined;
@@ -289,11 +291,15 @@ function create({ services, config, onStart, onStop }: ServerServiceContext): Ai
         .map((row) => ({ id: row.personId!, ...sumOf(row) }))
         .sort(byTokens)
         .slice(0, listed);
-      const names = await memberNames(
-        getService(services, database).trusted,
+      const names = await peopleNames(
+        services,
         ownerId,
         people.map((person) => person.id).filter((id) => !id.startsWith('system:')),
+        getService(services, database).trusted,
       ).catch(() => new Map<string, { name: string; image: string | null }>());
+      const modelLabels = new Map(
+        (connection()?.models ?? []).map((model) => [model.id, model.label]),
+      );
       const placeNames = new Map(
         (places && perPlace.length ? await places.list(ownerId).catch(() => []) : []).map(
           (place) => [place.id, place.name],
@@ -318,7 +324,12 @@ function create({ services, config, onStart, onStop }: ServerServiceContext): Ai
           image: names.get(person.id)?.image ?? null,
         })),
         models: perModel
-          .map((row) => ({ provider: row.provider!, model: row.model!, ...sumOf(row) }))
+          .map((row) => ({
+            provider: row.provider!,
+            model: row.model!,
+            label: modelLabels.get(row.model!) ?? row.model!,
+            ...sumOf(row),
+          }))
           .sort(byTokens)
           .slice(0, 50),
         places: perPlace

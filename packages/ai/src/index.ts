@@ -1,4 +1,4 @@
-import { serviceKey, type RequestContext } from '@bitakit/core';
+import { findService, serviceKey, type RequestContext } from '@bitakit/core';
 import type { LanguageModel } from 'ai';
 
 // AI models for an app: the platform's connection, the models an organization offers, a gate
@@ -87,7 +87,8 @@ export type AiUsageReport = {
   series: ({ start: string } & AiUsageSum)[];
   /** Most tokens first. Someone who left keeps the id and an empty name. */
   people: ({ id: string; name: string; image: string | null } & AiUsageSum)[];
-  models: ({ provider: string; model: string } & AiUsageSum)[];
+  /** `label`: the name the app gave this model; the model's id when the app no longer lists it. */
+  models: ({ provider: string; model: string; label: string } & AiUsageSum)[];
   /** Only when the app passes places; '' (no place) is left out. `name` comes from the app's
    *  places (`addPlaces`), else ''. */
   places: ({ id: string; name: string } & AiUsageSum)[];
@@ -267,8 +268,42 @@ type PeopleTables = {
   };
 };
 /**
- * Trusted server code: the names of an organization's members (all of them, or `ids`), from the
- * sign-in tables when the app has them (`@bitakit/better-auth`). Never someone outside it.
+ * The app's people: the contract `organizationPeople` of `@bitakit/core`, asked by its name and with only the
+ * part read here, so this package needs no newer core and an app whose sign-in does not answer
+ * yet still starts.
+ */
+type PeopleAnswer = {
+  members(
+    organizationId: string,
+    ids?: readonly string[],
+  ): Promise<{ id: string; name?: string | null; image?: string | null }[]>;
+};
+const people = serviceKey<PeopleAnswer>('organizationPeople');
+/**
+ * Trusted server code: the names of an organization's members (all of them, or `ids`), asked of
+ * the app's sign-in (`organizationPeople`, the contract of `@bitakit/core`). Never someone outside it. This
+ * package knows no sign-in engine and no sign-in table.
+ *
+ * `tables` is for one more release: where the app's sign-in does not answer yet, the
+ * names are read from the sign-in tables as before (`memberNames`).
+ */
+export async function peopleNames(
+  services: Parameters<typeof findService>[0],
+  organizationId: string,
+  ids?: readonly string[],
+  tables?: unknown,
+): Promise<Map<string, { name: string; image: string | null }>> {
+  if (ids && !ids.length) return new Map();
+  const directory = findService(services, people);
+  if (!directory) return memberNames(tables, organizationId, ids);
+  const members = await directory.members(organizationId, ids);
+  return new Map(
+    members.map((person) => [person.id, { name: person.name ?? '', image: person.image ?? null }]),
+  );
+}
+/**
+ * @deprecated Reads Better Auth's tables `member` and `user` by name. Use `peopleNames`, which
+ * asks the app's sign-in; this stays for one release as its fallback.
  */
 export async function memberNames(
   tables: unknown,

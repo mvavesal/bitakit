@@ -39,7 +39,7 @@
     "zod": "^4.0.0"
   },
   "peerDependencies": {
-    "@bitakit/ai": "^0.3.0",
+    "@bitakit/ai": "^0.3.3",
     "@bitakit/core": "^0.3.8",
     "@bitakit/data": "^0.3.0",
     "@bitakit/ui": "^0.3.7",

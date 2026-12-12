@@ -96,6 +96,12 @@ Settings › Organization › AI: the models the organization offers (at least o
 default, then usage: calls, tokens sent and written, people, tokens per day, and tables per
 person, model and place, over a chosen range.
 
+People's names come from the app's sign-in: the contract `organizationPeople` of `@bitakit/core`
+(`@bitakit/better-auth`'s sign-in service answers it). This package reads no sign-in table.
+`peopleNames(services, organizationId, ids?)` is the same question for other server code
+(`@bitakit/ai-credits` asks it). Where the app's sign-in does not answer it yet, the names
+are still read from the tables `member` and `user` for one more release.
+
 ## Operations
 
 - `ai.connection` (organization): the provider and the app's models, or null.

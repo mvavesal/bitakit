@@ -53,6 +53,12 @@ A plugin's `server/` folder runs only on the server and is never bundled for the
   `{ user, organization?, member?, reason?, can? }`). It returns an organization only for a
   verified, active membership; `can` grants only by answering exactly `true`. Without a provider
   the server refuses to start while a non-public operation exists.
+- Who the people of an organization are comes from the app's sign-in too: the contract
+  `organizationPeople`
+  (`members(organizationId, ids?)` → `{ id, name, email?, image?, roles? }[]`, members only).
+  Trusted server code asks `findService(services, organizationPeople)?.members(...)` and never reads a
+  sign-in table itself; a sign-in adapter provides it (`provides: organizationPeople`, or `exposeAs: 'organizationPeople'`
+  on its sign-in service).
 - Throw `OperationError(code, safeMessage, { issues?, reason? })` for expected failures (codes
   `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `TOO_MANY_REQUESTS`, ...);
   anything else answers 500 with a `requestId` and is logged. `remote` rejects with the same

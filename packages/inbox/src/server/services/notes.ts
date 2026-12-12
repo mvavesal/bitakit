@@ -192,8 +192,10 @@ const sameTrigger = (a: NotificationTrigger, b: NotificationTrigger) =>
       ? 'event' in b && a.event === b.event
       : 'service' in b && a.service === b.service && a.method === b.method;
 
-/** The assistant's tool list, when the assistant is installed (an optional neighbour). */
-const assistantTools = serviceKey<{ offer(ids: readonly string[]): () => void }>('assistant.tools');
+/** The AI assistant's tool list (@bitakit/ai-assistant), when it is installed (an optional neighbour). */
+const assistantTools = serviceKey<{ offer(ids: readonly string[]): () => void }>(
+  'ai-assistant.tools',
+);
 
 const create = ({
   services,

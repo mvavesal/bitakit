@@ -1,7 +1,7 @@
 import { findService, getService, serviceKey, type RequestContext } from '@bitakit/core';
 import { defineService, OperationError, type ServerServiceContext } from '@bitakit/core/server';
 import { database } from '@bitakit/data';
-import { aiModels, memberNames } from '@bitakit/ai';
+import { aiModels, peopleNames } from '@bitakit/ai';
 import {
   creditLevels,
   creditLimits,
@@ -102,8 +102,10 @@ const plansBook = serviceKey<{
   value(organizationId: string, feature: string): Promise<unknown>;
 }>('plans.plans');
 
-/** The assistant's tool list, when the assistant is installed (an optional neighbour). */
-const assistantTools = serviceKey<{ offer(ids: readonly string[]): () => void }>('assistant.tools');
+/** The AI assistant's tool list (@bitakit/ai-assistant), when it is installed (an optional neighbour). */
+const assistantTools = serviceKey<{ offer(ids: readonly string[]): () => void }>(
+  'ai-assistant.tools',
+);
 
 const app = 'system:ai-credits';
 const toCredits = (amount: number | null | undefined) => (Number(amount) || 0) / creditUnit;
@@ -504,7 +506,7 @@ function create({ services, config, events, onStart, onStop }: ServerServiceCont
       const actors = [
         ...new Set(rows.map((row) => row.actorId).filter((id) => id && !id.startsWith('system:'))),
       ];
-      const names = await memberNames(tables(), organizationId, actors).catch(
+      const names = await peopleNames(services, organizationId, actors, tables()).catch(
         () => new Map<string, { name: string; image: string | null }>(),
       );
       const used = new Map(perDay.map((row) => [row.day!, Math.abs(toCredits(row._sum.amount))]));
@@ -547,7 +549,7 @@ function create({ services, config, events, onStart, onStop }: ServerServiceCont
           where: { ...usage, place: { not: '' } },
           _sum: { amount: true },
         }),
-        memberNames(tables(), organizationId).catch(
+        peopleNames(services, organizationId, undefined, tables()).catch(
           () => new Map<string, { name: string; image: string | null }>(),
         ),
         places ? places.list(organizationId).catch(() => []) : Promise.resolve([]),
@@ -625,7 +627,7 @@ function create({ services, config, events, onStart, onStop }: ServerServiceCont
         );
       if (
         scope === 'person' &&
-        !(await memberNames(tables(), organizationId, [target])).has(target)
+        !(await peopleNames(services, organizationId, [target], tables())).has(target)
       )
         throw new OperationError('NOT_FOUND', 'This person is not a member of the organization.');
       if (

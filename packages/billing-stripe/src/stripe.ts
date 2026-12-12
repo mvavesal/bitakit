@@ -30,14 +30,46 @@ export function stripeConfig(
   return api && local.test(api) ? { secretKey, webhookSecret, api } : { secretKey, webhookSecret };
 }
 
-/** A refusal or failure of Stripe's API. The message names the status and Stripe's error type only. */
+/** What Stripe said about a refusal, for the server's log: never shown to the person. */
+export type StripeRefusal = {
+  /** Stripe's own code (`parameter_missing`), when it gave one. */
+  code?: string;
+  /** The field it refused (`line_items[0]`). */
+  param?: string;
+  /** The request's id (`req_…`): the full story is under it in Stripe's dashboard (Developers › Logs). */
+  request?: string;
+  /** Stripe's words, shortened, with anything that looks like a key taken out. */
+  message?: string;
+};
+const keyLike = /\b(sk|rk|pk|whsec)_[A-Za-z0-9_*.]{4,}/g;
+const short = (value: unknown, length: number) =>
+  typeof value === 'string' && value ? value.replace(keyLike, '$1_…').slice(0, length) : undefined;
+/**
+ * A refusal or failure of Stripe's API. The message is for the server's log: the status, Stripe's
+ * error type and what it said about the request (`refusal`), never a key.
+ */
 export class StripeError extends Error {
+  /**
+   * Stripe refused the request itself (a 4xx that is no timeout, lock or rate limit): asking again
+   * gets the same answer. Billing reads it to tell people so instead of "try again".
+   */
+  readonly refused: boolean;
   constructor(
     readonly status: number,
     readonly type: string,
+    readonly refusal: StripeRefusal = {},
   ) {
-    super(`Stripe answered ${status}${type ? ` (${type})` : ''}.`);
+    const facts = [
+      type,
+      refusal.code,
+      refusal.param && `field ${refusal.param}`,
+      refusal.request && `request ${refusal.request}`,
+    ].filter(Boolean);
+    super(
+      `Stripe answered ${status}${facts.length ? ` (${facts.join(', ')})` : ''}.${refusal.message ? ` ${refusal.message}` : ''}`,
+    );
     this.name = 'StripeError';
+    this.refused = status >= 400 && status < 500 && ![408, 409, 429].includes(status);
   }
 }
 
@@ -74,13 +106,25 @@ export async function stripeCall<T = Record<string, unknown>>(
     signal: AbortSignal.timeout(15_000),
   });
   const data = (await response.json().catch(() => null)) as
-    | (T & { error?: { type?: unknown } })
+    | (T & { error?: { type?: unknown; code?: unknown; param?: unknown; message?: unknown } })
     | null;
-  if (!response.ok || !data || typeof data !== 'object')
+  if (!response.ok || !data || typeof data !== 'object') {
+    const said = data?.error;
+    const refusal: StripeRefusal = {};
+    const code = short(said?.code, 60);
+    const param = short(said?.param, 100);
+    const request = short(response.headers?.get?.('request-id'), 60);
+    const message = short(said?.message, 400);
+    if (code) refusal.code = code;
+    if (param) refusal.param = param;
+    if (request) refusal.request = request;
+    if (message) refusal.message = message;
     throw new StripeError(
       response.status,
-      typeof data?.error?.type === 'string' ? data.error.type.slice(0, 60) : '',
+      typeof said?.type === 'string' ? said.type.slice(0, 60) : '',
+      refusal,
     );
+  }
   return data;
 }
 
@@ -125,7 +169,19 @@ export type CheckoutBase = {
   customer?: string;
   /** More to keep with the payment (`metadata[...]`). */
   metadata?: Record<string, string>;
+  /**
+   * `false`: this payment is not sold by Stripe as the merchant of record, even where the Stripe
+   * account has Managed Payments on by default. Left out: the account's own default decides.
+   */
+  managedPayments?: boolean;
 };
+/** `managed_payments[enabled]` only when the app said so; Stripe's default stays otherwise. */
+const managed = (input: CheckoutBase): Record<string, string> =>
+  input.managedPayments === undefined
+    ? {}
+    : { 'managed_payments[enabled]': String(input.managedPayments) };
+/** A Stripe product tax code: `txcd_` and eight digits. */
+export const taxCodePattern = /^txcd_\d{8}$/;
 /** The hosted payment page for a subscription to one price. The subscription carries the organization. */
 export async function subscriptionCheckout(
   config: StripeConfig,
@@ -150,6 +206,7 @@ export async function subscriptionCheckout(
       'line_items[0][price]': input.price,
       'line_items[0][quantity]': '1',
       ...(input.customer ? { customer: input.customer } : {}),
+      ...managed(input),
       ...metadataFields('metadata', metadata),
       ...metadataFields('subscription_data[metadata]', metadata),
     },
@@ -158,12 +215,24 @@ export async function subscriptionCheckout(
   if (typeof data.id !== 'string') throw new StripeError(502, 'no_id');
   return { id: data.id, url: hostedPage(config, data.url) };
 }
-/** The hosted payment page for something paid once (amount in the smallest unit, per piece). */
+/**
+ * The hosted payment page for something paid once (amount in the smallest unit, per piece).
+ * `taxCode` says what kind of thing it is (Stripe's product tax codes): Stripe needs it to work
+ * out tax, and refuses the page without one where the account sells through Managed Payments.
+ */
 export async function paymentCheckout(
   config: StripeConfig,
-  input: CheckoutBase & { name: string; amount: number; currency: string; quantity?: number },
+  input: CheckoutBase & {
+    name: string;
+    amount: number;
+    currency: string;
+    quantity?: number;
+    taxCode?: string;
+  },
   send?: Send,
 ): Promise<{ id: string; url: string }> {
+  if (input.taxCode !== undefined && !taxCodePattern.test(input.taxCode))
+    throw new StripeError(400, 'bad_tax_code');
   const data = await stripeCall<{ id?: unknown; url?: unknown }>(
     config,
     'POST',
@@ -177,7 +246,11 @@ export async function paymentCheckout(
       'line_items[0][price_data][currency]': input.currency,
       'line_items[0][price_data][unit_amount]': String(input.amount),
       'line_items[0][price_data][product_data][name]': input.name,
+      ...(input.taxCode
+        ? { 'line_items[0][price_data][product_data][tax_code]': input.taxCode }
+        : {}),
       ...(input.customer ? { customer: input.customer } : {}),
+      ...managed(input),
       ...metadataFields('metadata', {
         ...input.metadata,
         organizationId: input.organizationId,
@@ -369,6 +442,10 @@ export type PaidSession = {
   subscription: string;
   organizationId: string;
   userId: string;
+  /**
+   * The price of what was bought, in the smallest unit: Stripe's subtotal, before discounts and
+   * before tax Stripe adds on top. (The total changes with the buyer's country once tax is on.)
+   */
   amount: number;
   currency: string;
   metadata: Record<string, string>;
@@ -416,7 +493,9 @@ export function paidCheckout(session: Record<string, unknown>): PaidSession | nu
   if (session.mode !== 'payment' && session.mode !== 'subscription') return null;
   // A subscription's first payment may still be on its way; the subscription itself says when it runs.
   if (session.mode === 'payment' && session.payment_status !== 'paid') return null;
-  if (typeof session.amount_total !== 'number') return null;
+  const amount =
+    typeof session.amount_subtotal === 'number' ? session.amount_subtotal : session.amount_total;
+  if (typeof amount !== 'number') return null;
   const paid: PaidSession = {
     sessionId: text(session.id),
     mode: session.mode,
@@ -424,7 +503,7 @@ export function paidCheckout(session: Record<string, unknown>): PaidSession | nu
     subscription: text(session.subscription),
     organizationId: text(metadata.organizationId) || text(session.client_reference_id),
     userId: text(metadata.userId),
-    amount: session.amount_total,
+    amount,
     currency: text(session.currency).toLowerCase(),
     metadata,
   };
