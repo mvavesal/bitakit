@@ -1,5 +1,26 @@
 # @bitakit/billing-stripe
 
+## 0.3.2
+
+### Patch Changes
+
+- 2302c06: When the payment provider refuses a request (a mistake in the payment setup, such as a missing tax
+  code), people are told that trying again will not help (`BILLING_REFUSED`, 409) instead of "The
+  payment provider did not answer. Try again in a moment." A provider marks such an error with
+  `refused: true`; Stripe's provider does for a 4xx answer that is no timeout, lock or rate limit.
+
+  `@bitakit/billing` brings its screen's texts in English and German
+  (`@bitakit/billing/locales/<language>.json`).
+
+- d92ef53: Stripe accounts that sell through Managed Payments (on by default on new accounts) refused every
+  payment page for a thing bought once: "the product tax code is missing". The app now says what it
+  sells in `configOverrides['billing-stripe']`: `taxCode` (a Stripe product tax code such as
+  `txcd_10103001`), and `managedPayments: false` to sell itself whatever the account's default.
+  A payment counts at Stripe's subtotal, the price of what was bought, so tax Stripe adds on top or a
+  discount no longer makes billing drop a paid purchase. When Stripe refuses a call, the server log
+  names Stripe's code, the field, the request id and its words (never a key); before it said only
+  "Stripe answered 400 (invalid_request_error)".
+
 ## 0.3.1
 
 ### Patch Changes

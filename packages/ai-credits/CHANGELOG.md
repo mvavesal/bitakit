@@ -1,5 +1,20 @@
 # @bitakit/ai-credits
 
+## 0.3.2
+
+### Patch Changes
+
+- 39cd180: `@bitakit/assistant` is now `@bitakit/ai-assistant`, beside `@bitakit/ai` and `@bitakit/ai-credits`. Renamed with it:
+  the plugin id (`ai-assistant`), its operations and services (`ai-assistant.chats`, `ai-assistant.tools`, …), its text
+  keys (`aiAssistant.*`), the default route (`/api/ai-assistant`) and the default name of the panel ("AI assistant").
+  The table `AssistantChat` and the exported names (`assistantHandler`, `useAssistant`, …) stay. AI, AI credits and
+  the inbox offer their tools to the renamed service.
+- fc0605a: Who the people of an organization are is now one contract, `organizationPeople` in `@bitakit/core`
+  (`members(organizationId, ids?)`), answered by the app's sign-in. `@bitakit/ai` and
+  `@bitakit/ai-credits` ask it (`peopleNames`) and no longer read the sign-in's tables `member` and
+  `user` by name; where the app's sign-in does not answer yet, the tables are still read for one more
+  release. `memberNames` is deprecated.
+
 ## 0.3.1
 
 ### Patch Changes
