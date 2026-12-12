@@ -293,6 +293,32 @@ test('the inbox tells people where they chose, and each reads only their own not
     assert.equal(await inbox.cleanup(90), 0);
     assert.equal(await inbox.cleanup(-1), 4);
 
+    // Two topics of one event: one emit gives each topic's note once, not once per topic.
+    const paid = (id, label) =>
+      inbox.register(
+        id,
+        defineNotificationTopic({
+          label,
+          defaults: ['app'],
+          on: { event: 'shop.paid' },
+          build: (fact) => ({
+            organizationId: fact.data.organizationId,
+            recipients: 'organization-managers',
+            title: label,
+          }),
+        }),
+      );
+    const releasePaid = [paid('shop.paid', 'Paid'), paid('shop.receipt', 'Receipt sent')];
+    const beforePaid = await inbox.unread(alice);
+    await runtime.events.emit('shop.paid', { organizationId: 'studio' });
+    for (let wait = 0; wait < 50 && (await inbox.unread(alice)) < beforePaid + 2; wait += 1)
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(await inbox.unread(alice), beforePaid + 2);
+    for (const release of releasePaid) release();
+    // alice, bob and carol, two notes each; the next part starts without notes again.
+    assert.equal(await inbox.cleanup(-1), 6);
+
     // Places: a note about a place reaches only people who may open it, each chooses per place,
     // and the bell shows it only while they still may.
     const open = new Map([
