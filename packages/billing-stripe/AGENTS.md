@@ -22,6 +22,24 @@ to manage, and Stripe's signed webhooks. It calls Stripe's API directly, without
    `customer.subscription.deleted`.
 5. The customer portal: turn on cancelling and, for changes of plan, "switch plans" with the same
    prices.
+6. Tax, when the Stripe account works it out (Managed Payments, where Stripe sells as the merchant
+   of record, is on by default on new accounts): say what kind of thing the app sells once.
+
+   ```ts
+   // bitakit.config.ts
+   configOverrides: {
+     'billing-stripe': {
+       // Stripe's product tax code for things bought once (credit packs): software as a service.
+       taxCode: 'txcd_10103001',
+       // Only to sell yourself where the Stripe account's default is Managed Payments:
+       // managedPayments: false,
+     },
+   },
+   ```
+
+   Without a tax code such an account refuses the payment page ("the product tax code is
+   missing"). A plan's product carries its tax code at Stripe. Which code fits, and whether Stripe
+   or you are the seller, is a tax decision: Stripe lists the codes under "Product tax codes".
 
 ## How it works
 
@@ -30,6 +48,11 @@ to manage, and Stripe's signed webhooks. It calls Stripe's API directly, without
 - Checkout carries the organization, the person and the plan in the metadata of the session and
   of the subscription.
 - A webhook is accepted only with a valid `Stripe-Signature` of at most five minutes.
+- A payment counts at the price of what was bought (Stripe's subtotal). Tax Stripe adds on top and
+  a discount change the total the buyer pays, not what billing records and checks.
+- When Stripe refuses a call, the server log says why: Stripe's error type and code, the field,
+  the request id (find it in Stripe's dashboard under Developers › Logs) and Stripe's words, with
+  anything like a key taken out. The person only reads that the provider did not answer.
 - `STRIPE_API_URL` points the calls at a stand-in on this computer (stripe-mock, tests); any other
   address is ignored.
 
@@ -42,5 +65,8 @@ the config first; `prefix` reads other variables (`AI_CREDITS_STRIPE` → `AI_CR
 
 ## Limits
 
-- No Stripe Tax, coupons or trials set up from the app: configure them at Stripe.
+- Tax only as above (a tax code for things bought once, Managed Payments on or off). Stripe Tax
+  outside Managed Payments, coupons and trials are not set up from the app: configure them at
+  Stripe.
+- A refunded or disputed payment takes nothing back: what was bought stays granted.
 - One Stripe account per app.

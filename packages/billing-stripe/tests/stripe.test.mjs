@@ -5,7 +5,9 @@ import { createRuntime, definePlugin } from '@bitakit/core';
 import {
   getSubscription,
   paidSession,
+  paymentCheckout,
   signedByStripe,
+  stripeCall,
   stripeConfig,
   stripeSignature,
   stripeVersion,
@@ -74,6 +76,11 @@ test('keys, signatures and paid sessions', () => {
   assert.equal(paidSession(session({ payment_status: 'unpaid' })), null);
   assert.equal(paidSession(session({ metadata: {} })), null);
   assert.equal(paidSession('not json'), null);
+  // The amount is the price of what was bought: tax Stripe adds on top and a discount change the
+  // total, never the subtotal. Without a subtotal (older events) the total counts.
+  assert.equal(paidSession(session()).amount, 2000);
+  assert.equal(paidSession(session({ amount_subtotal: 2000, amount_total: 2380 })).amount, 2000);
+  assert.equal(paidSession(session({ amount_subtotal: 2000, amount_total: 0 })).amount, 2000);
 });
 
 test('the Stripe calls, without the SDK', async () => {
@@ -123,6 +130,76 @@ test('the Stripe calls, without the SDK', async () => {
     ['cus_1', 'price_1', 'year', 1798761600 * 1000, true],
   );
   await assert.rejects(getSubscription(config, '../customers', send), /bad_id/);
+
+  // What the app says about tax travels with a payment; said nothing, nothing is sent.
+  const pages = [];
+  const page = async (url, init) => {
+    pages.push(new URLSearchParams(init.body));
+    return new Response(JSON.stringify({ id: 'cs_2', url: 'https://checkout.example/pay' }), {
+      status: 200,
+    });
+  };
+  const item = {
+    organizationId: 'studio',
+    userId: 'ada',
+    name: '500 AI credits',
+    amount: 1000,
+    currency: 'eur',
+    successUrl: 'https://app.example/a',
+    cancelUrl: 'https://app.example/b',
+  };
+  await paymentCheckout(config, item, page);
+  await paymentCheckout(
+    config,
+    { ...item, taxCode: 'txcd_10103001', managedPayments: false },
+    page,
+  );
+  assert.deepEqual(
+    pages.map((form) => [
+      form.get('line_items[0][price_data][product_data][tax_code]'),
+      form.get('managed_payments[enabled]'),
+    ]),
+    [
+      [null, null],
+      ['txcd_10103001', 'false'],
+    ],
+  );
+  await assert.rejects(paymentCheckout(config, { ...item, taxCode: 'saas' }, page), /bad_tax_code/);
+  assert.equal(pages.length, 2, 'a tax code that is none is never sent');
+
+  // A refusal says why, for the server's log: Stripe's code, field, request id and words. A key
+  // never appears, even where Stripe's words would name one.
+  const refuse = async () =>
+    new Response(
+      JSON.stringify({
+        error: {
+          type: 'invalid_request_error',
+          code: 'parameter_missing',
+          param: 'line_items[0]',
+          message: `The product tax code is missing. (key ${secretKey})`,
+        },
+      }),
+      { status: 400, headers: { 'request-id': 'req_123' } },
+    );
+  const refusal = await stripeCall(
+    config,
+    'POST',
+    '/v1/checkout/sessions',
+    {},
+    { send: refuse },
+  ).then(
+    () => null,
+    (error) => error,
+  );
+  assert.equal(
+    refusal.message,
+    'Stripe answered 400 (invalid_request_error, parameter_missing, field line_items[0], request req_123). The product tax code is missing. (key sk_…)',
+  );
+  assert.deepEqual(
+    [refusal.status, refusal.type, refusal.refusal.code],
+    [400, 'invalid_request_error', 'parameter_missing'],
+  );
+  assert.ok(!refusal.message.includes(secretKey));
 });
 
 test('Stripe as billing’s provider, against a stand-in of its API', async () => {
@@ -290,6 +367,59 @@ test('Stripe as billing’s provider, against a stand-in of its API', async () =
         'metadata[quantity]',
       ].map((name) => payment.get(name)),
       ['payment', '1000', '2', '500 AI credits', 'ai.credits-500', '2'],
+    );
+    // The app said nothing about tax: no tax code, and Stripe's own default decides who sells.
+    assert.deepEqual(
+      ['line_items[0][price_data][product_data][tax_code]', 'managed_payments[enabled]'].map(
+        (name) => payment.get(name),
+      ),
+      [null, null],
+    );
+    // What the app says in `configOverrides['billing-stripe']` travels with every payment page.
+    const saying = createRuntime({
+      plugins: [definePlugin({ id: 'billing-stripe', services: { provider } })],
+      configOverrides: { 'billing-stripe': { taxCode: 'txcd_10103001', managedPayments: false } },
+    });
+    const stop = saying.mount();
+    try {
+      const told = saying.services['billing-stripe'].provider;
+      await told.paymentPage({
+        organizationId: 'studio',
+        userId: 'ada',
+        item: 'ai.credits-500',
+        name: '500 AI credits',
+        amount: 1000,
+        currency: 'eur',
+        quantity: 1,
+        successUrl: 'https://app.example/a',
+        cancelUrl: 'https://app.example/b',
+      });
+      assert.deepEqual(
+        ['line_items[0][price_data][product_data][tax_code]', 'managed_payments[enabled]'].map(
+          (name) => seen.at(-1).form.get(name),
+        ),
+        ['txcd_10103001', 'false'],
+      );
+      await told.subscriptionPage({
+        organizationId: 'studio',
+        userId: 'ada',
+        plan: 'team',
+        price: 'price_team_month',
+        successUrl: 'https://app.example/a',
+        cancelUrl: 'https://app.example/b',
+      });
+      assert.equal(seen.at(-1).form.get('managed_payments[enabled]'), 'false');
+    } finally {
+      stop?.();
+    }
+    // A tax code that is none stops the start, not the first sale.
+    assert.throws(
+      () =>
+        createRuntime({
+          plugins: [definePlugin({ id: 'billing-stripe', services: { provider } })],
+          configOverrides: { 'billing-stripe': { taxCode: 'saas' } },
+        }).mount(),
+      /not a Stripe product tax code/,
     );
     assert.match(
       (await stripe.portalPage({ customer: 'cus_1', returnUrl: 'https://app.example/b' })).url,
