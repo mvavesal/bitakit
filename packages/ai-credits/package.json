@@ -1,6 +1,6 @@
 {
   "name": "@bitakit/ai-credits",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "type": "module",
   "sideEffects": [
     "./styles.css"
@@ -46,9 +46,9 @@
     "react": "^19.0.0"
   },
   "devDependencies": {
-    "@bitakit/ai": "^0.3.1",
+    "@bitakit/ai": "^0.3.3",
     "@bitakit/cli": "^0.3.13",
-    "@bitakit/core": "^0.3.10",
+    "@bitakit/core": "^0.3.11",
     "@bitakit/data": "^0.3.1",
     "@bitakit/ui": "^0.3.8",
     "@types/node": "^24.0.0",

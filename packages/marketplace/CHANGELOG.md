@@ -1,5 +1,12 @@
 # @bitakit/marketplace
 
+## 0.3.13
+
+### Patch Changes
+
+- 9f9aba4: The update count is not requested while nobody is signed in: an app that serves the marketplace's operations
+  refused that request on every sign-in page (401). Browse-only apps count as before.
+
 ## 0.3.12
 
 ### Patch Changes

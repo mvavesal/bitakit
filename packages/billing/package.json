@@ -1,6 +1,6 @@
 {
   "name": "@bitakit/billing",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "type": "module",
   "sideEffects": [
     "./styles.css"
@@ -61,7 +61,7 @@
   },
   "devDependencies": {
     "@bitakit/cli": "^0.3.13",
-    "@bitakit/core": "^0.3.10",
+    "@bitakit/core": "^0.3.11",
     "@bitakit/data": "^0.3.1",
     "@bitakit/discovery": "^0.3.8",
     "@bitakit/plans": "^0.3.1",

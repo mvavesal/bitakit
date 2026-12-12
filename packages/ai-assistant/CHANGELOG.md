@@ -1,5 +1,18 @@
 # @bitakit/ai-assistant
 
+## 0.3.2
+
+### Patch Changes
+
+- 39cd180: `@bitakit/assistant` is now `@bitakit/ai-assistant`, beside `@bitakit/ai` and `@bitakit/ai-credits`. Renamed with it:
+  the plugin id (`ai-assistant`), its operations and services (`ai-assistant.chats`, `ai-assistant.tools`, …), its text
+  keys (`aiAssistant.*`), the default route (`/api/ai-assistant`) and the default name of the panel ("AI assistant").
+  The table `AssistantChat` and the exported names (`assistantHandler`, `useAssistant`, …) stay. AI, AI credits and
+  the inbox offer their tools to the renamed service.
+- ab55ed5: The history service keeps a chat for an app that answers in a route of its own: `save(ctx, key, messages, { title })`
+  is public beside `list`, `get`, `rename` and `remove`. The package asks for the same AI SDK versions as `@bitakit/ai`
+  (`ai ^7.0.166`, `@ai-sdk/react ^4.0.170`), so an app that has them keeps one copy.
+
 ## 0.3.1
 
 ### Patch Changes
