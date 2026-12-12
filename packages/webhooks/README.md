@@ -1,5 +1,7 @@
 # @bitakit/webhooks
 
+![BitaKit Webhooks. Events sent, signed, and retried.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/webhooks.webp)
+
 Webhooks for BitaKit apps: an organization has the app's events sent to its own addresses,
 signed, retried and recorded.
 

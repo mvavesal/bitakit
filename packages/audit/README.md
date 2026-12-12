@@ -1,5 +1,7 @@
 # @bitakit/audit
 
+![BitaKit Audit log. Who did what, and when.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/audit.webp)
+
 The audit log for BitaKit apps: what happened in an organization and who did it, kept in the
 app's own database.
 

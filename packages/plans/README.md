@@ -1,5 +1,7 @@
 # @bitakit/plans
 
+![BitaKit Plans. What each plan allows.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/plans.webp)
+
 Which plan an organization is on and what that plan says about a feature.
 
 ```ts

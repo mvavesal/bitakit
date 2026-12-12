@@ -44,7 +44,7 @@
     "@types/node": "^24.0.0",
     "typescript": "^5.9.3"
   },
-  "description": "BitaKit usage: how often something happened for an organization and how much of it, counted per hour without slowing a request; totals for plan ceilings and days for charts.",
+  "description": "BitaKit usage: how often something happened for an organization, counted per hour; totals for plans, days for charts.",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -1,5 +1,7 @@
 # @bitakit/files
 
+![BitaKit Files. Upload, keep, and deliver files.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/files.webp)
+
 Files for BitaKit apps: an organization's uploads, kept once with a storage provider and given
 back only to its members.
 
