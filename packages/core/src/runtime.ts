@@ -440,7 +440,9 @@ export class BitaKitRuntime implements ContributionHost {
   private extensionCleanups: Cleanup[] = [];
   private container?: ReturnType<typeof createServices>;
   private view?: Services;
-  private translate: Translator = (key) => key;
+  // Without a translation plugin there are no translations: the key stands for itself, and the
+  // translator says it knows none, so a text asked with `has()` keeps its own words.
+  private translate: Translator = Object.assign((key: string) => key, { has: () => false });
   private translationRevision = 0;
   private translationListeners = new Set<() => void>();
   getTranslationRevision = () => this.translationRevision;

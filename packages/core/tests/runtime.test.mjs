@@ -246,3 +246,21 @@ test('a group keeps its title whichever registration or configured entry mention
   assert.equal(runtime.getGroup(new ActionGroup('todos.bulk', 'Second')).title, 'First');
   assert.throws(() => createRuntime({ groups: ['a', 'a'] }), /listed twice/);
 });
+
+test('without a translation plugin the translator knows no key: texts keep their own words', () => {
+  const runtime = createRuntime({ plugins: [] });
+  const translate = runtime.translator();
+  // A screen that asks first (`has`) shows its English words, not the key.
+  assert.equal(translate.has('inbox.topics.shop.label'), false);
+  assert.equal(translate('inbox.topics.shop.label'), 'inbox.topics.shop.label');
+  assert.equal(runtime.text('inbox.topics.shop.label', 'An order was paid'), 'An order was paid');
+  // With translations, `has` is theirs.
+  runtime.setTranslations(
+    Object.assign((key) => (key === 'shop.title' ? 'Laden' : key), {
+      has: (key) => key === 'shop.title',
+    }),
+  );
+  assert.equal(runtime.translator().has('shop.title'), true);
+  assert.equal(runtime.translator().has('shop.other'), false);
+  assert.equal(runtime.translator()('shop.title'), 'Laden');
+});
