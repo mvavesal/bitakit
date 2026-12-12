@@ -313,3 +313,94 @@ test('an organization’s webhooks receive the events they listen to, signed, re
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('an app whose rows belong to another owner (a workspace) still delivers signed', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'bitakit-webhooks-owner-'));
+  const received = [];
+  const receiver = createServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk) => (body += chunk));
+    req.on('end', () => {
+      received.push({ headers: req.headers, body });
+      res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
+    });
+  });
+  await new Promise((done) => receiver.listen(0, '127.0.0.1', done));
+  let dispose;
+  try {
+    await symlink(resolve(here, '../../../node_modules'), join(root, 'node_modules'));
+    await writeFile(
+      join(root, 'package.json'),
+      JSON.stringify({
+        name: 'webhooks-owner-test',
+        type: 'module',
+        bitakit: { id: 'webhooks', plugin: './plugin' },
+      }),
+    );
+    await mkdir(join(root, 'src/server/models'), { recursive: true });
+    await cp(
+      resolve(here, '../src/server/models/webhooks.zmodel'),
+      join(root, 'src/server/models/webhooks.zmodel'),
+    );
+    await cp(
+      resolve(here, '../../jobs/src/server/models/job.zmodel'),
+      join(root, 'src/server/models/job.zmodel'),
+    );
+    const migrated = spawnSync(join(root, 'node_modules/.bin/bitakit-data'), ['migrate'], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+    assert.equal(migrated.status, 0, migrated.stdout + migrated.stderr);
+    const { schema } = await import(
+      pathToFileURL(join(root, 'src/bitakit.gen.data/schema.ts')).href
+    );
+    const { sqlite } = await import('@bitakit/data/sqlite');
+    const runtime = createRuntime({
+      plugins: [
+        definePlugin({
+          id: 'host',
+          services: {
+            // The app groups rows by workspace, not by organization.
+            database: defineDatabase(schema, sqlite({ file: join(root, '.data/app.db') }), {
+              owner: (ctx) => (ctx.organization ? `${ctx.organization.id}:workspace-1` : undefined),
+            }),
+            secrets: defineSecrets({ key: 'k'.repeat(48) }),
+          },
+        }),
+        jobsPlugin(),
+        definePlugin({
+          id: 'webhooks',
+          services: { endpoints },
+          contributions: { jobs: discoverJobs([{ value: deliver, path: 'deliver' }], 'webhooks') },
+        }),
+      ],
+      configOverrides: { jobs: { timer: false } },
+    });
+    dispose = runtime.mount();
+    const hooks = runtime.services.webhooks.endpoints;
+    const data = runtime.services.host.database;
+    const alice = request('alice', 'studio');
+
+    const made = await hooks.create(alice, {
+      name: 'Workspace hook',
+      url: `http://127.0.0.1:${receiver.address().port}/hook`,
+      events: ['*'],
+    });
+    const row = await data.trusted.webhook.findFirst({ where: { id: made.webhook.id } });
+    assert.equal(row.ownerId, 'studio:workspace-1');
+    // "Send test" opens the secret with the row's owner: sealed for the same owner, it is sent.
+    const delivery = await hooks.test(alice, made.webhook.id);
+    assert.equal(delivery.state, 'sent', delivery.error ?? '');
+    assert.equal(received.length, 1);
+    const proof = {
+      timestamp: received[0].headers['x-webhook-timestamp'],
+      signature: received[0].headers['x-webhook-signature'],
+      body: received[0].body,
+    };
+    assert.equal(verifySignature(made.secret, proof), true);
+  } finally {
+    dispose?.();
+    await new Promise((done) => receiver.close(done));
+    await rm(root, { recursive: true, force: true });
+  }
+});
