@@ -470,7 +470,9 @@ function UsageReport({
             <TableBody>
               {report.models.map((row) => (
                 <TableRow key={`${row.provider} ${row.model}`}>
-                  <TableCell className="max-w-64 truncate">{row.model}</TableCell>
+                  <TableCell className="max-w-64 truncate" title={row.model}>
+                    {row.label}
+                  </TableCell>
                   {sums(row)}
                 </TableRow>
               ))}

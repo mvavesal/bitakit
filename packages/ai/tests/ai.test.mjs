@@ -209,9 +209,10 @@ test('a call passes the gates, is recorded once with its tokens and shows in the
       ],
       [2, 240, 40, 1],
     );
-    assert.deepEqual(report.models.map((row) => [row.model, row.calls]).sort(), [
-      ['large', 1],
-      ['small', 1],
+    // Each row carries the name the app gave the model, beside its id.
+    assert.deepEqual(report.models.map((row) => [row.model, row.label, row.calls]).sort(), [
+      ['large', 'Large', 1],
+      ['small', 'Small', 1],
     ]);
     assert.deepEqual(
       report.places.map((row) => [row.id, row.name, row.calls]),

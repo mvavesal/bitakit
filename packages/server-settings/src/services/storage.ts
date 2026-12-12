@@ -92,7 +92,11 @@ export default defineService(
                 await adopt(request.key, request.context, result[request.key] ?? nothing),
               );
           } catch {
-            // Keys left out are loaded one by one, which falls back to this browser.
+            // The server refused or failed once (a signed-in person without an organization yet,
+            // say): these keys come from this browser now. Left out, each would be asked again
+            // one by one – one more refused request per setting.
+            for (const request of wanted)
+              answers[request.key] = await local.load(request.key, request.context);
           }
         }
         return answers;

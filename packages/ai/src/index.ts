@@ -87,7 +87,8 @@ export type AiUsageReport = {
   series: ({ start: string } & AiUsageSum)[];
   /** Most tokens first. Someone who left keeps the id and an empty name. */
   people: ({ id: string; name: string; image: string | null } & AiUsageSum)[];
-  models: ({ provider: string; model: string } & AiUsageSum)[];
+  /** `label`: the name the app gave this model; the model's id when the app no longer lists it. */
+  models: ({ provider: string; model: string; label: string } & AiUsageSum)[];
   /** Only when the app passes places; '' (no place) is left out. `name` comes from the app's
    *  places (`addPlaces`), else ''. */
   places: ({ id: string; name: string } & AiUsageSum)[];

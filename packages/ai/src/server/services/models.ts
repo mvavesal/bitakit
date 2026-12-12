@@ -296,6 +296,9 @@ function create({ services, config, onStart, onStop }: ServerServiceContext): Ai
         ownerId,
         people.map((person) => person.id).filter((id) => !id.startsWith('system:')),
       ).catch(() => new Map<string, { name: string; image: string | null }>());
+      const modelLabels = new Map(
+        (connection()?.models ?? []).map((model) => [model.id, model.label]),
+      );
       const placeNames = new Map(
         (places && perPlace.length ? await places.list(ownerId).catch(() => []) : []).map(
           (place) => [place.id, place.name],
@@ -320,7 +323,12 @@ function create({ services, config, onStart, onStop }: ServerServiceContext): Ai
           image: names.get(person.id)?.image ?? null,
         })),
         models: perModel
-          .map((row) => ({ provider: row.provider!, model: row.model!, ...sumOf(row) }))
+          .map((row) => ({
+            provider: row.provider!,
+            model: row.model!,
+            label: modelLabels.get(row.model!) ?? row.model!,
+            ...sumOf(row),
+          }))
           .sort(byTokens)
           .slice(0, 50),
         places: perPlace
