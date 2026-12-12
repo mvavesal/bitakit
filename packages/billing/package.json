@@ -12,7 +12,8 @@
     "discovery.mjs",
     "README.md",
     "AGENTS.md",
-    "CLAUDE.md"
+    "CLAUDE.md",
+    "locales"
   ],
   "exports": {
     ".": {
@@ -33,6 +34,7 @@
     },
     "./discovery": "./discovery.mjs",
     "./styles.css": "./styles.css",
+    "./locales/*.json": "./locales/*.json",
     "./package.json": "./package.json"
   },
   "scripts": {

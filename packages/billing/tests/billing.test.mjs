@@ -443,3 +443,32 @@ test('a plan is paid through the provider and follows its signed notifications o
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('every text of the screen is in the English and the German catalog', async () => {
+  const { readFile, readdir } = await import('node:fs/promises');
+  const here = new URL('..', import.meta.url);
+  const source = (
+    await Promise.all(
+      (await readdir(new URL('src/ui', here), { recursive: true }))
+        .filter((file) => /\.tsx?$/.test(file))
+        .map((file) => readFile(new URL(`src/ui/${file}`, here), 'utf8')),
+    )
+  ).join('\n');
+  const used = new Set(
+    [...source.matchAll(/\bt\(\s*['"`]billing\.([\w.]+)['"`]/g)].map((match) => match[1]),
+  );
+  assert.ok(used.size > 30, 'the screen asks for its texts by key');
+  const catalog = async (language) =>
+    JSON.parse(await readFile(new URL(`locales/${language}.json`, here), 'utf8')).billing;
+  const [en, de] = [await catalog('en'), await catalog('de')];
+  assert.deepEqual(Object.keys(de), Object.keys(en));
+  assert.deepEqual(
+    [...used].filter((key) => typeof en[key] !== 'string' || !en[key]),
+    [],
+  );
+  // The same placeholders in both languages, and the English catalog says what the code says.
+  const holes = (text) => [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
+  for (const key of Object.keys(en)) assert.deepEqual(holes(de[key]), holes(en[key]), key);
+  assert.equal(en.title, 'Plan and billing');
+  assert.equal(de.title, 'Plan und Abrechnung');
+});
