@@ -11,7 +11,8 @@
     "!dist/bitakit.gen.data",
     "README.md",
     "AGENTS.md",
-    "CLAUDE.md"
+    "CLAUDE.md",
+    "marketplace"
   ],
   "exports": {
     ".": {
@@ -56,6 +57,7 @@
     "typescript": "^5.9.3"
   },
   "description": "BitaKit AI credits: one balance per organization that model calls use up, monthly limits per person and place, packs sold through @bitakit/billing, and a note to owners and admins when credits run low.",
+  "homepage": "https://github.com/mvavesal/bitakit/tree/main/packages/ai-credits#readme",
   "license": "MIT",
   "repository": {
     "type": "git",

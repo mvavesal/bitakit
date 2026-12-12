@@ -1,0 +1,29 @@
+{
+  "scenes": [
+    {
+      "name": "plan",
+      "path": "/settings/billing",
+      "caption": "The current plan and the plans to change to"
+    },
+    {
+      "name": "yearly",
+      "path": "/settings/billing",
+      "caption": "The same plans paid yearly",
+      "shots": ["laptop"],
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Yearly",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "text": "€790 / year"
+          }
+        }
+      ]
+    }
+  ]
+}

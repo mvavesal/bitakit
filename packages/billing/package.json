@@ -13,7 +13,8 @@
     "README.md",
     "AGENTS.md",
     "CLAUDE.md",
-    "locales"
+    "locales",
+    "marketplace"
   ],
   "exports": {
     ".": {
@@ -71,6 +72,7 @@
     "typescript": "^5.9.3"
   },
   "description": "BitaKit billing: what an organization pays for. Plans sold through a payment provider's hosted pages, things bought once, and the plan that follows from the provider's signed notifications.",
+  "homepage": "https://github.com/mvavesal/bitakit/tree/main/packages/billing#readme",
   "license": "MIT",
   "repository": {
     "type": "git",

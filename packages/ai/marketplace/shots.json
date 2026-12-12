@@ -1,0 +1,9 @@
+{
+  "scenes": [
+    {
+      "name": "usage",
+      "path": "/settings/ai",
+      "caption": "The models an organization offers and 30 days of usage"
+    }
+  ]
+}

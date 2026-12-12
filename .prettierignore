@@ -21,6 +21,8 @@ apps/*/next-env.d.ts
 
 # BitaKit-owned (bitakit init --update-agent-files) and next dev-owned blocks: rewritten verbatim.
 apps/*/AGENTS.md
+# A package's marketplace page: `bitakit marketplace check` fills its generated tables verbatim.
+packages/*/marketplace/README.md
 # Written by the Shell build (packages/shell/scripts/themes.mjs).
 packages/shell/src/bundled-themes.ts
 packages/shell/src/theme-defaults.ts

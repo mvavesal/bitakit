@@ -1,0 +1,28 @@
+{
+  "scenes": [
+    {
+      "name": "bell",
+      "path": "/workflows",
+      "caption": "New notes in the bell",
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Notifications"
+          }
+        },
+        {
+          "waitFor": {
+            "text": "Order 1043 was paid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "choices",
+      "path": "/settings/inbox",
+      "caption": "Each person chooses what they hear about, in the app and by email",
+      "shots": ["laptop"]
+    }
+  ]
+}

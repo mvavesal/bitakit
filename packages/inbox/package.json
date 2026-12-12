@@ -11,7 +11,8 @@
     "README.md",
     "AGENTS.md",
     "CLAUDE.md",
-    "locales"
+    "locales",
+    "marketplace"
   ],
   "exports": {
     ".": {
@@ -67,6 +68,7 @@
     "typescript": "^5.9.3"
   },
   "description": "BitaKit notifications: each person's notes inside an organization, topics that plugins bring as files, and where each person wants to hear about them.",
+  "homepage": "https://github.com/mvavesal/bitakit/tree/main/packages/inbox#readme",
   "license": "MIT",
   "repository": {
     "type": "git",

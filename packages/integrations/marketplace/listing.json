@@ -1,0 +1,9 @@
+{
+  "title": "Integrations",
+  "summary": "Connect your organization to outside services, receive their events and use their actions in workflows.",
+  "needs": {
+    "setup": [
+      "Add `@bitakit/secrets` and the app's secret box (`src/server/services/secrets.ts`) for connections with secret keys."
+    ]
+  }
+}
