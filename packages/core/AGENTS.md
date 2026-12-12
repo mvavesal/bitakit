@@ -59,6 +59,10 @@ A plugin's `server/` folder runs only on the server and is never bundled for the
   Trusted server code asks `findService(services, organizationPeople)?.members(...)` and never reads a
   sign-in table itself; a sign-in adapter provides it (`provides: organizationPeople`, or `exposeAs: 'organizationPeople'`
   on its sign-in service).
+- An organization's API keys come from the app's sign-in too: the contract `organizationKeys`
+  (`verify(secret, kind?)`, `get`, `list`, `replaceMetadata`; a key never carries its secret or hash). Code that checks
+  or lists keys asks `findService(services, organizationKeys)` and never imports the engine's key code. Issuing a key
+  stays the engine's own (only it makes secrets).
 - Throw `OperationError(code, safeMessage, { issues?, reason? })` for expected failures (codes
   `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `TOO_MANY_REQUESTS`, ...);
   anything else answers 500 with a `requestId` and is logged. `remote` rejects with the same

@@ -585,6 +585,36 @@ test('an input schema disables the action for invalid input and validates before
   }
 });
 
+test('the contract of an organization’s keys leaves the name "keys" to the app', async () => {
+  const { createRuntime, definePlugin, defineService, findService, organizationKeys } =
+    await import('../dist/core.js');
+  const key = { id: 'k1', organizationId: 'studio', kind: 'default', name: 'CI' };
+  const runtime = createRuntime({
+    plugins: [
+      definePlugin({
+        id: 'sign-in',
+        services: {
+          directory: defineService(
+            () => ({ verify: async (secret) => (secret === 'right' ? key : null) }),
+            { provides: organizationKeys },
+          ),
+        },
+      }),
+      definePlugin({ id: 'keys', services: { list: defineService(() => ({ all: () => [] })) } }),
+    ],
+  });
+  const dispose = runtime.mount();
+  try {
+    await runtime.ready;
+    const keys = findService(runtime.services, organizationKeys);
+    assert.deepEqual(await keys.verify('right'), key);
+    assert.equal(await keys.verify('wrong'), null);
+    assert.deepEqual(runtime.services.keys.list.all(), []);
+  } finally {
+    dispose?.();
+  }
+});
+
 test('the contract of an organization’s people leaves the name "people" to the app', async () => {
   const { createRuntime, definePlugin, defineService, findService, organizationPeople } =
     await import('../dist/core.js');

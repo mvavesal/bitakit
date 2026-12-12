@@ -57,3 +57,60 @@ export const authService = defineContract('auth').of<AuthService>();
 export const translationService = defineContract('i18n').of<TranslationService>();
 // Two words on purpose: a one-word name would stop an app with a plugin folder of that name.
 export const organizationPeople = defineContract('organizationPeople').of<OrganizationPeople>();
+
+/** An organization's API key as the contract `organizationKeys` answers it: never its secret or its hash. */
+export type OrganizationKey = {
+  readonly id: string;
+  readonly organizationId: string;
+  /** The app's kind of key (`default`, `read`, …): its secrets start with the kind's prefix. */
+  readonly kind: string;
+  readonly name: string;
+  /** The first characters of the secret, for display; null when none are kept. */
+  readonly start: string | null;
+  readonly enabled: boolean;
+  /** The sign-in engine's own expiry; null for none. */
+  readonly expiresAt: Date | null;
+  readonly createdAt: Date;
+  /** What the app keeps with the key (parsed JSON); null for none or unreadable. */
+  readonly metadata: unknown;
+  /** The stored text of `metadata`: what `replaceMetadata` compares, so one write never overwrites another. */
+  readonly metadataText: string | null;
+  /** What the key may do: resources and their operations; null for none. */
+  readonly permissions: Readonly<Record<string, readonly string[]>> | null;
+};
+
+/**
+ * An organization's API keys, answered by the app's sign-in engine (with Better Auth:
+ * `@bitakit/better-auth`'s sign-in service). Code that checks or lists keys asks this contract
+ * and never imports the engine:
+ *
+ * ```ts
+ * const key = await findService(services, organizationKeys)?.verify(secret);
+ * ```
+ *
+ * Issuing a key stays the engine's own screen or API: only it knows how secrets are made.
+ */
+export interface OrganizationKeys {
+  /**
+   * The key behind a secret, found by its hash: one read, no write. null for an unknown secret, a
+   * kind its prefix does not match, a disabled or expired key.
+   */
+  verify(secret: string, kind?: string): Promise<OrganizationKey | null>;
+  /** One key of the organization; null for an unknown id or another organization's key. */
+  get(organizationId: string, id: string): Promise<OrganizationKey | null>;
+  /** Every key of the organization, newest first. */
+  list(organizationId: string): Promise<OrganizationKey[]>;
+  /**
+   * Writes a key's name, switch and metadata only while its metadata is still `expected` (the
+   * stored text): false when another write came first.
+   */
+  replaceMetadata(
+    organizationId: string,
+    id: string,
+    expected: string | null,
+    change: { name?: string; enabled?: boolean; metadata: unknown },
+  ): Promise<boolean>;
+}
+
+/** Two words on purpose: a one-word name would stop an app with a plugin folder of that name. */
+export const organizationKeys = defineContract('organizationKeys').of<OrganizationKeys>();
