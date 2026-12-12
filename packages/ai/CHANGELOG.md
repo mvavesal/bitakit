@@ -1,5 +1,11 @@
 # @bitakit/ai
 
+## 0.3.2
+
+### Patch Changes
+
+- a091183: The AI usage names its places: `ai.models.addPlaces({ label, list })` (like `ai-credits`'s), so the report's `places` carry a `name` and the report a `placeLabel`, and the page shows "Workspaces" with their names instead of bare IDs.
+
 ## 0.3.1
 
 ### Patch Changes
