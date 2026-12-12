@@ -371,7 +371,7 @@ export default function BillingSettingsPage() {
             <CardContent>
               <CardDescription>
                 {line && <p>{line}</p>}
-                <Features features={state.plan.features} t={t} />
+                <Features features={state.plan.features} language={language} t={t} />
               </CardDescription>
             </CardContent>
           )}
@@ -413,7 +413,7 @@ export default function BillingSettingsPage() {
                   <CardContent>
                     <CardTitle>{priceOf(offer)}</CardTitle>
                     <CardDescription>
-                      <Features features={offer.features} t={t} />
+                      <Features features={offer.features} language={language} t={t} />
                     </CardDescription>
                   </CardContent>
                   {action && <CardFooter className="justify-end">{action}</CardFooter>}
@@ -437,8 +437,19 @@ export default function BillingSettingsPage() {
 }
 
 type Translate = ReturnType<typeof useTranslation>;
-function Features({ features, t }: { features: BillingOffer['features']; t: Translate }) {
+function Features({
+  features,
+  language,
+  t,
+}: {
+  features: BillingOffer['features'];
+  language: string;
+  t: Translate;
+}) {
   const shown = features.filter((feature) => feature.value !== false);
+  // A number in the reader's language: "AI credits: 10,000", never "10000".
+  const value = (raw: unknown) =>
+    typeof raw === 'number' ? new Intl.NumberFormat(language).format(raw) : String(raw);
   if (!shown.length) return null;
   return (
     <ul className="grid gap-1">
@@ -449,7 +460,7 @@ function Features({ features, t }: { features: BillingOffer['features']; t: Tran
             : `${feature.label}: ${
                 feature.unlimited
                   ? t('billing.unlimited', undefined, 'unlimited')
-                  : String(feature.value)
+                  : value(feature.value)
               }`}
         </li>
       ))}
