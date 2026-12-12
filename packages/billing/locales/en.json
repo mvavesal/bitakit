@@ -1,5 +1,9 @@
 {
   "billing": {
+    "settings": {
+      "title": "Plan and billing",
+      "description": "The organization's plan, its payments and invoices."
+    },
     "failed": "That did not work. Try again.",
     "title": "Plan and billing",
     "forbidden": "Only the people who look after billing see the plan and its payments.",

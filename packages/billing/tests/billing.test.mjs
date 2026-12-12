@@ -458,17 +458,28 @@ test('every text of the screen is in the English and the German catalog', async 
     [...source.matchAll(/\bt\(\s*['"`]billing\.([\w.]+)['"`]/g)].map((match) => match[1]),
   );
   assert.ok(used.size > 30, 'the screen asks for its texts by key');
+  // The catalogs as dotted keys (`settings.title` is the section's name in Settings).
+  const flat = (words, prefix = '') =>
+    Object.entries(words).flatMap(([key, value]) =>
+      typeof value === 'string' ? [[prefix + key, value]] : flat(value, `${prefix}${key}.`),
+    );
   const catalog = async (language) =>
-    JSON.parse(await readFile(new URL(`locales/${language}.json`, here), 'utf8')).billing;
+    Object.fromEntries(
+      flat(JSON.parse(await readFile(new URL(`locales/${language}.json`, here), 'utf8')).billing),
+    );
   const [en, de] = [await catalog('en'), await catalog('de')];
   assert.deepEqual(Object.keys(de), Object.keys(en));
   assert.deepEqual(
-    [...used].filter((key) => typeof en[key] !== 'string' || !en[key]),
+    [...used].filter((key) => !en[key]),
     [],
   );
   // The same placeholders in both languages, and the English catalog says what the code says.
   const holes = (text) => [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
   for (const key of Object.keys(en)) assert.deepEqual(holes(de[key]), holes(en[key]), key);
-  assert.equal(en.title, 'Plan and billing');
-  assert.equal(de.title, 'Plan und Abrechnung');
+  const settings = (await readFile(new URL('src/settings.ts', here), 'utf8')).replaceAll('"', "'");
+  assert.ok(settings.includes(`title: '${en['settings.title']}'`), 'the section’s English name');
+  assert.deepEqual(
+    [en.title, de.title, de['settings.title']],
+    ['Plan and billing', 'Plan und Abrechnung', 'Plan und Abrechnung'],
+  );
 });
