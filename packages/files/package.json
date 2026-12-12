@@ -61,7 +61,7 @@
     "@types/node": "^24.0.0",
     "typescript": "^5.9.3"
   },
-  "description": "BitaKit files: an organization's files in the app, kept with a storage provider; plugins bring providers as files; one route takes uploads and delivers safely.",
+  "description": "BitaKit files: an organization's files with a storage provider; one route takes uploads and delivers them safely.",
   "license": "MIT",
   "repository": {
     "type": "git",

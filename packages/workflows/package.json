@@ -12,7 +12,8 @@
     "discovery.mjs",
     "README.md",
     "AGENTS.md",
-    "CLAUDE.md"
+    "CLAUDE.md",
+    "marketplace"
   ],
   "exports": {
     ".": {
@@ -71,6 +72,7 @@
     "typescript": "^5.9.3"
   },
   "description": "BitaKit workflows: what should happen when something happens – a trigger (by hand, on a schedule, an app event, an integration's event) and steps with branches, kept as draft and published versions, run durably as jobs with each step's result. Steps and triggers are files: server/contributions/workflow-steps/<name>.ts and workflow-triggers/<name>.ts.",
+  "homepage": "https://github.com/mvavesal/bitakit/tree/main/packages/workflows#readme",
   "license": "MIT",
   "repository": {
     "type": "git",

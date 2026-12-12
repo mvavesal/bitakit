@@ -1,0 +1,12 @@
+{
+  "title": "Billing",
+  "summary": "Let organizations pick a plan, pay through your payment provider and see their plan's state and renewals.",
+  "needs": {
+    "setup": [
+      "Publish its operations: `server: { publish: ['billing.*', 'plans.*'] }` in `bitakit.config.ts`.",
+      "Add the route `src/app/api/billing/webhook/route.ts`: `export const { POST } = billingWebhook(server);`.",
+      "Add a payment provider plugin, for example `@bitakit/billing-stripe`.",
+      "Set `BETTER_AUTH_URL` to the app's address: the provider's pages send people back there."
+    ]
+  }
+}

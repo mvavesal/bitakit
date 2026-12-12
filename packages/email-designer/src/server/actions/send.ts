@@ -2,7 +2,6 @@ import { getService } from '@bitakit/core';
 import { defineAction } from '@bitakit/core/server';
 import { emailService } from '@bitakit/email';
 import { z } from 'zod';
-import { sendEmails } from '../../access.js';
 import { standardBlocks } from '../../blocks/index.js';
 import { filledEmail, renderEmail, renderInput } from '../../render.js';
 import { EmailError } from '../../store.js';
@@ -13,7 +12,7 @@ import { answer } from './-shared.js';
  * one email each, through the app's email provider.
  */
 export default defineAction({
-  access: { permission: sendEmails },
+  access: { permission: { emails: ['send'] } },
   expose: true,
   input: z.strictObject({
     ...renderInput.shape,

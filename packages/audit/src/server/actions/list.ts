@@ -1,11 +1,11 @@
 import { defineAction } from '@bitakit/core/server';
 import { z } from 'zod';
-import { auditLimits, auditPeriods, readAudit } from '../../index.js';
+import { auditLimits, auditPeriods } from '../../index.js';
 
 const word = z.string().min(1).max(191);
 /** audit.list: the events of the active organization, for those who may read its log. */
 export default defineAction({
-  access: { permission: readAudit },
+  access: { permission: { audit: ['read'] } },
   expose: true,
   input: z.object({
     filter: z

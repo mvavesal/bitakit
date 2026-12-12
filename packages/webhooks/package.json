@@ -59,7 +59,7 @@
     "@types/node": "^24.0.0",
     "typescript": "^5.9.3"
   },
-  "description": "BitaKit webhooks: an organization has the app's events sent to its own addresses, signed, retried and recorded; plugins say which events they offer.",
+  "description": "BitaKit webhooks: an organization's events sent to its own addresses, signed, retried and recorded.",
   "license": "MIT",
   "repository": {
     "type": "git",

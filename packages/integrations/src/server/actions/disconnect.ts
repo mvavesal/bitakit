@@ -1,11 +1,11 @@
 import { getService } from '@bitakit/core';
 import { defineAction } from '@bitakit/core/server';
 import { z } from 'zod';
-import { integrations, manageIntegrations } from '../../index.js';
+import { integrations } from '../../index.js';
 
 /** integrations.disconnect: removes the connection and its keys; the events it received stay counted. */
 export default defineAction({
-  access: { permission: manageIntegrations },
+  access: { permission: { integrations: ['manage'] } },
   expose: true,
   input: z.strictObject({
     integration: z.string().min(1).max(63),

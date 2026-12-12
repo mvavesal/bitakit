@@ -1,0 +1,55 @@
+{
+  "scenes": [
+    {
+      "name": "answer",
+      "path": "/workflows",
+      "caption": "An answer from the app's own workflow runs",
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "AI assistant",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Earlier chats"
+          }
+        },
+        {
+          "click": {
+            "text": "Workflow runs today"
+          }
+        },
+        {
+          "waitFor": {
+            "text": "Six runs today"
+          }
+        }
+      ],
+      "shots": ["laptop", "laptop-dark", "phone"]
+    },
+    {
+      "name": "start",
+      "path": "/workflows",
+      "caption": "Suggested questions beside the page",
+      "shots": ["laptop"],
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "AI assistant",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "text": "How can I help?"
+          }
+        }
+      ]
+    }
+  ]
+}

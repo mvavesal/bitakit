@@ -48,7 +48,7 @@ export const emailDesignerTexts = {
   border: 'Border and spacing',
   emailSettings: 'Email settings',
   chooseAsset: 'Choose from assets',
-  assetUnavailable: 'The asset library is available in your signed-in workspace.',
+  assetUnavailable: 'The asset library is available when you are signed in.',
   assetPublished: 'For sending, the image must be publicly accessible.',
 
   addBlock: 'Add block',
@@ -78,7 +78,7 @@ export const emailDesignerTexts = {
   languageMissing: 'Not created',
   languageCopy: 'Copy current language',
   languageEmpty: 'Start empty',
-  languageDemo: 'Demo languages for this preview. Inside the CMS, workspace languages apply.',
+  languageDemo: 'Demo languages for this preview. In the app, its own languages apply.',
   actions: 'Actions',
   import: 'Import template',
   importError:
@@ -109,8 +109,7 @@ export const emailDesignerTexts = {
   zoneHeaderEmpty: 'Nothing in the header yet.',
   zoneFooterEmpty: 'Nothing in the footer yet.',
   area: 'Area',
-  sharedHint:
-    'The workspace’s default component. Change it once and every email that uses it follows.',
+  sharedHint: 'The default component. Change it once and every email that uses it follows.',
   sharedEdit: 'Edit component',
   sharedDetach: 'Use own',
   componentLink: 'Linked component',
@@ -123,8 +122,8 @@ export const emailDesignerTexts = {
   componentNoLanguageHint:
     'This component has no version in the language you are editing, so its default language is shown – and sent. Add that language to the component.',
   componentAddLanguage: 'Add this language',
-  sharedUseHeader: 'Use workspace header',
-  sharedUseFooter: 'Use workspace footer',
+  sharedUseHeader: 'Use the default header',
+  sharedUseFooter: 'Use the default footer',
   componentAreas: 'Can be used in',
   saveArea: 'Save this area as one component',
   repeatHint: 'Design one item; it repeats for each entry of',
@@ -142,7 +141,7 @@ export const emailDesignerTexts = {
   selectHint: 'Select a block on the canvas.',
   variables: 'Detected variables',
   variablesHint: 'Literal references only in this preview; workflow binding follows later.',
-  forbidden: 'Only workspace managers can open this designer.',
+  forbidden: 'Only people who may edit emails can open this designer.',
   sessionNotice:
     'Interactive preview: edits and saved components last for this session only. Export JSON to keep a copy.',
   missingStarter: 'Enable the email blocks plugin to load a starter template.',

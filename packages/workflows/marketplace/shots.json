@@ -1,0 +1,28 @@
+{
+  "scenes": [
+    {
+      "name": "editor",
+      "path": "/workflows",
+      "caption": "A workflow with a condition and two branches",
+      "steps": [
+        {
+          "click": {
+            "role": "link",
+            "name": "Open Handle refund requests"
+          }
+        },
+        {
+          "waitFor": {
+            "text": "Refund requested"
+          }
+        }
+      ]
+    },
+    {
+      "name": "list",
+      "path": "/workflows",
+      "caption": "Workflows with what starts them, their state and the last run",
+      "shots": ["laptop"]
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 import { getService } from '@bitakit/core';
 import { defineAction } from '@bitakit/core/server';
 import { z } from 'zod';
-import { aiCredits, limitScopes, manageAiCredits } from '../../index.js';
+import { aiCredits, limitScopes } from '../../index.js';
 
 /**
  * ai-credits.limit: sets or removes one monthly limit. `credits`: whole credits per month; null
@@ -9,7 +9,7 @@ import { aiCredits, limitScopes, manageAiCredits } from '../../index.js';
  * person follow the default again.
  */
 export default defineAction({
-  access: { permission: manageAiCredits },
+  access: { permission: { aiCredits: ['manage'] } },
   expose: true,
   input: z.strictObject({
     scope: z.enum(limitScopes),

@@ -1,0 +1,34 @@
+{
+  "scenes": [
+    {
+      "name": "connections",
+      "path": "/settings/integrations",
+      "caption": "Connected services and one not connected yet"
+    },
+    {
+      "name": "connect",
+      "path": "/settings/integrations",
+      "caption": "Connecting a service: its settings, its keys and the steps it adds to workflows",
+      "shots": ["laptop"],
+      "steps": [
+        {
+          "click": {
+            "text": "Accounting",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "text": "Book an invoice"
+          }
+        },
+        {
+          "fill": {
+            "label": "Company ID",
+            "value": "brightside-studio"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -55,7 +55,7 @@
     "typescript": "^5.9.3",
     "@bitakit/admin-api": "^0.3.1"
   },
-  "description": "BitaKit plans: which plan an organization is on and what that plan says about a feature. Plans are data; plugins declare the features a plan can set as files and ask for the value.",
+  "description": "BitaKit plans: which plan an organization is on and what that plan allows; plugins declare the features a plan sets.",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -1,11 +1,11 @@
 import { getService } from '@bitakit/core';
 import { defineAction } from '@bitakit/core/server';
 import { z } from 'zod';
-import { manageWorkflows, workflows } from '../../index.js';
+import { workflows } from '../../index.js';
 
 /** workflows.create: a new workflow that begins with the chosen trigger, the given steps, or empty. */
 export default defineAction({
-  access: { permission: manageWorkflows },
+  access: { permission: { workflows: ['manage'] } },
   expose: true,
   input: z.strictObject({
     name: z.string().trim().min(1).max(180),

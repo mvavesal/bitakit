@@ -12,7 +12,8 @@
     "discovery.mjs",
     "README.md",
     "AGENTS.md",
-    "CLAUDE.md"
+    "CLAUDE.md",
+    "marketplace"
   ],
   "exports": {
     ".": {
@@ -71,6 +72,7 @@
     "typescript": "^5.9.3"
   },
   "description": "BitaKit integrations: connections of an organization to outside services (settings, sealed secrets), their signed incoming webhooks as events, and their actions for workflows. Integrations are files: server/contributions/integrations/<name>.ts.",
+  "homepage": "https://github.com/mvavesal/bitakit/tree/main/packages/integrations#readme",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -1,9 +1,9 @@
 import { defineAction } from '@bitakit/core/server';
-import { manageOrganization, resetInput } from '../../rules.js';
+import { resetInput } from '../../rules.js';
 
 /** server-settings.organization.reset: a setting of the active organization goes back to its default. */
 export default defineAction({
-  access: { permission: manageOrganization },
+  access: { permission: { organizationSettings: ['manage'] } },
   expose: true,
   input: resetInput,
   async execute({ input, ctx, services }) {

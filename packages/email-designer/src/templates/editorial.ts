@@ -6,7 +6,7 @@ export default defineEmailTemplate({
   title: 'emailDesigns.editorial',
   document: {
     version: 1,
-    subject: 'News from {{workspace.name}}',
+    subject: 'News from {{organization.name}}',
     preheader: 'Ideas worth sharing.',
     direction: 'ltr',
     backgroundColor: '#EEE9DF',
@@ -15,7 +15,7 @@ export default defineEmailTemplate({
       {
         id: 'brand',
         type: 'email-blocks.footer',
-        values: { text: '{{workspace.name}} · JOURNAL' },
+        values: { text: '{{organization.name}} · JOURNAL' },
       },
       {
         id: 'heading',
@@ -56,7 +56,7 @@ export default defineEmailTemplate({
         type: 'email-blocks.button',
         values: { text: 'Read the stories', href: 'https://example.com', color: '#74533F' },
       },
-      { id: 'footer', type: 'email-blocks.footer', values: { text: '{{workspace.name}}' } },
+      { id: 'footer', type: 'email-blocks.footer', values: { text: '{{organization.name}}' } },
     ],
   },
 });

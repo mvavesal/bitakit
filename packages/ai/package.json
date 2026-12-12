@@ -11,7 +11,8 @@
     "!dist/bitakit.gen.data",
     "README.md",
     "AGENTS.md",
-    "CLAUDE.md"
+    "CLAUDE.md",
+    "marketplace"
   ],
   "exports": {
     ".": {
@@ -56,6 +57,7 @@
     "typescript": "^5.9.3"
   },
   "description": "BitaKit AI: the app's model connection (OpenRouter or OpenAI), the models an organization offers, a gate before and a record after every model call, and what the calls used.",
+  "homepage": "https://github.com/mvavesal/bitakit/tree/main/packages/ai#readme",
   "license": "MIT",
   "repository": {
     "type": "git",

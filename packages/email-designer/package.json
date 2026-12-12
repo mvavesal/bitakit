@@ -2,6 +2,15 @@
   "name": "@bitakit/email-designer",
   "version": "0.3.2",
   "description": "BitaKit email designer: design emails from blocks – the canvas, the standard blocks and starting emails, a store with versions, languages and publishing, the rendering to HTML and the sending.",
+  "homepage": "https://github.com/mvavesal/bitakit/tree/main/packages/email-designer#readme",
+  "keywords": [
+    "bitakit",
+    "email",
+    "email-designer",
+    "newsletter",
+    "templates",
+    "plugin"
+  ],
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -11,7 +20,8 @@
     "styles.css",
     "README.md",
     "AGENTS.md",
-    "CLAUDE.md"
+    "CLAUDE.md",
+    "marketplace"
   ],
   "exports": {
     ".": {

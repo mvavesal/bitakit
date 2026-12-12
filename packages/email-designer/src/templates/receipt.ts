@@ -15,7 +15,7 @@ export default defineEmailTemplate({
       {
         id: 'brand',
         type: 'email-blocks.footer',
-        values: { text: '{{workspace.name}} / RECEIPT', foreground: '#52616B', padding: 24 },
+        values: { text: '{{organization.name}} / RECEIPT', foreground: '#52616B', padding: 24 },
       },
       {
         id: 'title',
@@ -57,7 +57,7 @@ export default defineEmailTemplate({
       {
         id: 'footer',
         type: 'email-blocks.footer',
-        values: { text: 'Need a hand? Reply to this email.\n{{workspace.name}}', padding: 24 },
+        values: { text: 'Need a hand? Reply to this email.\n{{organization.name}}', padding: 24 },
       },
     ],
   },

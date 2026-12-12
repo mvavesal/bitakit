@@ -1,5 +1,7 @@
 # @bitakit/jobs
 
+![BitaKit Background jobs. Work that survives a restart.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/jobs.webp)
+
 Work that runs later and must not be lost: a job is written in the same database transaction as
 the change it belongs to, and a worker runs it afterwards. A failed job is tried again with a
 growing wait and ends as dead after its last try; a job a stopped server left behind is taken

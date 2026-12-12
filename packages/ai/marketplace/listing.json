@@ -1,0 +1,10 @@
+{
+  "title": "AI",
+  "summary": "Choose the AI models your organization offers and see what every call used, per person and per day.",
+  "needs": {
+    "setup": [
+      "Publish its operations: `server: { publish: ['ai.*'] }` in `bitakit.config.ts`.",
+      "Set `OPENROUTER_API_KEY` or `OPENAI_API_KEY` in the server's environment."
+    ]
+  }
+}

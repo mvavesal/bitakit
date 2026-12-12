@@ -1,11 +1,10 @@
 import { defineAction } from '@bitakit/core/server';
 import { z } from 'zod';
-import { readEmails } from '../../../access.js';
 import { answer, kind } from '../-shared.js';
 
 /** email-designer.documents.list: one page of emails, shared pieces or looks in one language. */
 export default defineAction({
-  access: { permission: readEmails },
+  access: { permission: { emails: ['read'] } },
   expose: true,
   input: z.strictObject({
     kind,

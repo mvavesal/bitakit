@@ -1,14 +1,14 @@
 import { getService } from '@bitakit/core';
 import { defineAction } from '@bitakit/core/server';
 import { z } from 'zod';
-import { billingStore, manageBilling } from '../../index.js';
+import { billingStore } from '../../index.js';
 
 /**
  * billing.buy: the provider's page to pay once for an item (`server/contributions/billing-items/`).
  * `path` is the app's own page to come back to, such as `/settings/organization/ai-credits`.
  */
 export default defineAction({
-  access: { permission: manageBilling },
+  access: { permission: { billing: ['manage'] } },
   expose: true,
   input: z.strictObject({
     item: z.string().min(3).max(120),

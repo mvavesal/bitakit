@@ -1,0 +1,11 @@
+{
+  "title": "Integrations",
+  "summary": "Connect your organization to outside services, receive their events and use their actions in workflows.",
+  "needs": {
+    "setup": [
+      "Publish its operations: `server: { publish: ['integrations.*'] }` in `bitakit.config.ts`.",
+      "Add the route `src/app/api/integrations/[hook]/route.ts`: `export const { POST } = integrationsWebhook(server);`.",
+      "Add `@bitakit/secrets` and the app's secret box (`src/server/services/secrets.ts`) for connections with secret keys."
+    ]
+  }
+}

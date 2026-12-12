@@ -1,5 +1,7 @@
 # @bitakit/usage
 
+![BitaKit Usage. Count what an organization uses.](https://raw.githubusercontent.com/mvavesal/bitakit/main/docs/assets/package-previews/usage.webp)
+
 How often something happened for an organization and how much of it, counted per hour without
 slowing a request.
 

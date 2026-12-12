@@ -6,13 +6,13 @@ export default defineEmailTemplate({
   title: 'emailDesigns.minimal',
   document: {
     version: 1,
-    subject: '{{workspace.name}}',
+    subject: '{{organization.name}}',
     preheader: '',
     direction: 'ltr',
     backgroundColor: '#F3F4F6',
     paperColor: '#FFFFFF',
     blocks: [
-      { id: 'brand', type: 'email-blocks.footer', values: { text: '{{workspace.name}}' } },
+      { id: 'brand', type: 'email-blocks.footer', values: { text: '{{organization.name}}' } },
       {
         id: 'heading',
         type: 'email-blocks.heading',
@@ -29,7 +29,7 @@ export default defineEmailTemplate({
         values: { text: 'Learn more', href: 'https://example.com', color: '#18181B' },
       },
       { id: 'divider', type: 'email-blocks.divider', values: {} },
-      { id: 'footer', type: 'email-blocks.footer', values: { text: '{{workspace.name}}' } },
+      { id: 'footer', type: 'email-blocks.footer', values: { text: '{{organization.name}}' } },
     ],
   },
 });

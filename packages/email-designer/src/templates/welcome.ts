@@ -6,7 +6,7 @@ export default defineEmailTemplate({
   title: 'emailDesigner.starter',
   document: {
     version: 1,
-    subject: 'Welcome to {{workspace.name}}',
+    subject: 'Welcome to {{organization.name}}',
     preheader: 'A little inspiration for your next chapter.',
     direction: 'ltr',
     blocks: [
@@ -19,7 +19,7 @@ export default defineEmailTemplate({
         id: 'welcome-text',
         type: 'email-blocks.text',
         values: {
-          text: 'Hello {{customer.name}},\nWelcome to {{workspace.name}}. Make space for your next great idea.',
+          text: 'Hello {{customer.name}},\nWelcome to {{organization.name}}. Make space for your next great idea.',
         },
       },
       {
@@ -38,7 +38,7 @@ export default defineEmailTemplate({
             {
               id: 'welcome-right',
               type: 'email-blocks.text',
-              values: { text: 'Make it yours\nA workspace that grows with you.' },
+              values: { text: 'Make it yours\nA place that grows with you.' },
             },
           ],
         ],
@@ -46,13 +46,13 @@ export default defineEmailTemplate({
       {
         id: 'welcome-button',
         type: 'email-blocks.button',
-        values: { text: 'Open your workspace', href: 'https://example.com', color: '#4f46e5' },
+        values: { text: 'Get started', href: 'https://example.com', color: '#4f46e5' },
       },
       { id: 'welcome-divider', type: 'email-blocks.divider', values: {} },
       {
         id: 'welcome-footer',
         type: 'email-blocks.footer',
-        values: { text: '{{workspace.name}} · Your team, connected.' },
+        values: { text: '{{organization.name}} · Your team, connected.' },
       },
     ],
   },

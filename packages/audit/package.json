@@ -53,7 +53,7 @@
     "@types/node": "^24.0.0",
     "typescript": "^5.9.3"
   },
-  "description": "BitaKit audit log: what happened in an organization and who did it, kept in the app's database; plugins say which of their operations are worth a row.",
+  "description": "BitaKit audit log: what happened in an organization and who did it, kept in the app's database.",
   "license": "MIT",
   "repository": {
     "type": "git",

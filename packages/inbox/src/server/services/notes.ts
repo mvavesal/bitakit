@@ -262,6 +262,24 @@ const create = ({
       ? { OR: [{ place: '' }, { place: { in: open.map((place) => place.id) } }] }
       : { place: '' };
 
+  /** One topic's notes for one fact; a topic that fails is logged, never thrown. */
+  const runTopic = async (
+    id: string,
+    definition: NotificationTopicDefinition,
+    fact: NotificationFact,
+  ): Promise<void> => {
+    try {
+      const built = await definition.build(fact, { services });
+      const notes: readonly NotificationNote[] = !built
+        ? []
+        : Array.isArray(built)
+          ? built
+          : [built as NotificationNote];
+      for (const note of notes) await service.notify({ tone: definition.tone, ...note, topic: id });
+    } catch (error) {
+      console.error(`[bitakit] Notification topic "${id}" failed.`, error);
+    }
+  };
   const service = {
     /** Makes a plugin's topic known (the installer of the file kind calls it). Returns its removal. */
     register(id: string, definition: NotificationTopicDefinition): () => void {
@@ -273,7 +291,8 @@ const create = ({
           events.on(
             event as never,
             ((fired: { data?: unknown }) => {
-              void service.dispatch({ event }, { event, data: fired?.data });
+              // This topic only: every topic of the event has a listener of its own.
+              void runTopic(id, definition, { event, data: fired?.data });
             }) as never,
           ),
         );
@@ -337,21 +356,9 @@ const create = ({
      * its id, and what happened is not undone because telling someone failed.
      */
     async dispatch(trigger: NotificationTrigger, fact: NotificationFact): Promise<void> {
-      for (const [id, { definition }] of topics) {
-        if (!triggersOf(definition).some((on) => sameTrigger(on, trigger))) continue;
-        try {
-          const built = await definition.build(fact, { services });
-          const notes: readonly NotificationNote[] = !built
-            ? []
-            : Array.isArray(built)
-              ? built
-              : [built as NotificationNote];
-          for (const note of notes)
-            await service.notify({ tone: definition.tone, ...note, topic: id });
-        } catch (error) {
-          console.error(`[bitakit] Notification topic "${id}" failed.`, error);
-        }
-      }
+      for (const [id, { definition }] of topics)
+        if (triggersOf(definition).some((on) => sameTrigger(on, trigger)))
+          await runTopic(id, definition, fact);
     },
     /**
      * Tells people. With `topic`, each person gets it where they chose (default: the topic's

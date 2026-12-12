@@ -404,6 +404,10 @@ function create({ services, config, events, onStart, onStop }: ServerServiceCont
       kind === 'low'
         ? 'When a fifth or less of the AI credits is left.'
         : 'When AI features stop because the credits are used up.',
+    // The group's own words: without them the settings page would title it "ai-credits".
+    sectionLabel: 'AI credits',
+    sectionDescription: "When the organization's AI credits run low or are used up.",
+    sectionHref: '/settings/ai-credits',
     defaults: ['app', 'email'],
     tone: kind === 'low' ? 'warning' : 'error',
     on: { event: `ai-credits.${kind}` },

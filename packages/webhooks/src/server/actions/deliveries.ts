@@ -1,11 +1,11 @@
 import { defineAction } from '@bitakit/core/server';
 import { z } from 'zod';
-import { manageWebhooks, webhookLimits } from '../../index.js';
+import { webhookLimits } from '../../index.js';
 import { id } from './-input.js';
 
 /** webhooks.deliveries: what was sent to one webhook, newest first. */
 export default defineAction({
-  access: { permission: manageWebhooks },
+  access: { permission: { webhooks: ['manage'] } },
   expose: true,
   input: z.strictObject({
     id,

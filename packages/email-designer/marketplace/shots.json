@@ -1,0 +1,28 @@
+{
+  "scenes": [
+    {
+      "name": "designer",
+      "path": "/email-designer",
+      "caption": "Designing an email from blocks",
+      "steps": [
+        {
+          "click": {
+            "role": "link",
+            "name": "New prints: the winter collection"
+          }
+        },
+        {
+          "waitFor": {
+            "text": "Less ordinary. More you."
+          }
+        }
+      ]
+    },
+    {
+      "name": "emails",
+      "path": "/email-designer",
+      "caption": "Drafts and published emails",
+      "shots": ["laptop"]
+    }
+  ]
+}

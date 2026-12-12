@@ -1,0 +1,23 @@
+{
+  "scenes": [
+    {
+      "name": "balance",
+      "path": "/settings/ai-credits",
+      "caption": "The balance, how long it lasts, daily use and packs"
+    },
+    {
+      "name": "limits",
+      "path": "/settings/ai-credits",
+      "caption": "Monthly limits per person and the credits added",
+      "shots": ["laptop"],
+      "steps": [
+        {
+          "click": {
+            "text": "Credits added",
+            "exact": true
+          }
+        }
+      ]
+    }
+  ]
+}
