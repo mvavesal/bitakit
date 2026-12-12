@@ -484,14 +484,16 @@ function UsageReport({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t('ai.usage.place', undefined, 'Place')}</TableHead>
+                  <TableHead>
+                    {report.placeLabel || t('ai.usage.place', undefined, 'Place')}
+                  </TableHead>
                   {heads}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {report.places.map((row) => (
                   <TableRow key={row.id}>
-                    <TableCell className="max-w-64 truncate">{row.id}</TableCell>
+                    <TableCell className="max-w-64 truncate">{row.name || row.id}</TableCell>
                     {sums(row)}
                   </TableRow>
                 ))}
