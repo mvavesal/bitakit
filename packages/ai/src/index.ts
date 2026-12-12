@@ -1,4 +1,4 @@
-import { findService, serviceKey, type People, type RequestContext } from '@bitakit/core';
+import { findService, serviceKey, type RequestContext } from '@bitakit/core';
 import type { LanguageModel } from 'ai';
 
 // AI models for an app: the platform's connection, the models an organization offers, a gate
@@ -268,10 +268,17 @@ type PeopleTables = {
   };
 };
 /**
- * The app's people, by the contract's name: read like every optional neighbour, so an app on an
- * older `@bitakit/core` still starts.
+ * The app's people: the contract `people` of `@bitakit/core`, asked by its name and with only the
+ * part read here, so this package needs no newer core and an app whose sign-in does not answer
+ * yet still starts.
  */
-const people = serviceKey<People>('people');
+type PeopleAnswer = {
+  members(
+    organizationId: string,
+    ids?: readonly string[],
+  ): Promise<{ id: string; name?: string | null; image?: string | null }[]>;
+};
+const people = serviceKey<PeopleAnswer>('people');
 /**
  * Trusted server code: the names of an organization's members (all of them, or `ids`), asked of
  * the app's sign-in (`people`, the contract of `@bitakit/core`). Never someone outside it. This
