@@ -1,4 +1,4 @@
-import { defineService } from '@bitakit/core/server';
+import { defineService, type ServerServiceContext } from '@bitakit/core/server';
 import {
   billingProvider,
   type BillingNotification,
@@ -22,6 +22,7 @@ import {
   stripeConfig,
   StripeError,
   subscriptionCheckout,
+  taxCodePattern,
   type PaidSession,
   type StripeConfig,
 } from '../../stripe.js';
@@ -54,7 +55,24 @@ const subscriptionEvents = new Set([
 const withSession = (url: string) =>
   `${url}${url.includes('?') ? '&' : '?'}session={CHECKOUT_SESSION_ID}`;
 
-function create(): BillingProvider {
+function create({ config }: ServerServiceContext): BillingProvider {
+  // What the app says about tax (`configOverrides['billing-stripe']`), read on every call.
+  /** The Stripe product tax code of what the app sells once; checked here so a typo stops the start. */
+  const taxCode = (): string | undefined => {
+    const said = config.plugin.get<string | null>(['taxCode'], null);
+    if (said === null || said === '') return undefined;
+    if (typeof said !== 'string' || !taxCodePattern.test(said))
+      throw new Error(
+        `billing-stripe: taxCode "${String(said)}" is not a Stripe product tax code such as "txcd_10103001".`,
+      );
+    return said;
+  };
+  taxCode();
+  /** `false`: not sold through Stripe's Managed Payments, whatever the Stripe account's default. */
+  const managedPayments = (): boolean | undefined => {
+    const said = config.plugin.get<boolean | null>(['managedPayments'], null);
+    return typeof said === 'boolean' ? said : undefined;
+  };
   const keys = (): StripeConfig => {
     const found = stripeConfig(process.env);
     if (!found)
@@ -120,6 +138,7 @@ function create(): BillingProvider {
         successUrl: withSession(input.successUrl),
         cancelUrl: input.cancelUrl,
         metadata: { plan: input.plan },
+        managedPayments: managedPayments(),
       });
       return { url };
     },
@@ -135,6 +154,8 @@ function create(): BillingProvider {
         successUrl: withSession(input.successUrl),
         cancelUrl: input.cancelUrl,
         metadata: { item: input.item, quantity: String(input.quantity) },
+        taxCode: taxCode(),
+        managedPayments: managedPayments(),
       });
       return { url };
     },
