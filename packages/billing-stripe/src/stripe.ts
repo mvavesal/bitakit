@@ -49,6 +49,11 @@ const short = (value: unknown, length: number) =>
  * error type and what it said about the request (`refusal`), never a key.
  */
 export class StripeError extends Error {
+  /**
+   * Stripe refused the request itself (a 4xx that is no timeout, lock or rate limit): asking again
+   * gets the same answer. Billing reads it to tell people so instead of "try again".
+   */
+  readonly refused: boolean;
   constructor(
     readonly status: number,
     readonly type: string,
@@ -64,6 +69,7 @@ export class StripeError extends Error {
       `Stripe answered ${status}${facts.length ? ` (${facts.join(', ')})` : ''}.${refusal.message ? ` ${refusal.message}` : ''}`,
     );
     this.name = 'StripeError';
+    this.refused = status >= 400 && status < 500 && ![408, 409, 429].includes(status);
   }
 }
 

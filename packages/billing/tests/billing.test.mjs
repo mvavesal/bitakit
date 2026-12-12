@@ -106,6 +106,7 @@ test('a plan is paid through the provider and follows its signed notifications o
     let signed = true;
     const calls = [];
     const confirmations = {};
+    const failing = { pay: null };
     const provider = {
       id: 'fake',
       ready: () => keys,
@@ -119,6 +120,7 @@ test('a plan is paid through the provider and follows its signed notifications o
       },
       async paymentPage(input) {
         calls.push(['pay', input]);
+        if (failing.pay) throw failing.pay;
         return { url: 'https://pay.example/pay' };
       },
       async portalPage(input) {
@@ -364,6 +366,22 @@ test('a plan is paid through the provider and follows its signed notifications o
       billing.buy(ada, { item: 'ai.nothing' }),
       reason('BILLING_UNKNOWN_ITEM', 400),
     );
+    // The provider is down: try again. The provider refused the request: trying again is no help.
+    failing.pay = new Error('socket hang up');
+    await assert.rejects(
+      billing.buy(ada, { item: 'ai.credits-500' }),
+      (error) =>
+        reason('BILLING_PROVIDER', 503)(error) && /Try again in a moment/.test(error.message),
+    );
+    failing.pay = Object.assign(new Error('the product tax code is missing'), { refused: true });
+    await assert.rejects(
+      billing.buy(ada, { item: 'ai.credits-500' }),
+      (error) =>
+        reason('BILLING_REFUSED', 409)(error) &&
+        /Trying again will not help/.test(error.message) &&
+        !/tax code/.test(error.message),
+    );
+    failing.pay = null;
     await assert.rejects(
       billing.buy(ada, { item: 'ai.credits-500', quantity: 6 }),
       reason('BILLING_UNKNOWN_ITEM', 400),

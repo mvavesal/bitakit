@@ -7,6 +7,7 @@ import {
   paidSession,
   paymentCheckout,
   signedByStripe,
+  StripeError,
   stripeCall,
   stripeConfig,
   stripeSignature,
@@ -200,6 +201,13 @@ test('the Stripe calls, without the SDK', async () => {
     [400, 'invalid_request_error', 'parameter_missing'],
   );
   assert.ok(!refusal.message.includes(secretKey));
+  // A refusal is marked, so billing does not tell people to try again; an outage, a lock and a
+  // rate limit are not (asking again may work).
+  assert.equal(refusal.refused, true);
+  assert.deepEqual(
+    [400, 402, 404, 408, 409, 429, 500, 502].map((status) => new StripeError(status, 'x').refused),
+    [true, true, true, false, false, false, false, false],
+  );
 });
 
 test('Stripe as billing’s provider, against a stand-in of its API', async () => {

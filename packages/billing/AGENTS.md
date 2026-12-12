@@ -108,8 +108,10 @@ path? })` (`billing: manage`): each answers `{ url }` of the provider's page.
   `billing.webhook`.
 
 Refusals carry a `reason`: `BILLING_OFF`, `BILLING_NO_PRICE`, `BILLING_ALREADY_SUBSCRIBED`,
-`BILLING_NO_CUSTOMER`, `BILLING_UNKNOWN_ITEM`, `BILLING_PROVIDER`, `BILLING_SIGNATURE`,
-`BILLING_NO_ADDRESS`.
+`BILLING_NO_CUSTOMER`, `BILLING_UNKNOWN_ITEM`, `BILLING_PROVIDER`, `BILLING_REFUSED`,
+`BILLING_SIGNATURE`, `BILLING_NO_ADDRESS`. `BILLING_PROVIDER` (503): the provider did not answer, trying
+again may help. `BILLING_REFUSED` (409): the provider refused the request (its error carries
+`refused: true`), a mistake in the payment setup; the server log says why.
 
 ## Another provider
 
