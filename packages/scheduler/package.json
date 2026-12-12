@@ -69,6 +69,7 @@
     "cron"
   ],
   "bitakit": {
+    "title": "Scheduler",
     "plugin": "./plugin",
     "server": "./server",
     "discovery": "./discovery"

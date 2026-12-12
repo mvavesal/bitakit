@@ -70,6 +70,7 @@
     "plugin"
   ],
   "bitakit": {
+    "title": "Audit log",
     "id": "audit",
     "plugin": "./plugin",
     "server": "./server",

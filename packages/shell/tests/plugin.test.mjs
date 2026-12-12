@@ -291,6 +291,7 @@ test('locales share one key set under the shell namespace; the manifest declares
   assert.deepEqual(Object.keys(en), ['shell']);
   assert.deepEqual(Object.keys(en.shell), ['settings', 'ui', 'pages']);
   assert.deepEqual(manifest.bitakit, {
+    title: 'App shell',
     plugin: './foundation',
     configuration: 'shell',
     styles: './styles.css',

@@ -75,6 +75,7 @@
     "plugin"
   ],
   "bitakit": {
+    "title": "Webhooks",
     "id": "webhooks",
     "plugin": "./plugin",
     "server": "./server",

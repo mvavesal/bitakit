@@ -81,6 +81,7 @@
     "catalog"
   ],
   "bitakit": {
+    "title": "Marketplace",
     "id": "marketplace",
     "plugin": "./plugin",
     "server": "./server",

@@ -39,6 +39,7 @@
     "prepack": "npm run build"
   },
   "bitakit": {
+    "title": "Property inspector",
     "id": "property-inspector",
     "plugin": "./plugin",
     "discovery": "./discovery",

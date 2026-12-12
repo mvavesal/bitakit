@@ -83,6 +83,7 @@
     "plugin"
   ],
   "bitakit": {
+    "title": "Notifications",
     "id": "inbox",
     "plugin": "./plugin",
     "server": "./server",

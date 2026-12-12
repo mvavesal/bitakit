@@ -68,6 +68,7 @@
     "prepack": "npm run build"
   },
   "bitakit": {
+    "title": "Email designer",
     "id": "email-designer",
     "plugin": "./plugin",
     "server": "./server",
