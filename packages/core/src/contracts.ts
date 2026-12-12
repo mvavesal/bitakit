@@ -25,6 +25,34 @@ export interface TranslationService {
   subscribe(listener: () => void): () => void;
 }
 
+/** A person of an organization, as a package that knows no sign-in engine may read them. */
+export type OrganizationPerson = {
+  id: string;
+  /** Empty when the person has none. */
+  name: string;
+  email?: string;
+  image?: string | null;
+  /** The person's roles in the organization. */
+  roles?: readonly string[];
+};
+/**
+ * Who the people of an organization are, for trusted server code. The app's sign-in provides it
+ * (`@bitakit/better-auth`'s sign-in service does, another engine's adapter the same way); a package
+ * asks it and never reads a sign-in table itself:
+ *
+ *     const members = await findService(services, people)?.members(organizationId, ids);
+ *
+ * Never hand its answers to a request that may not see the organization's members.
+ */
+export interface People {
+  /**
+   * The organization's members: those among `ids`, or all of them (the first 1,000) without
+   * `ids`. Never someone outside the organization, and nothing for an empty `ids`.
+   */
+  members(organizationId: string, ids?: readonly string[]): Promise<OrganizationPerson[]>;
+}
+
 import { defineContract } from './service-key.js';
 export const authService = defineContract('auth').of<AuthService>();
 export const translationService = defineContract('i18n').of<TranslationService>();
+export const people = defineContract('people').of<People>();

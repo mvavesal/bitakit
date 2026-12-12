@@ -1,4 +1,4 @@
-import { serviceKey, type RequestContext } from '@bitakit/core';
+import { findService, serviceKey, type People, type RequestContext } from '@bitakit/core';
 import type { LanguageModel } from 'ai';
 
 // AI models for an app: the platform's connection, the models an organization offers, a gate
@@ -268,8 +268,35 @@ type PeopleTables = {
   };
 };
 /**
- * Trusted server code: the names of an organization's members (all of them, or `ids`), from the
- * sign-in tables when the app has them (`@bitakit/better-auth`). Never someone outside it.
+ * The app's people, by the contract's name: read like every optional neighbour, so an app on an
+ * older `@bitakit/core` still starts.
+ */
+const people = serviceKey<People>('people');
+/**
+ * Trusted server code: the names of an organization's members (all of them, or `ids`), asked of
+ * the app's sign-in (`people`, the contract of `@bitakit/core`). Never someone outside it. This
+ * package knows no sign-in engine and no sign-in table.
+ *
+ * `tables` is for one more release: where the app's sign-in does not answer `people` yet, the
+ * names are read from the sign-in tables as before (`memberNames`).
+ */
+export async function peopleNames(
+  services: Parameters<typeof findService>[0],
+  organizationId: string,
+  ids?: readonly string[],
+  tables?: unknown,
+): Promise<Map<string, { name: string; image: string | null }>> {
+  if (ids && !ids.length) return new Map();
+  const directory = findService(services, people);
+  if (!directory) return memberNames(tables, organizationId, ids);
+  const members = await directory.members(organizationId, ids);
+  return new Map(
+    members.map((person) => [person.id, { name: person.name ?? '', image: person.image ?? null }]),
+  );
+}
+/**
+ * @deprecated Reads Better Auth's tables `member` and `user` by name. Use `peopleNames`, which
+ * asks the app's sign-in; this stays for one release as its fallback.
  */
 export async function memberNames(
   tables: unknown,

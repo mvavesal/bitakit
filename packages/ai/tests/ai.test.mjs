@@ -244,3 +244,81 @@ test('a call passes the gates, is recorded once with its tokens and shows in the
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('people’s names are asked of the app’s sign-in, not read from its tables', async () => {
+  const { defineService } = await import('@bitakit/core');
+  const { peopleNames } = await import('../dist/index.js');
+  const asked = [];
+  const everyone = [
+    { id: 'ada', name: 'Ada', image: 'https://example.com/ada.png', email: 'ada@example.com' },
+    { id: 'bob', name: '' },
+  ];
+  const signIn = defineService(
+    () => ({
+      async members(organizationId, ids) {
+        asked.push([organizationId, ids ? [...ids] : 'all']);
+        return organizationId === 'studio'
+          ? everyone.filter((person) => !ids || ids.includes(person.id))
+          : [];
+      },
+    }),
+    { exposeAs: 'people' },
+  );
+  const forbidden = {
+    member: {
+      findMany() {
+        throw new Error('The sign-in tables are not read where the sign-in answers.');
+      },
+    },
+    user: { findMany: async () => [] },
+  };
+  const runtime = createRuntime({
+    plugins: [definePlugin({ id: 'sign-in', services: { directory: signIn } })],
+  });
+  const dispose = runtime.mount();
+  try {
+    await runtime.ready;
+    // Only members come back: a stranger's id names nobody; a person without a name has ''.
+    assert.deepEqual(
+      [...(await peopleNames(runtime.services, 'studio', ['ada', 'zed'], forbidden))],
+      [['ada', { name: 'Ada', image: 'https://example.com/ada.png' }]],
+    );
+    assert.deepEqual(
+      [...(await peopleNames(runtime.services, 'studio', undefined, forbidden))].map(
+        ([id, person]) => [id, person.name, person.image],
+      ),
+      [
+        ['ada', 'Ada', 'https://example.com/ada.png'],
+        ['bob', '', null],
+      ],
+    );
+    assert.equal((await peopleNames(runtime.services, 'other', ['ada'], forbidden)).size, 0);
+    // No ids, nobody asked.
+    assert.equal((await peopleNames(runtime.services, 'studio', [], forbidden)).size, 0);
+    assert.deepEqual(asked, [
+      ['studio', ['ada', 'zed']],
+      ['studio', 'all'],
+      ['other', ['ada']],
+    ]);
+  } finally {
+    dispose?.();
+  }
+
+  // An app whose sign-in does not answer yet: the tables, as before (for one more release).
+  const bare = createRuntime({ plugins: [] });
+  const stop = bare.mount();
+  try {
+    await bare.ready;
+    const tables = {
+      member: { findMany: async () => [{ userId: 'ada' }] },
+      user: { findMany: async () => [{ id: 'ada', name: 'Ada', image: null }] },
+    };
+    assert.deepEqual(
+      [...(await peopleNames(bare.services, 'studio', ['ada'], tables))],
+      [['ada', { name: 'Ada', image: null }]],
+    );
+    assert.equal((await peopleNames(bare.services, 'studio', ['ada'])).size, 0);
+  } finally {
+    stop?.();
+  }
+});

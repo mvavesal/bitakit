@@ -6,7 +6,7 @@ import { generateText } from 'ai';
 import {
   chooseModel,
   dayOf,
-  memberNames,
+  peopleNames,
   offeredModels,
   tokensOf,
   usagePeriod,
@@ -291,10 +291,11 @@ function create({ services, config, onStart, onStop }: ServerServiceContext): Ai
         .map((row) => ({ id: row.personId!, ...sumOf(row) }))
         .sort(byTokens)
         .slice(0, listed);
-      const names = await memberNames(
-        getService(services, database).trusted,
+      const names = await peopleNames(
+        services,
         ownerId,
         people.map((person) => person.id).filter((id) => !id.startsWith('system:')),
+        getService(services, database).trusted,
       ).catch(() => new Map<string, { name: string; image: string | null }>());
       const modelLabels = new Map(
         (connection()?.models ?? []).map((model) => [model.id, model.label]),
