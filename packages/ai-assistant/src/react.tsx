@@ -9,7 +9,7 @@ import type { AssistantPanelApi } from './services/panel.js';
  * Without the assistant installed it does nothing.
  */
 export function useAssistantScreen(details: Record<string, unknown> | undefined) {
-  const panel = useService('assistant.panel' as never) as AssistantPanelApi | undefined;
+  const panel = useService('ai-assistant.panel' as never) as AssistantPanelApi | undefined;
   const key = details ? JSON.stringify(details) : '';
   useEffect(() => {
     if (!panel) return;
@@ -20,7 +20,7 @@ export function useAssistantScreen(details: Record<string, unknown> | undefined)
 
 /** Opens the assistant with a question in its prompt (`send`: asked at once in a new chat). */
 export function useAssistant() {
-  const panel = useService('assistant.panel' as never) as AssistantPanelApi | undefined;
+  const panel = useService('ai-assistant.panel' as never) as AssistantPanelApi | undefined;
   return {
     available: !!panel,
     ask: (text: string, options?: { send?: boolean }) => panel?.ask(text, options),

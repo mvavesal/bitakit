@@ -27,7 +27,7 @@ import {
 
 /**
  * `assistantHandler(server)`: the route the panel streams answers from (POST, the AI SDK's UI
- * message stream). It asks the private operation `assistant.open` for the turn – as the person of
+ * message stream). It asks the private operation `ai-assistant.open` for the turn – as the person of
  * this request, so the organization, the gates and the credits hold – and offers the operations of
  * the turn as tools. Every tool call runs through `server.call(id, input, request)`: the person's
  * own access decides, exactly as if their browser called it. A `query` runs at once; any other
@@ -122,7 +122,7 @@ export function assistantHandler(server: AssistantServer, options: AssistantHand
         if (!warned.has(id)) {
           warned.add(id);
           console.warn(
-            `[assistant] "${id}" is not an exposed operation of this server; the assistant leaves it out.`,
+            `[ai-assistant] "${id}" is not an exposed operation of this server; the assistant leaves it out.`,
           );
         }
         continue;
@@ -172,9 +172,9 @@ export function assistantHandler(server: AssistantServer, options: AssistantHand
     const input = parsed.data;
 
     const caller = server.as(request) as {
-      assistant?: { open?: (input: unknown) => Promise<AssistantTurn> };
+      'ai-assistant'?: { open?: (input: unknown) => Promise<AssistantTurn> };
     };
-    const open = caller.assistant?.open;
+    const open = caller['ai-assistant']?.open;
     if (typeof open !== 'function')
       return refusal(404, 'NOT_FOUND', 'The assistant is not installed.');
     let turn: AssistantTurn;
@@ -205,7 +205,7 @@ export function assistantHandler(server: AssistantServer, options: AssistantHand
       tools,
       stopWhen: stepCountIs(turn.steps),
       abortSignal: request.signal,
-      // The first step passed its gates in `assistant.open`; every further step asks again.
+      // The first step passed its gates in `ai-assistant.open`; every further step asks again.
       prepareStep: async ({ stepNumber }) => {
         if (stepNumber > 0) await turn.call.admit();
         return undefined;
@@ -221,7 +221,7 @@ export function assistantHandler(server: AssistantServer, options: AssistantHand
         try {
           await turn.save(finished);
         } catch (error) {
-          console.error(`[assistant] The chat could not be saved: ${(error as Error).message}`);
+          console.error(`[ai-assistant] The chat could not be saved: ${(error as Error).message}`);
         }
       },
       onError: streamError,

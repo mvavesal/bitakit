@@ -14,9 +14,9 @@ export const order = 5;
 
 export default function AssistantButton() {
   const say = useTranslation();
-  const panel = useService('assistant.panel' as never) as AssistantPanelApi | undefined;
+  const panel = useService('ai-assistant.panel' as never) as AssistantPanelApi | undefined;
   const open = useServiceState(
-    'assistant.panel' as never,
+    'ai-assistant.panel' as never,
     (state: unknown) => (state as AssistantPanelState).open,
     false,
   ) as boolean;
@@ -44,8 +44,8 @@ export default function AssistantButton() {
     if (!value) trigger.current?.focus({ preventScroll: true });
   };
   const label = open
-    ? say('assistant.close', { name: about.name }, `Close ${about.name}`)
-    : say('assistant.open', { name: about.name }, about.name);
+    ? say('aiAssistant.close', { name: about.name }, `Close ${about.name}`)
+    : say('aiAssistant.open', { name: about.name }, about.name);
   return (
     <>
       <Tooltip>

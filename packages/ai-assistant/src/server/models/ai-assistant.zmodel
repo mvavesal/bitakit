@@ -1,5 +1,5 @@
 // Each person's conversations with the assistant, inside the organization they had open: the rows
-// of one person in one organization (`@@owner` and `@@person`), written by the `assistant.history`
+// of one person in one organization (`@@owner` and `@@person`), written by the `ai-assistant.history`
 // service when an answer is finished.
 model AssistantChat {
   id        String   @id @default(uuid())

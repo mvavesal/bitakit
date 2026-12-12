@@ -64,8 +64,10 @@ const byTokens = (a: AiUsageSum, b: AiUsageSum) =>
   b.inputTokens + b.outputTokens - (a.inputTokens + a.outputTokens) || b.calls - a.calls;
 const listed = 500;
 
-/** The assistant's tool list, when the assistant is installed (an optional neighbour). */
-const assistantTools = serviceKey<{ offer(ids: readonly string[]): () => void }>('assistant.tools');
+/** The AI assistant's tool list (@bitakit/ai-assistant), when it is installed (an optional neighbour). */
+const assistantTools = serviceKey<{ offer(ids: readonly string[]): () => void }>(
+  'ai-assistant.tools',
+);
 
 function create({ services, config, onStart, onStop }: ServerServiceContext): AiModels {
   let withdraw: (() => void) | undefined;

@@ -77,7 +77,7 @@ export function AssistantPanel({
   const [version, setVersion] = useState(0);
   const [draft, setDraft] = useState<{ text: string; at: number } | null>(null);
   const prompt = useServiceState(
-    'assistant.panel' as never,
+    'ai-assistant.panel' as never,
     (state: unknown) => (state as AssistantPanelState).prompt,
     null,
   ) as AssistantPanelState['prompt'];
@@ -131,14 +131,14 @@ export function AssistantPanel({
       actions={
         <>
           <HeadButton
-            label={say('assistant.history.title', undefined, 'Earlier chats')}
+            label={say('aiAssistant.history.title', undefined, 'Earlier chats')}
             pressed={view === 'history'}
             onClick={() => setView((current) => (current === 'history' ? 'chat' : 'history'))}
           >
             <HistoryIcon aria-hidden="true" />
           </HeadButton>
           <HeadButton
-            label={say('assistant.newChat', undefined, 'New chat')}
+            label={say('aiAssistant.newChat', undefined, 'New chat')}
             onClick={() => startNew()}
           >
             <ChatPlus aria-hidden="true" />
@@ -169,10 +169,10 @@ export function AssistantPanel({
         <AlertMessage
           className="m-4"
           tone="info"
-          title={say('assistant.off.title', undefined, 'No AI model yet')}
+          title={say('aiAssistant.off.title', undefined, 'No AI model yet')}
         >
           {say(
-            'assistant.off.text',
+            'aiAssistant.off.text',
             undefined,
             'This app has no AI model connected. The assistant answers once one is set up.',
           )}

@@ -194,7 +194,7 @@ test('the assistant answers with the app’s operations; changes wait for the pe
     await mkdir(join(root, 'src/server/models'), { recursive: true });
     for (const [from, name] of [
       ['../../ai/src/server/models/ai.zmodel', 'ai.zmodel'],
-      ['../src/server/models/assistant.zmodel', 'assistant.zmodel'],
+      ['../src/server/models/ai-assistant.zmodel', 'ai-assistant.zmodel'],
     ])
       await cp(resolve(here, from), join(root, 'src/server/models', name));
     const migrated = spawnSync(join(root, 'node_modules/.bin/bitakit-data'), ['migrate'], {
@@ -299,7 +299,7 @@ test('the assistant answers with the app’s operations; changes wait for the pe
       plugins: [host, definePlugin({ id: 'ai', services: { models } }), serverPlugin(), demo],
       configOverrides: {
         ai: { models: [{ id: 'small-model', label: 'Small' }], perMinute: 0 },
-        assistant: {
+        'ai-assistant': {
           name: 'Helper',
           starters: ['What is on the list?', ''],
           instructions: 'Be brief.',
@@ -318,7 +318,7 @@ test('the assistant answers with the app’s operations; changes wait for the pe
       new Request('http://app.test/api/rpc', { headers: headers(user, organization) });
     const post = (user, body, extra = {}) =>
       route.POST(
-        new Request('http://app.test/api/assistant', {
+        new Request('http://app.test/api/ai-assistant', {
           method: 'POST',
           headers: { ...headers(user, extra.organization ?? 'org1'), ...(extra.headers ?? {}) },
           body: JSON.stringify(body),
@@ -326,11 +326,11 @@ test('the assistant answers with the app’s operations; changes wait for the pe
       );
     const user = (id, text) => ({ id, role: 'user', parts: [{ type: 'text', text }] });
 
-    assert.deepEqual(await server.call('assistant.about', undefined, as('ada')), {
+    assert.deepEqual(await server.call('ai-assistant.about', undefined, as('ada')), {
       available: true,
       name: 'Helper',
       starters: ['What is on the list?'],
-      endpoint: '/api/assistant',
+      endpoint: '/api/ai-assistant',
     });
 
     // A question with a reading tool: it runs as the person, the model reads its result.
@@ -359,13 +359,13 @@ test('the assistant answers with the app’s operations; changes wait for the pe
     assert.match(textOf(one.message), /Tool said: .*Bread/);
     assert.deepEqual(ran, ['list:ada']);
     const saved = await eventually(async () => {
-      const chats = await server.call('assistant.chats', undefined, as('ada'));
+      const chats = await server.call('ai-assistant.chats', undefined, as('ada'));
       assert.equal(chats.length, 1);
       return chats[0];
     });
     assert.equal(saved.id, 'chat-one-1234');
     assert.equal(saved.title, '[call:demo_list {}] What is on the list?');
-    const stored = await server.call('assistant.chat', { id: 'chat-one-1234' }, as('ada'));
+    const stored = await server.call('ai-assistant.chat', { id: 'chat-one-1234' }, as('ada'));
     assert.equal(stored.messages.length, 2);
     // Each model step was recorded by `@bitakit/ai` (two steps: the call and the answer).
     assert.equal(await server.call('host.calls', undefined, as('ada'), { exposedOnly: false }), 2);
@@ -440,17 +440,17 @@ test('the assistant answers with the app’s operations; changes wait for the pe
     assert.equal(foreign.status, 403);
 
     // Chats are the person's own, inside the organization they had open.
-    assert.deepEqual(await server.call('assistant.chats', undefined, as('bob')), []);
+    assert.deepEqual(await server.call('ai-assistant.chats', undefined, as('bob')), []);
     await assert.rejects(
-      server.call('assistant.chat', { id: 'chat-one-1234' }, as('bob')),
+      server.call('ai-assistant.chat', { id: 'chat-one-1234' }, as('bob')),
       (error) => error.code === 'NOT_FOUND',
     );
-    assert.deepEqual(await server.call('assistant.chats', undefined, as('ada', 'org2')), []);
-    const before = (await server.call('assistant.chats', undefined, as('ada'))).find(
+    assert.deepEqual(await server.call('ai-assistant.chats', undefined, as('ada', 'org2')), []);
+    const before = (await server.call('ai-assistant.chats', undefined, as('ada'))).find(
       (chat) => chat.id === 'chat-one-1234',
     );
     const renamed = await server.call(
-      'assistant.rename',
+      'ai-assistant.rename',
       { id: 'chat-one-1234', title: '  Shopping   list ' },
       as('ada'),
     );
@@ -458,19 +458,19 @@ test('the assistant answers with the app’s operations; changes wait for the pe
     // A new name is no activity: the chat keeps its place in the list.
     assert.equal(renamed.updatedAt, before.updatedAt);
     await assert.rejects(
-      server.call('assistant.rename', { id: 'chat-one-1234', title: 'Mine now' }, as('bob')),
+      server.call('ai-assistant.rename', { id: 'chat-one-1234', title: 'Mine now' }, as('bob')),
       (error) => error.code === 'NOT_FOUND',
     );
-    assert.deepEqual(await server.call('assistant.remove', { id: 'chat-one-1234' }, as('bob')), {
+    assert.deepEqual(await server.call('ai-assistant.remove', { id: 'chat-one-1234' }, as('bob')), {
       removed: false,
     });
-    assert.deepEqual(await server.call('assistant.remove', { id: 'chat-one-1234' }, as('ada')), {
+    assert.deepEqual(await server.call('ai-assistant.remove', { id: 'chat-one-1234' }, as('ada')), {
       removed: true,
     });
-    const left = await server.call('assistant.chats', undefined, as('ada'));
+    const left = await server.call('ai-assistant.chats', undefined, as('ada'));
     assert.ok(!left.some((chat) => chat.id === 'chat-one-1234'));
     // A renamed chat keeps its name when the next answer is saved.
-    await server.call('assistant.rename', { id: 'chat-two-1234', title: 'Milk' }, as('ada'));
+    await server.call('ai-assistant.rename', { id: 'chat-two-1234', title: 'Milk' }, as('ada'));
     await answer(
       await post('ada', {
         id: 'chat-two-1234',
@@ -478,13 +478,13 @@ test('the assistant answers with the app’s operations; changes wait for the pe
       }),
     );
     const kept = await eventually(async () => {
-      const chat = await server.call('assistant.chat', { id: 'chat-two-1234' }, as('ada'));
+      const chat = await server.call('ai-assistant.chat', { id: 'chat-two-1234' }, as('ada'));
       assert.equal(chat.messages.length, 4);
       return chat;
     });
     assert.equal(kept.title, 'Milk');
     // The private operation never answers over HTTP.
-    assert.ok(!(await server.operations()).find((item) => item.id === 'assistant.open').exposed);
+    assert.ok(!(await server.operations()).find((item) => item.id === 'ai-assistant.open').exposed);
   } finally {
     await server?.stop();
     await new Promise((done) => model.close(done));

@@ -102,8 +102,10 @@ const plansBook = serviceKey<{
   value(organizationId: string, feature: string): Promise<unknown>;
 }>('plans.plans');
 
-/** The assistant's tool list, when the assistant is installed (an optional neighbour). */
-const assistantTools = serviceKey<{ offer(ids: readonly string[]): () => void }>('assistant.tools');
+/** The AI assistant's tool list (@bitakit/ai-assistant), when it is installed (an optional neighbour). */
+const assistantTools = serviceKey<{ offer(ids: readonly string[]): () => void }>(
+  'ai-assistant.tools',
+);
 
 const app = 'system:ai-credits';
 const toCredits = (amount: number | null | undefined) => (Number(amount) || 0) / creditUnit;

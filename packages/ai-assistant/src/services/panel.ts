@@ -10,7 +10,7 @@ export type AssistantPanelState = {
   prompt: { text: string; at: number; send?: boolean } | null;
 };
 
-/** What the panel's service offers (`useService('assistant.panel')`). */
+/** What the panel's service offers (`useService('ai-assistant.panel')`). */
 export type AssistantPanelApi = {
   state: Store<AssistantPanelState>;
   setOpen(open: boolean): void;
@@ -40,10 +40,10 @@ export default defineService(({ remote, store }): AssistantPanelApi => {
   let details: Record<string, unknown> | undefined;
   let about: { who: string; answer: Promise<AssistantAbout> } | undefined;
   const api = (): Operations => {
-    const found = (remote as unknown as Record<string, Operations | undefined>)['assistant'];
+    const found = (remote as unknown as Record<string, Operations | undefined>)['ai-assistant'];
     if (!found?.about)
       throw new Error(
-        "The assistant's operations are not published: add 'assistant.*' to `server.publish` in bitakit.config.ts.",
+        "The assistant's operations are not published: add 'ai-assistant.*' to `server.publish` in bitakit.config.ts.",
       );
     return found;
   };

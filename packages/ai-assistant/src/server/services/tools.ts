@@ -2,8 +2,8 @@ import { defineService, type ServerServiceContext } from '@bitakit/core/server';
 import type { AssistantTools } from '../../index.js';
 
 // assistant.tools: which operations the assistant may call. Plugins offer theirs at start (an
-// optional neighbour: `findService(services, serviceKey('assistant.tools'))?.offer([...])`); the
-// app adds or removes in its config (`configOverrides.assistant.tools`: `{ 'notes.add': true,
+// optional neighbour: `findService(services, serviceKey('ai-assistant.tools'))?.offer([...])`); the
+// app adds or removes in its config (`configOverrides['ai-assistant'].tools`: `{ 'notes.add': true,
 // 'ai-credits.limit': false }`). The route checks every ID against the server's exposed operations.
 
 function create({ config }: ServerServiceContext): AssistantTools {

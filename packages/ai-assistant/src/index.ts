@@ -2,7 +2,7 @@ import { serviceKey, type RequestContext } from '@bitakit/core';
 import type { AiCall } from '@bitakit/ai';
 
 /**
- * `@bitakit/assistant`: a chat beside every page. It answers with the app's own operations as
+ * `@bitakit/ai-assistant`: a chat beside every page. It answers with the app's own operations as
  * tools – a `query` runs, a `mutation` waits for the person's OK in the chat – and every call goes
  * through `server.call(…, request)` with the person's request, so it can do exactly what the person
  * may do, never more. Model calls go through `@bitakit/ai` (gates, usage, credits).
@@ -52,7 +52,7 @@ export type AssistantAbout = {
   endpoint: string;
 };
 
-/** One answer's work, prepared by the private operation `assistant.open` for the route. */
+/** One answer's work, prepared by the private operation `ai-assistant.open` for the route. */
 export type AssistantTurn = {
   call: AiCall;
   /** Operation IDs the model may call: a `query` runs, a `mutation` asks the person first. */
@@ -78,9 +78,9 @@ export type AssistantTools = {
   /** What the assistant may call: offered and configured, without what the config turns off. */
   list(): string[];
 };
-export const assistantTools = serviceKey<AssistantTools>('assistant.tools');
+export const assistantTools = serviceKey<AssistantTools>('ai-assistant.tools');
 
-/** The person's chats and what one answer needs (server service `assistant.history`). */
+/** The person's chats and what one answer needs (server service `ai-assistant.history`). */
 export type AssistantHistory = {
   about(ctx: RequestContext): Promise<AssistantAbout>;
   list(ctx: RequestContext): Promise<AssistantChatSummary[]>;
@@ -93,7 +93,7 @@ export type AssistantHistory = {
     input: { chat: string; locale?: string; screen?: AssistantScreen },
   ): Promise<AssistantTurn>;
 };
-export const assistantHistory = serviceKey<AssistantHistory>('assistant.history');
+export const assistantHistory = serviceKey<AssistantHistory>('ai-assistant.history');
 
 /** A tool name every provider accepts: the operation ID with `_` for its dots. */
 export const toolName = (id: string) => id.replace(/[^A-Za-z0-9_-]/g, '_');

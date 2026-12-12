@@ -107,10 +107,10 @@ export function History({
             <EmptyMedia variant="icon">
               <Messages aria-hidden="true" />
             </EmptyMedia>
-            <EmptyTitle>{say('assistant.history.empty', undefined, 'No chats yet')}</EmptyTitle>
+            <EmptyTitle>{say('aiAssistant.history.empty', undefined, 'No chats yet')}</EmptyTitle>
             <EmptyDescription>
               {say(
-                'assistant.history.emptyText',
+                'aiAssistant.history.emptyText',
                 undefined,
                 'Your questions and the answers stay here, only for you.',
               )}
@@ -126,7 +126,7 @@ export function History({
                   <form onSubmit={rename}>
                     <Input
                       autoFocus
-                      aria-label={say('assistant.history.name', undefined, 'Name of the chat')}
+                      aria-label={say('aiAssistant.history.name', undefined, 'Name of the chat')}
                       value={renaming.title}
                       maxLength={80}
                       onChange={(event) => setRenaming({ id: chat.id, title: event.target.value })}
@@ -135,11 +135,11 @@ export function History({
                     {/* Default sizes: the field and both buttons share one height. */}
                     <Button type="button" variant="ghost" onClick={() => setRenaming(null)}>
                       <Xmark aria-hidden="true" />
-                      {say('assistant.history.cancel', undefined, 'Cancel')}
+                      {say('aiAssistant.history.cancel', undefined, 'Cancel')}
                     </Button>
                     <Button type="submit" disabled={!renaming.title.trim()}>
                       <TickCircle aria-hidden="true" />
-                      {say('assistant.history.save', undefined, 'Save')}
+                      {say('aiAssistant.history.save', undefined, 'Save')}
                     </Button>
                   </form>
                 </Item>
@@ -169,7 +169,7 @@ export function History({
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      aria-label={say('assistant.history.more', undefined, 'More')}
+                      aria-label={say('aiAssistant.history.more', undefined, 'More')}
                     >
                       <More aria-hidden="true" />
                     </Button>
@@ -179,11 +179,11 @@ export function History({
                       onSelect={() => setRenaming({ id: chat.id, title: chat.title })}
                     >
                       <Edit2 aria-hidden="true" />
-                      {say('assistant.history.rename', undefined, 'Rename')}
+                      {say('aiAssistant.history.rename', undefined, 'Rename')}
                     </DropdownMenuItem>
                     <DropdownMenuItem variant="destructive" onSelect={() => setRemoving(chat)}>
                       <Trash4 aria-hidden="true" />
-                      {say('assistant.history.delete', undefined, 'Delete')}
+                      {say('aiAssistant.history.delete', undefined, 'Delete')}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -196,14 +196,14 @@ export function History({
         request={
           removing
             ? {
-                title: say('assistant.history.deleteTitle', undefined, 'Delete this chat?'),
+                title: say('aiAssistant.history.deleteTitle', undefined, 'Delete this chat?'),
                 description: say(
-                  'assistant.history.deleteText',
+                  'aiAssistant.history.deleteText',
                   { title: removing.title },
                   `“${removing.title || 'Chat'}” and its answers are deleted for good.`,
                 ),
                 destructive: true,
-                confirm: say('assistant.history.delete', undefined, 'Delete'),
+                confirm: say('aiAssistant.history.delete', undefined, 'Delete'),
               }
             : null
         }

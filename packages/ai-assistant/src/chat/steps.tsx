@@ -102,7 +102,7 @@ export function ToolStep({
             <CardTitle>{title}</CardTitle>
             <CardDescription>
               {say(
-                'assistant.approval.hint',
+                'aiAssistant.approval.hint',
                 undefined,
                 'This changes something. Nothing happens until you allow it.',
               )}
@@ -128,7 +128,7 @@ export function ToolStep({
               onClick={() => id && onAnswer({ id, approved: false })}
             >
               <Xmark aria-hidden="true" />
-              {say('assistant.approval.decline', undefined, 'Decline')}
+              {say('aiAssistant.approval.decline', undefined, 'Decline')}
             </Button>
             <Button
               type="button"
@@ -137,7 +137,7 @@ export function ToolStep({
               onClick={() => id && onAnswer({ id, approved: true })}
             >
               <TickCircle aria-hidden="true" />
-              {say('assistant.approval.allow', undefined, 'Allow')}
+              {say('aiAssistant.approval.allow', undefined, 'Allow')}
             </Button>
           </CardFooter>
         </Card>
@@ -145,37 +145,37 @@ export function ToolStep({
     }
     case 'approval-responded':
       return part.approval?.approved ? (
-        <Line tone="info">{say('assistant.step.allowed', { title }, `Allowed: ${title}`)}</Line>
+        <Line tone="info">{say('aiAssistant.step.allowed', { title }, `Allowed: ${title}`)}</Line>
       ) : (
         <Line icon={<Xmark aria-hidden="true" />}>
-          {say('assistant.step.declined', { title }, `Declined: ${title}`)}
+          {say('aiAssistant.step.declined', { title }, `Declined: ${title}`)}
         </Line>
       );
     case 'output-denied':
       return (
         <Line icon={<Xmark aria-hidden="true" />}>
-          {say('assistant.step.declined', { title }, `Declined: ${title}`)}
+          {say('aiAssistant.step.declined', { title }, `Declined: ${title}`)}
         </Line>
       );
     case 'output-error':
       return (
         <Line icon={<Danger aria-hidden="true" />} tone="error">
-          {say('assistant.step.failed', { title }, `Did not work: ${title}`)}
+          {say('aiAssistant.step.failed', { title }, `Did not work: ${title}`)}
         </Line>
       );
     case 'output-available':
       return result && result.ok === false ? (
         <Line icon={<Danger aria-hidden="true" />} tone="error">
-          {say('assistant.step.failed', { title }, `Did not work: ${title}`)}
+          {say('aiAssistant.step.failed', { title }, `Did not work: ${title}`)}
         </Line>
       ) : (
         <Line icon={<TickCircle aria-hidden="true" />} tone={meta.asks ? 'success' : 'neutral'}>
           {meta.asks
-            ? say('assistant.step.changed', { title }, `Done: ${title}`)
-            : say('assistant.step.read', { title }, `Looked up: ${title}`)}
+            ? say('aiAssistant.step.changed', { title }, `Done: ${title}`)
+            : say('aiAssistant.step.read', { title }, `Looked up: ${title}`)}
         </Line>
       );
     default:
-      return <Line>{say('assistant.step.working', { title }, `Working: ${title}`)}</Line>;
+      return <Line>{say('aiAssistant.step.working', { title }, `Working: ${title}`)}</Line>;
   }
 }

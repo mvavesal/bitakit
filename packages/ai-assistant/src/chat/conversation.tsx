@@ -137,11 +137,11 @@ export function Conversation({
                   <Sparkles aria-hidden="true" />
                 </EmptyMedia>
                 <EmptyTitle>
-                  {say('assistant.welcome.title', undefined, 'How can I help?')}
+                  {say('aiAssistant.welcome.title', undefined, 'How can I help?')}
                 </EmptyTitle>
                 <EmptyDescription>
                   {say(
-                    'assistant.welcome.text',
+                    'aiAssistant.welcome.text',
                     undefined,
                     'I can look things up in the app and, when you allow it, make changes for you.',
                   )}
@@ -152,7 +152,7 @@ export function Conversation({
             {about.starters.length > 0 && (
               <ul
                 className="flex flex-col gap-2"
-                aria-label={say('assistant.starters', undefined, 'Questions to start with')}
+                aria-label={say('aiAssistant.starters', undefined, 'Questions to start with')}
               >
                 {about.starters.map((starter) => (
                   <li key={starter}>
@@ -209,14 +209,14 @@ export function Conversation({
         )}
         {status === 'submitted' && (
           <StatusChip tone="neutral" pulse className="mt-4">
-            {say('assistant.thinking', undefined, 'Thinking…')}
+            {say('aiAssistant.thinking', undefined, 'Thinking…')}
           </StatusChip>
         )}
         {error && (
           <AlertMessage
             className="mt-4"
             tone="error"
-            title={say('assistant.failed', undefined, 'No answer')}
+            title={say('aiAssistant.failed', undefined, 'No answer')}
             onDismiss={clearError}
           >
             {messageOf(error)}
@@ -227,20 +227,20 @@ export function Conversation({
       <div className="shrink-0 p-3">
         <PromptBox
           id={promptId}
-          label={say('assistant.prompt.label', { name: about.name }, `Ask ${about.name}`)}
+          label={say('aiAssistant.prompt.label', { name: about.name }, `Ask ${about.name}`)}
           placeholder={say(
-            'assistant.prompt.placeholder',
+            'aiAssistant.prompt.placeholder',
             { name: about.name },
             `Ask ${about.name}…`,
           )}
           value={text}
           onChange={setText}
           onSubmit={() => ask(text)}
-          sendLabel={say('assistant.prompt.send', undefined, 'Send')}
+          sendLabel={say('aiAssistant.prompt.send', undefined, 'Send')}
           stop={
             busy
               ? {
-                  label: say('assistant.prompt.stop', undefined, 'Stop'),
+                  label: say('aiAssistant.prompt.stop', undefined, 'Stop'),
                   onClick: () => void stop(),
                 }
               : undefined

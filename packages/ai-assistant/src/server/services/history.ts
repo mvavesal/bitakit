@@ -50,8 +50,8 @@ function create({ services, config }: ServerServiceContext): AssistantHistory {
   const ai = () => getService(services, aiModels);
   const option = <T>(name: string, fallback: T) => config.plugin.get<T>([name], fallback);
   const name = () => {
-    const value = option<string>('name', 'Assistant');
-    return typeof value === 'string' && value.trim() ? value.trim().slice(0, 60) : 'Assistant';
+    const value = option<string>('name', 'AI assistant');
+    return typeof value === 'string' && value.trim() ? value.trim().slice(0, 60) : 'AI assistant';
   };
   const steps = () => {
     const value = Number(option<number>('steps', assistantLimits.steps));
@@ -130,7 +130,7 @@ function create({ services, config }: ServerServiceContext): AssistantHistory {
           .filter((item): item is string => typeof item === 'string' && !!item.trim())
           .map((item) => item.trim().slice(0, 200))
           .slice(0, assistantLimits.starters),
-        endpoint: option<string>('endpoint', '/api/assistant') || '/api/assistant',
+        endpoint: option<string>('endpoint', '/api/ai-assistant') || '/api/ai-assistant',
       };
     },
     async list(ctx) {

@@ -1,6 +1,6 @@
-# @bitakit/assistant — guide for agents
+# @bitakit/ai-assistant — guide for agents
 
-> For agents building an app with this package (it ships in `node_modules/@bitakit/assistant`).
+> For agents building an app with this package (it ships in `node_modules/@bitakit/ai-assistant`).
 > To change the package itself, follow the repository's own AGENTS.md instead.
 
 A chat beside every page. It answers with the app's own operations as tools and keeps each
@@ -11,13 +11,13 @@ usage records and, with `@bitakit/ai-credits`, credits).
 
 ## Use it
 
-1. Install `@bitakit/assistant` beside `@bitakit/ai` and `@bitakit/data`, and publish its
-   operations: `server: { publish: ['assistant.*'] }` in `bitakit.config.ts`.
+1. Install `@bitakit/ai-assistant` beside `@bitakit/ai` and `@bitakit/data`, and publish its
+   operations: `server: { publish: ['ai-assistant.*'] }` in `bitakit.config.ts`.
 2. Add the route the panel streams from:
 
 ```ts
-// src/app/api/assistant/route.ts (Next.js)
-import { assistantHandler } from '@bitakit/assistant/route';
+// src/app/api/ai-assistant/route.ts (Next.js)
+import { assistantHandler } from '@bitakit/ai-assistant/route';
 import { server } from '@/bitakit.gen.server';
 
 export const { POST } = assistantHandler(server);
@@ -39,38 +39,40 @@ opens beside the page (a full sheet on phones). Without a model key (`OPENROUTER
 - Plugins offer theirs when they start, as an optional neighbour:
 
 ```ts
-const assistantTools = serviceKey<{ offer(ids: readonly string[]): () => void }>('assistant.tools');
+const assistantTools = serviceKey<{ offer(ids: readonly string[]): () => void }>(
+  'ai-assistant.tools',
+);
 onStart(() => {
   withdraw = findService(services, assistantTools)?.offer(['notes.list', 'notes.add']);
 });
 onStop(() => withdraw?.());
 ```
 
-- The app adds and removes in `configOverrides.assistant.tools`: `{ 'notes.archive': true,
+- The app adds and removes in `configOverrides['ai-assistant'].tools`: `{ 'notes.archive': true,
 'ai-credits.overview': false }`. An ID that is not an exposed operation is left out with one
   warning. Offered today: `ai.usage`, `ai-credits.overview`, `ai-credits.meter`, `inbox.list`,
   `inbox.unread`.
 - A tool's result reaches the model as JSON (cut at 24,000 characters); a refusal as
   `CODE: message`, which the model explains.
 
-## Configuration (`configOverrides.assistant`)
+## Configuration (`configOverrides['ai-assistant']`)
 
-| Key            | Default            | What it does                                                  |
-| -------------- | ------------------ | ------------------------------------------------------------- |
-| `name`         | `'Assistant'`      | The panel's title and what the assistant calls itself         |
-| `instructions` | `''`               | The app's own rules, added after the assistant's              |
-| `starters`     | `[]`               | Up to four questions the empty chat offers                    |
-| `tools`        | `{}`               | Operation IDs: `true` adds, `false` removes                   |
-| `steps`        | `8`                | Model steps per answer (each tool round is one), 1 to 20      |
-| `endpoint`     | `'/api/assistant'` | Where the panel sends questions, if the route lives elsewhere |
+| Key            | Default               | What it does                                                  |
+| -------------- | --------------------- | ------------------------------------------------------------- |
+| `name`         | `'AI assistant'`      | The panel's title and what the assistant calls itself         |
+| `instructions` | `''`                  | The app's own rules, added after the assistant's              |
+| `starters`     | `[]`                  | Up to four questions the empty chat offers                    |
+| `tools`        | `{}`                  | Operation IDs: `true` adds, `false` removes                   |
+| `steps`        | `8`                   | Model steps per answer (each tool round is one), 1 to 20      |
+| `endpoint`     | `'/api/ai-assistant'` | Where the panel sends questions, if the route lives elsewhere |
 
 ## From screens
 
-- `useAssistantScreen({ … })` from `@bitakit/assistant/react` tells the assistant what the open page
+- `useAssistantScreen({ … })` from `@bitakit/ai-assistant/react` tells the assistant what the open page
   shows (a record's name and id, a filter): short facts, never secrets. The model gets them with
   the path and title as data, never as rules.
 - `useAssistant().ask(text, { send })` opens the panel with a question in the prompt; with `send`
-  it is asked at once in a new chat. The client service is `assistant.panel`.
+  it is asked at once in a new chat. The client service is `ai-assistant.panel`.
 
 ## What it keeps
 
@@ -80,8 +82,8 @@ onStop(() => withdraw?.());
 - At most 200 chats per person and organization (the oldest leave), 512 KB per chat (the oldest
   answers leave, the first question stays), titles of 80 characters from the first question.
   A renamed chat keeps its name.
-- Operations: `assistant.about`, `assistant.chats`, `assistant.chat`, `assistant.rename`,
-  `assistant.remove` (published) and `assistant.open` (private: the route's turn, holds functions).
+- Operations: `ai-assistant.about`, `ai-assistant.chats`, `ai-assistant.chat`, `ai-assistant.rename`,
+  `ai-assistant.remove` (published) and `ai-assistant.open` (private: the route's turn, holds functions).
 
 ## Refusals
 

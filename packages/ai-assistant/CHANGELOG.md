@@ -1,4 +1,4 @@
-# @bitakit/assistant
+# @bitakit/ai-assistant
 
 ## 0.3.1
 

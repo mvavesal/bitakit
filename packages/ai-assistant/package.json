@@ -1,5 +1,5 @@
 {
-  "name": "@bitakit/assistant",
+  "name": "@bitakit/ai-assistant",
   "version": "0.3.1",
   "type": "module",
   "sideEffects": [
@@ -65,12 +65,12 @@
     "@types/react": "^19",
     "typescript": "^5.9.3"
   },
-  "description": "BitaKit assistant: a chat beside every page that answers with the app's own operations as tools – reading ones run, changing ones ask the person first – with each person's chat history.",
+  "description": "BitaKit AI assistant: a chat beside every page that answers with the app's own operations as tools – reading ones run, changing ones ask the person first – with each person's chat history.",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mvavesal/bitakit.git",
-    "directory": "packages/assistant"
+    "directory": "packages/ai-assistant"
   },
   "publishConfig": {
     "access": "public"
@@ -84,7 +84,7 @@
     "plugin"
   ],
   "bitakit": {
-    "id": "assistant",
+    "id": "ai-assistant",
     "plugin": "./plugin",
     "server": "./server",
     "styles": "./styles.css"
