@@ -1,5 +1,13 @@
 # @bitakit/core
 
+## 0.3.12
+
+### Patch Changes
+
+- f2b7da4: An organization's API keys are now one contract, `organizationKeys` in `@bitakit/core` (`verify`, `get`, `list`,
+  `replaceMetadata`), answered by the app's sign-in. Code that checks or lists keys asks it and no longer imports a
+  sign-in engine's key code.
+
 ## 0.3.11
 
 ### Patch Changes

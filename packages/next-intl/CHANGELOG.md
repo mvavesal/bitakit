@@ -1,5 +1,14 @@
 # @bitakit/next-intl
 
+## 0.3.4
+
+### Patch Changes
+
+- 2abd503: Each package names its plugin (`bitakit.title`, sentence case): lists such as Settings › Plugins show "Audit log" or
+  "AI assistant" instead of the package name "@bitakit/audit". `scripts/check-plugin-titles.mjs` holds every package to it.
+- Updated dependencies [f2b7da4]
+  - @bitakit/core@0.3.12
+
 ## 0.3.3
 
 ### Patch Changes

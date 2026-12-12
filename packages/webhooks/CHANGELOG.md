@@ -1,5 +1,12 @@
 # @bitakit/webhooks
 
+## 0.3.2
+
+### Patch Changes
+
+- 2abd503: Each package names its plugin (`bitakit.title`, sentence case): lists such as Settings › Plugins show "Audit log" or
+  "AI assistant" instead of the package name "@bitakit/audit". `scripts/check-plugin-titles.mjs` holds every package to it.
+
 ## 0.3.1
 
 ### Patch Changes

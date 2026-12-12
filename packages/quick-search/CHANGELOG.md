@@ -1,5 +1,16 @@
 # @bitakit/quick-search
 
+## 0.3.6
+
+### Patch Changes
+
+- 2abd503: Each package names its plugin (`bitakit.title`, sentence case): lists such as Settings › Plugins show "Audit log" or
+  "AI assistant" instead of the package name "@bitakit/audit". `scripts/check-plugin-titles.mjs` holds every package to it.
+- Updated dependencies [f2b7da4]
+- Updated dependencies [2abd503]
+  - @bitakit/core@0.3.12
+  - @bitakit/app-preferences@0.3.6
+
 ## 0.3.5
 
 ### Patch Changes

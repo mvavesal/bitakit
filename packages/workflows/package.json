@@ -1,6 +1,6 @@
 {
   "name": "@bitakit/workflows",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "type": "module",
   "sideEffects": [
     "./styles.css"
@@ -60,11 +60,11 @@
   },
   "devDependencies": {
     "@bitakit/cli": "^0.3.13",
-    "@bitakit/core": "^0.3.10",
+    "@bitakit/core": "^0.3.12",
     "@bitakit/data": "^0.3.1",
     "@bitakit/discovery": "^0.3.8",
-    "@bitakit/integrations": "^0.3.1",
-    "@bitakit/jobs": "^0.3.1",
+    "@bitakit/integrations": "^0.3.3",
+    "@bitakit/jobs": "^0.3.2",
     "@bitakit/ui": "^0.3.8",
     "@types/node": "^24.0.0",
     "@types/react": "^19",

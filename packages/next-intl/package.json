@@ -1,6 +1,6 @@
 {
   "name": "@bitakit/next-intl",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "type": "module",
   "bitakit": {
     "title": "Translations",
@@ -35,7 +35,7 @@
     "test": "npm run build && node --test tests/*.test.mjs"
   },
   "dependencies": {
-    "@bitakit/core": "^0.3.5"
+    "@bitakit/core": "^0.3.12"
   },
   "peerDependencies": {
     "react": "^18.3.0 || ^19.0.0",
