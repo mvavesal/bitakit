@@ -91,6 +91,10 @@
     "title": "Workflows",
     "id": "workflows",
     "plugin": "./plugin",
+    "dependencies": [
+      "integrations",
+      "jobs"
+    ],
     "server": "./server",
     "discovery": "./discovery",
     "styles": "./styles.css"

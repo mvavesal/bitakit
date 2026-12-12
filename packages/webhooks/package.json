@@ -78,6 +78,9 @@
     "title": "Webhooks",
     "id": "webhooks",
     "plugin": "./plugin",
+    "dependencies": [
+      "jobs"
+    ],
     "server": "./server",
     "discovery": "./discovery"
   }

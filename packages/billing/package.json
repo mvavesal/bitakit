@@ -91,6 +91,9 @@
     "title": "Billing",
     "id": "billing",
     "plugin": "./plugin",
+    "dependencies": [
+      "plans"
+    ],
     "server": "./server",
     "discovery": "./discovery",
     "styles": "./styles.css"
