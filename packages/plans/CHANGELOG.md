@@ -1,5 +1,11 @@
 # @bitakit/plans
 
+## 0.3.3
+
+### Patch Changes
+
+- 00c5a6d: Each README opens with the package's preview card, and each description fits a marketplace summary (120 characters at most).
+
 ## 0.3.2
 
 ### Patch Changes

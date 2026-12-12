@@ -1,6 +1,6 @@
 {
   "name": "@bitakit/webhooks",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -52,8 +52,8 @@
     }
   },
   "devDependencies": {
-    "@bitakit/cli": "^0.3.13",
-    "@bitakit/core": "^0.3.12",
+    "@bitakit/cli": "^0.3.14",
+    "@bitakit/core": "^0.3.13",
     "@bitakit/data": "^0.3.1",
     "@bitakit/discovery": "^0.3.8",
     "@types/node": "^24.0.0",

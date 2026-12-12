@@ -1,6 +1,6 @@
 {
   "name": "@bitakit/property-inspector",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "BitaKit property inspector: one inspector for the properties of any object, with editors and validators added by file.",
   "type": "module",
   "sideEffects": false,
@@ -62,8 +62,8 @@
     }
   },
   "devDependencies": {
-    "@bitakit/cli": "^0.3.13",
-    "@bitakit/core": "^0.3.12",
+    "@bitakit/cli": "^0.3.14",
+    "@bitakit/core": "^0.3.13",
     "@bitakit/discovery": "^0.3.8",
     "@types/node": "^24.0.0",
     "@types/react": "^19",

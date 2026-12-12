@@ -1,5 +1,11 @@
 # @bitakit/core
 
+## 0.3.13
+
+### Patch Changes
+
+- 00ba42b: Without a translation plugin the runtime's translator says it knows no key (`has()` is false), so a screen that asks first shows its own English words. Before, it said yes to every key and Notifications showed keys like `inbox.topics.<id>.label` in an app without translations.
+
 ## 0.3.12
 
 ### Patch Changes

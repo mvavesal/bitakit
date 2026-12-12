@@ -1,5 +1,12 @@
 # @bitakit/billing-stripe
 
+## 0.3.4
+
+### Patch Changes
+
+- 9fb3757: The package names the plugins it cannot work without in `bitakit.dependencies`: AI assistant and AI credits need AI, Billing needs Plans, Stripe billing needs Billing, Email designer needs Property inspector, Integrations and Webhooks need Background jobs, Workflows needs Integrations and Background jobs. An app's discovery now starts them in that order and says clearly when one is missing; the marketplace shows them as what the package needs.
+- 00c5a6d: Each README opens with the package's preview card, and each description fits a marketplace summary (120 characters at most).
+
 ## 0.3.3
 
 ### Patch Changes

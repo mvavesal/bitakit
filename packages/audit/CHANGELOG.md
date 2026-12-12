@@ -1,5 +1,12 @@
 # @bitakit/audit
 
+## 0.3.3
+
+### Patch Changes
+
+- 58130b3: Each server operation writes its permission as a literal in its own file, so the build's permission record (`dist/plugin.permissions.json`) names the permission of every operation, and the marketplace shows it. Before, the record listed these operations as unreadable.
+- 00c5a6d: Each README opens with the package's preview card, and each description fits a marketplace summary (120 characters at most).
+
 ## 0.3.2
 
 ### Patch Changes

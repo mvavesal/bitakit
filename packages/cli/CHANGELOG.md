@@ -1,5 +1,13 @@
 # @bitakit/cli
 
+## 0.3.14
+
+### Patch Changes
+
+- c4f3aa1: `bitakit build`: each half of a plugin names only the dependencies that have that half. A plugin that depends on a browser-only plugin (the email designer on Property inspector) no longer stops the app's server from starting.
+- Updated dependencies [00ba42b]
+  - @bitakit/core@0.3.13
+
 ## 0.3.13
 
 ### Patch Changes

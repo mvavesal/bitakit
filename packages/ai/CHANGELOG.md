@@ -1,5 +1,12 @@
 # @bitakit/ai
 
+## 0.3.5
+
+### Patch Changes
+
+- 69f083d: The package ships its marketplace page (`marketplace/`): its listing with the setup it needs, the page text, a cover, an icon and screenshots of the real screens with made-up data. `homepage` points to its README.
+- 58130b3: Each server operation writes its permission as a literal in its own file, so the build's permission record (`dist/plugin.permissions.json`) names the permission of every operation, and the marketplace shows it. Before, the record listed these operations as unreadable.
+
 ## 0.3.4
 
 ### Patch Changes
