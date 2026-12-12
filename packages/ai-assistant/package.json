@@ -84,6 +84,7 @@
     "plugin"
   ],
   "bitakit": {
+    "title": "AI assistant",
     "id": "ai-assistant",
     "plugin": "./plugin",
     "server": "./server",

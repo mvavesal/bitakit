@@ -4,6 +4,7 @@
   "type": "module",
   "description": "The BitaKit settings UI: generated settings pages, field controls, navigation and the settings route.",
   "bitakit": {
+    "title": "App preferences",
     "plugin": "./foundation",
     "styles": "./styles.css"
   },

@@ -74,6 +74,7 @@
     "plugin"
   ],
   "bitakit": {
+    "title": "AI credits",
     "id": "ai-credits",
     "plugin": "./plugin",
     "server": "./server",

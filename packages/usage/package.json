@@ -61,6 +61,7 @@
     "plugin"
   ],
   "bitakit": {
+    "title": "Usage",
     "id": "usage",
     "plugin": "./plugin",
     "server": "./server"

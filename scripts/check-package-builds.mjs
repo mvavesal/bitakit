@@ -3,6 +3,11 @@
 // nothing to import (@bitakit/orpc and @bitakit/mcp 0.3.1). The release Pack job runs the root
 // `build:actions` script and then packs every package, so a package is covered when that script
 // builds it or when its own `prepack` runs its build.
+//
+// A build also reads the dist of the @bitakit packages it depends on, and the Pack job packs in an
+// order of its own: every such dependency must already be built by `build:actions`, and inside
+// that script before the package that needs it (@bitakit/workflows 0.3.2 needed integrations,
+// billing 0.3.2 plans, email-designer 0.3.2 property-inspector – each failed only in Pack).
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -28,14 +33,39 @@ function builtBy(script, seen = new Set()) {
 const released = /^\s*- run: npm run build:actions$/m.test(release)
   ? builtBy('build:actions')
   : new Set();
-const problems = [];
-let checked = 0;
+const order = [...released];
+const manifests = [];
 for (const name of await readdir(path.join(root, 'packages'))) {
   const manifest = JSON.parse(
     await readFile(path.join(root, 'packages', name, 'package.json'), 'utf8').catch(() => 'null'),
   );
-  if (!manifest || manifest.private || !manifest.files?.includes('dist')) continue;
+  if (manifest) manifests.push(manifest);
+}
+const shipsDist = new Set(
+  manifests.filter((manifest) => manifest.files?.includes('dist')).map(({ name }) => name),
+);
+const problems = [];
+let checked = 0;
+for (const manifest of manifests) {
+  if (manifest.private || !shipsDist.has(manifest.name)) continue;
   checked += 1;
+  const at = order.indexOf(manifest.name);
+  const needs = Object.keys({
+    ...manifest.dependencies,
+    ...manifest.devDependencies,
+    ...manifest.peerDependencies,
+  }).filter((name) => name !== manifest.name && shipsDist.has(name));
+  for (const name of needs) {
+    const built = order.indexOf(name);
+    if (built < 0)
+      problems.push(
+        `${manifest.name} builds against ${name}, which build:actions does not build. Add it to build:actions.`,
+      );
+    else if (at >= 0 && built > at)
+      problems.push(
+        `${manifest.name} builds against ${name}, which build:actions builds later. Move ${name} before it.`,
+      );
+  }
   if (!manifest.scripts?.build)
     problems.push(`${manifest.name} ships dist but has no build script.`);
   else if (

@@ -3,6 +3,7 @@
   "version": "0.3.3",
   "type": "module",
   "bitakit": {
+    "title": "Translations",
     "plugin": "./plugin"
   },
   "sideEffects": false,

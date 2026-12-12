@@ -88,6 +88,8 @@ package metadata; read that package's AGENTS.md for its contracts, not a second 
 
 Keep descriptive package fields in package.json. `bitakit.title`, `tags` and `coverImage` are
 canonical for installed packages; top-level legacy tags/images and plugin code remain fallbacks.
+Every package that ships a plugin sets `bitakit.title` in sentence case ("Audit log", "AI assistant"); without it lists
+show the package name. `scripts/check-plugin-titles.mjs` (part of the root `npm test`) holds it.
 Local and included folders preserve their `plugin.config.ts` metadata precedence. `bitakit.memberOf: ['*']` declares general purpose; explicit bundle
 IDs declare membership. Missing membership is unspecified. Local membership is derived from
 the application's `bitakit.bundle` or package name. `bundles: [{ id, label? }]` in host config

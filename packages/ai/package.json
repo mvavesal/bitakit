@@ -74,6 +74,7 @@
     "plugin"
   ],
   "bitakit": {
+    "title": "AI",
     "id": "ai",
     "plugin": "./plugin",
     "server": "./server",

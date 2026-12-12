@@ -69,6 +69,7 @@
     "typescript": "^5"
   },
   "bitakit": {
+    "title": "App shell",
     "plugin": "./foundation",
     "configuration": "shell",
     "styles": "./styles.css",

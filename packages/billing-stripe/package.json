@@ -62,6 +62,7 @@
     "plugin"
   ],
   "bitakit": {
+    "title": "Stripe billing",
     "id": "billing-stripe",
     "plugin": "./plugin",
     "server": "./server"

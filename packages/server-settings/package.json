@@ -57,6 +57,7 @@
     "plugin"
   ],
   "bitakit": {
+    "title": "Settings storage",
     "id": "server-settings",
     "plugin": "./plugin",
     "server": "./server"

@@ -67,6 +67,7 @@
     "access": "public"
   },
   "bitakit": {
+    "title": "Quick search",
     "plugin": "./foundation",
     "configuration": "quick-search",
     "styles": "./styles.css"
