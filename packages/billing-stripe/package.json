@@ -1,6 +1,6 @@
 {
   "name": "@bitakit/billing-stripe",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -35,11 +35,11 @@
     "@bitakit/core": "^0.3.8"
   },
   "devDependencies": {
-    "@bitakit/billing": "^0.3.2",
+    "@bitakit/billing": "^0.3.3",
     "@bitakit/cli": "^0.3.13",
-    "@bitakit/core": "^0.3.11",
+    "@bitakit/core": "^0.3.12",
     "@bitakit/data": "^0.3.1",
-    "@bitakit/plans": "^0.3.1",
+    "@bitakit/plans": "^0.3.2",
     "@bitakit/ui": "^0.3.8",
     "@types/node": "^24.0.0",
     "typescript": "^5.9.3"
