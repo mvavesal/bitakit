@@ -69,6 +69,7 @@ type Table<Row> = {
   deleteMany(args: { where: object }): Promise<{ count: number }>;
 };
 type Db = { webhook: Table<WebhookRow>; webhookDelivery: Table<DeliveryRow> };
+type Transactional = { $transaction<T>(work: (tx: unknown) => Promise<T>): Promise<T> };
 const tables = (db: unknown) => db as Db;
 
 /** What a person may set on a webhook. */
@@ -395,15 +396,18 @@ const create = ({ services, config, events }: ServiceContext) => {
           'LIMIT',
           `An organization has up to ${webhookLimits.perOrganization} webhooks.`,
         );
-      const id = randomUUID();
       const secret = newWebhookSecret();
-      const row = await db.webhook.create({
-        data: {
-          id,
-          ...values,
-          secret: box().seal(secret, sealContext(ctx.organization.id, id)),
-          createdById: ctx.user?.id ?? '',
-        },
+      const sealer = box();
+      // Sealed for the row's owner, which the app decides (the organization unless its database
+      // says otherwise, e.g. a workspace): a new row learns it from the database, in the same
+      // transaction. Deliveries open the secret with that owner.
+      const row = await (data().as(ctx) as unknown as Transactional).$transaction(async (tx) => {
+        const made = await tables(tx).webhook.create({
+          data: { id: randomUUID(), ...values, secret: '', createdById: ctx.user?.id ?? '' },
+        });
+        const sealed = sealer.seal(secret, sealContext(made.ownerId, made.id));
+        await tables(tx).webhook.updateMany({ where: { id: made.id }, data: { secret: sealed } });
+        return { ...made, secret: sealed };
       });
       return { webhook: view(row), secret };
     },
