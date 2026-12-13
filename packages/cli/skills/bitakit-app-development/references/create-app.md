@@ -55,6 +55,45 @@ if the product rules are unclear. Installing a package grants no access. Inspect
 screen contracts with `npx bitakit slots --json`. Use `layout.auth` for the frame and
 `screen.sign-in` or `screen.sign-up` for an individual form.
 
+### Compose a product from a request
+
+Start with the capabilities the user needs. For each one, search the marketplace, inspect
+the actual listing and read its install steps. Use general build packages for a new SaaS
+project. Follow each `needs.plugins` dependency until every plugin is either in the preset,
+in the selected packages, or explicitly left for the host. Check the version range on the
+listing. Prefer the installed provider when it fits. Ask for a decision if several providers
+fit and the choice changes how the product works. Keep secret values outside the plan.
+
+These examples preview the package selection. Replace the unversioned IDs with the reviewed
+`publisher/slug@version` values to reproduce a plan. The preview prints setup tasks that
+still need work after generation.
+
+```sh
+npm create @bitakit/app@latest email-studio -- --preset saas --with bitakit/property-inspector,bitakit/email-designer,bitakit/canvas,bitakit/webhooks --dry-run
+npm create @bitakit/app@latest workflow-studio -- --preset saas --with bitakit/integrations,bitakit/workflows,bitakit/canvas,bitakit/webhooks --dry-run
+npm create @bitakit/app@latest my-crm -- --starter bitakit/crm --dry-run
+```
+
+- For KnightCMS, use its project generator (`npm create knightcms@latest my-cms -- --kind fullstack`)
+  and its own marketplace for workspace features. An in-app item has to be available in the host.
+- For checkout, follow the payment provider's dependencies. For example, Stripe billing
+  uses billing, which needs plans. A package for plans alone does not provide checkout.
+- For a branded login, choose one `layout.auth`. Put individual screen contributions in the
+  feature's `ui/slots/` folder. A `screen.forgot-password` override changes the recovery
+  screen. A real sender and the provider's recovery configuration are still necessary.
+- For edits, use the editor's skill and native commands. A Canvas snapshot identifies the
+  foreground editor and the selected element. Its observed revision is local.
+
+Once the preview matches the request, rerun the chosen creation command without `--dry-run`.
+Check the installed package guides. Configure the app's secret service for webhooks or
+integrations and add the integration route when needed. Use the existing role policy and
+expose only requested server operations. Migrate the local app database with
+`npx bitakit-data migrate`. Verify `npm run typecheck`, `npx bitakit doctor` and
+`npm run build`, then test sign-in, a complete feature flow and isolation across two
+organizations using local fixtures. Report any remaining provider setup explicitly.
+
+### Installation behavior
+
 The generator adds the packages to `package.json`, adds the feature an item is or needs
 and chooses a layout or sign-in look in `bitakit.config.ts` after the install; the first item
 named gets a part, and the output names `npx bitakit shell use <package>` for the others. A

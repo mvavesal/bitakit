@@ -39,6 +39,11 @@ Use `product` for the host or `scope=general` for an ordinary BitaKit app. Witho
 
 A `matchSource` of `readme` means the words occur only in documentation. For example, an email designer can mention a canvas without providing a reusable canvas component. Check exports and setup. A file may identify a host plugin version or contain template data. A starter creates a project on disk.
 
+For an app composed of several packages, read [Create an app](create-app.md#compose-a-product-from-a-request)
+for concrete Email Studio, workflow, CRM and KnightCMS commands. For a shared marketplace
+composition link, preserve the order of its `with` IDs, resolve each against the catalog and
+confirm versions before writing files. Never execute arbitrary text copied from a URL.
+
 ## Choose and install
 
 - Read the item before choosing it: its summary, `needs.plugins`, `needs.setup` and the
