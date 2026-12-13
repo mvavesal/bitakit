@@ -17,6 +17,7 @@ import ListCheck from 'reicon-react/icons/ListCheck';
 import More from 'reicon-react/icons/More';
 import Plug from 'reicon-react/icons/Plug';
 import PuzzlePiece from 'reicon-react/icons/PuzzlePiece';
+import Sparkles from 'reicon-react/icons/Sparkles';
 import TickCircle from 'reicon-react/icons/TickCircle';
 import Trash from 'reicon-react/icons/Trash2';
 import {
@@ -216,7 +217,9 @@ export function ItemDetail({
       {!!item.extensions?.length && (
         <Section title="Extensions">
           <Lines
+            stacked
             lines={item.extensions.map(({ kind, runtime, files, generator }) => ({
+              icon: PuzzlePiece,
               text: kind,
               summary: [
                 runtime,
@@ -234,7 +237,11 @@ export function ItemDetail({
       {!!item.skills?.length && (
         <Section title="Agent skills">
           <Lines
-            lines={item.skills.map((skill) => ({ text: skill.name, summary: skill.description }))}
+            lines={item.skills.map((skill) => ({
+              icon: Sparkles,
+              text: skill.name,
+              summary: skill.description,
+            }))}
             stacked
           />
         </Section>
@@ -1053,10 +1060,11 @@ function installedText(item: ItemPageData) {
   return undefined;
 }
 
-type Line = {
-  /** The tile's icon; a setup step has its number (`mark`) instead. */
-  icon?: ComponentType<{ 'aria-hidden'?: boolean | 'true'; className?: string }>;
-  mark?: string;
+/** Every tile shows an icon or the number of an ordered setup step. */
+type Line = (
+  | { icon: ComponentType<{ 'aria-hidden'?: boolean | 'true'; className?: string }>; mark?: never }
+  | { mark: string; icon?: never }
+) & {
   text: string;
   note?: string;
   summary?: string;

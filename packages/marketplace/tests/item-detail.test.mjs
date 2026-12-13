@@ -348,3 +348,21 @@ test('without related items there is no section', async (t) => {
   });
   assert.equal(page.querySelector('section[aria-label="More in App layouts"]'), null);
 });
+
+test('skills and extension templates render decorative icons and use the available width', async (t) => {
+  const page = await mount(t, {
+    ...pageData([]),
+    skills: [{ name: 'bitakit-canvas', description: 'Inspect the active visual editor.' }],
+    extensions: [{ kind: 'sample.tools', provider: '@sample/tools', runtime: 'client', files: 1 }],
+    readme: 'The detailed description.',
+  });
+  for (const name of ['bitakit-canvas', 'sample.tools']) {
+    const row = [...page.querySelectorAll('section li')].find((item) =>
+      item.textContent.includes(name),
+    );
+    assert.ok(row.querySelector('[aria-hidden="true"] svg'));
+    assert.doesNotMatch(row.parentElement.className, /max-w-/);
+  }
+  assert.doesNotMatch(page.querySelector('header h1 + p').className, /max-w-/);
+  assert.ok(page.querySelector('.prose.max-w-none'));
+});
