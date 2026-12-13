@@ -1,7 +1,7 @@
 {
   "name": "@bitakit/canvas",
   "version": "0.3.0",
-  "description": "Connect tools to an open visual editor. Inspect the active document, revision, selection and editing operations.",
+  "description": "Connect BitaKit tools to an open visual editor. Inspect the active document, revision, selection and editing operations.",
   "type": "module",
   "sideEffects": false,
   "files": [
