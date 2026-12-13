@@ -1,5 +1,11 @@
 # @bitakit/email
 
+## 0.3.3
+
+### Patch Changes
+
+- 1c9ea13: System emails can opt into a centered heading with an optional illustration in place of the logo and divider. Existing templates retain their standard header.
+
 ## 0.3.2
 
 ### Patch Changes
