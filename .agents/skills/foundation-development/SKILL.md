@@ -733,7 +733,10 @@ options?)` and `preview({ operation: 'replace', ids, plugins })` use the same ex
   its successor. Keep the document, validation, undo history, and authorization with the editor.
   `@bitakit/email-designer/canvas` adapts its native session. The Workflows editor attaches
   `workflowCanvasView` only on its Steps tab. Keep step inputs, credentials and run data out of
-  snapshots. Remote access and live collaboration are separate concerns. Test close, replacement, selection changes and lifecycle cleanup.
+  snapshots. Apply the editor’s existing visibility rules when reading the selection. For example,
+  selecting an internal CMS field must clear the shared selection so its ID and label stay private.
+  Remote access and live collaboration are separate concerns. Test close, replacement, private
+  selections, selection changes and lifecycle cleanup.
 - Marketplace discovery uses the same server ranking for the website, `/v1/items?q=` and MCP.
   A README-only hit is related documentation. Check the actual item and its product before
   recommending it. `contains=skills` finds packages with agent skills. `artifact=file` includes
