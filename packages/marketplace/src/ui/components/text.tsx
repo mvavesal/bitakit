@@ -119,9 +119,8 @@ export function MarkdownText({
         'prose-headings:scroll-mt-24 prose-a:font-medium prose-a:underline-offset-4 prose-li:my-1 [&_.contains-task-list]:list-none [&_.contains-task-list]:ps-0 [&_.task-list-item_input]:me-2 ' +
         (size === 'sm'
           ? 'prose prose-sm max-w-none'
-          : // A page's text: a readable line length, and headings that stay below the page's own
-            // section titles (text-xl).
-            'prose max-w-3xl prose-headings:font-semibold prose-headings:tracking-tight prose-h1:text-xl prose-h2:mt-10 prose-h2:mb-3 prose-h2:text-lg prose-h3:mt-8 prose-h3:text-base')
+          : // Keep headings smaller than the page's own section titles.
+            'prose max-w-none [overflow-wrap:anywhere] prose-headings:font-semibold prose-headings:tracking-tight prose-h1:text-xl prose-h2:mt-10 prose-h2:mb-3 prose-h2:text-lg prose-h3:mt-8 prose-h3:text-base')
       }
     >
       <Markdown

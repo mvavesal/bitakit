@@ -209,3 +209,48 @@ test('the store keeps versions, languages and publishing per organization; a pub
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('plugin styles create snapshots and shared blocks render with the registered catalog', async () => {
+  const { applyEmailBrand, discoverEmailStyles, discoverEmailBlocks } = await import(
+    '../dist/index.js'
+  );
+  const { discoveredFile } = await import('@bitakit/core');
+  const style = {
+    id: 'shop.blue',
+    name: 'Blue',
+    accent: '#155e75',
+    foreground: '#172554',
+    background: '#f1f5f9',
+    paper: '#ffffff',
+    buttonText: '#ffffff',
+    fontFamily: 'Arial',
+  };
+  const [picked] = discoverEmailStyles([discoveredFile(style, 'blue', 'blue.ts')], 'shop');
+  const [divider] = discoverEmailBlocks(
+    [
+      discoveredFile(
+        { ...standardBlocks.find((item) => item.id === 'email-blocks.divider'), id: 'shop.rule' },
+        'rule',
+        'rule.ts',
+      ),
+    ],
+    'shop',
+  );
+  const draft = applyEmailBrand(
+    {
+      version: 1,
+      direction: 'ltr',
+      subject: 'New',
+      preheader: '',
+      blocks: [{ id: 'one', type: 'shop.rule', values: {} }],
+    },
+    picked,
+  );
+  picked.name = 'Updated';
+  assert.equal(draft.brandStyle.name, 'Blue');
+  assert.match(await renderEmail(draft, {}, [...standardBlocks, divider]), /border-top/i);
+  assert.throws(
+    () => discoverEmailStyles([discoveredFile(style, 'red', 'red.ts')], 'shop'),
+    /shop.red/,
+  );
+});

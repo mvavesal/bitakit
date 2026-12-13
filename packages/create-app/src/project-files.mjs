@@ -35,10 +35,10 @@ export async function writeProjectFiles(root, files) {
  * Raise an entry when a template starts using a newer API; drop entries at a new release line.
  */
 export const minimumVersions = {
-  // `bitakit marketplace`, package skills and themes in `bitakit build`.
-  cli: '0.3.12',
-  // Package themes and skills (`themes/`, `skills/` beside a plugin package's entry).
-  discovery: '0.3.7',
+  // Project-owned generators and packed-consumer checks.
+  cli: '0.3.18',
+  // Client, server and shared contribution descriptions for packaged plugins.
+  discovery: '0.3.12',
   // Settings → Themes offers the themes plugin packages ship.
   shell: '0.3.7',
 };

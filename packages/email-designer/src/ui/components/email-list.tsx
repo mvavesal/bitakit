@@ -35,6 +35,7 @@ import {
   TableHeader,
   TableRow,
 } from '@bitakit/ui/components';
+import { applyEmailBrand } from '../../brands.js';
 import type { EmailCatalog } from '../../catalog.js';
 import type { EmailsApi } from '../../services/emails.js';
 import type { EmailRecord } from '../../store.js';
@@ -211,6 +212,9 @@ function NewEmail({
 }) {
   const catalog = useService('email-designer.catalog') as EmailCatalog | undefined;
   const starters = catalog?.templates ?? [];
+  const styles = catalog?.styles ?? [];
+  const [styleId, setStyleId] = useState('default');
+  const style = styles.find((item) => item.id === styleId);
   const [name, setName] = useState('');
   const [starter, setStarter] = useState('');
   const [busy, setBusy] = useState(false);
@@ -230,7 +234,9 @@ function NewEmail({
             category: 'transactional',
             description: '',
             icon: 'Sms',
-            payload: JSON.stringify(chosen.document),
+            payload: JSON.stringify(
+              style ? applyEmailBrand(chosen.document, style) : chosen.document,
+            ),
           },
         }),
       );
@@ -270,12 +276,30 @@ function NewEmail({
               <SelectContent>
                 {starters.map((item) => (
                   <SelectItem key={item.id} value={item.id}>
-                    {starterName(item.id)}
+                    {item.source === 'plugin' ? item.title : starterName(item.id)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </Field>
+          {styles.length > 0 && (
+            <Field>
+              <FieldLabel htmlFor="email-designer-new-style">Email style</FieldLabel>
+              <Select value={styleId} onValueChange={setStyleId}>
+                <SelectTrigger id="email-designer-new-style" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="default">Keep template style</SelectItem>
+                  {styles.map((item) => (
+                    <SelectItem key={item.id} value={item.id}>
+                      {item.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          )}
           {error && <AlertMessage tone="error">{error}</AlertMessage>}
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={onCancel}>

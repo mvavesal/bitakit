@@ -74,6 +74,20 @@ export const providesSchema = z.object({
    * `description`.
    */
   skills: z.array(z.object({ name: skillNameSchema, description: z.string().min(1) })).default([]),
+  /** Integration kinds supplied or consumed. Count source files, not entries inside records. */
+  extensions: z
+    .array(
+      z.object({
+        kind: id,
+        runtime: z.enum(['client', 'server', 'both']),
+        files: z.int().nonnegative(),
+        provider: id,
+        generator: z
+          .object({ command: z.string().regex(/^[a-z][a-z0-9-]*$/), description: id })
+          .optional(),
+      }),
+    )
+    .optional(),
   /** Source files whose content the build could not read statically; the record lacks them. */
   unresolved: z.array(z.string()).default([]),
 });

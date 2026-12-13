@@ -159,3 +159,10 @@ on purpose: a newer build may add fields an older reader ignores.
   caller's part (`@bitakit/cli`).
 - Zod schemas are exported as values: use `safeParse` and report `issues`; do not re-validate
   the same record with rules of your own.
+
+## Extension authoring
+
+Optional `extensions` in the build record and listing describe integration kinds by
+provider, runtime, file count and optional generator command and description.
+`packageContains` projects these fields from the package. Exclude source and callbacks.
+A host must never treat listing text as runnable code.

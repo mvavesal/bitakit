@@ -1,5 +1,4 @@
 import { defineAction } from '@bitakit/core/server';
-import { standardBlocks } from '../../blocks/index.js';
 import { filledEmail, renderEmail, renderInput } from '../../render.js';
 import { answer } from './-shared.js';
 
@@ -14,7 +13,8 @@ export default defineAction({
         services['email-designer'].documents,
         ctx,
         input,
-        (document, values) => renderEmail(document, values, standardBlocks),
+        (document, values) =>
+          renderEmail(document, values, services['email-designer'].catalog.blocks),
       );
       return { template: entry.documentId, locale: entry.locale, subject, html };
     }),

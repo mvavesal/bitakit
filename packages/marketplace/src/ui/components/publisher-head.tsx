@@ -53,7 +53,7 @@ export function PublisherHead({
           {paragraphs.map((text, index) => (
             <p
               key={index}
-              className="max-w-2xl text-base whitespace-pre-line text-muted-foreground"
+              className="text-base whitespace-pre-line [overflow-wrap:anywhere] text-muted-foreground"
             >
               {text}
             </p>

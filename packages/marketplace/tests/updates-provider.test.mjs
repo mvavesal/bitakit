@@ -94,3 +94,32 @@ test('where the app serves the operations, nothing is asked until someone is sig
     container.remove();
   }
 });
+
+test('a protected marketplace waits for identity and offers a way back after sign-in', async (t) => {
+  const { defineService, authService } = await import('@bitakit/core');
+  const { MarketplaceAccess } = await import('../dist/ui/components/marketplace-access.js');
+  const session = { user: null, organizationId: null, pending: false, error: null };
+  const identity = {
+    id: 'identity',
+    services: {
+      session: defineService(
+        () => ({ getSnapshot: () => session, subscribe: () => () => {}, async signOut() {} }),
+        { provides: authService },
+      ),
+    },
+  };
+  const config = {
+    plugins: [identity, marketplacePlugin()],
+    remote: { endpoint: 'https://app.example/api/rpc', operations: ['marketplace.items'] },
+  };
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  t.after(async () => act(async () => root.unmount()));
+  await act(async () =>
+    root.render(
+      h(BitaKitRuntimeProvider, { config }, h(MarketplaceAccess, null, 'private content')),
+    ),
+  );
+  assert.equal(container.querySelector('button')?.textContent, 'Sign in');
+  assert.doesNotMatch(container.textContent, /private content/);
+});

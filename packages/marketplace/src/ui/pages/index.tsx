@@ -1,4 +1,5 @@
 'use client';
+import { MarketplaceAccess, MarketplaceSignedOut } from '../components/marketplace-access.js';
 import { useEffect, useMemo, useState } from 'react';
 import Shop5 from 'reicon-react/icons/Shop5';
 import Warning from 'reicon-react/icons/Warning';
@@ -16,6 +17,14 @@ import { ItemBrowser } from '../components/item-browser.js';
 // app's packages (its runtime inventory) mark package items installed here, and Status narrows the
 // loaded list to what this organization has installed or can update, without loading it again.
 export default function MarketplacePage() {
+  return (
+    <MarketplaceAccess>
+      <Content />
+    </MarketplaceAccess>
+  );
+}
+
+function Content() {
   const [filters] = useQueryStates(filterParsers);
   const [{ status }] = useQueryStates(statusParser);
   const inventory = useRuntimeInventory();
@@ -42,6 +51,7 @@ export default function MarketplacePage() {
       ),
     [list.view, packages, status],
   );
+  if (list.status === 'unauthorized') return <MarketplaceSignedOut />;
   const product = view?.facets.scope[0]?.label.replace(/^For /, '');
   return (
     <div className="flex flex-col gap-6">

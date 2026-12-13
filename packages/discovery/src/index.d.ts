@@ -9,6 +9,18 @@ export type ContributionKindSpec = {
   from: string;
   /** Normalizer export: (files, moduleId) => values. */
   normalize: string;
+  /** A provider-owned example for bitakit add. The CLI owns paths and never overwrites files. */
+  scaffold?: {
+    /** Omit for a companion generated together with another kind. */
+    command?: string;
+    description: string;
+    /** Runtime dependency the consuming package must declare. */
+    plugin?: string;
+    /** Other kinds this example requires, such as a matching server handler. */
+    companions?: readonly string[];
+    extension?: 'ts' | 'tsx';
+    source: (target: { plugin: string; name: string; title: string }) => string;
+  };
   /** Optional package-owned type map populated from discovered files and module IDs. */
   types?: { entry: string; map: string };
   /**
@@ -178,7 +190,7 @@ export type DescribedServer = {
   services: DescribedEntry[];
   interceptors: DescribedEntry[];
   /**
-   * Files of the server-only contribution kinds (`server/contributions/<directory>`), by kind
+   * Files of server and shared contribution kinds, by kind
    * name. Only kinds known to the caller are listed: `describeBitaKit` knows `kinds` of
    * bitakit.config.ts and, unless `packageMetadataOnly`, the kinds packages declare.
    */
@@ -246,9 +258,11 @@ export type DescribedModule = {
   configs: DescribedEntry[];
   interceptors: DescribedEntry[];
   /** The server half; every other file under `server/` is the module's own code. */
+  contributions?: Record<string, DescribedEntry[]>;
   server: DescribedServer;
 };
 export type BitaKitDescription = {
+  kinds: readonly ContributionKindSpec[];
   root: string;
   bundle?: string;
   knownBundles?: readonly { id: string; label?: string }[];
@@ -334,7 +348,7 @@ export function describeBitaKit(
   options?: { packageMetadataOnly?: boolean; auditPackageStyles?: boolean },
 ): Promise<BitaKitDescription>;
 /**
- * `kinds` lists integration kinds whose server-only files go into `server.contributions`.
+ * Kinds contribute to `contributions`, `server.contributions` or both according to runtime.
  * `locales` and `themes` are the module's `locales/*.json` and `themes/*.json` files, `skills`
  * its agent skills' `skills/<name>/SKILL.md` files.
  */
@@ -343,6 +357,7 @@ export function describeModule(
   options?: { kinds?: readonly ContributionKindSpec[] },
 ): Promise<
   Omit<DescribedModule, 'id'> & {
+    kinds: readonly ContributionKindSpec[];
     setup?: string;
     locales: string[];
     themes: string[];

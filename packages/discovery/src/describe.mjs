@@ -81,7 +81,20 @@ async function contributionsOf(
       variant,
       file: relative(file),
     }));
+  const client = {};
   result.server = await serverOf(base, list, relative, warnings, relativeTo, kinds);
+  for (const kind of kinds) {
+    const found = await discoverEntries(base, list, kind, { relativeTo });
+    warnings.push(...found.warnings);
+    if (!found.entries.length) continue;
+    const entries = found.entries.map((entry) => ({
+      path: entry.path.join('.'),
+      file: relative(entry.file),
+    }));
+    client[kind.name] = entries;
+    if (kind.runtime === 'both') result.server.contributions[kind.name] = entries;
+  }
+  if (Object.keys(client).length) result.contributions = client;
   return result;
 }
 
@@ -102,7 +115,7 @@ async function serverOf(base, list, relative, warnings, relativeTo, kinds) {
   };
   for (const kind of serverKindNames) server[kind] = await describe(kind);
   server.contributions = {};
-  for (const kind of kinds.filter((item) => item.runtime === 'server')) {
+  for (const kind of kinds) {
     const entries = await describe(kind);
     if (entries.length) server.contributions[kind.name] = entries;
   }
@@ -265,6 +278,7 @@ export async function describeBitaKit(
   return {
     root,
     ...bundleContext,
+    kinds,
     packagePlugins: installed.pluginPackages ?? {},
     framework: config.framework ?? detectFramework(rootManifest),
     pluginsDirectory: relative(directory),
@@ -328,15 +342,15 @@ export async function describeBitaKit(
 
 /**
  * The contribution files of one module folder, such as a plugin package's `src`, using app
- * conventions. `kinds` (integration kind specs) adds the files of server-only kinds to
- * `server.contributions`.
+ * conventions. Integration files are grouped by kind on each side, matching generation.
  */
 export async function describeModule(directory, { kinds = [] } = {}) {
   const base = await realpath(directory);
   const list = await files(base);
   const warnings = [];
+  const specs = mergedKindSpecs([], kinds);
   const entries = await contributionsOf(base, list, (file) => file, warnings, base, {
-    kinds: mergedKindSpecs([], kinds),
+    kinds: specs,
   });
   const setup = list.find((file) => file === path.join(base, 'setup.ts'));
   const jsonIn = (folder) =>
@@ -346,6 +360,7 @@ export async function describeModule(directory, { kinds = [] } = {}) {
   // `server/models/<name>.zmodel`: its data models.
   return {
     directory: base,
+    kinds: specs,
     ...entries,
     setup,
     locales: jsonIn('locales'),

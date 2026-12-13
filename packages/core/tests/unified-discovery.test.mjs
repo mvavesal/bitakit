@@ -1087,6 +1087,7 @@ test('describeBitaKit and describeModule summarize modules, packages and warning
     assert.deepEqual(Object.keys(description), [
       'root',
       'knownBundles',
+      'kinds',
       'packagePlugins',
       'framework',
       'pluginsDirectory',
@@ -1178,6 +1179,7 @@ test('describeBitaKit and describeModule summarize modules, packages and warning
       'events',
       'installers',
       'interceptors',
+      'kinds',
       'locales',
       'models',
       'pages',

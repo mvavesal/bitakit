@@ -374,7 +374,9 @@ test('every bitakit command and option the texts name is registered', async () =
     'check',
     'init',
     'open',
+    'plan',
     'pull',
+    'search',
     'shots',
     'status',
   ]);

@@ -12,6 +12,18 @@ export default function discovery() {
       runtime: 'server',
       from: '@bitakit/workflows',
       normalize: 'discoverWorkflowSteps',
+      scaffold: {
+        command: 'workflow-step',
+        description: 'Add a server step that returns a result without external effects.',
+        plugin: 'workflows',
+        source: ({ title }) => `import { defineWorkflowStep } from '@bitakit/workflows';
+
+export default defineWorkflowStep({
+  label: '${title}',
+  run({ test }) { return { output: { test } }; },
+});
+`,
+      },
     },
     {
       name: 'workflow-triggers',
@@ -19,6 +31,23 @@ export default function discovery() {
       runtime: 'server',
       from: '@bitakit/workflows',
       normalize: 'discoverWorkflowTriggers',
+      scaffold: {
+        command: 'workflow-trigger',
+        description: 'Start a workflow from an app event. Connect the verified owner before use.',
+        plugin: 'workflows',
+        source: ({
+          plugin,
+          name,
+          title,
+        }) => `import { defineWorkflowTrigger } from '@bitakit/workflows';
+
+export default defineWorkflowTrigger({
+  label: '${title}', event: '${plugin}.${name}',
+  // Return { owner, key, data } from a trusted event when ready.
+  start() { return null; },
+});
+`,
+      },
     },
   ];
 }

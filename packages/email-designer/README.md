@@ -18,3 +18,13 @@ designer). Each is a replaceable part: a file `src/ui/slots/email-designer.list.
 ```
 
 See [AGENTS.md](./AGENTS.md) for the parts, the operations and the storage contract.
+
+## Extension authoring
+
+Use `npx bitakit add email-template brand/welcome`, `npx bitakit add email-style brand/ocean`
+or `npx bitakit add email-block brand/rule`. Omit `brand/` in a plugin package.
+`defineEmailStyle` uses the existing brand parser. Style IDs follow the same naming
+rule as templates. New drafts apply the selected style once and keep their own snapshot.
+The template style remains the default. Blocks run in both the editor and server renderer.
+Keep them safe on both sides and export the consuming package's server half. Templates
+and styles are client contributions. Test the packed plugin and preview its custom block.

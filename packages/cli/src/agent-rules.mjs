@@ -68,7 +68,7 @@ export function appPluginAgentRules(id, files, { navigationSlot } = {}) {
   };
   return `# ${id} plugin
 
-This folder owns the \`${id}\` feature. ${Object.hasOwn(files, 'services/list.ts') ? 'The starter manages an in-memory entry list; data is lost on reload.' : 'The starter provides a page to build the feature on.'}
+This folder owns the \`${id}\` feature. ${Object.hasOwn(files, 'services/list.ts') ? 'The starter manages an in-memory entry list; data is lost on reload.' : Object.hasOwn(files, 'ui/pages/index.tsx') ? 'The starter provides a page to build the feature on.' : 'It contributes files through the installed plugin contracts.'}
 Follow the app's root \`AGENTS.md\` and \`bitakit-app-development\` skill for shared conventions.
 
 ## Files and contracts
@@ -77,7 +77,10 @@ Paths are relative to this folder; discovery connects these files automatically.
 
 ${Object.keys(files)
   .sort()
-  .map((file) => `- \`${file}\`: ${details[file]}`)
+  .map(
+    (file) =>
+      `- \`${file}\`: ${details[file] ?? 'Use the provider’s contract and run npm run typecheck after edits.'}`,
+  )
   .join('\n')}
 
 ## Maintenance
@@ -117,13 +120,12 @@ the file path is the ID. Discovery generates \`src/bitakit.gen.*\`; there is no 
 | Shared state or logic | \`services/<file>.ts\`: \`defineService(({ store }) => ({ ... }))\`, \`services.<name>.<file>\` |
 | Server data or secrets | \`server/actions/<file>.ts\` (\`access\`, \`expose: true\`); buttons call \`remote.<name>.<file>()\` |
 | A user setting | \`settings.ts\`: \`defineSettings({ size: setting({ default: 20 }) })\`, \`settings.<name>.size\` |
-| Tell other features something happened | \`events.ts\`: \`defineEvents({ changed: event<T>() })\`, \`<name>.changed\` |
-| Let other features add UI here | \`slots/<file>.ts\`: \`defineSlot(...)\`; others fill it from \`ui/slots/<slot>.tsx\` |
-| Change a feature you do not own | Listen to its events, fill its slots or read its settings from your own plugin |
+| Publish an event | \`events.ts\`: \`defineEvents({ changed: event<T>() })\`, \`<name>.changed\` |
+| Offer a UI slot | \`slots/<file>.ts\`: \`defineSlot(...)\`; others fill it from \`ui/slots/<slot>.tsx\` |
+| Extend another feature | Listen to its events, fill its slots or read its settings from your own plugin |
 
-- Start with a page, then a service and an Action; add files only when needed. A small plugin
-  may keep one record file per kind (\`actions.ts\` exporting \`{ add, remove }\`, same IDs).
-- Bind every control that runs an operation to its Action: \`<Action id="<name>.<file>" input={...}><Button /></Action>\`,
+- Add files as needed. A small plugin may keep one record file per kind (\`actions.ts\` exporting \`{ add, remove }\`, same IDs).
+- Bind controls to Actions: \`<Action id="<name>.<file>" input={...}><Button /></Action>\`,
   \`ActionButton\` or \`ActionLink\`. Label, disabled, pending and confirmation come from the Action, not from
   hand-written \`disabled\`/\`onClick\` state.
 - In React: \`useServiceState('<name>.<file>', (state) => ...)\`, \`useSetting('<name>.<key>')\`, \`useEvent('<name>.changed', fn)\`.
@@ -132,6 +134,7 @@ the file path is the ID. Discovery generates \`src/bitakit.gen.*\`; there is no 
 - Do not rebuild BitaKit: no own registries, event buses, settings stores or button state.
 ${shell ? "- Shell: place an Action with `slots: ['shell.navigation']` or `['shell.toolbar']`; header content in `ui/slots/shell.header.end.tsx`.\n" : ''}- App-owned routes stay native framework routes in \`${routes}\`; layouts live in \`src/layouts/<family>.tsx\` (pages pick one with \`export const layout\`).
 - Each \`@bitakit/*\` package explains itself in \`node_modules/@bitakit/<name>/AGENTS.md\`; read it first.
+- Generators: \`npx bitakit add --list --json\`. Preview with \`--dry-run\`.
 - Create files with \`npx bitakit add plugin <name>\` and \`npx bitakit add <kind> <name>/<file>\` (\`--server\` for
   \`server/\`; \`events\` and \`settings\` take only \`<name>\`); list IDs with \`npx bitakit info --json\` and slots with \`npx bitakit slots\`; check with \`npx bitakit doctor\` and \`npm run typecheck\`.
 - For feature work, use the project-local \`bitakit-app-development\` skill (\`$bitakit-app-development\` in Codex,

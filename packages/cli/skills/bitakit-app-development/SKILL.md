@@ -229,3 +229,12 @@ For an explanation, answer the user's question directly without an implementatio
 - Plugins are trusted application code in one runtime; folders show ownership, not a sandbox.
 - Service state is in browser memory and resets on reload; data that must last lives behind the
   plugin's server operations ([references/server.md](references/server.md)).
+
+## Extension discovery
+
+Read `npx bitakit add --list --json` in a trusted project. Use the provider's example with
+`--dry-run`, then run it without that flag. Inspect the new files, the provider guide and any
+package wiring. Run `npx bitakit test --json` and check skipped scripts. For other providers,
+use `npx bitakit marketplace search <words> --json` then `npx bitakit marketplace plan <publisher/slug> --json`.
+Review required packages and permission choices before installation. Code discovery is distinct
+from what is enabled in the current organization.

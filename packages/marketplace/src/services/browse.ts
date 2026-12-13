@@ -1,11 +1,11 @@
-import { defineService } from '@bitakit/core';
+import { defineService, isOperationError } from '@bitakit/core';
 import { apiPaths, createCatalogClient, defaultMarketplaceUrl } from '../api.js';
 import type { ItemCard, ItemsView, PublisherProfile } from '../catalog-views.js';
 import type { InstallWay } from '@bitakit/marketplace-format';
 import { withPackageState, type InstalledPackage } from '../installed.js';
 import type { ItemPageData } from '../ui/components/item-detail.js';
 
-type Status = 'idle' | 'loading' | 'ready' | 'error';
+type Status = 'unauthorized' | 'idle' | 'loading' | 'ready' | 'error';
 type State = {
   /** The last list asked for; `key` is its query (JSON), so a page can tell its own list. */
   list: { view: ItemsView | null; key: string; status: Status; error: string };
@@ -55,6 +55,12 @@ export default defineService(({ store, remote, config, application }) => {
   // `remote` holds only the operations the app publishes; an app without any gets a stand-in
   // that has no own keys, so this is false there too.
   const served = Object.hasOwn(remote, 'marketplace');
+  const expired = (error: unknown) =>
+    served && isOperationError(error) && error.code === 'UNAUTHORIZED';
+  const failure = (error: unknown) =>
+    expired(error)
+      ? { status: 'unauthorized' as const, error: '' }
+      : { status: 'error' as const, error: message(error) };
   /** The marketplace's address; its files (pictures, downloads) load from there. */
   const url = config.plugin.get('catalog.url', defaultMarketplaceUrl);
   /** `false` on an app whose people cannot build it: its lists leave packages out. */
@@ -107,7 +113,7 @@ export default defineService(({ store, remote, config, application }) => {
       if (run === publisherRun)
         state.set((current) => ({
           ...current,
-          publisher: { data: null, key: id, status: 'error', error: message(error) },
+          publisher: { data: null, key: id, ...failure(error) },
         }));
     }
   }
@@ -144,7 +150,7 @@ export default defineService(({ store, remote, config, application }) => {
       if (run === listRun)
         state.set((current) => ({
           ...current,
-          list: { ...current.list, key, status: 'error', error: message(error) },
+          list: { view: expired(error) ? null : current.list.view, key, ...failure(error) },
         }));
     }
   }
@@ -169,7 +175,7 @@ export default defineService(({ store, remote, config, application }) => {
       if (run === itemRun)
         state.set((current) => ({
           ...current,
-          item: { data: null, key, status: 'error', error: message(error) },
+          item: { data: null, key, ...failure(error) },
         }));
     }
   }
@@ -213,11 +219,23 @@ export default defineService(({ store, remote, config, application }) => {
     if (checked) void checkUpdates(checked);
   };
 
+  // A mutation can be the first call after expiry. Remove the old organization's item
+  // instead of leaving an install button that will keep failing.
+  const refused = (error: unknown): never => {
+    if (expired(error)) {
+      ++itemRun;
+      state.set((current) => ({
+        ...current,
+        item: { key: current.item.key, data: null, ...failure(error) },
+      }));
+    }
+    throw error;
+  };
   /** Installs, then reads the item again so its page shows the new state. Needs `served`. */
   async function install(input: { id: string; version: string }) {
     if (!served)
       throw new Error('This app installs nothing from the marketplace; download the item instead.');
-    const result = await remote.marketplace.install(input);
+    const result = await remote.marketplace.install(input).catch(refused);
     reread(input.id);
     recount();
     return result;
@@ -229,7 +247,7 @@ export default defineService(({ store, remote, config, application }) => {
    */
   async function uninstall(input: { id: string }) {
     if (!served) throw new Error('This app uninstalls nothing from the marketplace.');
-    const result = await remote.marketplace.uninstall(input);
+    const result = await remote.marketplace.uninstall(input).catch(refused);
     reread(input.id);
     recount();
     return result;

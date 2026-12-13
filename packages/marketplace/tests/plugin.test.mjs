@@ -705,3 +705,37 @@ test('previews prioritize screenshots and preserve a first screenshot used as th
   assert.deepEqual(pictures('cover.webp', []), ['cover.webp']);
   assert.deepEqual(pictures(undefined, []), []);
 });
+
+test('protected pages and expired installs recognize UNAUTHORIZED and never confuse it with FORBIDDEN', async (t) => {
+  let code = 'UNAUTHORIZED';
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json(
+      { error: { code, message: 'Request declined' } },
+      { status: code === 'UNAUTHORIZED' ? 401 : 403 },
+    ),
+  );
+  const runtime = createRuntime({
+    plugins: [marketplacePlugin()],
+    remote: {
+      endpoint: 'https://app.example/api/rpc',
+      operations: [
+        'marketplace.item',
+        'marketplace.items',
+        'marketplace.publisher',
+        'marketplace.install',
+      ],
+    },
+  });
+  await runtime.start();
+  t.after(() => runtime.stop());
+  const browse = runtime.services.marketplace.browse;
+  await Promise.all([browse.item('example/test'), browse.list(), browse.publisher('example')]);
+  for (const key of ['item', 'list', 'publisher'])
+    assert.equal(browse.state.get()[key].status, 'unauthorized');
+  code = 'FORBIDDEN';
+  await browse.item('example/test');
+  assert.equal(browse.state.get().item.status, 'error');
+  code = 'UNAUTHORIZED';
+  await assert.rejects(browse.install({ id: 'example/test', version: '1.0.0' }));
+  assert.equal(browse.state.get().item.status, 'unauthorized');
+});

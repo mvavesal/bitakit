@@ -1803,3 +1803,23 @@ projection; `contained` preserves the existing surface and `full` removes its ma
 App Preferences category disclosure uses Radix Collapsible with the existing SidebarGroupLabel.
 Groups are independent and initially open; query changes reveal matching groups again. Neither
 feature introduces another settings store, catalog, or host integration.
+
+## Provider-owned authoring and package parity
+
+- Keep domain templates in their owner's discovery hook. Extend a contribution kind with
+  scaffold (command, description, source, optional plugin, extension and companions).
+  Inspect trusted projects with `bitakit add --list --json`. A short name is a convenience.
+  Resolve ambiguity with `bitakit add extension <kind> <target>`. No CLI domain registry.
+- Reproduce package behavior through the packed entry. The CLI once compiled client files
+  without importing them. Use Discovery's contributions and server.contributions from the
+  same validated kinds. Shared definitions reach both. Test an unknown third-party kind,
+  server and browser isolation and actual behavior, including the server renderer.
+- Run `bitakit test --json` on trusted local code. It runs project scripts and checks a
+  package with the installed peers. Verify a fresh independent installation too. Use
+  `--marketplace` for offline readiness and `--shots` to capture configured scenes. Treat
+  skipped scripts separately. A passing listing preview is no proof of package behavior.
+- Keep catalog extensions descriptive. Only trusted, installed provider hooks generate
+  source. Public search and planning use the existing catalog. Keep organization permissions,
+  release and submission explicit. Served Marketplace pages use the single
+  `marketplace.signed-out` slot for signed-out sessions and UNAUTHORIZED responses.
+  Preserve public browsing and distinguish permission errors.

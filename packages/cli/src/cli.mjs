@@ -37,7 +37,49 @@ const program = new Command()
 
 const add = program
   .command('add')
-  .description('Create a plugin or a contribution from a template.');
+  .description(
+    'Create a plugin or contribution. Run bitakit add --list for this project’s templates.',
+  )
+  .option('--list', 'show the installed contribution kinds and examples')
+  .option('--json', 'machine-readable inventory or generated paths')
+  .option('--dry-run', 'preview a provider generator without writing files');
+
+async function providerCommand(kind, target, exact) {
+  const options = add.opts();
+  const { addExtension, listExtensions, formatExtensions } = await import('./extensions.mjs');
+  if (options.list || !kind) return answered(options, () => listExtensions(), formatExtensions);
+  if (!target) throw new Error('Name the target. Run npx bitakit add --list for examples.');
+  await answered(
+    options,
+    () => addExtension(kind, target, { dryRun: options.dryRun, exact }),
+    (result) => [
+      (result.dryRun ? 'Would write' : 'Wrote') +
+        ' for ' +
+        result.kind +
+        ' from ' +
+        result.provider,
+      ...result.files,
+      'Next: ' + result.next,
+    ],
+  );
+}
+add
+  .command('extension <kind> <target>')
+  .description('Use a provider by its exact kind name.')
+  .action((kind, target) => providerCommand(kind, target, true));
+add
+  .command('installed [generator] [target]', { isDefault: true, hidden: true })
+  .action((kind, target) => providerCommand(kind, target, false));
+// Preview is supported by provider recipes only. Never let a built-in silently write on preview.
+add.hook('preAction', (_parent, cmd) => {
+  if (
+    (add.opts().dryRun || add.opts().list || add.opts().json) &&
+    !['extension', 'installed'].includes(cmd.name())
+  )
+    throw new Error(
+      'Use --list on bitakit add. --dry-run and --json on generators apply to provider templates only.',
+    );
+});
 add
   .command('plugin')
   .argument('<name>', 'plugin name, for example "notes"')
@@ -273,6 +315,27 @@ program
   });
 
 program
+  .command('test')
+  .description(
+    'Check trusted local code. Run project tests and check the packed plugin or application wiring.',
+  )
+  .option('--marketplace', 'also check the page offline and refresh generated tables')
+  .option('--shots', 'capture the configured Marketplace scenes before checking the page')
+  .option('--json', 'machine-readable checks and next step')
+  .action(async (options) => {
+    const { testProject, formatTest } = await import('./test-project.mjs');
+    await answered(
+      options,
+      async () => {
+        const report = await testProject(options);
+        if (!report.ok) process.exitCode = 1;
+        return report;
+      },
+      formatTest,
+    );
+  });
+
+program
   .command('build')
   .option('--check', 'only generate types and type-check, without writing dist')
   .description('Build a plugin package: types, compiled sources and the dist/plugin.js entry.')
@@ -284,7 +347,7 @@ program
     console.log(
       options.check
         ? `\nPlugin "${result.id}" type-checks (${count}).\n`
-        : `\nBuilt plugin "${result.id}" (${count}) into ${relative(result.dist)}.\nPublish it with npm publish; apps that install it discover it automatically.\nList it on the marketplace with npx bitakit publish.\n`,
+        : `\nBuilt plugin "${result.id}" (${count}) into ${relative(result.dist)}.\nCheck the packed plugin with npx bitakit test.\nPreview the listing with npx bitakit publish --dry-run.\n`,
     );
   });
 
@@ -436,6 +499,66 @@ const marketplace = program
   .description(
     "Your item's page for the BitaKit marketplace (pictures, text, check) and what you have handed in.",
   );
+
+for (const mode of ['search', 'plan']) {
+  marketplace
+    .command(mode)
+    .argument(
+      mode === 'search' ? '<query...>' : '<items...>',
+      mode === 'search' ? 'words to find' : 'ordered publisher/slug identifiers',
+    )
+    .option(...marketplaceOption)
+    .option('--json', 'machine-readable catalog response')
+    .description(
+      mode === 'search'
+        ? 'Find installable packages, starters, skills and extensions.'
+        : 'Preview an app with its dependencies and setup. No command is executed.',
+    )
+    .action(async (terms, options) => {
+      const { defaultMarketplaceUrl, marketplaceAddress, urlVariable } = await import(
+        './marketplace-client.mjs'
+      );
+      await answered(
+        options,
+        async () => {
+          const base = marketplaceAddress(
+            options.marketplace ?? process.env[urlVariable] ?? defaultMarketplaceUrl,
+          );
+          const url = new URL(base + (mode === 'search' ? '/v1/items' : '/v1/plan'));
+          if (mode === 'search') {
+            url.searchParams.set('q', terms.join(' '));
+            url.searchParams.set('starters', 'true');
+          } else url.searchParams.set('with', terms.join(','));
+          const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
+          if (!response.ok)
+            throw new Error('Marketplace ' + mode + ' failed (HTTP ' + response.status + ').');
+          const result = await response.json();
+          if (mode === 'plan' && !result.commands) process.exitCode = 1;
+          return result;
+        },
+        (result) =>
+          mode === 'search'
+            ? [
+                ...result.items.map(
+                  (item) =>
+                    item.id + '@' + item.version + ' — ' + item.title + ' · ' + item.summary,
+                ),
+                result.items.length
+                  ? 'Use npx bitakit marketplace plan <publisher/slug> for an app preview.'
+                  : 'No items found.',
+              ]
+            : [
+                ...result.entries.flatMap((entry) => [
+                  entry.id + '@' + entry.version + (entry.required ? ' (required)' : ''),
+                  ...(entry.needs?.setup ?? []),
+                ]),
+                ...result.unavailable.map((item) => 'Unavailable: ' + item),
+                ...result.missing.map((item) => 'Missing ' + item.plugin + ' for ' + item.item),
+                ...(result.commands ? [result.commands.preview, result.commands.create] : []),
+              ],
+      );
+    });
+}
 
 marketplace
   .command('init')

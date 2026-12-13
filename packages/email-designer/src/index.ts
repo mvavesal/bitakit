@@ -1,4 +1,4 @@
-import type { EmailBrandStyle } from './brands.js';
+import { parseEmailBrand, type EmailBrandStyle } from './brands.js';
 import { allBlocks } from './tree.js';
 import { repeatSample } from './repeat.js';
 import type { ReactNode } from 'react';
@@ -60,6 +60,14 @@ export type EmailTemplateDefinition = {
   document: EmailDocument;
 };
 export const defineEmailBlock = (definition: EmailBlockDefinition) => definition;
+/** A portable style offered to new drafts. Existing drafts retain their own snapshot. */
+export const defineEmailStyle = (style: EmailBrandStyle) => parseEmailBrand(style);
+export const discoverEmailStyles = (files: readonly DiscoveredFile[], module = '') =>
+  named(
+    files,
+    module,
+    (v): v is EmailBrandStyle => !!v && typeof v === 'object' && 'id' in v && 'accent' in v,
+  ).map(parseEmailBrand);
 export const defineEmailTemplate = (definition: EmailTemplateDefinition) => definition;
 export const escapeEmail = (value: unknown) =>
   String(value ?? '').replace(
