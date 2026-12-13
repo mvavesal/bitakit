@@ -110,6 +110,16 @@ The generator shows what it is about to create (title, version, publisher and wh
 - `--marketplace <url>` or `BITAKIT_MARKETPLACE_URL` names another marketplace. `--dry-run` shows the plan and downloads nothing.
 - A starter is a complete app, so `--starter` cannot be combined with `--framework`, `--features`, `--sample`, `--template`, `--with` or `--plugin`. A starter that is a BitaKit app gets this release's `AGENTS.md` rules and agent skill; any other stack is left as it is.
 
+### Preview a starter upgrade
+
+Compare a starter upgrade in your existing app. Name the release you started from. Pin the target after @ or omit it for the newest release.
+
+```npm
+npm create @bitakit/app@latest . -- --starter acme/storefront@1.2.0 --compare-from 1.1.0
+```
+
+The generator verifies both downloads in temporary folders. It compares only paths changed upstream. A pending change matches the base, an applied change matches the target, and a conflict needs review. Generated names and lockfiles may count as local edits. New environment variable names come from the example file. The report never includes local file contents. Add `--json` for agents. Merge changes manually and run the project's checks. This comparison never installs dependencies, executes either app or writes to your project.
+
 ### Create in the current folder
 
 A coding agent opens a folder before anything exists. Pass `.` so the app, its `AGENTS.md` and the agent skill land in that folder rather than in a subfolder the session does not see:
@@ -146,6 +156,8 @@ Run it in the root of an existing Next.js or TanStack Start project. It wires th
 Keep every `@bitakit/*` package on one release line: 0.2.x is one line, 0.3.x the next. Only packages whose shipped content changed get a patch release, so patch versions may differ within a line (for example `@bitakit/cli` 0.2.3 with `@bitakit/core` 0.2.2). Doctor accepts that and reports packages on different lines as an error.
 
 ### Within a release line
+
+For local checks without registry access, run `npx bitakit doctor --offline --json`. Its update status is `skipped`. Omit the offline flag when checking or installing updates.
 
 Plain Doctor checks local health and available updates. Use these modes for a focused check or an authorized installation:
 

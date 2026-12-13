@@ -23,6 +23,8 @@ npx @bitakit/create-app@latest <directory> --framework next --features <list|non
 - Follow existing network/install authorization and environment approval controls. If a command
   is blocked, report the blocker; do not imitate the generator by hand.
 
+For an existing starter, run `npx @bitakit/create-app@latest . --starter <publisher>/<slug>@<target> --compare-from <original-version> --json`. Use the original release, never guess from the app's package version. Review the conflict paths and new environment names. The report leaves files untouched, including local edits. Keep secrets local.
+
 When the user names a starter from the BitaKit marketplace (a complete app, such as
 `acme/storefront`), create that instead of scaffolding:
 

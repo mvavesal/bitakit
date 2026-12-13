@@ -245,6 +245,8 @@ decided".
 
 ### Explicit update checks
 
+Use `npx bitakit doctor --offline --json` for local checks without registry access. It returns `updateStatus: "skipped"` and cannot be combined with either update mode.
+
 ```sh
 npx bitakit doctor --check-updates  # read-only registry lookup
 npx bitakit doctor --update         # authorized BitaKit updates and agent-file refresh

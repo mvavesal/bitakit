@@ -162,6 +162,14 @@ left as it is. `--starter` cannot be combined with `--framework`, `--features`, 
 app as a starter, run `npx bitakit publish --starter` in its folder (see
 [`@bitakit/cli`](https://www.npmjs.com/package/@bitakit/cli)).
 
+Compare a starter upgrade in your existing app. Name the release you started from. Pin the target after @ or omit it for the newest release.
+
+```sh
+npm create @bitakit/app@latest . -- --starter acme/storefront@1.2.0 --compare-from 1.1.0
+```
+
+The generator verifies both downloads in temporary folders. It compares only paths changed upstream. A pending change matches the base, an applied change matches the target, and a conflict needs review. Generated names and lockfiles may count as local edits. New environment variable names come from the example file. The report never includes local file contents. Add `--json` for agents. Merge changes manually and run the project's checks. This comparison never installs dependencies, executes either app or writes to your project.
+
 ## Presets
 
 A preset is a ready set of plugins: one name instead of a list of installs and wiring. It comes

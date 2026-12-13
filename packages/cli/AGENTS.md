@@ -13,6 +13,8 @@ See the bundled skill's `references/create-app.md` for Email Studio, workflows, 
 Doctor reports views targeting a known, disabled component owner as inactive. Keep the
 owner disabled if the feature is optional. Unknown slots and incompatible targets still warn.
 
+Use `npx bitakit doctor --offline --json` when only local checks are needed. A skipped registry check makes no claim about available upgrades.
+
 ## Commands agents use
 
 | Command                                                         | Does                                                                                                  |

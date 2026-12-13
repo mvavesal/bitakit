@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { styleText } from 'node:util';
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 import { describeBitaKit, generateBitaKit, migrateProject, watchBitaKit } from '@bitakit/discovery';
 import { addContribution, addPlugin, contributionKinds, serverKinds } from './add.mjs';
 import { inspectionFromDescription } from './inventory.mjs';
@@ -746,6 +746,12 @@ marketplace
 
 program
   .command('doctor')
+  .addOption(
+    new Option('--offline', 'check local health without registry lookups').conflicts([
+      'checkUpdates',
+      'update',
+    ]),
+  )
   .option('--json', 'machine-readable output')
   .option('--check-updates', 'check published BitaKit updates (read-only, uses the registry)')
   .option('--update', 'update compatible project BitaKit packages and refresh unedited agent files')
@@ -766,7 +772,7 @@ program
     const { checkUpdates, formatUpdates } = await import('./doctor-updates.mjs');
     const [{ project, results }, updates] = await Promise.all([
       doctor(),
-      checkUpdates().catch(() => null),
+      options.offline ? null : checkUpdates().catch(() => null),
     ]);
     const errors = results.filter((result) => result.status === 'error').length;
     const warnings = results.filter((result) => result.status === 'warn').length;
@@ -779,10 +785,11 @@ program
             errors,
             warnings,
             updates,
-            updateStatus:
-              !updates ||
-              !updates.supportedManager ||
-              updates.packages.some((item) => item.status === 'unknown')
+            updateStatus: options.offline
+              ? 'skipped'
+              : !updates ||
+                  !updates.supportedManager ||
+                  updates.packages.some((item) => item.status === 'unknown')
                 ? 'unavailable'
                 : 'checked',
           },
@@ -808,11 +815,12 @@ program
     console.log(
       `\n${errors ? `${errors} problem${errors === 1 ? '' : 's'}` : 'No problems'}${warnings ? `, ${warnings} warning${warnings === 1 ? '' : 's'}` : ''}.\n`,
     );
-    console.log(
-      updates
-        ? formatUpdates(updates)
-        : 'Update status unavailable; local health checks above are unaffected.',
-    );
+    if (!options.offline)
+      console.log(
+        updates
+          ? formatUpdates(updates)
+          : 'Update status unavailable; local health checks above are unaffected.',
+      );
     if (errors) process.exitCode = 1;
   });
 
