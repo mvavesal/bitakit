@@ -331,3 +331,10 @@ export default defineMarketplaceInstaller({
   hand or keep a second copy of its state.
 - Add an installer for a new kind in the owning plugin's folder; never change the marketplace
   plugin for a product's format.
+
+## Extension authoring
+
+An authenticated host can replace the default sign-in prompt with
+`ui/slots/marketplace.signed-out.tsx`. The single slot handles a missing session and
+UNAUTHORIZED operations. Public browsing stays available. A forbidden operation is a
+permission error. Cards and search use `extensions` from the verified npm build when present.

@@ -98,3 +98,9 @@ skill explains the rest.
 
 Generated apps require Core 0.2.8 and Discovery 0.2.5 or newer within the 0.2 line for the
 provenance API. Local packed-package verification supplies these APIs before publication.
+
+## Extension authoring
+
+Generated plugin packages use CLI 0.3.18 or later. Try `npx bitakit add --list`,
+then `npx bitakit test`. Marketplace app starters that use the data package show the
+migration reminder after environment setup. Generation never runs a database migration.

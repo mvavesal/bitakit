@@ -229,7 +229,7 @@ test('generated projects depend on the release line, not the generator version',
   assert.equal(packageRange('core'), bitakitRange);
   assert.equal(packageRange('ui'), bitakitRange);
   // Package themes and skills need the releases that read them.
-  assert.equal(packageRange('discovery'), '^0.3.7');
+  assert.equal(packageRange('discovery'), '^0.3.12');
   assert.equal(packageRange('shell'), '^0.3.7');
 });
 
@@ -962,8 +962,8 @@ test("a plugin package's manifest has what npm and the marketplace show, and not
   // The browser `bitakit marketplace shots` photographs the playground with.
   assert.equal(manifest.devDependencies.playwright, playwrightVersion);
   // The marketplace commands the scripts name need the CLI that has them.
-  assert.equal(minimumVersions.cli, '0.3.12');
-  assert.equal(manifest.devDependencies['@bitakit/cli'], '^0.3.12');
+  assert.equal(minimumVersions.cli, '0.3.18');
+  assert.equal(manifest.devDependencies['@bitakit/cli'], '^0.3.18');
 });
 
 test('--plugin theme ships one theme file and a playground that offers it, and no sample feature', async (t) => {
@@ -2023,8 +2023,10 @@ test('CLI --starter shows what it is, asks nothing with --yes and refuses a comm
   const created = await run('shop', '--starter', 'acme/storefront', '--no-install', '--yes');
   assert.equal(created.exitCode, 0, created.stderr);
   assert.match(created.stdout, /Done! Created Storefront 1\.2\.0\./);
-  assert.match(created.stdout, /cd shop\nnpm install\nnpm run dev/);
-  assert.match(created.stdout, /Fill in \.env\.local first: KNIGHTCMS_URL, KNIGHTCMS_API_KEY\./);
+  assert.match(
+    created.stdout,
+    /cd shop\nnpm install\n\nFill in \.env\.local first: KNIGHTCMS_URL, KNIGHTCMS_API_KEY\.\nnpm run dev/,
+  );
   assert.match(created.stdout, /Before it works:\n- Create a read key in KnightCMS\./);
   assert.equal(JSON.parse(await read(root, 'shop/package.json')).name, 'shop');
   assert.equal(await read(root, 'shop/.env.local'), starterExample);

@@ -33,9 +33,13 @@ export async function buildPlugin({ cwd, check = false } = {}) {
       'Run "bitakit build" inside a plugin package (a package.json with a bitakit.plugin entry).',
     );
   const { root, pluginId: id, moduleRoot, manifest, metadata } = project;
-  const kinds = await serverKinds(root, manifest);
+  const kinds = await packageKinds(root, manifest);
   const needs = await halfDependencies(root, manifest, metadata?.dependencies ?? []);
   const module = await describeModule(moduleRoot, { kinds });
+  if (!module.kinds)
+    throw new Error(
+      'Update @bitakit/discovery to 0.3.12 or later to build packages with contribution discovery.',
+    );
   for (const warning of module.warnings) console.warn(`[bitakit] ${warning}`);
   // Discovery resolves symlinks (macOS /var → /private/var); relate the files to the real root,
   // or the generated imports would leave the package and the type augmentation would not apply.
@@ -102,7 +106,7 @@ export async function buildPlugin({ cwd, check = false } = {}) {
   }
   // Read before dist is emptied: the record is new beside the two older ones, and a source it
   // cannot describe must never cost a package the build it had.
-  const provides = await providesRecord(id, module, operations);
+  const provides = await providesRecord(id, module, operations, manifest.name);
   const dist = path.join(root, 'dist');
   await rm(dist, { recursive: true, force: true });
   compile([]);
@@ -167,7 +171,14 @@ export default plugin;
   if (serverFiles) {
     await writeFile(
       path.join(dist, 'server.js'),
-      serverEntry(id, module, { ...metadata, dependencies: needs.server }, local, kinds, manifest),
+      serverEntry(
+        id,
+        module,
+        { ...metadata, dependencies: needs.server },
+        local,
+        module.kinds,
+        manifest,
+      ),
     );
     await writeFile(
       path.join(dist, 'server.d.ts'),
@@ -257,8 +268,34 @@ function componentContributions(module, source) {
  * of this tool, not of the package) rejects with the fields named. The caller reads it before it
  * empties `dist`, so the previous build stays whole then.
  */
-async function providesRecord(id, module, operations) {
+async function providesRecord(id, module, operations, packageName) {
   const record = await describeProvides({ id, module, operations });
+  const extensions = [];
+  for (const kind of module.kinds) {
+    const files = new Set(
+      [
+        ...(module.contributions?.[kind.name] ?? []),
+        ...(module.server.contributions[kind.name] ?? []),
+      ].map((entry) => entry.file),
+    );
+    const own = kind.from === packageName || kind.from.startsWith(packageName + '/');
+    if (!own && !files.size) continue;
+    const generator =
+      own && kind.scaffold?.command
+        ? {
+            command: kind.scaffold.command,
+            description: kind.scaffold.description,
+          }
+        : undefined;
+    extensions.push({
+      kind: kind.name,
+      provider: kind.from,
+      runtime: kind.runtime,
+      files: files.size,
+      ...(generator ? { generator } : {}),
+    });
+  }
+  if (extensions.length) record.extensions = extensions;
   const checked = providesSchema.safeParse(record);
   if (!checked.success)
     throw new Error(
@@ -310,6 +347,21 @@ declare module '@bitakit/core' {
   interface ConfigMap { ${quote(id)}: ${intersect(configs, (name) => `DiscoveredConfigEntry<${name}>`)} }${permissions.length ? `\n  interface PermissionMap extends ${permissions.join(', ')} {}` : ''}
 }
 `;
+}
+
+/** Emit only the normalizers and files discovered for this side. Shared kinds occur on both. */
+function contributionImports(id, half, manifest, kinds, imports, discovered) {
+  const contributions = [];
+  for (const [index, kind] of kinds.entries()) {
+    const entries = half.contributions?.[kind.name] ?? [];
+    if (!entries.length) continue;
+    const from = kind.from === manifest.name ? ownEntry(manifest) : kind.from;
+    imports.push(`import { ${kind.normalize} as normalizeKind${index} } from ${quote(from)};`);
+    contributions.push(
+      `${quote(kind.name)}: normalizeKind${index}([${discovered(entries).join(', ')}], ${quote(id)})`,
+    );
+  }
+  return contributions;
 }
 
 /** The published plugin factory: the same normalizers apps use, with static imports only. */
@@ -373,6 +425,14 @@ function entry(id, module, manifest, metadata, local) {
     (item) => `pluginProvider(${load(item.file, true)}, ${quote(`${id}.${item.path}`)})`,
   );
   const setup = module.setup ? load(module.setup) : 'undefined';
+  const contributions = contributionImports(
+    id,
+    module,
+    manifest,
+    module.kinds,
+    imports,
+    discovered,
+  );
   return `'use client';
 ${header}import { definePlugin, discoveredFile, discoverActions, discoverServices, discoverSlots, discoverConfig, discoverInterceptors, discoverInstallers, discoverEvents, discoverSettings, ${permissions.length ? 'discoverPermissions, ' : ''}pluginSettingsPage, pluginPage, pluginSlot, ${layouts.length ? 'pluginLayout, ' : ''}pluginProvider } from '@bitakit/core';
 ${imports.join('\n')}
@@ -392,7 +452,7 @@ export default function plugin() {
     interceptors: discoverInterceptors([${interceptors.join(', ')}]),
     installs: discoverInstallers([${installers.join(', ')}]),
     ui: { pages: [${pages.join(', ')}], slots: [${[...slots, ...layouts].join(', ')}], providers: [${providers.join(', ')}]${settingsPage ? `, settings: ${settingsPage}` : ''} },
-    setup: ${setup},
+    setup: ${setup},${contributions.length ? `\n    contributions: { ${contributions.join(', ')} },` : ''}
   });
 }
 `;
@@ -433,13 +493,12 @@ async function halfDependencies(root, manifest, dependencies) {
   };
 }
 
-/** The published server half: the server normalizers over `server/` and the shared declarations. */
 /**
- * The server-only contribution kinds a package may bring files of: its own (`bitakit.discovery`)
+ * The contribution kinds a package may bring files of: its own (`bitakit.discovery`)
  * and those of the packages it depends on (`dependencies`, `peerDependencies`). A dependency that
  * is not installed, or declares no kinds, adds none.
  */
-async function serverKinds(root, manifest) {
+export async function packageKinds(root, manifest) {
   const require = createRequire(path.join(root, 'package.json'));
   const metadataOf = (found) => found?.bitakit ?? found?.foundation;
   const kinds = [];
@@ -448,8 +507,7 @@ async function serverKinds(root, manifest) {
     const discover = typeof entry === 'function' ? entry : entry?.default;
     if (typeof discover !== 'function') return;
     for (const kind of discover())
-      if (kind.runtime === 'server' && !kinds.some((known) => known.name === kind.name))
-        kinds.push(kind);
+      if (!kinds.some((known) => known.name === kind.name)) kinds.push(kind);
   };
   const own = metadataOf(manifest)?.discovery;
   if (typeof own === 'string') {
@@ -498,18 +556,7 @@ function serverEntry(id, module, metadata, local, kinds = [], manifest = {}) {
   const actions = discovered(half.actions);
   const interceptors = discovered(half.interceptors);
   const installers = discovered(half.installers);
-  // The package's files of server kinds (a job, a topic): its own kinds and those of the
-  // packages it depends on. The kind's own normalizer names them `<plugin>.<file>`.
-  const contributions = [];
-  for (const [index, kind] of kinds.entries()) {
-    const entries = half.contributions?.[kind.name] ?? [];
-    if (!entries.length) continue;
-    const from = kind.from === manifest.name ? ownEntry(manifest) : kind.from;
-    imports.push(`import { ${kind.normalize} as normalizeKind${index} } from ${quote(from)};`);
-    contributions.push(
-      `${quote(kind.name)}: normalizeKind${index}([${discovered(entries).join(', ')}], ${quote(id)})`,
-    );
-  }
+  const contributions = contributionImports(id, half, manifest, kinds, imports, discovered);
   return `${header}// Server only: never import this file from browser code.
 import { discoveredFile, discoverActions, discoverServices, discoverInterceptors, discoverInstallers, discoverEvents, discoverSettings, ${permissions.length ? 'discoverPermissions, ' : ''}discoverConfig } from '@bitakit/core/server';
 ${imports.join('\n')}

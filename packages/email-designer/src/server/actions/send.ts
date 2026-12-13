@@ -2,7 +2,6 @@ import { getService } from '@bitakit/core';
 import { defineAction } from '@bitakit/core/server';
 import { emailService } from '@bitakit/email';
 import { z } from 'zod';
-import { standardBlocks } from '../../blocks/index.js';
 import { filledEmail, renderEmail, renderInput } from '../../render.js';
 import { EmailError } from '../../store.js';
 import { answer } from './-shared.js';
@@ -24,7 +23,8 @@ export default defineAction({
         services['email-designer'].documents,
         ctx,
         input,
-        (document, values) => renderEmail(document, values, standardBlocks),
+        (document, values) =>
+          renderEmail(document, values, services['email-designer'].catalog.blocks),
       );
       const messages: string[] = [];
       try {

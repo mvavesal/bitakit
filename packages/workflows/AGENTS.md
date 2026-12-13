@@ -216,3 +216,10 @@ and a closed editor detach the view. Embedded editors can attach `workflowCanvas
 documentId, current)` with a callback returning `{ view, selected }`, where `selected` is a block
 ID or null. Use an immutable graph and reattach on document changes. Save through the normal
 workflow operations with the expected server version. Inspection never authorizes a run.
+
+## Extension authoring
+
+From a host with this package, run `npx bitakit add workflow-step reports/count`
+or `npx bitakit add workflow-trigger reports/updated`. A package author omits the
+`reports/` prefix. The step example reports test mode. The trigger starts nothing
+until you map the verified event to an owner, key and data. Run `npx bitakit test`.

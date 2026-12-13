@@ -240,3 +240,33 @@ and transitive activation. Nested selected client entries resolve browser/import
 through their owning dependency edge, using enhanced-resolve; direct imports remain package
 specifiers. See `packagePlugins[entry].selected` and the classified description warnings.
 Local and included folder metadata retain their existing declaration precedence.
+
+## Let developers create files for your kind
+
+Add a `scaffold` to a contribution kind returned by your package's discovery entry.
+The existing normalizer still owns runtime behavior. The optional generator supplies only
+the example's source. The CLI derives the folder and side from the same kind.
+
+```js
+export default function discovery() {
+  return [
+    {
+      name: 'music.scores',
+      directory: 'scores',
+      from: 'music-kit',
+      normalize: 'discoverScores',
+      scaffold: {
+        command: 'score',
+        description: 'Create a score.',
+        plugin: 'music',
+        source: ({ title }) => `export default { title: ${JSON.stringify(title)} };\n`,
+      },
+    },
+  ];
+}
+```
+
+After installing the package, try `npx bitakit add score band/intro --dry-run` in an app.
+Use `npx bitakit add extension music.scores band/intro` if another generator uses that
+short name. A companion may have its own source without a command. List all the provider's
+kinds and their source files with `npx bitakit add --list --json`.

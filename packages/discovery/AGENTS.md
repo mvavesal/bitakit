@@ -142,3 +142,13 @@ hoisted version older bare imports accidentally executed. The app module does no
 npm name as a display label; its existing default/explicit labels remain intact.
 
 - `configOverrides` entries for a plugin package whose server half is started reach the generated server file, so the app's settings reach the package's server services (`config.plugin.get`). The whole object is also in the client file: never put a secret there.
+
+## Provider generators
+
+`describeBitaKit` and `describeModule` return the validated `kinds`. Client files are
+in `contributions` and server files in `server.contributions`. Shared kinds use the same
+source on both sides. A discovery hook may add `scaffold` to its own kind, with a command,
+description and `source({plugin,name,title})` returning TypeScript. Set `extension: 'tsx'`
+for TSX, `plugin` to declare a required plugin ID and `companions` to name kinds generated
+alongside it. Only a trusted local discovery hook supplies source. The CLI controls paths.
+See the discovery README for an example.

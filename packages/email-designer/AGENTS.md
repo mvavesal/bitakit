@@ -119,3 +119,13 @@ English texts for the keys the designer and the blocks ask for (`say(key)`).
   only.
 - `send` is one email per address (no cc or bcc: `@bitakit/email` has none).
 - The canvas class names start with `cms-email-`; installed plugins draw with them.
+
+## Extension authoring
+
+Use `npx bitakit add email-template brand/welcome`, `npx bitakit add email-style brand/ocean`
+or `npx bitakit add email-block brand/rule`. Omit `brand/` in a plugin package.
+`defineEmailStyle` uses the existing brand parser. Style IDs follow the same naming
+rule as templates. New drafts apply the selected style once and keep their own snapshot.
+The template style remains the default. Blocks run in both the editor and server renderer.
+Keep them safe on both sides and export the consuming package's server half. Templates
+and styles are client contributions. Test the packed plugin and preview its custom block.

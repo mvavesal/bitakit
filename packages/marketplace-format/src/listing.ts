@@ -65,6 +65,8 @@ export const listingSchema = z.strictObject({
   contains: z.array(z.strictObject({ id: containsId, count: z.int().positive() })).default([]),
   /** Agent skill descriptions from the verified npm build, for discovery before installation. */
   skills: providesSchema.shape.skills.unwrap().optional(),
+  /** Public metadata from the npm build, without executable examples. */
+  extensions: providesSchema.shape.extensions,
   /** What must be there first: plugins (by id, optionally a range) and setup steps in words. */
   needs: z
     .strictObject({

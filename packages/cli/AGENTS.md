@@ -262,3 +262,30 @@ is a `skill` on the marketplace, with no pictures required. In an app,
 plugins into `.agents/skills/<name>/` and `.claude/skills/<name>/`; an edited copy and a copy
 from another source are kept, and two packages with the same skill name are reported, not
 copied. Installing alone copies nothing. Tools call `writePackageSkills(root, { update })`.
+
+## Discover extensions and check the package
+
+In a trusted project, use `npx bitakit add --list --json` first. The list comes from the
+installed packages and the project's discovery configuration. It includes the source of each
+kind, its runtime, example command when available and local contribution files. Only enabled
+local plugins contribute files. A separate list describes installed packages from their build
+records. It describes build-time availability, never a user's permissions.
+
+Use the example with `--dry-run` to preview a provider template. Use `<plugin>/<name>`
+in an app or just `<name>` in a package. A generator may write companion files. In a package,
+declare its provider in dependencies or peerDependencies first. The generator can add the
+provider's plugin ID to `bitakit.dependencies` and expose the standard server entry. Review
+those changes. When names conflict use `npx bitakit add extension <kind> <target>`.
+
+Run `npx bitakit test --json` in trusted code. This runs project scripts. In an app it
+runs the available typecheck, Doctor and tests. In a package it builds and exercises the
+packed entry points in a temporary consumer with the project's installed peers. It checks
+the declared extensions, theme files and skill copies for both agents. Check skips, and
+test behavior in a real host too. Run `npx bitakit test --marketplace` to include offline
+page checks and refresh generated tables. Add `--shots` to capture the configured scenes.
+Use `npx bitakit publish --dry-run` to preview the hand-in. Release the package, upload
+a draft and submit for review as separate, explicit steps.
+
+For public discovery use `npx bitakit marketplace search <words> --json` and
+`npx bitakit marketplace plan <publisher/slug> ... --json`. They read the catalog without
+using publisher keys or executing any returned commands.

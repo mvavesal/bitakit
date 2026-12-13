@@ -106,3 +106,11 @@ No command makes the cover or the icon: make both by hand
 - Use made-up sample data in every picture and text: no real names, mail addresses or keys.
 - The check answers the same finding names in the terminal and with `--json`; fix by name instead
   of guessing from the message.
+
+## Check a packed plugin before release
+
+With CLI 0.3.18 or later, use `npx bitakit test --marketplace --json` on the trusted project.
+Read failed and skipped checks. For a visual package, `--shots` captures its configured scenes
+before checking. Review them. Check the packed plugin in a fresh host with its peers too.
+A listing preview alone does not test the installed plugin. Servers derive extension metadata
+from the packed record. Leave it out of handwritten listing fields.

@@ -1,4 +1,5 @@
 'use client';
+import { MarketplaceAccess, MarketplaceSignedOut } from '../../components/marketplace-access.js';
 import { useEffect, useMemo } from 'react';
 import { useQueryStates } from 'nuqs';
 import { useRuntimeInventory, useService, useServiceState } from '@bitakit/ui';
@@ -11,7 +12,15 @@ import { PublisherHead } from '../../components/publisher-head.js';
 // Served at /marketplace/<publisher>: who the publisher is (its profile) and everything it has
 // for this app and every BitaKit app, with the marketplace's filters. Its items' pages link back
 // here ("More from", the publisher's name).
-export default function MarketplacePublisherPage({ params }: { params: { publisher: string } }) {
+export default function MarketplacePublisherPage(props: { params: { publisher: string } }) {
+  return (
+    <MarketplaceAccess>
+      <Content {...props} />
+    </MarketplaceAccess>
+  );
+}
+
+function Content({ params }: { params: { publisher: string } }) {
   const id = params.publisher;
   const [filters] = useQueryStates(filterParsers);
   const [{ status }] = useQueryStates(statusParser);
@@ -49,6 +58,8 @@ export default function MarketplacePublisherPage({ params }: { params: { publish
       ),
     [own, packages, status],
   );
+  if (profile.status === 'unauthorized' || list.status === 'unauthorized')
+    return <MarketplaceSignedOut />;
   const back = { href: '/marketplace', label: 'Marketplace' };
   return (
     <div className="flex flex-col gap-10">

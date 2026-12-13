@@ -358,3 +358,26 @@ test('an agent skill is named as the Agent Skills format spells it and says when
   // BitaKit's own skills keep their names.
   assert.deepEqual(reservedSkillNames, ['bitakit-app-development', 'bitakit-plugin-publishing']);
 });
+
+test('extensions travel as data, without provider template code, for arbitrary future kinds', async () => {
+  const { packageContains } = await import('@bitakit/marketplace-format');
+  const generator = { command: 'score', description: 'Compose music' };
+  const extension = {
+    kind: 'music.scores',
+    provider: 'music',
+    runtime: 'both',
+    files: 1,
+    generator,
+  };
+  assert.deepEqual(
+    packageContains(
+      { version: 1 },
+      {
+        version: 1,
+        pluginId: 'music',
+        extensions: [{ ...extension, generator: { ...generator, source: 'private' } }],
+      },
+    ),
+    { contains: [], extensions: [extension] },
+  );
+});

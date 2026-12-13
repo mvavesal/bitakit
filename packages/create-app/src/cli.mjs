@@ -313,6 +313,8 @@ Examples:
                 'npm run build   build the package for npm; checks the skill',
               ],
             }[plan.sort],
+            'npx bitakit add --list         see generators provided by this project',
+            'npx bitakit test               check the package as a consumer',
             '',
             `Its marketplace page is started in marketplace/. When the ${plan.sort} works:`,
             ...(plan.sort === 'skill'
@@ -457,15 +459,15 @@ async function fromStarter(directory, options, { interactive, answer }) {
     await download.remove();
   }
 
-  const scripts = JSON.parse(
+  const starterManifest = JSON.parse(
     await readFile(path.join(plan.target, 'package.json'), 'utf8'),
-  ).scripts;
+  );
+  const scripts = starterManifest.scripts;
   const where = path.relative(process.cwd(), plan.target) || '.';
   const open = download.questions.filter(({ name, example }) => !answers[name] && !example);
   const steps = [
     ...(where === '.' ? [] : [`cd ${where}`]),
     ...(plan.install ? [] : [`${plan.packageManager} install`]),
-    ...(scripts?.dev ? [runScript(plan.packageManager, 'dev')] : []),
     // Asked, a person left these empty on purpose (a setting may be optional); unasked, nobody
     // has seen them yet.
     ...(open.length
@@ -474,6 +476,12 @@ async function fromStarter(directory, options, { interactive, answer }) {
           `${interactive ? 'Left empty in .env.local' : 'Fill in .env.local first'}: ${open.map(({ name }) => name).join(', ')}.`,
         ]
       : []),
+    // The local data package owns migrations. Print the setup step, never run it on download.
+    ...(starterManifest.dependencies?.['@bitakit/data'] ||
+    starterManifest.devDependencies?.['@bitakit/data']
+      ? ['Check the database target in the starter README, then run npx bitakit-data migrate.']
+      : []),
+    ...(scripts?.dev ? [runScript(plan.packageManager, 'dev')] : []),
     // What the starter's page says must be there before it works.
     ...(starter.setup.length
       ? ['', 'Before it works:', ...starter.setup.map((step) => `- ${step}`)]

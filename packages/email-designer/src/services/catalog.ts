@@ -5,6 +5,7 @@ import type { EmailCatalog } from '../catalog.js';
 
 export default defineService(
   (): EmailCatalog => ({
+    styles: [],
     blocks: [...standardBlocks],
     templates: [...standardTemplates],
   }),

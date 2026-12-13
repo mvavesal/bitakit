@@ -17,6 +17,7 @@ import ListCheck from 'reicon-react/icons/ListCheck';
 import More from 'reicon-react/icons/More';
 import Plug from 'reicon-react/icons/Plug';
 import PuzzlePiece from 'reicon-react/icons/PuzzlePiece';
+import Sparkles from 'reicon-react/icons/Sparkles';
 import TickCircle from 'reicon-react/icons/TickCircle';
 import Trash from 'reicon-react/icons/Trash2';
 import {
@@ -180,7 +181,7 @@ export function ItemDetail({
               {item.title}
               <TrustBadge trust={item.trust} />
             </h1>
-            <p className="max-w-2xl text-base text-muted-foreground sm:col-span-2">
+            <p className="text-base text-muted-foreground [overflow-wrap:anywhere] sm:col-span-2">
               {item.summary}
             </p>
             <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground sm:col-span-2">
@@ -213,10 +214,34 @@ export function ItemDetail({
           <Gallery item={item} base={filesBase} />
         </Section>
       )}
+      {!!item.extensions?.length && (
+        <Section title="Extensions">
+          <Lines
+            stacked
+            lines={item.extensions.map(({ kind, runtime, files, generator }) => ({
+              icon: PuzzlePiece,
+              text: kind,
+              summary: [
+                runtime,
+                files ? `${files} contribution file${files === 1 ? '' : 's'}` : '',
+                generator
+                  ? `${generator.description} · npx bitakit add ${generator.command} <plugin>/<name>`
+                  : '',
+              ]
+                .filter(Boolean)
+                .join(' · '),
+            }))}
+          />
+        </Section>
+      )}
       {!!item.skills?.length && (
         <Section title="Agent skills">
           <Lines
-            lines={item.skills.map((skill) => ({ text: skill.name, summary: skill.description }))}
+            lines={item.skills.map((skill) => ({
+              icon: Sparkles,
+              text: skill.name,
+              summary: skill.description,
+            }))}
             stacked
           />
         </Section>
@@ -1035,10 +1060,11 @@ function installedText(item: ItemPageData) {
   return undefined;
 }
 
-type Line = {
-  /** The tile's icon; a setup step has its number (`mark`) instead. */
-  icon?: ComponentType<{ 'aria-hidden'?: boolean | 'true'; className?: string }>;
-  mark?: string;
+/** Every tile shows an icon or the number of an ordered setup step. */
+type Line = (
+  | { icon: ComponentType<{ 'aria-hidden'?: boolean | 'true'; className?: string }>; mark?: never }
+  | { mark: string; icon?: never }
+) & {
   text: string;
   note?: string;
   summary?: string;
@@ -1109,7 +1135,7 @@ function Permissions({ item }: { item: ItemPageData }) {
     <Section title="Permissions">
       {lines.length ? (
         <div className="flex flex-col gap-6">
-          <p className="max-w-2xl text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Read from the package's build. Its operations check these permissions of the person
             calling them; grant the ones it adds to roles in your app.
           </p>
@@ -1133,9 +1159,8 @@ function pluginLine(plugin: RequiredPlugin): Line {
   };
 }
 
-/** Lines as a flow: as many columns of at least 12rem as fit, the rest wrap below. */
 /**
- * Lines with a tile each. `stacked`: one column at the README's line length, for sentences;
+ * Lines with a tile each. `stacked` uses the full column for sentences;
  * otherwise a grid of short names. `ordered`: the lines are steps.
  */
 function Lines({
@@ -1152,7 +1177,7 @@ function Lines({
     <List
       className={
         stacked
-          ? 'flex max-w-2xl flex-col gap-3'
+          ? 'flex flex-col gap-3 [overflow-wrap:anywhere]'
           : 'grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-x-8 gap-y-6'
       }
     >

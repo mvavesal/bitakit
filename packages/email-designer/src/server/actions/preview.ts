@@ -1,6 +1,5 @@
 import { defineAction } from '@bitakit/core/server';
 import { z } from 'zod';
-import { standardBlocks } from '../../blocks/index.js';
 import { parseEmailDocument } from '../../index.js';
 import { renderEmail } from '../../render.js';
 import { EmailError } from '../../store.js';
@@ -14,11 +13,15 @@ export default defineAction({
     payload: z.string().min(2).max(512_000),
     values: z.record(z.string(), z.json()).default({}),
   }),
-  execute: ({ input }) =>
+  execute: ({ input, services }) =>
     answer(async () => {
       let html: string;
       try {
-        html = await renderEmail(parseEmailDocument(input.payload), input.values, standardBlocks);
+        html = await renderEmail(
+          parseEmailDocument(input.payload),
+          input.values,
+          services['email-designer'].catalog.blocks,
+        );
       } catch (error) {
         throw new EmailError(
           'VALIDATION',

@@ -1108,3 +1108,94 @@ export const discoverReminders = (files: readonly { path: string; value: unknown
     reminders: [{ id: 'reminders.weekly', definition: { every: 'week' } }],
   });
 });
+
+test('packed consumer discovers a new provider on the correct side, including shared files', async (t) => {
+  const { execFileSync } = await import('node:child_process');
+  const { x } = await import('tar');
+  const host = await project({ 'package.json': { type: 'module' } }, t);
+  await toolchain(host);
+  const kinds = ['client', 'server', 'both'].map((runtime) => ({
+    name: 'future.' + runtime,
+    directory: runtime + '-items',
+    runtime,
+    from: 'future-kit/' + runtime,
+    normalize: 'readItems',
+  }));
+  const dep = {
+    'node_modules/future-kit/package.json': {
+      name: 'future-kit',
+      type: 'module',
+      bitakit: { discovery: './discover' },
+      exports: {
+        './package.json': './package.json',
+        './discover': './discover.js',
+        './client': './client.js',
+        './server': './server.js',
+        './both': './both.js',
+      },
+    },
+    'node_modules/future-kit/discover.js': 'export default () => ' + JSON.stringify(kinds),
+    ...Object.fromEntries(
+      kinds.map(({ runtime }) => [
+        'node_modules/future-kit/' + runtime + '.js',
+        'export const readItems = (files, id) => files.map(file => id + "." + file.path + ":" + file.value);',
+      ]),
+    ),
+  };
+  const { write } = await import('./helpers.mjs');
+  await write(host, dep);
+  const root = await project(
+    {
+      ...dep,
+      'package.json': {
+        name: 'external-addon',
+        version: '1.0.0',
+        type: 'module',
+        bitakit: { id: 'addon', plugin: './plugin', server: './server' },
+        peerDependencies: { 'future-kit': '*' },
+        files: ['dist'],
+        exports: { './plugin': './dist/plugin.js', './server': './dist/server.js' },
+      },
+      'tsconfig.json': tsconfig,
+      'src/contributions/client-items/page.ts': 'export default "browser";',
+      'src/contributions/both-items/shared.ts': 'export default "both";',
+      'src/server/contributions/server-items/job.ts': 'export default "server";',
+    },
+    t,
+  );
+  await toolchain(root);
+  await buildPlugin({ cwd: root });
+  const archive = execFileSync(
+    'npm',
+    ['pack', '--ignore-scripts', '--cache', path.join(host, '.cache'), '--loglevel', 'error'],
+    { cwd: root, encoding: 'utf8' },
+  ).trim();
+  const target = path.join(host, 'node_modules/external-addon');
+  await (await import('node:fs/promises')).mkdir(target);
+  await x({ cwd: target, file: path.join(root, archive), strip: 1 });
+  const output = execFileSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `
+    import plugin from 'external-addon/plugin';
+    import server from 'external-addon/server';
+    console.log(JSON.stringify([plugin().contributions,server().contributions]));
+  `,
+    ],
+    { cwd: host, encoding: 'utf8' },
+  );
+  assert.deepEqual(JSON.parse(output), [
+    { 'future.client': ['addon.page:browser'], 'future.both': ['addon.shared:both'] },
+    { 'future.server': ['addon.job:server'], 'future.both': ['addon.shared:both'] },
+  ]);
+  assert.doesNotMatch(
+    await readFile(path.join(target, 'dist/plugin.js'), 'utf8'),
+    /future-kit\/server|server-items/,
+  );
+  assert.doesNotMatch(
+    await readFile(path.join(target, 'dist/server.js'), 'utf8'),
+    /future-kit\/client|client-items/,
+  );
+});

@@ -76,7 +76,13 @@ export type SlotManifest = z.output<typeof slotManifestSchema>;
 export function packageContains(
   manifest: unknown,
   provides?: unknown,
-): { contains: ListingContains; skills?: ProvidesRecord['skills'] } | { error: string } {
+):
+  | {
+      contains: ListingContains;
+      skills?: ProvidesRecord['skills'];
+      extensions?: ProvidesRecord['extensions'];
+    }
+  | { error: string } {
   const parsed = slotManifestSchema.safeParse(manifest);
   if (!parsed.success) return { error: 'dist/plugin.slots.json is not a slot record.' };
   const offered = provides === undefined ? undefined : providesSchema.safeParse(provides);
@@ -88,6 +94,7 @@ export function packageContains(
   const themes = offered?.data.themes.length ?? 0;
   const skills = offered?.data.skills.length ?? 0;
   return {
+    ...(offered?.data.extensions?.length ? { extensions: offered.data.extensions } : {}),
     ...(offered?.data.skills.length ? { skills: offered.data.skills } : {}),
     contains: [
       ...[...counts]

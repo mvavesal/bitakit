@@ -1011,7 +1011,15 @@ export const local: StorageMap['media.local'] = true;
       await server.stop();
     }
     const description = await describeBitaKit(root);
+    const topics = [
+      { path: 'uploaded', file: 'src/plugins/media/contributions/topics/uploaded.ts' },
+    ];
+    assert.deepEqual(description.plugins[0].contributions, {
+      topics,
+      widgets: [{ path: 'panel', file: 'src/plugins/media/contributions/widgets/panel.ts' }],
+    });
     assert.deepEqual(description.plugins[0].server.contributions, {
+      topics,
       'media.storage': [
         { path: 'local', file: 'src/plugins/media/server/contributions/storage/local.ts' },
       ],

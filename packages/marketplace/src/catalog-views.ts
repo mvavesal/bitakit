@@ -58,6 +58,7 @@ export type ItemCard = {
   categories: { id: string; label: string }[];
   contains: Facet[];
   skills?: Listing['skills'];
+  extensions?: Listing['extensions'];
   /** A full-text result can come from supporting documentation alone. */
   matchSource?: 'listing' | 'readme';
   featured: boolean;
@@ -190,6 +191,7 @@ function card(catalog: Catalog, item: CatalogItem, listing: Listing): ItemCard {
       label: kind.contains.find((known) => known.id === entry.id)?.label ?? entry.id,
       count: entry.count,
     })),
+    ...(listing.extensions?.length ? { extensions: listing.extensions } : {}),
     ...(listing.skills?.length ? { skills: listing.skills } : {}),
     featured: item.record.featured,
     ...(listing.artifact.type === 'npm'
@@ -254,6 +256,14 @@ export function findItems(catalog: Catalog, filters: ItemFilters = {}): ItemsVie
         card.id,
         card.package?.name ?? 'downloadable file',
         card.title,
+        ...(card.extensions ?? []).flatMap(({ kind, provider, generator }) => [
+          kind,
+          kind.replace(/[.-]/g, ' '),
+          provider,
+          ...(generator
+            ? [generator.command, generator.command.replaceAll('-', ' '), generator.description]
+            : []),
+        ]),
         ...(card.skills ?? []).flatMap((skill) => [skill.name, skill.description]),
         card.summary,
         installWays[card.kind.installWay].label,

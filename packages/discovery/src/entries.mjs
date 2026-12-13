@@ -113,6 +113,7 @@ export function contributionKindSpecs(kinds = []) {
       from,
       normalize,
       types: kind.types,
+      ...(kind.scaffold ? { scaffold: kind.scaffold } : {}),
       runtime,
       ...(movedFrom ? { movedFrom } : {}),
     });

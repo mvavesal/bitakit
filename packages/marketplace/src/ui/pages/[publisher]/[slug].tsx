@@ -1,4 +1,5 @@
 'use client';
+import { MarketplaceAccess, MarketplaceSignedOut } from '../../components/marketplace-access.js';
 import { useEffect, useMemo, useId } from 'react';
 import { useQueryStates } from 'nuqs';
 import Flash from 'reicon-react/icons/Flash';
@@ -16,11 +17,17 @@ import { ItemDetail, type ItemPageData } from '../../components/item-detail.js';
 // the "…" menu); browse-only (none served) Install explains how. The file is in the "…" menu. A
 // package the app has (its runtime inventory) reads Uninstall or Update, with the steps to remove
 // or update it. `?version=` opens an older version.
-export default function MarketplaceItemPage({
-  params,
-}: {
+export default function MarketplaceItemPage(props: {
   params: { publisher: string; slug: string };
 }) {
+  return (
+    <MarketplaceAccess>
+      <Content {...props} />
+    </MarketplaceAccess>
+  );
+}
+
+function Content({ params }: { params: { publisher: string; slug: string } }) {
   const id = `${params.publisher}/${params.slug}`;
   const [{ version }] = useQueryStates(versionParser);
   const browse = useService('marketplace.browse');
@@ -53,6 +60,7 @@ export default function MarketplaceItemPage({
         : undefined,
     [more, params.publisher, id, packages, publisherHref],
   );
+  if (item.status === 'unauthorized') return <MarketplaceSignedOut />;
   if (!item.data)
     return item.status === 'error' ? (
       <p role="alert" className="text-sm text-destructive">

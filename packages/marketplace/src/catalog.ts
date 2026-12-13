@@ -242,6 +242,8 @@ function listingProblems(
         ? `A "${kind.id}" is a whole app in an archive; it cannot be an npm package.`
         : `A "${kind.id}" installs in the app; it cannot be an npm package.`,
     ]);
+  if (listing.extensions && listing.kind !== 'bitakit.plugin')
+    problems.push([['extensions'], 'Only a plugin package can declare extensions.']);
   if (listing.skills && listing.kind !== 'bitakit.plugin')
     problems.push([['skills'], 'Only a plugin package can ship agent skills.']);
   if (listing.permissions && listing.artifact.type !== 'npm')
