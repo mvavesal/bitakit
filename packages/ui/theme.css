@@ -458,7 +458,7 @@
    background, hover and pressed finishes, shadows, and keyboard focus ring. */
 @media (forced-colors: none) {
   :is(
-    [data-slot='sidebar-menu-item'] > a[data-slot='button'],
+    [data-slot='sidebar-menu-item'] > a:is([data-slot='button'], [data-slot='sidebar-menu-button']),
     [data-slot='navigation-menu-item'] > a[data-slot='navigation-menu-link']
   )[aria-current='page'] {
     position: relative;
@@ -522,6 +522,11 @@
         ),
         radial-gradient(ellipse 35% 49%, rgb(255 179 89 / 10%), transparent 94%);
       filter: blur(0.65px);
+    }
+
+    /* SidebarMenuButton clips its contents. Keep the brightest edge just inside it. */
+    &[data-slot='sidebar-menu-button']::after {
+      transform: translateY(-1px);
     }
   }
 }
