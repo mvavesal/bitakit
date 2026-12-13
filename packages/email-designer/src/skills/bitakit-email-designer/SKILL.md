@@ -1,6 +1,6 @@
 ---
 name: bitakit-email-designer
-description: "Build and preview BitaKit email templates, blocks and translations in @bitakit/email-designer. Check delivery prerequisites when a designed email cannot be sent."
+description: 'Build and preview BitaKit email templates, blocks and translations in @bitakit/email-designer. Check delivery prerequisites when a designed email cannot be sent.'
 ---
 
 # BitaKit email design

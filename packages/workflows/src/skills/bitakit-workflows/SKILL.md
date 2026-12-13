@@ -1,6 +1,6 @@
 ---
 name: bitakit-workflows
-description: "Set up or debug BitaKit workflow automation, triggers, reusable flows and test runs with @bitakit/workflows."
+description: 'Set up or debug BitaKit workflow automation, triggers, reusable flows and test runs with @bitakit/workflows.'
 ---
 
 # BitaKit workflows

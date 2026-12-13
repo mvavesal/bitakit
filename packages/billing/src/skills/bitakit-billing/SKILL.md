@@ -1,6 +1,6 @@
 ---
 name: bitakit-billing
-description: "Connect BitaKit billing, plans and a payment provider, or diagnose checkout and subscription state in @bitakit/billing."
+description: 'Connect BitaKit billing, plans and a payment provider, or diagnose checkout and subscription state in @bitakit/billing.'
 ---
 
 # BitaKit billing integration
