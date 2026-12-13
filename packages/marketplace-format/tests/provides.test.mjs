@@ -113,7 +113,7 @@ test('"What you get": one row per kind of thing, only the kinds the package has'
       '| Slots it fills | `shell.header.end`, `layout.app` |',
       '| Events | `price-badge.changed` |',
       '| Themes | Receipt paper (`receipt`) |',
-      '| Agent skills | `price-badge-pricing` |',
+      '| Agent skills | `price-badge-pricing` — Use when changing how prices are shown. |',
       '| Server operations | `price-badge.rates` (public), `price-badge.save` (prices: update, delete), `price-badge.sync` |',
     ].join('\n'),
   );

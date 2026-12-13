@@ -22,6 +22,7 @@ export default defineAction({
     .object({
       scope: z.enum(['all', 'product', 'general']).optional(),
       installWay: z.array(z.enum(installWayIds)).max(installWayIds.length).optional(),
+      artifact: ids,
       kind: ids,
       category: ids,
       contains: ids,

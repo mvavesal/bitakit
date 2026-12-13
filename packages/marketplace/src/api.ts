@@ -36,7 +36,7 @@ export const apiPaths = {
     if (query.scope && query.scope !== 'all') search.set('scope', query.scope);
     if (query.publisher) search.set('publisher', query.publisher);
     // Lists are comma-separated, as nuqs writes them; ids never contain commas.
-    for (const key of ['installWay', 'kind', 'category', 'contains'] as const)
+    for (const key of ['installWay', 'artifact', 'kind', 'category', 'contains'] as const)
       if (query[key]?.length) search.set(key, query[key]!.join(','));
     if (query.q) search.set('q', query.q);
     const text = search.toString();

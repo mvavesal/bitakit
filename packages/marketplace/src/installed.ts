@@ -55,7 +55,11 @@ export function withPackageState<T extends PackageItem>(
     install:
       semver.valid(installed) && semver.valid(npm.version) && semver.gt(npm.version, installed)
         ? { state: 'update', installed, removable: true }
-        : { state: 'installed', removable: true },
+        : {
+            state: 'installed',
+            ...(installed !== npm.version ? { installed } : {}),
+            removable: true,
+          },
   };
 }
 

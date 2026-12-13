@@ -15,6 +15,7 @@ Say what should happen when something happens: a trigger (by hand, on a schedule
 | Services | `workflows.manage` |
 | Slots it offers | `workflows.editor`, `workflows.list` |
 | Events | `workflows.finished` |
+| Agent skills | `bitakit-workflows` — Set up or debug BitaKit workflow automation, triggers, reusable flows and test runs with @bitakit/workflows. |
 | Server operations | `workflows.cancel` (workflows: manage), `workflows.catalog` (workflows: manage), `workflows.create` (workflows: manage), `workflows.get` (workflows: manage), `workflows.list` (workflows: manage), `workflows.publish` (workflows: manage), `workflows.remove` (workflows: manage), `workflows.replay` (workflows: manage), `workflows.run` (workflows: manage), `workflows.runs` (workflows: manage), `workflows.save` (workflows: manage), `workflows.start` (workflows: manage), `workflows.switch` (workflows: manage), `workflows.try` (workflows: manage), `workflows.uses` (workflows: manage), `workflows.versions` (workflows: manage) |
 
 <!-- END:bitakit-provides -->

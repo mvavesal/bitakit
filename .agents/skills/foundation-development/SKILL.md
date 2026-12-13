@@ -719,13 +719,27 @@ options?)` and `preview({ operation: 'replace', ids, plugins })` use the same ex
   holds `pluginParts` (the replaceable parts a `bitakit.plugin` listing counts in `contains`:
   Shell's `layout.*` and `screen.*`, the sign-in screens of `@bitakit/better-auth-ui`),
   `slotManifestSchema` (the build record as far as a marketplace reads it), `packageContains`
-  (a listing's `contains` from that record, in the parts' order) and `sameContains`. The CLI's
-  `publish` computes none of it and nobody writes `contains` by hand: a marketplace reads
-  `dist/plugin.slots.json` from the published package and suggests an item's categories (shells,
-  sign-in styles) from the part ids. `chooseCommand(item)` is the Install dialog's "Choose it for
+  (counts and optional skill descriptions) and `sameContains`. The marketplace reads
+  `dist/plugin.slots.json` and `dist/plugin.provides.json` from the integrity-checked npm tarball
+  for both uploads and seeds. Pass both to `packageContains`, even if the package has no UI
+  candidates. Store its `contains` and optional `skills`. Never ask a publisher to supply these
+  facts by hand. The marketplace suggests categories from the part IDs. `chooseCommand(item)` is the Install dialog's "Choose it for
   your app" step (`npx bitakit shell use <package>`, with `--all` unless `layout.app` is all the
   package fills); the Uninstall dialog asks to remove the item's `choose` entries. Add a new
   replaceable part of Shell or of the sign-in package to `pluginParts` in the same change.
+- `@bitakit/canvas` is an optional headless client plugin. Its `canvas.session` service
+  attaches one foreground editor, reads version, observed draft revision, locale, selection and
+  operation metadata on demand, and detaches on cleanup. A replaced view's cleanup cannot detach
+  its successor. Keep the document, validation, undo history, and authorization with the editor.
+  `@bitakit/email-designer/canvas` adapts its native session. Remote access and live collaboration
+  are separate concerns. Test close, replacement, selection changes and lifecycle cleanup.
+- Marketplace discovery uses the same server ranking for the website, `/v1/items?q=` and MCP.
+  A README-only hit is related documentation. Check the actual item and its product before
+  recommending it. `contains=skills` finds packages with agent skills. `artifact=file` includes
+  files across installation methods. Starters require `starters=true` and create a project.
+  Keep host availability separate from public install steps. A host may have a newer version
+  than the page shows. Read `install.installed` when present. Keep the 2:1 cover visible in full,
+  use real screenshots for previews, and omit empty card artwork.
 - `bitakit login` is OAuth's device authorization (RFC 8628) against the marketplace site's
   `POST /api/auth/device/code` and `POST /api/auth/device/publisher-key` with the client id
   `bitakit-cli`. The site answers with a **publisher key** for one publisher, never a person's

@@ -2,6 +2,10 @@
 
 This guide is for using the package. Changes to the package follow the repository root rules.
 
+## Agent skill
+
+Use `npx bitakit init --update-agent-files` for `bitakit-workflow-integrations`. Inspect the host's available actions and connections before choosing a workflow step. KnightCMS supplies Stripe events, incoming webhooks and a Send email step. The general integration package supplies the connection mechanism.
+
 ## What it is for
 
 The services an organization connects to: a payment provider, a chat app, a CRM. Each

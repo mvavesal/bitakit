@@ -138,6 +138,13 @@ export function installSteps(item: InstallStepsItem): InstallSteps {
   return {
     ...base,
     commands: [],
-    steps: [`Open Marketplace in ${productApp(item)}.`, `Find ${item.title} and choose Install.`],
+    steps: [
+      `Open Marketplace in ${productApp(item)}.`,
+      ...item.needs.plugins.map(
+        (plugin) => `Check that ${plugin.name ?? plugin.id} is installed first.`,
+      ),
+      `Open ${item.title} (${item.id}) and check availability for this version and organization. Choose Install only if available.`,
+      ...item.needs.setup,
+    ],
   };
 }

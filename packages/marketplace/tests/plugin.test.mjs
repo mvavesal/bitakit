@@ -87,6 +87,10 @@ test('the /v1 paths carry only the filters that are set, lists comma-separated',
   );
   assert.equal(apiPaths.items({ starters: false }), '/v1/items');
   assert.equal(
+    apiPaths.items({ artifact: ['file'], installWay: ['in-app'] }),
+    '/v1/items?installWay=in-app&artifact=file',
+  );
+  assert.equal(
     apiPaths.item('knightcms/shop-returns', '1.0.0'),
     '/v1/items/knightcms/shop-returns?version=1.0.0',
   );
@@ -223,6 +227,10 @@ test('the install state follows the installer of the kind, its installed list an
       reasons: ['A mail sender'],
     },
   );
+  assert.deepEqual(await service.state(card('a/current', '0.9.0'), listing, context), {
+    state: 'installed',
+    installed: '1.0.0',
+  });
   assert.deepEqual(checks, ['a/new']);
   remove();
   assert.equal(service.of('knightcms.template'), undefined);
@@ -475,6 +483,11 @@ test('packages the app has are installed or have an update; the list counts and 
       { state: 'installable' },
     ],
   );
+  assert.equal(
+    withPackageState(card('acme/notes', { name: '@acme/notes', version: '0.9.0' }), packages)
+      .install.installed,
+    '1.0.0',
+  );
   // An item page has the npm artifact instead of the card's package field.
   assert.deepEqual(
     withPackageState(
@@ -677,4 +690,18 @@ test('browse-only, the update count asks only for packages, and catalog.updates:
     status: 'idle',
   });
   assert.equal(off.actions.get('marketplace.open').badge, undefined);
+});
+
+test('previews prioritize screenshots and preserve a first screenshot used as the cover', async () => {
+  const { itemPictures } = await import('../dist/ui/components/media.js');
+  const pictures = (cover, images) => itemPictures({ files: { cover, images } });
+  assert.deepEqual(pictures('cover.webp', ['screenshots/editor.webp']), [
+    'screenshots/editor.webp',
+  ]);
+  assert.deepEqual(pictures('screenshots/01.jpg', ['screenshots/02.jpg']), [
+    'screenshots/01.jpg',
+    'screenshots/02.jpg',
+  ]);
+  assert.deepEqual(pictures('cover.webp', []), ['cover.webp']);
+  assert.deepEqual(pictures(undefined, []), []);
 });

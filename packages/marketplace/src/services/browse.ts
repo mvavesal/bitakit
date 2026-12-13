@@ -20,6 +20,7 @@ type State = {
 export type ListQuery = {
   scope?: 'all' | 'product' | 'general';
   installWay?: InstallWay[];
+  artifact?: string[];
   kind?: string[];
   category?: string[];
   contains?: string[];

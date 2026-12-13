@@ -25,7 +25,10 @@ export default defineAction({
         state.state === 'unavailable' ? state.reason : 'This app cannot install it.',
       );
     if (state.state === 'installed')
-      throw new OperationError('CONFLICT', `${item.title} ${item.version} is installed already.`);
+      throw new OperationError(
+        'CONFLICT',
+        `${item.title} ${state.installed ?? item.version} is installed already.`,
+      );
     if (state.state === 'needs')
       throw new OperationError('CONFLICT', `First: ${state.reasons.join('; ')}.`);
     const file =

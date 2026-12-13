@@ -13,6 +13,7 @@ Connect an organization to the services it works with: payments, shipping, a tea
 | Pages | `/settings/integrations` |
 | Services | `integrations.manage` |
 | Events | `integrations.received` |
+| Agent skills | `bitakit-workflow-integrations` — Find and test workflow integrations, incoming webhooks, Stripe payment events and transactional email steps with BitaKit or KnightCMS. |
 | Server operations | `integrations.connect` (integrations: manage), `integrations.disconnect` (integrations: manage), `integrations.overview` (integrations: manage), `integrations.pause` (integrations: manage), `integrations.receive` (user), `integrations.resume` (integrations: manage) |
 
 <!-- END:bitakit-provides -->

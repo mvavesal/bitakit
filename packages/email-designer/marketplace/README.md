@@ -14,6 +14,7 @@ Design the emails your app sends from blocks on a canvas: headings, text, pictur
 | Actions | `email-designer.open` (Emails) |
 | Services | `email-designer.catalog`, `email-designer.emails` |
 | Slots it offers | `email-designer.editor`, `email-designer.list` |
+| Agent skills | `bitakit-email-designer` — Build and preview BitaKit email templates, blocks and translations in @bitakit/email-designer. Check delivery prerequisites when a designed email cannot be sent. |
 | Server operations | `email-designer.documents.archive` (emails: edit), `email-designer.documents.create` (emails: edit), `email-designer.documents.get` (emails: read), `email-designer.documents.history` (emails: read), `email-designer.documents.list` (emails: read), `email-designer.documents.publish` (emails: publish), `email-designer.documents.restore` (emails: edit), `email-designer.documents.save` (emails: edit), `email-designer.preview` (emails: read), `email-designer.render` (emails: read), `email-designer.send` (emails: send) |
 
 <!-- END:bitakit-provides -->

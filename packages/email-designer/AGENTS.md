@@ -2,6 +2,14 @@
 
 This guide is for using the package. Changes to the package follow the repository root rules.
 
+## Agent skill
+
+Use `npx bitakit init --update-agent-files` to copy the bundled `bitakit-email-designer` skill into your project's agent folders. Build and preview BitaKit email templates, blocks and translations in @bitakit/email-designer. Check delivery prerequisites when a designed email cannot be sent.
+
+## Canvas
+
+Install the optional `@bitakit/canvas` plugin for local view discovery. The default editor attaches its current record to `canvas.session`. For an embedded editor, pass the native session from `onSession` to `emailCanvasView(session, { viewId, documentId, locale, version })` from `@bitakit/email-designer/canvas`. Attach the returned view, detach on close and reattach after a record version change. Keep the document and mutation authority in the native editor. Inspecting a view grants no access to send or publish.
+
 ## What it is for
 
 Emails designed from blocks, in any app: the canvas, fourteen standard blocks and six emails to

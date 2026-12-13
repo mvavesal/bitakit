@@ -46,11 +46,14 @@ format, such as a server or a tool, can import the smaller package directly.
   files; `samePermissions(a, b)` compares two. The marketplace fills the field from the package
   and refuses a listing that differs; never write it by hand.
 - **Contents of a package** (`contains` of a `bitakit.plugin` listing): the replaceable parts of
-  an app the package fills, counted. The ids are `pluginParts`, each a part's slot name: the
+  an app the package fills, plus themes and skills. `pluginContents` includes all three.
+  Each entry in `pluginParts` names a slot, including the
   frames `layout.app`, `layout.auth`, `layout.error`, `layout.full-page` and the screens
   (`screen.sign-in`, `screen.sign-up`, `screen.not-found`, `screen.error`, ...). `bitakit build`
   records a package's candidates in `dist/plugin.slots.json` (`slotManifestSchema`, the
-  `contributions` list); `packageContains(manifest)` turns that into the field (`{ id, count }`
+  `contributions` list). Pass this and the verified `dist/plugin.provides.json` to
+  `packageContains(manifest, provides)`. It returns optional skill names and descriptions in
+  `skills` and counts in `contains` (`{ id, count }`
   per part, in the parts' order; a record without the list fills nothing) and
   `sameContains(a, b)` compares two. A package that fills `layout.app` is a shell without saying
   so: the marketplace fills the field from the package, suggests categories from it and refuses
@@ -66,7 +69,7 @@ format, such as a server or a tool, can import the smaller package directly.
 - **Kind** (`kindSchema`): `installWay` `in-app` (data the product installs itself, also on a
   shared cloud), `build` (code) or `create` (a whole app to start from), the file `formats` it
   owns and the `contains` ids a listing may count. BitaKit's own kinds are `bitakitKinds`:
-  `bitakit.plugin` (build, npm packages; its `contains` ids are `pluginParts`) and
+  `bitakit.plugin` (build, npm packages; its `contains` ids are `pluginContents`) and
   `bitakit.starter` (create, one archive in `starterFormat`). A product's profile declares only `in-app` and `build` kinds; an app made
   for a product is a `bitakit.starter` that names the product.
 - **Item type**: what people see for a kind's install way (`installWays`, ids `installWayIds`):
@@ -129,7 +132,7 @@ artifact, needs, permissions) always come from the version's listing.
 ## The `/v1` API
 
 The marketplace (`defaultMarketplaceUrl`, `https://marketplace.bitakit.app`) serves GET-only JSON
-open to every origin: `/v1/products`, `/v1/items` (filters `scope`, `installWay`, `kind`,
+open to every origin: `/v1/products`, `/v1/items` (filters `scope`, `installWay`, `artifact`, `kind`,
 `category`, `contains`, `q`, lists comma-separated; from the calling app `product` and
 `packages=false`, which leaves packages out of the list and every count; `starters=true`, which
 only a marketplace's own pages send, adds starters: an app has no use for another app, so lists
@@ -158,7 +161,9 @@ app's theme; never restyle them locally. Props are plain data except `ItemDetail
 `uninstall` and `report` controls: `basePath` prefixes item links, `filesBase` is where files load from (`''` on the
 marketplace itself, its address in an app). `@bitakit/marketplace/filters` holds the nuqs parsers
 of the filter URLs. Cards show the item's type as a badge (`ItemTypeBadge`) and `Filters` has a
-Type facet (`facets.installWays`; a marketplace without it sends none). In an app, `Filters`
+facet for installation (`facets.installWays`) and one for files (`facets.artifacts`, `file` or `npm`).
+Use `contains=skills` to find packages shipping agent skills. A `matchSource` of `readme` indicates
+a documentation-only match. On small screens the same filters open in a Sheet. In an app, `Filters`
 leads with a Status facet (`facets.install`: all items, installed, update available) under the
 URL key `status` (`statusParser`); the marketplace itself sends no such facet. Facet counts
 are secondary `Badge`s. Chips never share one colour (`chip-tones.ts` for the tones the theme
@@ -199,10 +204,8 @@ read "A new app" and, without a product, "On its own". While the button reads Up
 `removable` item's menu ends with Uninstall (a package's opens the steps, an Instant item's is
 `uninstall`, the app's own menu entry). An installed item says so beside its publisher line
 (`InstalledMark`). Never put a second primary button beside the main one. An item without a
-picture shows `CoverPlaceholder` (`cover-placeholder.tsx`: a parcel in tints of the app's colour
-in front of two same-size warm parcels, amber and apricot, tucked behind it, on a warm subtle
-gradient with fixed colours) on its card and banner, and its page has no Preview section; never ship a stand-in
-picture for it. Docs links open in a new tab. A
+picture has a text card and no Preview section or automatic banner. Cards show complete covers.
+A gallery leads with screenshots when available. `CoverPlaceholder` remains available for custom hosts. Docs links open in a new tab. A
 README shows only pictures its listing names (`cover`, `images`); other images render as their alt
 text. Code in a README or a steps dialog is a `CodeBlock` (`code-block.tsx`, highlighted by
 `highlight.ts` with lowlight and a fixed set of languages, colors as utility classes with dark
@@ -299,7 +302,9 @@ export default defineMarketplaceInstaller({
   at start). A file may export one installer or a record of them; any other export there fails
   discovery.
 - `installed(context)` lists `{ id, version }` from the marketplace this organization has; it
-  drives `installed` and `update` (semver).
+  drives `installed` and `update` (semver). For a different installed version read
+  `install.installed` before falling back to the listing version. The host checks availability
+  and supplies the reason beside a disabled Install button.
 - `check(listing, context)` runs only for items not installed yet; return nothing for
   `installable`, or `{ state: 'needs', reasons }` / `{ state: 'unavailable', reason }`.
 - `install({ listing, file }, context)` gets the listing and the checked artifact bytes from the

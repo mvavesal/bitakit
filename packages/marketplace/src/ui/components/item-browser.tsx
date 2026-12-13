@@ -5,7 +5,17 @@ import SearchStatus from 'reicon-react/icons/SearchStatus';
 import Box from 'reicon-react/icons/Box';
 import TickCircle from 'reicon-react/icons/TickCircle';
 import Shop5 from 'reicon-react/icons/Shop5';
-import { Button } from '@bitakit/ui/components';
+import {
+  Button,
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+  SheetTrigger,
+  SheetClose,
+  SheetFooter,
+} from '@bitakit/ui/components';
 import type { ItemsView } from '../../catalog-views.js';
 import type { InstallFilter } from '../../filters.js';
 import { EmptyItems } from './empty-items.js';
@@ -38,17 +48,38 @@ export function ItemBrowser({
 }) {
   const { active, narrowed, query, status, clear } = useActiveFilters(shallow);
   const count = view.items.length;
-  const featured = active ? [] : view.items.filter((item) => item.featured);
+  const featured = active ? [] : view.items.filter((item) => item.featured && item.media.cover);
   return (
     <div className="flex flex-col gap-10">
       <FeaturedItems items={featured} basePath={basePath} filesBase={filesBase} />
       <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[14rem_minmax(0,1fr)]">
-        <aside aria-label="Filters" className="lg:sticky lg:top-6 lg:self-start">
+        <aside aria-label="Filters" className="hidden lg:block lg:self-start">
           <Filters facets={view.facets} shallow={shallow} />
         </aside>
         <section aria-label="Items" aria-busy={busy} className="flex min-w-0 flex-col gap-5">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <SearchField shallow={shallow} className="sm:max-w-sm" />
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button variant="outline" className="lg:hidden">
+                  <FilterSearch aria-hidden="true" data-icon="inline-start" /> Filters
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left">
+                <SheetHeader>
+                  <SheetTitle>Filters</SheetTitle>
+                  <SheetDescription>Choose what you need and how to install it.</SheetDescription>
+                </SheetHeader>
+                <div className="min-h-0 overflow-y-auto px-4">
+                  <Filters facets={view.facets} shallow={shallow} />
+                </div>
+                <SheetFooter>
+                  <SheetClose asChild>
+                    <Button>Show {count === 1 ? '1 item' : count + ' items'}</Button>
+                  </SheetClose>
+                </SheetFooter>
+              </SheetContent>
+            </Sheet>
             <div className="ms-auto flex items-center gap-4">
               {/* An empty list offers this in its own empty state instead. */}
               {active && count > 0 && (

@@ -50,7 +50,11 @@ export default defineService(() => {
         install:
           semver.valid(version) && semver.gt(card.version, version)
             ? { state: 'update', installed: version, ...removable }
-            : { state: 'installed', ...removable },
+            : {
+                state: 'installed',
+                ...(version !== card.version ? { installed: version } : {}),
+                ...removable,
+              },
       };
     });
   }

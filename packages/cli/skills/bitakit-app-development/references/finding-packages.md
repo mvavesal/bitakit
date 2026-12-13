@@ -7,7 +7,7 @@ package replaces a new plugin; build your own only when nothing fits.
 ## Ask the marketplace
 
 The BitaKit marketplace (`https://marketplace.bitakit.app`) lists BitaKit's packages and those of
-other publishers, with what each needs and adds. Ask it in either way; both answer the same.
+other publishers, with what each needs and adds. Search by need, then check the listing and the target app before choosing.
 
 **Its MCP server**, `https://marketplace.bitakit.app/mcp`, when the session has it. A plugin
 package has it in its `.mcp.json`, and `npx bitakit marketplace init` writes that file into any
@@ -23,6 +23,21 @@ project; elsewhere add it with
 
 **Its read-only API**, without MCP: `GET https://marketplace.bitakit.app/v1/items?q=<words>` (also
 `kind`, `category`, `contains`, `scope`), then `GET /v1/items/<publisher>/<slug>` for one item.
+
+## Narrow the results
+
+Use `product` for the host or `scope=general` for an ordinary BitaKit app. Without a product, results may belong to another host. In MCP pass facet values as arrays. In URLs use comma-separated values.
+
+| Need                              | Filter                                          |
+| --------------------------------- | ----------------------------------------------- |
+| Agent skills and when to use them | `contains=skills` and inspect `skills`          |
+| Downloadable files                | `artifact=file` and inspect the artifact format |
+| Developer packages                | `installWay=build`                              |
+| In-app installation               | `installWay=in-app`                             |
+| A complete app to create locally  | `starters=true&installWay=create`               |
+| A checkout provider               | `category=payment-providers`                    |
+
+A `matchSource` of `readme` means the words occur only in documentation. For example, an email designer can mention a canvas without providing a reusable canvas component. Check exports and setup. A file may identify a host plugin version or contain template data. A starter creates a project on disk.
 
 ## Choose and install
 
@@ -40,7 +55,7 @@ project; elsewhere add it with
 - Then read the package's own `AGENTS.md` in `node_modules/<name>`, run `npx bitakit doctor` and
   the checks of [testing-and-preview.md](testing-and-preview.md).
 - Items whose type is Instant are installed by people from the Marketplace page of their app, not
-  with npm: tell the user where to find it.
+  with npm: check prerequisites and tell the user where to find it. The host decides whether this version is available to the organization.
 
 Nothing fits: build it as a plugin ([plugins-and-pages.md](plugins-and-pages.md)), and say which
 items you looked at.

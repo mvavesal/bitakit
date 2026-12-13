@@ -2,6 +2,10 @@
 
 This guide is for using the package. Changes to the package follow the repository root rules.
 
+## Agent skill
+
+Use `npx bitakit init --update-agent-files` to copy the bundled `bitakit-workflows` skill into your project's agent folders. Set up or debug BitaKit workflow automation, triggers, reusable flows and test runs with @bitakit/workflows.
+
 ## What it is for
 
 An organization's workflows: something starts one (a person with "Run now", a schedule, an app

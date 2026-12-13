@@ -12,6 +12,7 @@ What an organization pays for: plans sold through a payment provider's own pages
 | --- | --- |
 | Pages | `/settings/billing` |
 | Services | `billing.account` |
+| Agent skills | `bitakit-billing` — Connect BitaKit billing, plans and a payment provider, or diagnose checkout and subscription state in @bitakit/billing. |
 | Server operations | `billing.buy` (billing: manage), `billing.change` (billing: manage), `billing.checkout` (billing: manage), `billing.confirm` (organization), `billing.portal` (billing: manage), `billing.state` (billing: read), `billing.webhook` (user) |
 
 <!-- END:bitakit-provides -->

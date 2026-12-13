@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@bitakit/ui/components';
+import { installWays } from '@bitakit/marketplace-format';
 import type { ItemCard as ItemCardData } from '../../catalog-views.js';
 import { InstallBadge, shownInstall } from './install-badge.js';
 import { chipTones } from './chip-tones.js';
@@ -35,35 +36,60 @@ export function ItemCard({
   href: string;
   filesBase?: string;
 }) {
-  const product = item.product.id === '*' ? 'Every BitaKit app' : item.product.name;
+  const product =
+    item.product.id !== '*'
+      ? item.product.name
+      : item.kind.installWay === 'create'
+        ? 'Standalone app'
+        : 'Every BitaKit app';
   return (
     <Card
       size="sm"
-      className="group/item relative pt-0 transition-shadow hover:shadow-md has-focus-visible:ring-(length:--focus-ring-width) has-focus-visible:ring-ring/50"
+      className={`group/item relative ${item.media.cover ? 'pt-0' : ''} transition-shadow hover:shadow-md has-focus-visible:ring-(length:--focus-ring-width) has-focus-visible:ring-ring/50`}
     >
-      <div className="relative">
-        <ItemCover item={item} base={filesBase} />
-        {item.featured && (
-          <Badge
-            variant="secondary"
-            className={`absolute top-3 right-3 shadow-xs ${chipTones.violet}`}
-          >
-            <Star aria-hidden="true" data-icon="inline-start" />
-            Featured
-          </Badge>
-        )}
-      </div>
+      {item.media.cover && (
+        <div className="relative">
+          <ItemCover item={item} base={filesBase} />
+          {item.featured && (
+            <Badge
+              variant="secondary"
+              className={`absolute top-3 right-3 shadow-xs ${chipTones.violet}`}
+            >
+              <Star aria-hidden="true" data-icon="inline-start" />
+              Featured
+            </Badge>
+          )}
+        </div>
+      )}
       <CardHeader>
         <CardTitle className="flex min-w-0 items-center gap-3">
           <ItemIcon item={item} base={filesBase} />
-          <Link href={href} className="truncate outline-none after:absolute after:inset-0">
+          <Link
+            href={href}
+            aria-label={`${item.title} · ${product} · ${installWays[item.kind.installWay].label} · ${item.publisher}`}
+            className="truncate outline-none after:absolute after:inset-0"
+          >
             {item.title}
           </Link>
         </CardTitle>
         <CardAction>
           <ItemTypeBadge installWay={item.kind.installWay} />
         </CardAction>
-        <CardDescription className="line-clamp-2">{item.summary}</CardDescription>
+        <CardDescription className="col-span-full line-clamp-2">{item.summary}</CardDescription>
+        {item.matchSource === 'readme' && (
+          <CardDescription className="col-span-full">Mentioned in the README</CardDescription>
+        )}
+        {!!item.skills?.length && (
+          <CardDescription className="col-span-full break-words">
+            Agent skills · {item.skills.map((skill) => skill.name).join(', ')}
+          </CardDescription>
+        )}
+        {!item.media.cover && item.featured && (
+          <Badge variant="secondary">
+            <Star aria-hidden="true" data-icon="inline-start" />
+            Featured
+          </Badge>
+        )}
       </CardHeader>
       <CardFooter className="mt-auto flex items-center gap-2 text-xs text-muted-foreground">
         <span className="min-w-0 flex-1 truncate">
