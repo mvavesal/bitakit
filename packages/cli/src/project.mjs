@@ -79,6 +79,10 @@ async function describeProject(root, manifest) {
     configFile: file,
     legacyConfig: legacy,
     configError,
+    // Packages can supply services without mounting their screens in this host.
+    disabledPageIds: Object.entries(config.plugins?.overrides ?? {})
+      .filter(([, override]) => override?.pages === false)
+      .map(([id]) => id),
     pluginsDirectory: path.resolve(root, config.plugins?.directory ?? './src/plugins'),
     appDirectory: path.resolve(root, config.directory ?? './src'),
     // Where the browser calls server operations (`server.endpoint`); discovery validates it.

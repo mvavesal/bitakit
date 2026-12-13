@@ -1683,8 +1683,8 @@ generator in `packages/create-app/presets/<name>/`; there is no second mechanism
   build with delayed session reads as well as local development. Ordinary app navigation stays
   with Next.js. Keep the preset provider file and data-preview copy identical.
 - Doctor uses active packages' `dist/plugin.provides.json` for page and link checks, including
-  dynamic routes via Core's `findPluginPage`. Catalog entries and unselected copies supply no
-  startup pages. Missing or unusable records leave their pages unknown. Never load client code
+  dynamic routes via Core's `findPluginPage`. Catalog entries, unselected copies and plugins with
+  `pages: false` supply no startup pages. Missing or unusable records leave their pages unknown. Never load client code
   to fill the gap.
 - Better Auth UI composes its plugin by hand. Keep its `dist/plugin.slots.json` derived from
   `authScreens` and its `SlotMap` augmentation reachable from the built plugin declaration.

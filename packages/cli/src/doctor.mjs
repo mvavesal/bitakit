@@ -128,7 +128,7 @@ export async function doctor({ cwd } = {}) {
   );
   const routes = await appRoutes(project);
   const shell = '@bitakit/shell' in { ...project.manifest.dependencies };
-  const pageSources = [...scanned, ...(await installedPages(description))];
+  const pageSources = [...scanned, ...(await installedPages(description, project.disabledPageIds))];
   results.push(
     checkPages(project, pageSources, routes, { shell, group: await shellGroup(project) }),
   );
@@ -509,11 +509,12 @@ async function pagePaths(root, module) {
   return pages;
 }
 /** Read the selected package copy's build record without importing its browser entry. */
-async function installedPages(description) {
+async function installedPages(description, disabledPageIds) {
   const sources = [];
   for (const [entry, record] of Object.entries(description.packagePlugins ?? {})) {
     const location = record.origin?.metadataLocation;
     if (!location || !record.selected || description.catalogPackages?.includes(entry)) continue;
+    if (disabledPageIds.includes(record.pluginId)) continue;
     const file = path.join(path.dirname(location), 'dist/plugin.provides.json');
     // Older and hand-composed packages may have no usable record. They add no static paths.
     const { provides } = await readFile(path.resolve(description.root, file), 'utf8')

@@ -243,6 +243,7 @@ files yet.
 services, settings with defaults, configs, slots defined and filled, events, server operations
 and themes (id and name), read from its files. Keep it in the published `dist` and never edit it.
 Doctor checks active packages' recorded pages against the app's routes and navigation links.
+It skips catalog-only plugins and pages omitted by a `pages: false` override.
 Keep the root provider in one place. Both `init` and Doctor follow local provider wrappers.
 The build copies `src/themes/*.json` to `dist/themes/`, where apps find them; a theme file that is
 no JSON object with an `id` and a `name` fails the build. A package with themes and no page is a

@@ -238,6 +238,11 @@ test('doctor checks navigation against active package pages without executing th
   assert.deepEqual(find(results, /navigation links lead nowhere/).details, [
     'the app links to /studio/123/unknown (src/actions/missing.ts), but no page or route exists there.',
   ]);
+  await write(root, {
+    'bitakit.config.ts': 'export default { plugins: { overrides: { editor: { pages: false } } } };',
+  });
+  assert.equal(find(await check(), /navigation links lead nowhere/).details.length, 3);
+
   await write(root, { 'bitakit.config.ts': "export default { catalog: ['@demo/editor'] };" });
   assert.equal(find(await check(), /navigation links lead nowhere/).details.length, 3);
 

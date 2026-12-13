@@ -209,7 +209,7 @@ npx bitakit shell use <name>  # pick a frame: writes choose in bitakit.config.ts
 
 Doctor checks links against local pages and the paths in each active package's
 `dist/plugin.provides.json`, including parameterized paths such as `/email-designer/[id]`.
-A catalog-only plugin does not own active routes. For an older package without a build record,
+Catalog-only plugins and plugins with `pages: false` contribute no active routes. For an older package without a build record,
 verify the page in the running app.
 
 ### Pick a frame
