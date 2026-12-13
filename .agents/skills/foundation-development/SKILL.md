@@ -33,6 +33,13 @@ when removing historical research from the project.
   documentation. Keep plugin-specific APIs, UI behavior and verification guidance with the
   owning package, not in general development skills.
 
+## System email layout
+
+- Choose a shared opening in the plugin's `email.json` for all languages. The email package
+  owns the layout and its opt-in centered opening. Keep text and images in the existing locale
+  blocks. Check the same renderer with and without images and preserve plain text, the
+  standard header for other messages and the host's footer. See `packages/email/AGENTS.md`.
+
 ## Parity rules
 
 These keep the client and the server half one model. Phase 26 (16 November 2026) amended rules
