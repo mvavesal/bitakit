@@ -48,7 +48,7 @@ export async function doctor({ cwd } = {}) {
         properties: ['accepts', 'policy'],
       });
       results.push(
-        checkSlots({
+        ...checkSlots({
           app: { ...module, slots: [] },
           plugins: [],
           slots: [],
@@ -138,7 +138,11 @@ export async function doctor({ cwd } = {}) {
   results.push(...checkGraph(description));
   results.push(await checkStyles(project, description));
   results.push(...(await checkTailwind(project, description)));
-  results.push(checkIgnored(description), checkDeprecated(description), checkSlots(description));
+  results.push(
+    checkIgnored(description),
+    checkDeprecated(description),
+    ...checkSlots(description, await disabledComponentSlots(description)),
+  );
   results.push(await checkParts(description));
   try {
     results.push(...(await checkServerBoundary(project, description)));
@@ -1039,8 +1043,31 @@ function checkIgnored(description) {
     fix: 'Add a default export to each file, or prefix helper files with "-" so discovery skips them on purpose.',
   };
 }
-/** A slot file nobody renders is a silent no-op; layouts declare the slots they render. */
-function checkSlots(description) {
+/**
+ * Core skips a view whose owner is switched off. Inspect known source declarations without
+ * loading those plugins, and leave unreadable or ambiguous targets for the normal diagnostic.
+ */
+async function disabledComponentSlots(description) {
+  const inactive = new Map();
+  for (const plugin of description.plugins) {
+    if (plugin.enabled !== false || !plugin.slotDefinitions?.length) continue;
+    const entries = plugin.slotDefinitions.map((entry) => ({
+      ...entry,
+      file: path.join(description.root, entry.file),
+    }));
+    const info = await describeDefinitions(entries, {
+      helper: 'defineSlot',
+      moduleId: plugin.id,
+      properties: ['accepts'],
+    }).catch(() => undefined);
+    for (const { id, accepts } of info?.definitions ?? [])
+      inactive.set(id, !inactive.has(id) && accepts === 'component' ? plugin.id : null);
+  }
+  return inactive;
+}
+
+/** Missing owners, inactive views and active contracts have distinct diagnostics. */
+function checkSlots(description, disabled = new Map()) {
   const declared = new Set(description.slots ?? []);
   const contracts = new Map();
   const duplicates = [];
@@ -1053,19 +1080,26 @@ function checkSlots(description) {
     declared.add(entry.id);
   }
   if (duplicates.length)
-    return {
-      status: 'error',
-      title: 'Duplicate slot declarations',
-      details: duplicates,
-      fix: 'Keep one owning definition per canonical slot ID; flat and nested forms are alternatives.',
-    };
+    return [
+      {
+        status: 'error',
+        title: 'Duplicate slot declarations',
+        details: duplicates,
+        fix: 'Keep one owning definition per canonical slot ID; flat and nested forms are alternatives.',
+      },
+    ];
   const problems = [];
+  const inactive = [];
   for (const module of [
     description.app,
     ...description.plugins.filter((item) => item.enabled !== false),
   ])
     for (const slot of module.slots ?? [])
-      if (!declared.has(slot.path))
+      if (!declared.has(slot.path) && disabled.get(slot.path))
+        inactive.push(
+          `${slot.file} targets "${slot.path}" in disabled plugin "${disabled.get(slot.path)}".`,
+        );
+      else if (!declared.has(slot.path))
         problems.push(
           `${slot.file} targets slot "${slot.path}", which no installed layout declares.`,
         );
@@ -1080,20 +1114,33 @@ function checkSlots(description) {
     problems.push(
       `Static inspection cannot resolve slot definitions in: ${description.unresolvedSlots.join(', ')}. Runtime normalization and typechecking remain authoritative.`,
     );
-  if (!problems.length)
-    return {
+  const notes = [];
+  if (inactive.length)
+    notes.push({
       status: 'ok',
-      // A clean run stays short; `bitakit slots` lists the slots.
-      title: declared.size
-        ? `Slot files target declared slots (${plural(declared.size, 'slot')} available)`
-        : 'No layout slots are declared',
-    };
-  return {
-    status: 'warn',
-    title: `${plural(problems.length, 'slot contract issue')} need review`,
-    details: problems,
-    fix: 'Declare the owner contract with defineSlot in slots/. ui/slots/ contributes components; Action slots must reference declared action contracts. Legacy bitakit.config.ts slots are name hints only.',
-  };
+      title: `${plural(inactive.length, 'inactive slot contribution')} to disabled plugins`,
+      details: inactive,
+    });
+  if (!problems.length && notes.length) return notes;
+  if (!problems.length)
+    return [
+      {
+        status: 'ok',
+        // A clean run stays short; `bitakit slots` lists the slots.
+        title: declared.size
+          ? `Slot files target declared slots (${plural(declared.size, 'slot')} available)`
+          : 'No layout slots are declared',
+      },
+    ];
+  return [
+    ...notes,
+    {
+      status: 'warn',
+      title: `${plural(problems.length, 'slot contract issue')} ${problems.length === 1 ? 'needs' : 'need'} review`,
+      details: problems,
+      fix: 'Declare the owner contract with defineSlot in slots/. ui/slots/ contributes components; Action slots must reference declared action contracts. Legacy bitakit.config.ts slots are name hints only.',
+    },
+  ];
 }
 /**
  * Replaceable (`single`) slots: every `choose` entry names one, and no part has several

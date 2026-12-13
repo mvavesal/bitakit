@@ -8,7 +8,10 @@ checks a project. It also ships the `bitakit-app-development` skill, which `crea
 `bitakit init` install into `.agents/skills/` and `.claude/skills/`: read that skill first.
 
 For a new signed-in Next.js app, preview `--preset saas` with the selected `--with` items.
-See the bundled skill's `references/create-app.md` for setup and role decisions.
+See the bundled skill's `references/create-app.md` for Email Studio, workflows, CRM and KnightCMS, including how to review plugin requirements, setup and role decisions.
+
+Doctor reports views targeting a known, disabled component owner as inactive. Keep the
+owner disabled if the feature is optional. Unknown slots and incompatible targets still warn.
 
 ## Commands agents use
 

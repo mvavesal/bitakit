@@ -1,5 +1,14 @@
 'use client';
-import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
+import type { CanvasSession } from '@bitakit/canvas';
 import { isOperationError, type Confirmation } from '@bitakit/core';
 import { useBitaKitNavigation, useService, useTranslation } from '@bitakit/ui';
 import {
@@ -42,6 +51,7 @@ import ToggleOnIcon from 'reicon-react/icons/ToggleOn';
 import Trash4Icon from 'reicon-react/icons/Trash4';
 import {
   builtIn,
+  workflowCanvasView,
   type WorkflowCatalog,
   type WorkflowCatalogEntry,
   type WorkflowGraph,
@@ -86,6 +96,21 @@ export function WorkflowEditor({ id }: { id: string }) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [run, setRun] = useState<{ id: string; at: number } | null>(null);
+  const canvas = useService('canvas.session') as CanvasSession | undefined;
+  const viewId = useId();
+  const active = loaded.status === 'ready' && loaded.view.id === id && tab === 'steps' && !!manage;
+  const current = useRef<{ view: WorkflowView; selected: string | null } | null>(null);
+  // A selection change updates the mounted view without resetting its local draft revision.
+  useLayoutEffect(() => {
+    current.current =
+      loaded.status === 'ready'
+        ? { view: loaded.view, selected: panelOpen && panel?.kind === 'step' ? panel.block : null }
+        : null;
+  }, [loaded, panelOpen, panel]);
+  useLayoutEffect(() => {
+    if (canvas && active)
+      return canvas.attach(workflowCanvasView(viewId, id, () => current.current!));
+  }, [canvas, active, viewId, id]);
   const [confirming, setConfirming] = useState<{ request: Confirmation; then(): void } | null>(
     null,
   );

@@ -731,8 +731,12 @@ options?)` and `preview({ operation: 'replace', ids, plugins })` use the same ex
   attaches one foreground editor, reads version, observed draft revision, locale, selection and
   operation metadata on demand, and detaches on cleanup. A replaced view's cleanup cannot detach
   its successor. Keep the document, validation, undo history, and authorization with the editor.
-  `@bitakit/email-designer/canvas` adapts its native session. Remote access and live collaboration
-  are separate concerns. Test close, replacement, selection changes and lifecycle cleanup.
+  `@bitakit/email-designer/canvas` adapts its native session. The Workflows editor attaches
+  `workflowCanvasView` only on its Steps tab. Keep step inputs, credentials and run data out of
+  snapshots. Apply the editor’s existing visibility rules when reading the selection. For example,
+  selecting an internal CMS field must clear the shared selection so its ID and label stay private.
+  Remote access and live collaboration are separate concerns. Test close, replacement, private
+  selections, selection changes and lifecycle cleanup.
 - Marketplace discovery uses the same server ranking for the website, `/v1/items?q=` and MCP.
   A README-only hit is related documentation. Check the actual item and its product before
   recommending it. `contains=skills` finds packages with agent skills. `artifact=file` includes
@@ -1686,10 +1690,21 @@ generator in `packages/create-app/presets/<name>/`; there is no second mechanism
   dynamic routes via Core's `findPluginPage`. Catalog entries, unselected copies and plugins with
   `pages: false` supply no startup pages. Missing or unusable records leave their pages unknown. Never load client code
   to fill the gap.
+- Doctor uses Discovery's static `describeDefinitions` for component slots on disabled
+  source plugins. An inactive target needs no declaration in the active app. Unknown,
+  ambiguous and incompatible targets still warn. Inspection uses the literal `slot` of a
+  default `{ component, slot }` export where present, matching Core's `pluginSlot`.
+  Do not execute disabled source.
 - Better Auth UI composes its plugin by hand. Keep its `dist/plugin.slots.json` derived from
   `authScreens` and its `SlotMap` augmentation reachable from the built plugin declaration.
   Test the packed integration, including `SlotProps<'screen.sign-in'>` and `screen.sign-up`
   in an app plugin with no private imports. Each replacement receives `payload.path`.
+  Resolve auth slot IDs and terms by the provider's stable view keys. A custom sign-in segment
+  such as `login` must still target `screen.sign-in` with the configured segment in the payload.
+  Wait for runtime readiness before mounting the fallback. Native recovery and challenge
+  screens can read session storage or redirect before a pending replacement is available.
+  Use the shared workspace fixture in bitakit-integrations to test both installed adapters
+  separately from provider-specific credential forms.
   Use `layout.auth` for the surrounding frame and native provider forms for the configured
   flow. The browser's auth surface never supplies trusted server identity.
 - The test app `apps/data-preview` is the preset plus demo plugins and uses its files unchanged:

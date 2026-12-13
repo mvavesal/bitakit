@@ -526,6 +526,43 @@ test('doctor reports plugin dependency cycles and enabled plugins that depend on
   assert.equal(find(results, /form a cycle|disabled plugins/), undefined);
 });
 
+test('a view for a disabled plugin stays inactive while a typo or non-component owner still warns', async (t) => {
+  const root = await project(
+    nextApp({
+      'bitakit.config.ts':
+        'export default { plugins: { overrides: { assistant: { enabled: false } } } };',
+      'src/plugins/assistant/slots/canvas.ts': `import { defineSlot } from '@bitakit/core';
+      throw new Error('never run the disabled plugin');
+      export default defineSlot({accepts:'component',policy:'keyed'});`,
+      'src/plugins/assistant/slots/actions.ts': `import { defineSlot } from '@bitakit/core';
+      export default defineSlot({accepts:'actions'});`,
+      'src/plugins/editor/ui/slots/assistant.canvas.tsx': 'export default () => null;',
+      'src/plugins/editor/ui/slots/assistant.canvas.details.tsx': `
+        const slot = 'assistant.canvas';
+        const details = {slot, key: 'details', component: () => null} as const;
+        export default details;`,
+    }),
+    t,
+  );
+  let { results } = await doctor({ cwd: root });
+  assert.equal(find(results, /slot contract issue/), undefined);
+  assert.match(find(results, /inactive slot contribution/).title, /2 inactive/);
+  await write(root, {
+    'src/plugins/editor/ui/slots/assistant.canvsa.tsx': 'export default () => null;',
+    'src/plugins/editor/ui/slots/assistant.actions.tsx': 'export default () => null;',
+  });
+  ({ results } = await doctor({ cwd: root }));
+  const problems = find(results, /slot contract issue/);
+  assert.equal(problems.status, 'warn');
+  assert.equal(problems.details.length, 2);
+  assert.ok(problems.details.some((line) => line.includes('assistant.canvsa')));
+  assert.ok(problems.details.some((line) => line.includes('assistant.actions')));
+  await write(root, { 'bitakit.config.ts': 'export default {}' });
+  ({ results } = await doctor({ cwd: root }));
+  assert.equal(find(results, /inactive slot contribution/), undefined);
+  assert.equal(find(results, /slot contract issue/).details.length, 2);
+});
+
 test('doctor reads slot contracts without executing source and attributes duplicate IDs', async (t) => {
   const root = await project(
     nextApp({

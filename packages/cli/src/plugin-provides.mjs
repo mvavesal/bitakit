@@ -159,10 +159,9 @@ function actionFacts(fields, { unwrap, literal, ts: syntax }) {
  * The record of one plugin module. `module` is `describeModule`'s answer for its source folder,
  * `operations` its server operations as `serverActionsOf` reads them. Files whose content is not
  * written as literals are listed in `unresolved`; the record then lacks what they declare. That
- * covers a slot component whose file name gives no slot (`ui/slots/index.ts` names it in its
- * export), an operation whose `access` is not one of the shapes the record knows (it is listed
- * without access) and a settings page whose `path` cannot be read. Never throws for such a
- * source: a package that builds always has a record.
+ * covers a slot component whose target cannot be read from its export or file name, an
+ * operation with unknown `access` (listed without access) and a settings page whose `path`
+ * cannot be read. A package that builds always has a record.
  *
  * Actions flagged `internal: true` are left out, as in every Action enumeration; an `internal`
  * that is not a literal leaves the Action out too and lists its file as unresolved. Server
@@ -211,8 +210,7 @@ export async function describeProvides({ id, module, operations = [] }) {
     if (!keys) unresolved.add(source(entry.file));
     else for (const key of keys) events.push({ id: join(id, key) });
   }
-  // A slot component's slot is its file's name. An index file has none (the runtime takes the
-  // slot from its export, which no static reader gives), so that fill is not guessed.
+  // Discovery uses the explicit literal slot or the component path. Leave unknown targets out.
   const fills = [];
   for (const item of module.slots) {
     if (item.path) fills.push({ slot: item.path });

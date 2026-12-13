@@ -16,6 +16,7 @@ import type { Workflows } from './server/services/engine.js';
 // browser-safe: the shapes, the file kinds and the keys.
 
 export * from './graph.js';
+export { workflowCanvasView } from './canvas.js';
 export * from './path.js';
 export * from './schedule.js';
 export type { Workflows, WorkflowRunFilter } from './server/services/engine.js';
