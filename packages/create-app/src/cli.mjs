@@ -6,6 +6,7 @@ import * as prompts from '@clack/prompts';
 import { createProject, planProject, pluginSortOf, adapters } from './create-app.mjs';
 import { features, defaultFeatures } from './features.mjs';
 import { packageManagers, runScript } from './package-manager.mjs';
+import { compareStarter, printComparison } from './compare-starter.mjs';
 import { downloadStarter, readStarterItem } from './starter.mjs';
 import {
   communityWarning,
@@ -84,6 +85,11 @@ const program = new Command()
     ).choices(packageManagers),
   )
   .option('--packages-dir <directory>', 'install BitaKit from local npm-packed tarballs')
+  .option(
+    '--compare-from <version>',
+    'compare a local app with two --starter releases without applying changes',
+  )
+  .option('--json', 'print the --compare-from report as JSON')
   .option('--dry-run', 'show the resolved plan without writing or installing')
   .addHelpText(
     'after',
@@ -102,7 +108,13 @@ Examples:
   npx @bitakit/create-app price-badge --plugin --name @acme/price-badge --summary "Show a price in the visitor's currency."`,
   )
   .action(async (directory, options) => {
-    const interactive = !options.yes && process.stdin.isTTY && process.stdout.isTTY;
+    if (options.compareFrom !== undefined && !options.compareFrom.trim())
+      throw new Error('--compare-from requires a base version.');
+    if (options.json && !options.compareFrom) throw new Error('--json requires --compare-from.');
+    if (options.compareFrom && !options.starter)
+      throw new Error('--compare-from requires --starter.');
+    const interactive =
+      !options.compareFrom && !options.yes && process.stdin.isTTY && process.stdout.isTTY;
     const answer = async (prompt) => {
       const value = await prompt;
       if (prompts.isCancel(value)) {
@@ -407,6 +419,11 @@ async function fromStarter(directory, options, { interactive, answer }) {
     ['--with', options.with],
   ])
     if (set) throw new Error(`A starter is a complete app; it cannot be combined with ${flag}.`);
+  if (options.compareFrom) {
+    const report = await compareStarter(directory, options);
+    console.log(options.json ? JSON.stringify(report, null, 2) : printComparison(report));
+    return;
+  }
   const starter = await readStarterItem(options.starter, { marketplace: options.marketplace });
   if (!directory) {
     if (!interactive) throw new Error('Provide a project directory. Use --help for examples.');

@@ -1837,8 +1837,22 @@ async function starterMarketplace(t, files = {}, state = {}) {
     const url = new URL(request.url, 'http://stub');
     requests.push(`${url.pathname}${url.search}`);
     const found = items[url.pathname.replace('/v1/items/', '')];
+    if (state.previous && url.pathname === '/files/acme/storefront/1.1.0/storefront-1.1.0.tgz')
+      return response.end(state.previous.bytes);
     if (url.pathname.startsWith('/v1/items/') && found) {
       response.writeHead(200, { 'content-type': 'application/json' });
+      if (state.previous && url.searchParams.get('version') === '1.1.0')
+        return response.end(
+          JSON.stringify({
+            ...found,
+            version: '1.1.0',
+            artifact: {
+              ...found.artifact,
+              path: 'storefront-1.1.0.tgz',
+              sha256: state.previous.sha256,
+            },
+          }),
+        );
       return response.end(JSON.stringify(found));
     }
     if (url.pathname === '/files/acme/storefront/1.2.0/storefront-1.2.0.tgz') {
@@ -1850,8 +1864,90 @@ async function starterMarketplace(t, files = {}, state = {}) {
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => server.close());
-  return { origin: `http://127.0.0.1:${server.address().port}`, requests, sha256 };
+  return { origin: `http://127.0.0.1:${server.address().port}`, requests, sha256, bytes };
 }
+
+test('compare-from previews upgrades without modifying or executing an existing starter', async (t) => {
+  const previous = await starterMarketplace(t, {
+    'obsolete.ts': 'old',
+    'move.ts': 'before',
+    'mine.ts': 'start',
+    'applied.ts': 'start',
+    'gone.ts': 'before',
+  });
+  const next = await starterMarketplace(
+    t,
+    {
+      'new.ts': 'new',
+      'move.ts': 'after',
+      'mine.ts': 'changed',
+      'applied.ts': 'changed',
+      'gone.ts': 'after',
+      'dir/link': 'other',
+      '.env.example': starterExample + '\nEXTRA_TOKEN=example-secret\n',
+    },
+    { previous },
+  );
+  const root = await workspace(t);
+  const cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
+  const run = (...args) =>
+    execa(process.execPath, [cli, '.', ...args], {
+      cwd: root,
+      reject: false,
+      env: { BITAKIT_MARKETPLACE_URL: next.origin },
+    });
+  for (const [name, value] of Object.entries({
+    'package.json': '{}',
+    'mine.ts': 'personal edit',
+    'move.ts': 'before',
+    'obsolete.ts': 'old',
+    'applied.ts': 'changed',
+    '.env.example': starterExample,
+    '.env.local': 'PRIVATE=value',
+    'keep.txt': 'safe',
+  }))
+    await writeFile(path.join(root, name), value);
+  const outside = await workspace(t);
+  await writeFile(path.join(outside, 'link'), 'other');
+  await symlink(outside, path.join(root, 'dir'), 'junction');
+  const args = ['--starter', 'acme/storefront@1.2.0', '--compare-from', '1.1.0'];
+  const original = await readdir(root);
+  const result = await run(...args, '--json');
+  assert.equal(result.exitCode, 0, result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.deepEqual(report.addedVariables, ['EXTRA_TOKEN']);
+  assert.deepEqual(
+    report.files.map(({ path, change, status }) => [path, change, status]),
+    [
+      ['.env.example', 'update', 'pending'],
+      ['applied.ts', 'update', 'applied'],
+      ['dir/link', 'add', 'conflict'],
+      ['gone.ts', 'update', 'conflict'],
+      ['mine.ts', 'update', 'conflict'],
+      ['move.ts', 'update', 'pending'],
+      ['new.ts', 'add', 'pending'],
+      ['obsolete.ts', 'remove', 'pending'],
+    ],
+  );
+  assert.doesNotMatch(result.stdout, /personal edit|example-secret|PRIVATE|keep.txt/);
+  assert.equal(report.from, '1.1.0');
+  assert.equal(report.to, '1.2.0');
+  assert.equal(report.official, false);
+  const plain = await run('--starter', 'acme/storefront', '--compare-from', '1.1.0');
+  assert.match(plain.stdout, /conflict +update +"mine.ts"/);
+  assert.match(plain.stdout, /No project files were written/);
+  assert.notEqual((await run('--compare-from', '1.0.0')).exitCode, 0);
+  assert.notEqual(
+    (await run('--starter', 'acme/storefront', '--compare-from', '9.0.0')).exitCode,
+    0,
+  );
+  const bad = await starterMarketplace(t, {}, { previous, sha256: '0'.repeat(64) });
+  assert.match((await run(...args, '--marketplace', bad.origin)).stderr, /SHA-256/);
+  assert.deepEqual(await readdir(root), original);
+  assert.equal(await read(root, 'mine.ts'), 'personal edit');
+  assert.equal(await read(root, '.env.local'), 'PRIVATE=value');
+  assert.equal(await read(root, 'obsolete.ts'), 'old');
+});
 
 test('a starter from the marketplace becomes the app: checked, unpacked, named and set up', async (t) => {
   const market = await starterMarketplace(t);

@@ -31,6 +31,7 @@ npx @bitakit/create-app@latest <directory> --framework next --features <list|non
   A client-side router override can return to the workspace before the session refresh finishes.
   Exercise sign-up and sign-in against a production build. Use `node scripts/pack-packages.mjs <dir>`, `npm pack` the two sign-in
   packages into `<dir>`, then `create-app --preset saas --packages-dir <dir>`.
+- Compare an existing project with `--starter <publisher>/<slug>@<target> --compare-from <base> --json`. Supply the actual base version. Check conflicts and new environment names before any manual migration. This mode never changes a project or runs starter code.
 - `--starter <publisher>/<slug>` (or `...@<version>`) starts from a complete app of the BitaKit
   marketplace instead: the generator shows what it is and who published it, downloads the
   archive, checks its SHA-256 and what it holds, unpacks it, names the package after the folder,

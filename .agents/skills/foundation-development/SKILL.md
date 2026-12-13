@@ -1678,6 +1678,8 @@ smallest working example.
 
 ## Presets (`create-app --preset`)
 
+- A Marketplace starter is a complete app. For upgrades compare the two pinned releases and the local app with `--starter <id>@<target> --compare-from <base> --json`. Compare only changed upstream files. Verify both archives, avoid local links, and never run their code or install into an existing directory. Test missing files, local changes, setup names and digest errors.
+
 A preset is a ready set of plugins a new app starts from by name: `npx @bitakit/create-app my-app
 --preset saas`. It is a template (`bitakit.template.json` plus files) that ships with the
 generator in `packages/create-app/presets/<name>/`; there is no second mechanism.
