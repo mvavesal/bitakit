@@ -1,4 +1,5 @@
 'use client';
+import { useId } from 'react';
 import { debounce, useQueryStates } from 'nuqs';
 import SearchIcon from 'reicon-react/icons/Search';
 import {
@@ -19,7 +20,7 @@ import {
 import { filterParsers, installFilters, scopes, statusParser } from '../../filters.js';
 import type { Facet, ItemsView } from '../../catalog-views.js';
 
-type ListKey = 'installWay' | 'kind' | 'category' | 'contains';
+type ListKey = 'artifact' | 'installWay' | 'kind' | 'category' | 'contains';
 
 /**
  * A list's facet filters, for a side column, one group per filter with a divider between them.
@@ -36,6 +37,7 @@ export function Filters({
   facets: ItemsView['facets'];
   shallow?: boolean;
 }) {
+  const prefix = useId();
   const [filters, setFilters] = useQueryStates({ ...filterParsers, ...statusParser }, { shallow });
   const toggle = (key: ListKey, id: string, on: boolean) => {
     const values: readonly string[] = filters[key];
@@ -52,7 +54,20 @@ export function Filters({
   scopeCounts.all = facets.scope.reduce((total, facet) => total + facet.count, 0);
 
   const lists: { legend: string; name: ListKey; facets: Facet[] }[] = [
-    { legend: 'Type', name: 'installWay', facets: facets.installWays ?? [] },
+    {
+      legend: 'Installation',
+      name: 'installWay',
+      facets: (facets.installWays ?? []).map((facet) => ({
+        ...facet,
+        label:
+          facet.id === 'build'
+            ? 'Developer install'
+            : facet.id === 'create'
+              ? 'Create an app'
+              : 'Instant install',
+      })),
+    },
+    { legend: 'Files', name: 'artifact', facets: facets.artifacts ?? [] },
     { legend: 'Kind', name: 'kind', facets: facets.kinds },
     { legend: 'Category', name: 'category', facets: facets.categories },
     { legend: 'Contains', name: 'contains', facets: facets.contains },
@@ -71,8 +86,8 @@ export function Filters({
       >
         {install.map((facet) => (
           <Field key={facet.id} orientation="horizontal">
-            <RadioGroupItem value={facet.id} id={`catalog-status-${facet.id}`} />
-            <FieldLabel htmlFor={`catalog-status-${facet.id}`} className="font-normal">
+            <RadioGroupItem value={facet.id} id={`${prefix}-catalog-status-${facet.id}`} />
+            <FieldLabel htmlFor={`${prefix}-catalog-status-${facet.id}`} className="font-normal">
               {facet.label}
               <Count value={facet.count} />
             </FieldLabel>
@@ -91,8 +106,8 @@ export function Filters({
       >
         {scopes.map((scope) => (
           <Field key={scope} orientation="horizontal">
-            <RadioGroupItem value={scope} id={`catalog-scope-${scope}`} />
-            <FieldLabel htmlFor={`catalog-scope-${scope}`} className="font-normal">
+            <RadioGroupItem value={scope} id={`${prefix}-catalog-scope-${scope}`} />
+            <FieldLabel htmlFor={`${prefix}-catalog-scope-${scope}`} className="font-normal">
               {scopeLabels[scope]}
               <Count value={scopeCounts[scope] ?? 0} />
             </FieldLabel>
@@ -136,7 +151,7 @@ export function SearchField({
       <InputGroupInput
         type="search"
         aria-label="Search the marketplace"
-        placeholder="Search by name, kind or contents"
+        placeholder="Search by feature, package or skill"
         value={q}
         onChange={(event) =>
           setFilters(
@@ -162,6 +177,7 @@ export function useActiveFilters(shallow = false) {
     filters.q !== '' ||
     filters.scope !== 'all' ||
     filters.installWay.length +
+      filters.artifact.length +
       filters.kind.length +
       filters.category.length +
       filters.contains.length >
@@ -172,6 +188,7 @@ export function useActiveFilters(shallow = false) {
       q: null,
       scope: null,
       installWay: null,
+      artifact: null,
       kind: null,
       category: null,
       contains: null,
@@ -201,6 +218,7 @@ function Choices({
   selected: readonly string[];
   onToggle: (key: ListKey, id: string, on: boolean) => void;
 }) {
+  const prefix = useId();
   const shown = shownFacets(facets, selected);
   if (!shown.length) return null;
   return (
@@ -208,7 +226,7 @@ function Choices({
       <FieldLegend variant="label">{legend}</FieldLegend>
       <FieldGroup data-slot="checkbox-group">
         {shown.map((facet) => {
-          const id = `catalog-${name}-${facet.id}`;
+          const id = `${prefix}-catalog-${name}-${facet.id}`;
           return (
             <Field key={facet.id} orientation="horizontal">
               <Checkbox

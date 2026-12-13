@@ -655,6 +655,7 @@ test('a package counts the replaceable parts it fills, read from its build', () 
       skills: [{ name: 'aurora-colors', description: 'Use when choosing Aurora colors.' }],
     }),
     {
+      skills: [{ name: 'aurora-colors', description: 'Use when choosing Aurora colors.' }],
       contains: [
         { id: 'themes', count: 2 },
         { id: 'skills', count: 1 },
@@ -970,4 +971,42 @@ test('a publisher filter lists only its items; the API names the filter and the 
   });
   assert.equal((await client.publisher('acme')).publisher.id, 'acme');
   assert.deepEqual(asked, ['https://marketplace.example/v1/publishers/acme']);
+});
+
+test('downloads and skill descriptors survive filtering and item inspection', () => {
+  const skill = { name: 'guide-sales', description: 'Prepare an invoice' };
+  const source = catalog();
+  source.items.push({
+    id: 'demo/sales',
+    listings: [
+      entry('sales', {
+        ...plugin,
+        id: 'demo/sales',
+        skills: [skill],
+        contains: [{ id: 'skills', count: 1 }],
+      }),
+    ],
+  });
+  const result = checkCatalog(source);
+  assert.deepEqual(result.issues, []);
+  const downloads = findItems(result.catalog, { artifact: ['file'] });
+  assert.ok(downloads.items.length);
+  assert.ok(downloads.items.every((item) => !item.package));
+  const found = findItems(result.catalog, {
+    artifact: ['npm'],
+    contains: ['skills'],
+    q: 'invoice',
+  });
+  assert.deepEqual(
+    found.items.map((item) => item.id),
+    ['demo/sales'],
+  );
+  assert.deepEqual(itemDetail(result.catalog, 'demo/sales').skills, [skill]);
+  const steps = installSteps({
+    ...itemDetail(result.catalog, template.id),
+    needs: { plugins: [{ id: 'workflows' }], setup: ['Choose a workspace.'] },
+  }).steps;
+  assert.match(steps[1], /workflows/);
+  assert.match(steps[2], /only if available/);
+  assert.equal(steps[3], 'Choose a workspace.');
 });

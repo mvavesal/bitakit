@@ -9,7 +9,7 @@ import type { Listing } from '@bitakit/marketplace-format';
 export type InstallState =
   | { readonly state: 'installable' }
   /** `removable`: this app can uninstall it (its installer has `uninstall`, or it is a package). */
-  | { readonly state: 'installed'; readonly removable?: true }
+  | { readonly state: 'installed'; readonly installed?: string; readonly removable?: true }
   | { readonly state: 'update'; readonly installed: string; readonly removable?: true }
   /** Something must be there first, such as a plugin or a mail sender. */
   | { readonly state: 'needs'; readonly reasons: readonly string[] }

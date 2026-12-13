@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useId } from 'react';
 import { useQueryStates } from 'nuqs';
 import Flash from 'reicon-react/icons/Flash';
 import TickCircle from 'reicon-react/icons/TickCircle';
@@ -98,6 +98,7 @@ export default function MarketplaceItemPage({
  * remove, Install for one it cannot install, and ItemDetail's Requirements and Information say why.
  */
 function MainButton({ item }: { item: ItemPageData }) {
+  const reasonId = useId();
   const install = item.install;
   const state = install?.state ?? 'installable';
   if (install?.state === 'installed')
@@ -114,12 +115,19 @@ function MainButton({ item }: { item: ItemPageData }) {
         Installed
       </Button>
     );
-  if (state !== 'installable' && state !== 'update')
+  if (install?.state === 'unavailable' || install?.state === 'needs')
     return (
-      <Button disabled>
-        <Flash aria-hidden="true" data-icon="inline-start" />
-        Install
-      </Button>
+      <div className="flex max-w-xs flex-col gap-2">
+        <Button disabled aria-describedby={reasonId}>
+          <Flash aria-hidden="true" data-icon="inline-start" />
+          Install
+        </Button>
+        <p id={reasonId} className="text-sm text-muted-foreground">
+          {install.state === 'needs'
+            ? `Required first: ${install.reasons.join(', ')}`
+            : install.reason}
+        </p>
+      </div>
     );
   return (
     <Action id="marketplace.install" input={{ id: item.id, version: item.version }}>

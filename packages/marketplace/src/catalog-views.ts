@@ -37,6 +37,7 @@ export type ItemFilters = {
   publisher?: string;
   /** The item types (`installWays`) a person picked. */
   installWay?: readonly InstallWay[];
+  artifact?: readonly string[];
   kind?: readonly string[];
   category?: readonly string[];
   contains?: readonly string[];
@@ -56,10 +57,13 @@ export type ItemCard = {
   product: { id: string; name: string; range: string };
   categories: { id: string; label: string }[];
   contains: Facet[];
+  skills?: Listing['skills'];
+  /** A full-text result can come from supporting documentation alone. */
+  matchSource?: 'listing' | 'readme';
   featured: boolean;
   /**
    * The listing's icon and cover as file paths of this version (`apiPaths.file`); the cover is its
-   * first image when it names no cover. Both are optional: components draw a placeholder.
+   * first image when it names no cover. Both are optional.
    */
   media: { icon?: string; cover?: string };
   /** A package's npm name and version (npm artifacts only), so an app can tell it has it. */
@@ -77,6 +81,7 @@ export type ItemsView = {
   facets: {
     scope: Facet[];
     installWays?: Facet[];
+    artifacts?: Facet[];
     kinds: Facet[];
     categories: Facet[];
     contains: Facet[];
@@ -185,6 +190,7 @@ function card(catalog: Catalog, item: CatalogItem, listing: Listing): ItemCard {
       label: kind.contains.find((known) => known.id === entry.id)?.label ?? entry.id,
       count: entry.count,
     })),
+    ...(listing.skills?.length ? { skills: listing.skills } : {}),
     featured: item.record.featured,
     ...(listing.artifact.type === 'npm'
       ? { package: { name: listing.artifact.name, version: listing.artifact.version } }
@@ -245,7 +251,10 @@ export function findItems(catalog: Catalog, filters: ItemFilters = {}): ItemsVie
     if (!words.length) return true;
     const text = lower(
       [
+        card.id,
+        card.package?.name ?? 'downloadable file',
         card.title,
+        ...(card.skills ?? []).flatMap((skill) => [skill.name, skill.description]),
         card.summary,
         installWays[card.kind.installWay].label,
         card.kind.label,
@@ -266,6 +275,7 @@ export function findItems(catalog: Catalog, filters: ItemFilters = {}): ItemsVie
     !selected?.length || selected.some((value) => values.includes(value));
   const items = inScope
     .filter((card) => any(filters.installWay, [card.kind.installWay]))
+    .filter((card) => any(filters.artifact, [card.package ? 'npm' : 'file']))
     .filter((card) => any(filters.kind, [card.kind.id]))
     .filter((card) =>
       any(
@@ -305,6 +315,13 @@ export function findItems(catalog: Catalog, filters: ItemFilters = {}): ItemsVie
           id: card.kind.installWay,
           label: installWays[card.kind.installWay].label,
         })),
+      ),
+      artifacts: count(
+        inScope.map((card) =>
+          card.package
+            ? { id: 'npm', label: 'npm package' }
+            : { id: 'file', label: 'Downloadable file' },
+        ),
       ),
       kinds: count(inScope.map((card) => ({ id: card.kind.id, label: card.kind.label }))),
       categories: count(inScope.flatMap((card) => card.categories)),

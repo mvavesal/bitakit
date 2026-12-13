@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { providesSchema } from './provides.js';
+import { providesSchema, type ProvidesRecord } from './provides.js';
 
 /**
  * The replaceable parts of an app that a package can fill, as the ids a `bitakit.plugin` listing
@@ -76,7 +76,7 @@ export type SlotManifest = z.output<typeof slotManifestSchema>;
 export function packageContains(
   manifest: unknown,
   provides?: unknown,
-): { contains: ListingContains } | { error: string } {
+): { contains: ListingContains; skills?: ProvidesRecord['skills'] } | { error: string } {
   const parsed = slotManifestSchema.safeParse(manifest);
   if (!parsed.success) return { error: 'dist/plugin.slots.json is not a slot record.' };
   const offered = provides === undefined ? undefined : providesSchema.safeParse(provides);
@@ -88,6 +88,7 @@ export function packageContains(
   const themes = offered?.data.themes.length ?? 0;
   const skills = offered?.data.skills.length ?? 0;
   return {
+    ...(offered?.data.skills.length ? { skills: offered.data.skills } : {}),
     contains: [
       ...[...counts]
         .sort(([a], [b]) => partOrder.get(a)! - partOrder.get(b)!)

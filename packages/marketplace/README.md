@@ -159,7 +159,11 @@ The marketplace serves GET-only JSON, open to every origin and cacheable:
 | `/v1/items/<publisher>/<slug>`        | `ItemAnswer` (`?version=` for an older) |
 | `/files/<id>/<version>/<file>`        | A file the listing or the page names    |
 
-The item filters are `scope`, `installWay`, `kind`, `category`, `contains` and `q`. Three keys
+Use `artifact=file` for downloadable files or `artifact=npm` for packages. Use `contains=skills` for agent skills.
+The optional `skills` on each card or detail contains the names and descriptions from the verified build.
+When present, `install.installed` gives the installed version even on an older listing.
+
+The item filters are `scope`, `installWay`, `artifact`, `kind`, `category`, `contains` and `q`. Three keys
 come from the caller, not from a person: `product` (the app's bundle id), `packages=false` (it
 lists no packages; see the in-app plugin) and `starters=true` (a marketplace's own pages: the
 list then includes starters).
@@ -232,9 +236,8 @@ its dialog, between installing and building: `chooseCommand(item)`, for example
 entries from `choose` in `bitakit.config.ts`.
 
 While the main button reads Update, Uninstall is in the "…" menu. An installed item also says so
-beside its publisher line. An item without a picture shows `CoverPlaceholder` on its card (one
-calm illustration: a parcel in the app's colour in front of two warm ones, on a warm subtle
-gradient) and no Preview section on its page. Chips each have their own soft colour: Featured
+beside its publisher line. An item without a picture has a text card and no Preview section. Cards preserve
+the entire image and galleries show screenshots before falling back to a cover. Chips each have their own soft colour: Featured
 violet, Instant amber, Package sky, Installed green, Update available the app's colour, Needs
 setup rose. Apps discover
 `styles.css` (the typography of READMEs) automatically; a host that renders the components without

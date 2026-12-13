@@ -128,6 +128,8 @@ for (const { name, level, message, fix } of findings)
 - `providesSchema`, `whatYouGetTable`, `configurationTable`, `fillGeneratedBlocks`: what a
   package offers, and the two tables of a page text that are generated from it between
   `generatedBlocks` markers.
+- `packageContains(slots, provides)` returns counts and optional agent skill names and descriptions.
+  Supply the verified npm build records and store the result on the listing.
 - `skillNameSchema`, `skillFrontmatterSchema`, `skillLimits`, `reservedSkillNames`: the agent
   skills a package ships (`skills/<name>/SKILL.md`, the Agent Skills format).
 - `pageOutline`, `howToOutline`, `listingSkeleton`: the skeletons of an item's documents.

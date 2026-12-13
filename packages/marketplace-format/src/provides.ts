@@ -163,7 +163,7 @@ export function whatYouGetTable(record: ProvidesRecord): string | undefined {
   );
   row(
     'Agent skills',
-    record.skills.map((skill) => code(skill.name)),
+    record.skills.map((skill) => `${code(skill.name)} — ${skill.description}`),
   );
   row(
     'Server operations',

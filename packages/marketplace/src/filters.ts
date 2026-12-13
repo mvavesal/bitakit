@@ -19,6 +19,7 @@ export const filterParsers = {
   q: parseAsString.withDefault(''),
   scope: parseAsStringLiteral(scopes).withDefault('all'),
   installWay: parseAsArrayOf(parseAsStringLiteral(installWayIds)).withDefault([]),
+  artifact: parseAsArrayOf(parseAsStringLiteral(['file', 'npm'] as const)).withDefault([]),
   kind: parseAsArrayOf(parseAsString).withDefault([]),
   category: parseAsArrayOf(parseAsString).withDefault([]),
   contains: parseAsArrayOf(parseAsString).withDefault([]),

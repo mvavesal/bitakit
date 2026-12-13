@@ -78,13 +78,13 @@ export function ItemCover({
   base: string;
 }) {
   return (
-    <div aria-hidden="true" className="aspect-[16/9] w-full overflow-hidden bg-muted">
+    <div aria-hidden="true" className="aspect-[2/1] w-full overflow-hidden bg-muted">
       {item.media.cover ? (
         <img
           src={fileUrl(base, item, item.media.cover)}
           alt=""
           loading="lazy"
-          className="size-full object-cover transition-transform duration-300 group-hover/item:scale-[1.02]"
+          className="size-full object-contain"
         />
       ) : (
         <CoverPlaceholder />
@@ -103,16 +103,22 @@ type Pictured = Version & {
   };
 };
 
-/** A listing's pictures in order, cover first, each once. */
+/** Show actual screenshots first. A promotional cover is only a fallback. */
 export const itemPictures = (item: Pictured) => [
-  ...new Set([...(item.files.cover ? [item.files.cover] : []), ...item.files.images]),
+  ...new Set([
+    ...(item.files.cover &&
+    (!item.files.images.length || item.files.cover.startsWith('screenshots/'))
+      ? [item.files.cover]
+      : []),
+    ...item.files.images,
+  ]),
 ];
 
 /** A listing's videos in order; none from a marketplace older than videos. */
 export const itemVideos = (item: Pictured) => item.files.videos ?? [];
 
 /**
- * The listing's videos, then its pictures (cover first), as a row that scrolls sideways like an
+ * The listing's videos, then its pictures, as a row that scrolls sideways like an
  * app store's previews: about two per row on wider screens, the next one peeking in at the edge.
  * Each picture shows whole in its tile (a tall phone picture on the tile's muted ground).
  * A video shows its poster (or first frame) with a play button and plays in place; a picture opens

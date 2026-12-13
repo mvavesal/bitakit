@@ -47,16 +47,17 @@ import type {
 } from '../../catalog-views.js';
 import {
   addedPermissions,
+  copySkillsCommand,
+  installSteps,
   chooseCommand,
   installWays,
   npmInstallCommand,
-  productApp,
   starterCommand,
   type InstallWay,
 } from '@bitakit/marketplace-format';
 import { rangeText } from '../../range-text.js';
 import { carouselRoom } from './carousel-room.js';
-import { shownInstall } from './install-badge.js';
+import { InstallBadge, shownInstall } from './install-badge.js';
 import { ItemCard } from './item-card.js';
 import { ItemTypeIcon } from './item-type.js';
 import { Gallery, ItemIcon, itemPictures, itemVideos } from './media.js';
@@ -210,6 +211,14 @@ export function ItemDetail({
           action={<p className="text-sm text-muted-foreground">{previews.join(' · ')}</p>}
         >
           <Gallery item={item} base={filesBase} />
+        </Section>
+      )}
+      {!!item.skills?.length && (
+        <Section title="Agent skills">
+          <Lines
+            lines={item.skills.map((skill) => ({ text: skill.name, summary: skill.description }))}
+            stacked
+          />
         </Section>
       )}
       <Section title="About">
@@ -414,7 +423,7 @@ function InstalledMark({ item }: { item: ItemPageData }) {
       <span aria-hidden="true">·</span>
       <span className="inline-flex items-center gap-1 font-medium text-success-foreground">
         <TickCircle aria-hidden="true" className="size-4" />
-        {state.state === 'update' ? `${state.installed} installed` : 'Installed'}
+        {state.installed ? `${state.installed} installed` : 'Installed'}
       </span>
     </>
   );
@@ -461,7 +470,9 @@ function InstallControl({
       )
     ) : undefined;
   const main =
-    item.kind.installWay === 'in-app' && install ? (
+    !menu && (state?.state === 'unavailable' || state?.state === 'needs') ? (
+      <InstallBadge state={state} />
+    ) : item.kind.installWay === 'in-app' && install ? (
       install
     ) : npm && state?.state === 'installed' ? (
       <Button variant="outline" onClick={() => show('uninstall')}>
@@ -476,7 +487,7 @@ function InstallControl({
     ) : (
       <Button onClick={() => show('install')}>
         <ItemTypeIcon installWay={item.kind.installWay} data-icon="inline-start" />
-        Install
+        {create ? 'Create app' : 'Install'}
       </Button>
     );
   const dialog = (
@@ -670,6 +681,14 @@ function StepsDialog({
       ]
     : npm
       ? [
+          ...(kind !== 'uninstall' && item.needs.plugins.length
+            ? [
+                {
+                  title: 'Install the required plugins first',
+                  text: item.needs.plugins.map((plugin) => plugin.name ?? plugin.id).join(', '),
+                },
+              ]
+            : []),
           {
             title: texts.command,
             text: inTerminal,
@@ -678,6 +697,9 @@ function StepsDialog({
               label: 'Copy the command',
             },
           },
+          ...(kind !== 'uninstall'
+            ? item.needs.setup.map((text) => ({ title: 'Set up the plugin', text }))
+            : []),
           ...(permissions.length
             ? [
                 {
@@ -726,15 +748,17 @@ function StepsDialog({
                 },
               ]
             : []),
+          ...(kind !== 'uninstall' && item.contains.some(({ id }) => id === 'skills')
+            ? [
+                {
+                  title: 'Copy agent skills into your project',
+                  command: { text: copySkillsCommand, label: 'Copy the command' },
+                },
+              ]
+            : []),
           { title: 'Build and deploy your app', text: 'The change is live with your next deploy.' },
         ]
-      : [
-          { title: `Open Marketplace in ${productApp(item)}` },
-          {
-            title: `Find ${item.title} and choose Install`,
-            text: 'It installs while the app runs, no build needed.',
-          },
-        ];
+      : installSteps(item).steps.map((title) => ({ title }));
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="gap-6 sm:max-w-xl">
@@ -920,7 +944,10 @@ function Information({
         </Pair>
       ) : (
         <>
-          <Pair label="File">{item.artifact.format}</Pair>
+          <Pair label="Download">
+            {item.artifact.path}
+            <span className="block text-muted-foreground">{item.artifact.format}</span>
+          </Pair>
           <Pair label="SHA-256">
             <span
               className="block truncate font-mono text-xs leading-5"
@@ -1000,7 +1027,8 @@ function Pair({ label, children }: { label: string; children: ReactNode }) {
 /** This app's install state in words, when it has one worth a row. */
 function installedText(item: ItemPageData) {
   const state = shownInstall(item);
-  if (state?.state === 'installed') return { label: 'Installed', text: item.version };
+  if (state?.state === 'installed')
+    return { label: 'Installed', text: state.installed ?? item.version };
   if (state?.state === 'update')
     return { label: 'Installed', text: `${state.installed}, ${item.version} is newer` };
   if (state?.state === 'unavailable') return { label: 'Install', text: state.reason };

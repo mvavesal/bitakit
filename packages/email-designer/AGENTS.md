@@ -2,6 +2,10 @@
 
 This guide is for using the package. Changes to the package follow the repository root rules.
 
+## Agent skill
+
+Use `npx bitakit init --update-agent-files` to copy the bundled `bitakit-email-designer` skill into your project's agent folders. Build and preview BitaKit email templates, blocks and translations in @bitakit/email-designer. Check delivery prerequisites when a designed email cannot be sent.
+
 ## What it is for
 
 Emails designed from blocks, in any app: the canvas, fourteen standard blocks and six emails to

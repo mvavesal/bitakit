@@ -46,7 +46,7 @@ export function FeaturedItems({
                     <img
                       src={fileUrl(filesBase, item, item.media.cover)}
                       alt=""
-                      className="size-full object-cover transition-transform duration-300 group-hover/banner:scale-[1.02]"
+                      className="size-full object-contain"
                     />
                   ) : (
                     <CoverPlaceholder />

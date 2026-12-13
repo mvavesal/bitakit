@@ -10,6 +10,7 @@ import {
   version,
 } from './ids.js';
 import { listingPermissionsSchema } from './listing-permissions.js';
+import { providesSchema } from './provides.js';
 import { pageFields } from './page.js';
 
 const npmName = z
@@ -62,6 +63,8 @@ export const listingSchema = z.strictObject({
    * refuses one that differs.
    */
   contains: z.array(z.strictObject({ id: containsId, count: z.int().positive() })).default([]),
+  /** Agent skill descriptions from the verified npm build, for discovery before installation. */
+  skills: providesSchema.shape.skills.unwrap().optional(),
   /** What must be there first: plugins (by id, optionally a range) and setup steps in words. */
   needs: z
     .strictObject({

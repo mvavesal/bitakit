@@ -2,6 +2,10 @@
 
 This guide is for using the package. Changes to the package follow the repository root rules.
 
+## Agent skill
+
+Use `npx bitakit init --update-agent-files` to copy the bundled `bitakit-billing` skill into your project's agent folders. Connect BitaKit billing, plans and a payment provider, or diagnose checkout and subscription state in @bitakit/billing.
+
 ## What it is for
 
 What an organization pays for. The organization is the customer: it subscribes to a plan of
