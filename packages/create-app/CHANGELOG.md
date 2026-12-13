@@ -1,5 +1,15 @@
 # @bitakit/create-app
 
+## 0.3.9
+
+### Patch Changes
+
+- c4885b1: Preserve client, server and shared contributions in packed plugins. Discover provider-owned generators through bitakit add --list, check local packages with bitakit test, and search or plan from the CLI. Publish extension metadata for people and agents. Add Email Designer templates, shared blocks and brand styles and Workflows step and trigger examples. Offer a replaceable sign-in prompt on protected Marketplace routes after sign-out or session expiry. Give listing descriptions the full column and show an icon for every skill and extension.
+- Updated dependencies [c4885b1]
+  - @bitakit/discovery@0.3.12
+  - @bitakit/cli@0.3.18
+  - @bitakit/marketplace-format@0.3.4
+
 ## 0.3.8
 
 ### Patch Changes
