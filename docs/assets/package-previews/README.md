@@ -41,6 +41,10 @@ Use the WebP files on the web and the JPG files for social previews. All cards a
 
 ## App features
 
+<a href="canvas.jpg"><img src="canvas.webp" width="420" alt="BitaKit Canvas. Connect to an open editor."></a>
+
+[`@bitakit/canvas`](https://www.npmjs.com/package/@bitakit/canvas)
+
 <p>
   <a href="shell.jpg"><img src="shell.webp" width="420" alt="BitaKit Shell. Give your app a shared layout."></a>
   <a href="app-preferences.jpg"><img src="app-preferences.webp" width="420" alt="BitaKit App Preferences. Give users control of settings."></a>

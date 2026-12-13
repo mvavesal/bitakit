@@ -727,6 +727,12 @@ options?)` and `preview({ operation: 'replace', ids, plugins })` use the same ex
   your app" step (`npx bitakit shell use <package>`, with `--all` unless `layout.app` is all the
   package fills); the Uninstall dialog asks to remove the item's `choose` entries. Add a new
   replaceable part of Shell or of the sign-in package to `pluginParts` in the same change.
+- `@bitakit/canvas` is an optional headless client plugin. Its `canvas.session` service
+  attaches one foreground editor, reads version, observed draft revision, locale, selection and
+  operation metadata on demand, and detaches on cleanup. A replaced view's cleanup cannot detach
+  its successor. Keep the document, validation, undo history, and authorization with the editor.
+  `@bitakit/email-designer/canvas` adapts its native session. Remote access and live collaboration
+  are separate concerns. Test close, replacement, selection changes and lifecycle cleanup.
 - Marketplace discovery uses the same server ranking for the website, `/v1/items?q=` and MCP.
   A README-only hit is related documentation. Check the actual item and its product before
   recommending it. `contains=skills` finds packages with agent skills. `artifact=file` includes

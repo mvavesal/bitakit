@@ -15,6 +15,7 @@ package-lock.json
 apps/web/
 apps/content-demo/
 apps/*/next-env.d.ts
+examples/*/next-env.d.ts
 
 **/src/bitakit.gen.*
 .bitakit/

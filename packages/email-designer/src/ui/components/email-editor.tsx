@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import More from 'reicon-react/icons/More';
 import { isOperationError } from '@bitakit/core';
 import { useBitaKitNavigation, useService } from '@bitakit/ui';
@@ -28,7 +28,9 @@ import {
 import { StandardInspectorProvider } from '@bitakit/property-inspector/standard';
 import type { EmailCatalog } from '../../catalog.js';
 import { variableReferences, type EmailDocument } from '../../index.js';
-import { EmailDesigner } from '../../react.js';
+import type { CanvasSession } from '@bitakit/canvas';
+import { emailCanvasView } from '../../canvas.js';
+import { EmailDesigner, type EmailDesignerSession } from '../../react.js';
 import type { EmailsApi } from '../../services/emails.js';
 import type { EmailRecord } from '../../store.js';
 import { emailDesignerSay } from '../../texts.js';
@@ -94,7 +96,30 @@ export function EmailEditor({ documentId, locale }: { documentId: string; locale
     };
   }, [emails, documentId, locale, attempt]);
   const record = loaded.status === 'ready' ? loaded.record : null;
-  const initial = useMemo(() => (record ? parse(record) : null), [record?.documentId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const canvas = useService('canvas.session') as CanvasSession | undefined;
+  const viewId = useId();
+  const detach = useRef<(() => void) | undefined>(undefined);
+  const connect = useCallback(
+    (session: EmailDesignerSession | null) => {
+      detach.current?.();
+      detach.current =
+        session && canvas && record
+          ? canvas.attach(
+              emailCanvasView(session, {
+                viewId,
+                documentId: record.documentId,
+                version: record.version,
+                locale: record.locale,
+              }),
+            )
+          : undefined;
+    },
+    [canvas, viewId, record],
+  );
+  const initial = useMemo(
+    () => (record ? parse(record) : null),
+    [record?.documentId, record?.locale],
+  ); // eslint-disable-line react-hooks/exhaustive-deps
   // The canvas reports its document after every change, and once when it opens: that first report is the stored email.
   const first = useRef(true);
   const onDocumentsChange = useCallback((documents: Record<string, EmailDocument>) => {
@@ -251,6 +276,7 @@ export function EmailEditor({ documentId, locale }: { documentId: string; locale
             kit={kit}
             say={emailDesignerSay}
             onDocumentsChange={onDocumentsChange}
+            onSession={canvas ? connect : undefined}
             // The standard screens have no component library yet.
             keepComponents={false}
           />

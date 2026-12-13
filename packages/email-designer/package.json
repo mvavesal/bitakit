@@ -32,6 +32,10 @@
       "types": "./dist/react.d.ts",
       "default": "./dist/react.js"
     },
+    "./canvas": {
+      "types": "./dist/canvas.d.ts",
+      "default": "./dist/canvas.js"
+    },
     "./steps": {
       "types": "./dist/steps.d.ts",
       "default": "./dist/steps.js"
@@ -95,6 +99,7 @@
     "zod": "^4.0.0"
   },
   "peerDependencies": {
+    "@bitakit/canvas": "^0.3.0",
     "@bitakit/core": "^0.3.8",
     "@bitakit/data": "^0.3.0",
     "@bitakit/discovery": "^0.3.7",
@@ -104,11 +109,15 @@
     "react": "^19.0.0"
   },
   "peerDependenciesMeta": {
+    "@bitakit/canvas": {
+      "optional": true
+    },
     "@bitakit/discovery": {
       "optional": true
     }
   },
   "devDependencies": {
+    "@bitakit/canvas": "^0.3.0",
     "@bitakit/cli": "^0.3.14",
     "@bitakit/core": "^0.3.13",
     "@bitakit/data": "^0.3.1",
