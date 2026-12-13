@@ -89,6 +89,17 @@ export async function verifyDeveloperTheme(page, url, artifacts) {
     const mode = page.getByRole('radio', { name: dark ? 'Dark' : 'Light', exact: true });
     await mode.click();
     await expect(mode).toHaveAttribute('aria-checked', 'true');
+    const current = page
+      .locator('[data-slot="sidebar-menu-item"] > a[aria-current="page"]:visible')
+      .first();
+    await expect(current).toHaveCSS('position', 'relative');
+    const light = (link) =>
+      link.evaluate((node) => getComputedStyle(node, '::after').backgroundImage);
+    await expect.poll(() => light(current)).toMatch(/radial-gradient/);
+    const inactive = page
+      .locator('[data-slot="sidebar-menu-item"] > a:not([aria-current]):visible')
+      .first();
+    assert.equal(await light(inactive), 'none');
     await page.goto(url + '/theme-checks');
     await page.getByRole('button', { name: 'Theme button', exact: true }).waitFor();
     const button = page.getByRole('button', { name: 'Theme button', exact: true });
@@ -96,6 +107,7 @@ export async function verifyDeveloperTheme(page, url, artifacts) {
       'background-color',
       dark ? 'rgb(225, 175, 85)' : 'rgb(15, 90, 130)',
     );
+    assert.equal(await light(button), 'none');
     const shared = await style(button);
     assert.equal(shared.borderTopWidth, '3px');
     assert.equal(shared.fontSize, '16px');
