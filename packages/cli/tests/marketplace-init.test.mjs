@@ -551,7 +551,10 @@ test('a skill package is the sort skill: no scene to photograph, its skills in "
   assert.equal(result.sort, 'skill');
   assert.deepEqual(await json(root, 'marketplace/shots.json'), { scenes: [] });
   assert.ok(!result.next.some((command) => /marketplace shots/.test(command)));
-  assert.match(await read(root, 'marketplace/README.md'), /\| Agent skills +\| `acme-billing` +\|/);
+  assert.match(
+    await read(root, 'marketplace/README.md'),
+    /\| Agent skills +\| `acme-billing` — Use when changing invoices\. +\|/,
+  );
   assert.match(formatInit(result)[0], /^Marketplace page · Skill$/);
 });
 
