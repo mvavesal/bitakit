@@ -129,6 +129,43 @@ test('a centered opening replaces the header only for the opted-in email', async
   }
 });
 
+test('Gmail contrast layers are limited to white button labels with a centered opening', () => {
+  const layout = mailLayout({ branding: { accentColor: '#0f743c' } });
+  const title = { type: 'heading', text: 'Hi' };
+  const link = { type: 'button', text: 'Open <Team> & go', href: 'https://acme.example/home' };
+  const mail = {
+    subject: 'Hi',
+    text: 'Open the workspace',
+    opening: 'centered',
+    blocks: [title, link],
+  };
+  const { html, text } = layout.renderSystemMail(mail);
+  assert.match(html, /<body class="bk-mail"/);
+  assert.match(html, /u \+ \.bk-mail \.bk-screen\{[^}]*mix-blend-mode:screen/);
+  assert.match(html, /u \+ \.bk-mail \.bk-difference\{[^}]*mix-blend-mode:difference/);
+  assert.ok(html.includes('background:#0f743c;background-image:linear-gradient(#0f743c,#0f743c)'));
+  assert.ok(
+    html.includes(
+      '<span class="bk-screen"><span class="bk-difference">Open &lt;Team&gt; &amp; go</span></span></a>',
+    ),
+  );
+  assert.match(html, /href="https:\/\/acme.example\/home" style="[^"]*color:#ffffff/);
+  assert.equal(text, mail.text);
+  const light = layout.renderSystemMail(mail, { accentColor: '#ffffee' });
+  assert.match(light.html, /color:#18181b;text-decoration:none">Open &lt;Team&gt; &amp; go<\/a>/);
+  for (const other of [
+    light,
+    layout.renderSystemMail({ ...mail, opening: undefined }),
+    layout.renderSystemMail({ ...mail, blocks: [link] }),
+    layout.renderSystemMail({ ...mail, blocks: [title] }),
+    layout.renderSystemMail({ ...mail, blocks: [title, { ...link, href: 'javascript:alert(1)' }] }),
+  ])
+    assert.doesNotMatch(
+      other.html,
+      /bk-mail|bk-screen|bk-difference|mix-blend-mode|linear-gradient|javascript:/,
+    );
+});
+
 test('a centered heading can stand alone and never repeats the text fallback', () => {
   const layout = mailLayout();
   const { html } = layout.renderSystemMail({

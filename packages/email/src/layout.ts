@@ -393,6 +393,13 @@ const paragraphs = (value: string, style: string) =>
     .split(/\n{2,}/)
     .map((part) => `<p style="${style}">${lines(part)}</p>`)
     .join('');
+// Gmail can invert white text without inverting the button behind it. Gmail's
+// injected <u> scopes the two blend layers to that client. Without the stylesheet
+// the spans inherit the ordinary link color. See https://www.hteumeuleu.com/2021/fixing-gmail-dark-mode-css-blend-modes/
+const gmailButtonStyle =
+  '<style>u + .bk-mail .bk-screen{display:block;background:#000;mix-blend-mode:screen}' +
+  'u + .bk-mail .bk-difference{display:block;background:#000;mix-blend-mode:difference}</style>';
+
 /** One block of a system email. Everything is escaped and nothing in a text becomes a link by itself: the only
  *  links are a button and its address in small print under it, so a name someone chose can never show as a link of ours. */
 function drawBlock(
@@ -400,7 +407,8 @@ function drawBlock(
   brand: MailBranding,
   font: string,
   heading: string,
-  assetBase?: string,
+  assetBase: string | undefined,
+  protectWhiteLabel: boolean,
 ): string {
   if (block.type === 'list') {
     const tag = block.ordered ? 'ol' : 'ul';
@@ -418,9 +426,16 @@ function drawBlock(
   if (block.type === 'button') {
     const href = buttonLink(block.href);
     if (!href) return '';
+    const label = escape(block.text);
+    const content = protectWhiteLabel
+      ? `<span class="bk-screen"><span class="bk-difference">${label}</span></span>`
+      : label;
+    const fill = protectWhiteLabel
+      ? `background-image:linear-gradient(${brand.accentColor},${brand.accentColor});`
+      : '';
     return (
-      `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 14px"><tr><td style="background:${brand.accentColor};border-radius:10px">` +
-      `<a href="${escape(href)}" style="display:inline-block;padding:12px 24px;font-family:${font};font-size:15px;line-height:20px;font-weight:600;color:${readableOn(brand.accentColor)};text-decoration:none">${escape(block.text)}</a></td></tr></table>` +
+      `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 14px"><tr><td style="background:${brand.accentColor};${fill}border-radius:10px">` +
+      `<a href="${escape(href)}" style="display:inline-block;padding:12px 24px;font-family:${font};font-size:15px;line-height:20px;font-weight:600;color:${readableOn(brand.accentColor)};text-decoration:none">${content}</a></td></tr></table>` +
       `<p style="margin:0 0 20px;font-size:12px;line-height:18px;word-break:break-all"><a href="${escape(href)}" style="color:${muted};text-decoration:underline">${escape(href)}</a></p>`
     );
   }
@@ -622,9 +637,15 @@ export function mailLayout(own: MailPlatform = {}) {
       mail.opening === 'centered' && mail.blocks
         ? centeredOpening(mail.blocks, brand, heading, options.assetBase)
         : null;
+    const protectWhiteLabel =
+      !!opening &&
+      readableOn(accent) === '#ffffff' &&
+      opening.rest.some((block) => block.type === 'button' && buttonLink(block.href));
     const body = mail.blocks?.length
       ? (opening?.rest ?? mail.blocks)
-          .map((block) => drawBlock(block, brand, font, heading, options.assetBase))
+          .map((block) =>
+            drawBlock(block, brand, font, heading, options.assetBase, protectWhiteLabel),
+          )
           .join('')
       : mail.text
           .trim()
@@ -661,8 +682,8 @@ export function mailLayout(own: MailPlatform = {}) {
       ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px"><tr><td align="${frame.footerAlign}" style="padding:20px 32px 0;font-family:${font};font-size:12px;line-height:18px;color:${muted};text-align:${frame.footerAlign}">${formatted}</td></tr></table>`
       : '';
     const html =
-      `<!doctype html><html lang="${escape(options.lang ?? 'en')}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${escape(subject)}</title></head>` +
-      `<body style="margin:0;padding:0;background:${background}">` +
+      `<!doctype html><html lang="${escape(options.lang ?? 'en')}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${escape(subject)}</title>${protectWhiteLabel ? gmailButtonStyle : ''}</head>` +
+      `<body${protectWhiteLabel ? ' class="bk-mail"' : ''} style="margin:0;padding:0;background:${background}">` +
       `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${background};padding:32px 12px"><tr><td align="center">` +
       `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid ${hairline};border-radius:16px;box-shadow:0 1px 3px rgba(24,24,27,0.05);${frame.accent === 'line' ? `border-top:4px solid ${accent};` : ''}font-family:${font};font-size:15px;line-height:24px;color:${brand.textColor}">` +
       (opening?.html ?? header) +
