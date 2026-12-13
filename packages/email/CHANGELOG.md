@@ -1,5 +1,11 @@
 # @bitakit/email
 
+## 0.3.4
+
+### Patch Changes
+
+- 87ddae6: Preserve white button labels in Gmail dark mode for emails with a centered opening. Keep the link and its text usable without images or head styles.
+
 ## 0.3.3
 
 ### Patch Changes
