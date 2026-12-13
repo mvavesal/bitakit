@@ -168,6 +168,39 @@ test('migrate --dry-run only lists the changes; migrate applies them once and th
   );
 });
 
+test('offline Doctor skips registry calls and recognizes a scoped settings page only', async (t) => {
+  const root = await project(
+    nextApp({
+      ...catchAll,
+      'src/app/settings/[[...section]]/page.tsx': 'export default function Page(){return null}',
+      'src/app/api/[...parts]/route.ts': 'export const POST = () => new Response()',
+      ...Object.fromEntries(
+        ['settings/billing', 'api/missing', 'other/missing'].map((href, i) => [
+          'src/actions/link' + i + '.ts',
+          "import { defineAction } from '@bitakit/core';\nexport default defineAction({title:'Link',href:'/" +
+            href +
+            "'});\n",
+        ]),
+      ),
+    }),
+    t,
+  );
+  const check = await bitakit(root, 'doctor', '--offline', '--json');
+  assert.equal(check.code, 0, check.stderr);
+  const report = JSON.parse(check.stdout);
+  assert.equal(report.updates, null);
+  assert.equal(report.updateStatus, 'skipped');
+  const links = report.results.find((r) => r.title.includes('lead nowhere'));
+  assert.equal(links.details.length, 2);
+  assert.match(links.details.join(' '), /api\/missing/);
+  assert.match(links.details.join(' '), /other\/missing/);
+  for (const flag of ['--update', '--check-updates']) {
+    const refused = await bitakit(root, 'doctor', '--offline', flag);
+    assert.notEqual(refused.code, 0);
+    assert.match(refused.stderr, /cannot be used|conflict/);
+  }
+});
+
 test('add prints the created files, doctor --json reports counts and the exit code follows the errors', async (t) => {
   const root = await project(nextApp(), t);
   const added = await bitakit(root, 'add', 'plugin', 'notes', '--example');

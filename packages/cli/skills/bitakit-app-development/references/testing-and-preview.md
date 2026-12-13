@@ -8,6 +8,8 @@ links and claims against source instead. Report only the checks you actually ran
 ```sh
 npm run typecheck
 npx bitakit doctor --json
+# Local checks only, with updateStatus "skipped"
+npx bitakit doctor --offline --json
 ```
 
 - In a create-app app, `npm run typecheck` runs `bitakit generate`, the framework's type

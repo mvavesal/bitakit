@@ -588,7 +588,8 @@ function checkLinks(scanned, routes) {
         // An invalid percent escape in a page parameter cannot resolve that link.
         if (!(error instanceof URIError)) throw error;
       }
-      if (match(routes, href).some((route) => !route.catchAll)) continue;
+      // A scoped page such as settings/[[...section]] owns its links. The root plugin outlet and API handlers do not.
+      if (match(routes, href).some((route) => !route.catchAll || route.section)) continue;
       problems.push(
         `${label(module)} links to ${href} (${link.file}), but no page or route exists there.`,
       );

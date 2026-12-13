@@ -157,6 +157,8 @@ Keep every `@bitakit/*` package on one release line: 0.2.x is one line, 0.3.x th
 
 ### Within a release line
 
+For local checks without registry access, run `npx bitakit doctor --offline --json`. Its update status is `skipped`. Omit the offline flag when checking or installing updates.
+
 Plain Doctor checks local health and available updates. Use these modes for a focused check or an authorized installation:
 
 ```sh

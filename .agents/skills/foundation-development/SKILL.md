@@ -1707,6 +1707,7 @@ generator in `packages/create-app/presets/<name>/`; there is no second mechanism
   login while the session atom still held the earlier signed-out result. Test a production
   build with delayed session reads as well as local development. Ordinary app navigation stays
   with Next.js. Keep the preset provider file and data-preview copy identical.
+- For a local-only run use `bitakit doctor --offline --json`. A skipped registry check is distinct from an unavailable lookup. Next.js section catch-all pages such as settings/[[...section]] accept their own links. Neither a root plugin catch-all nor an API catch-all proves that a navigation link is valid.
 - Doctor uses active packages' `dist/plugin.provides.json` for page and link checks, including
   dynamic routes via Core's `findPluginPage`. Catalog entries, unselected copies and plugins with
   `pages: false` supply no startup pages. Missing or unusable records leave their pages unknown. Never load client code

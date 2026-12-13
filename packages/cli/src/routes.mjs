@@ -5,7 +5,7 @@ import { exists } from './project.mjs';
 
 /**
  * URL patterns of the routes the app's framework owns, approximated from file-based routing.
- * Each route: `{ file, pattern, catchAll }`. Used for diagnostics only.
+ * Each route records its pattern and whether it is a catch-all. A named page prefix can serve links inside that section. Used for diagnostics only.
  */
 export async function appRoutes(project) {
   if (project.framework === 'next') return nextRoutes(project.root);
@@ -54,7 +54,16 @@ async function nextRoutes(root) {
       }
       parts.push(/^\[.+\]$/.test(segment) ? '[^/]+' : escape(segment));
     }
-    routes.push({ file: path.relative(root, file), pattern: toPattern(parts, catchAll), catchAll });
+    routes.push({
+      file: path.relative(root, file),
+      pattern: toPattern(parts, catchAll),
+      catchAll,
+      section:
+        catchAll &&
+        parts.length > 0 &&
+        parts[0] !== '[^/]+' &&
+        path.basename(file).startsWith('page.'),
+    });
   }
   return routes;
 }
