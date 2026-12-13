@@ -454,6 +454,89 @@
   }
 }
 
+/* Only current navigation links get light. Separate layers preserve the control's
+   background, hover and pressed finishes, shadows, and keyboard focus ring. */
+@media (forced-colors: none) {
+  :is(
+    [data-slot='sidebar-menu-item'] > a:is([data-slot='button'], [data-slot='sidebar-menu-button']),
+    [data-slot='navigation-menu-item'] > a[data-slot='navigation-menu-link']
+  )[aria-current='page'] {
+    position: relative;
+    isolation: isolate;
+
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      pointer-events: none;
+      @media (prefers-reduced-motion: no-preference) {
+        animation: bitakit-navigation-light var(--theme-motion-duration, 220ms)
+          var(--theme-motion-ease, ease-out);
+      }
+    }
+
+    &::before {
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      background: radial-gradient(
+        ellipse 40% 67% at 50% 108%,
+        white 3%,
+        rgb(255 255 255 / 92%) 25%,
+        rgb(255 255 255 / 42%) 58%,
+        transparent
+      );
+    }
+
+    &::after {
+      inset: auto 0 -3px;
+      height: 5px;
+      background: radial-gradient(
+        ellipse 32% 42%,
+        white 16%,
+        rgb(255 255 255 / 82%) 52%,
+        transparent
+      );
+      filter: drop-shadow(0 1px 3px white);
+    }
+
+    .dark &::before {
+      background: radial-gradient(
+        ellipse 42% 70% at 50% 108%,
+        rgb(255 199 126 / 13.5%),
+        rgb(255 186 102 / 7.2%) 32%,
+        rgb(255 173 81 / 2.2%) 63%,
+        transparent
+      );
+    }
+
+    .dark &::after {
+      bottom: -5px;
+      height: 9px;
+      background:
+        radial-gradient(
+          ellipse 28% 13%,
+          rgb(255 219 166 / 36%),
+          rgb(255 194 117 / 18%) 44%,
+          transparent
+        ),
+        radial-gradient(ellipse 35% 49%, rgb(255 179 89 / 10%), transparent 94%);
+      filter: blur(0.65px);
+    }
+
+    /* SidebarMenuButton clips its contents. Keep the brightest edge just inside it. */
+    &[data-slot='sidebar-menu-button']::after {
+      transform: translateY(-1px);
+    }
+  }
+}
+
+@keyframes bitakit-navigation-light {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Shared, short crossfade for manual theme changes. */
 ::view-transition-old(root),
 ::view-transition-new(root) {

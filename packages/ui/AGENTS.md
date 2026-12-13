@@ -58,6 +58,8 @@ text; the theme frames it. `PageHeader` takes an optional decorative `icon` besi
 A selected choice (choice card, pressed toggle) uses the theme's one selected state,
 `bg-selected` and `border-selected-border` (`--selected`, `--selected-border`); an app theme
 changes those two tokens, never a component.
+The current sidebar and navbar link uses `aria-current="page"`. The central theme adds its
+lower-edge light. Keep this marker on the link and leave ordinary buttons unchanged.
 
 Shared screen parts, also from `@bitakit/ui/components` (use these before building a variant):
 

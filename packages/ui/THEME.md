@@ -78,6 +78,13 @@ not a universal appearance API. Arbitrary external widgets do not become compati
 by being installed; visual adapters must map their native theme API to these roles. CSS
 outside the supported integration is not isolated by this contract.
 
+## Current navigation link
+
+Shell and App Preferences mark the current sidebar or navbar link with `aria-current="page"`.
+Its lower edge lights up in white in light mode and soft amber in dark mode. The light uses
+separate decorative layers, preserving control gradients, shadows and focus rings. Reduced
+motion skips the fade. Forced colors omit both layers.
+
 ## Verification and upstream updates
 
 `scripts/fixtures/generated-theme.mjs` supplies one deliberately different host theme to
