@@ -7,6 +7,9 @@ The `bitakit` command. It scaffolds plugins and contributions, regenerates the w
 checks a project. It also ships the `bitakit-app-development` skill, which `create-app` and
 `bitakit init` install into `.agents/skills/` and `.claude/skills/`: read that skill first.
 
+For a new signed-in Next.js app, preview `--preset saas` with the selected `--with` items.
+See the bundled skill's `references/create-app.md` for setup and role decisions.
+
 ## Commands agents use
 
 | Command                                                         | Does                                                                                                  |
@@ -239,6 +242,8 @@ files yet.
 `bitakit build` also records `dist/plugin.provides.json`: the package's pages, Actions,
 services, settings with defaults, configs, slots defined and filled, events, server operations
 and themes (id and name), read from its files. Keep it in the published `dist` and never edit it.
+Doctor checks active packages' recorded pages against the app's routes and navigation links.
+Keep the root provider in one place. Both `init` and Doctor follow local provider wrappers.
 The build copies `src/themes/*.json` to `dist/themes/`, where apps find them; a theme file that is
 no JSON object with an `id` and a `name` fails the build. A package with themes and no page is a
 `theme` on the marketplace: `marketplace init` then writes one scene per theme that chooses it

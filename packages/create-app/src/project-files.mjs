@@ -73,7 +73,7 @@ export async function configureProject(
   Object.assign(project.dependencies, dependencies);
   project.devDependencies = {
     ...project.devDependencies,
-    '@bitakit/cli': bitakitRange,
+    '@bitakit/cli': packageRange('cli'),
     '@bitakit/discovery': packageRange('discovery'),
     ...devDependencies,
   };

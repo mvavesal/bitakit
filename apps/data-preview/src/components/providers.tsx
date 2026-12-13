@@ -1,17 +1,15 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
 import { createBetterAuthIntegration } from '@bitakit/better-auth-ui';
 import { BitaKitProvider } from '../bitakit.gen';
 
 export function Providers({ children }: { children: ReactNode }) {
-  const router = useRouter();
   const [authentication] = useState(() =>
     createBetterAuthIntegration({
       toastProvider: false,
       organizations: { path: false, groups: [] },
       provider: {
-        navigate: ({ to, replace }) => (replace ? router.replace(to) : router.push(to)),
+        // Native navigation reloads the session before the protected workspace checks it.
         redirectTo: '/',
         socialProviders: [],
         basePaths: { auth: '/auth', settings: '/account', organization: '/organization' },

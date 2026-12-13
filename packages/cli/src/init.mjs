@@ -10,7 +10,7 @@ import {
 import { cliVersion, writeAppDevelopmentSkills } from './agent-skill.mjs';
 import { writePackageSkills } from './package-skills.mjs';
 import { exists, findProject } from './project.mjs';
-import { appRoutes, catchAllRoute, rootLayouts, shellGroup } from './routes.mjs';
+import { appRoutes, catchAllRoute, mountsProvider, rootLayouts, shellGroup } from './routes.mjs';
 
 // Wiring text shared with `create-bitakit-app`, which imports it from this package.
 export const nextConfigImport = "import { withBitaKit } from '@bitakit/next/config';";
@@ -203,7 +203,10 @@ export async function initProject({ cwd, updateAgentFiles = false } = {}) {
     skip(layouts[0], 'not found; mount <BitaKitProvider> from the generated file around your app');
   else {
     const source = (await read(layout)) ?? '';
-    if (/bitakit\.gen|BitaKitProvider|BitaKitRuntimeProvider/.test(source))
+    if (
+      /bitakit\.gen|BitaKitProvider|BitaKitRuntimeProvider/.test(source) ||
+      (await mountsProvider(layout, project.root))
+    )
       skip(layout, 'already mounts the BitaKit provider');
     else {
       const relative = path
