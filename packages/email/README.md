@@ -22,6 +22,11 @@ The id is the path: `<plugin>.<name>`. A text holds a subject and a few blocks (
 `text`, `button`, `code`, `note`, `list`, `image`) with `{{values}}`; it has no colours, no
 logo and no footer. The look comes from the app.
 
+Set `"opening": "centered"` in `email.json` for a personal introduction. Start each
+language with a `heading`, optionally preceded by an `image`. These blocks replace the
+logo and divider. The body, footer and plain text keep their usual formatting.
+If the filled blocks do not start with this sequence, the standard header stays in place.
+
 One file in the app turns them on:
 
 ```ts

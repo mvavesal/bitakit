@@ -29,6 +29,10 @@ itself; a provider plugin such as `@bitakit/nodemailer` implements it.
 - Blocks: `heading`, `text`, `button` (`href` is one `{{link}}` value or a fixed https address),
   `code`, `note`, `list`, `image`. `when` / `unless` leave a block out while a value is missing
   or given. `**words**` of the file are bold. A text has no colours, logo or footer.
+- For a centered opening, put `"opening": "centered"` in the shared `email.json`. Begin each locale
+  with an optional image followed by a heading. The layout replaces the logo and divider only
+  for that sequence after conditions are resolved. Keep the greeting in the heading for
+  readers who disable images. Omit the option for the standard header.
 - Value kinds: `text`, `link` (http(s) only), `code`, `hours` (written out in the language),
   `date` (`YYYY-MM-DD`).
 - Turn them on with one file, `src/server/services/system-emails.ts`:

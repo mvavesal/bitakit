@@ -56,6 +56,8 @@ export type SystemEmailDefinition = {
   /** `<plugin>.<name>`, e.g. `end-users.reset`: what the sender names. */
   id: string;
   level: SystemEmailLevel;
+  /** All languages share the opening. Omit for the branding layer's standard header. */
+  opening?: SystemMail['opening'];
   /** English, for lists of the system emails. */
   title: string;
   description?: string;
@@ -140,6 +142,7 @@ export const systemEmailFileSchema = z
   .strictObject({
     $schema: z.string().optional(),
     level: z.enum(['organization', 'workspace']),
+    opening: z.literal('centered').optional(),
     title: z.string().min(1).max(120),
     description: z.string().max(300).optional(),
     values: z.record(name, z.enum(['text', 'link', 'code', 'hours', 'date'])),
@@ -306,7 +309,7 @@ export function fillSystemEmail(
   value: SystemEmailText,
   values: SystemEmailValues,
   locale: string,
-): Required<SystemMail> {
+): SystemMail & { blocks: readonly MailBlock[] } {
   const given: Record<string, string> = {};
   for (const [name, kind] of Object.entries(email.values))
     given[name] = shown(kind, name, values[name], locale);
@@ -386,6 +389,7 @@ export function fillSystemEmail(
     .join('\n\n');
   return {
     subject: unmarked(fill(value.subject)).replace(/\s+/g, ' ').trim(),
+    ...(email.opening ? { opening: email.opening } : {}),
     text: `${plain}\n`,
     blocks,
   };

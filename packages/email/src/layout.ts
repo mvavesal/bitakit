@@ -49,7 +49,13 @@ export type MailBlock =
   | { type: 'image'; text: string; src: string; width?: number };
 /** `blocks`: the body's parts for the HTML part; `text` then is the same content as plain text. Without blocks the HTML
  *  part is made from `text` (the older fixed mails). */
-export type SystemMail = { subject: string; text: string; blocks?: readonly MailBlock[] };
+export type SystemMail = {
+  subject: string;
+  text: string;
+  blocks?: readonly MailBlock[];
+  /** Use the leading heading and optional preceding image in place of the brand header. */
+  opening?: 'centered';
+};
 export type RenderedMail = { subject: string; text: string; html: string };
 
 export const mailBrandingLimits = {
@@ -349,6 +355,38 @@ function imageAddress(src: string, assetBase: string | undefined): string | null
   }
   return safeImageUrl(src);
 }
+function imageTag(
+  block: Extract<MailBlock, { type: 'image' }>,
+  assetBase?: string,
+  centered = false,
+) {
+  const src = imageAddress(block.src, assetBase);
+  if (!src) return '';
+  const width = Math.min(560, Math.max(16, Math.round(block.width ?? 240)));
+  return `<img src="${escape(src)}" alt="${escape(block.text)}" width="${width}" style="display:block;width:${width}px;max-width:100%;height:auto;border:0${centered ? ';margin:0 auto' : ''}">`;
+}
+
+/** Match the filled blocks so a conditional heading can never swallow unrelated content. */
+function centeredOpening(
+  blocks: readonly MailBlock[],
+  brand: MailBranding,
+  heading: string,
+  assetBase?: string,
+) {
+  const first = blocks[0];
+  const image = first?.type === 'image' ? first : undefined;
+  const title = blocks[image ? 1 : 0];
+  if (title?.type !== 'heading') return null;
+  const icon = image && imageTag(image, assetBase, true);
+  const html =
+    (icon
+      ? `<tr><td align="center" style="text-align:center;padding:36px 32px 0">${icon}</td></tr>`
+      : '') +
+    `<tr><td align="center" style="text-align:center;padding:${icon ? 15 : 36}px 24px 0">` +
+    `<h1 style="font:700 28px/34px ${heading};letter-spacing:-.7px;overflow-wrap:anywhere;word-break:break-word;margin:0;color:${brand.textColor}">${lines(title.text)}</h1></td></tr>`;
+  return { html, rest: blocks.slice(image ? 2 : 1) };
+}
+
 const paragraphs = (value: string, style: string) =>
   value
     .trim()
@@ -372,10 +410,8 @@ function drawBlock(
       .join('')}</${tag}>`;
   }
   if (block.type === 'image') {
-    const src = imageAddress(block.src, assetBase);
-    if (!src) return '';
-    const width = Math.min(560, Math.max(16, Math.round(block.width ?? 240)));
-    return `<div style="margin:4px 0 8px"><img src="${escape(src)}" alt="${escape(block.text)}" width="${width}" style="display:block;width:${width}px;max-width:100%;height:auto;border:0"></div>`;
+    const image = imageTag(block, assetBase);
+    return image ? `<div style="margin:4px 0 8px">${image}</div>` : '';
   }
   if (block.type === 'heading')
     return `<h1 style="margin:0 0 12px;font-size:24px;line-height:32px;font-weight:700;letter-spacing:-0.01em;font-family:${heading};color:${brand.textColor}">${lines(block.text)}</h1>`;
@@ -582,8 +618,12 @@ export function mailLayout(own: MailPlatform = {}) {
       (band
         ? ''
         : `<tr><td style="padding:22px 32px 0"><div style="height:1px;line-height:1px;font-size:0;background:#f0f0f2">&nbsp;</div></td></tr>`);
+    const opening =
+      mail.opening === 'centered' && mail.blocks
+        ? centeredOpening(mail.blocks, brand, heading, options.assetBase)
+        : null;
     const body = mail.blocks?.length
-      ? mail.blocks
+      ? (opening?.rest ?? mail.blocks)
           .map((block) => drawBlock(block, brand, font, heading, options.assetBase))
           .join('')
       : mail.text
@@ -625,8 +665,8 @@ export function mailLayout(own: MailPlatform = {}) {
       `<body style="margin:0;padding:0;background:${background}">` +
       `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${background};padding:32px 12px"><tr><td align="center">` +
       `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid ${hairline};border-radius:16px;box-shadow:0 1px 3px rgba(24,24,27,0.05);${frame.accent === 'line' ? `border-top:4px solid ${accent};` : ''}font-family:${font};font-size:15px;line-height:24px;color:${brand.textColor}">` +
-      header +
-      `<tr><td style="padding:${band ? '28px' : '24px'} 32px 16px">${body}</td></tr>` +
+      (opening?.html ?? header) +
+      `<tr><td style="padding:${opening ? '26px' : band ? '28px' : '24px'} 32px 16px">${body}</td></tr>` +
       `</table>${footer}` +
       `</td></tr></table></body></html>`;
     return { subject, text, html };

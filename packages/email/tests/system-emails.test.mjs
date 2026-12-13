@@ -91,6 +91,56 @@ test('the layout draws an email in the app’s look and escapes what it is given
   assert.ok(withAbout.text.includes('Acme · Notes for teams.'));
 });
 
+test('a centered opening replaces the header only for the opted-in email', async () => {
+  const image = { type: 'image', src: '/hands.png', width: 140, text: 'High five' };
+  const root = await app({
+    ...reset,
+    'email.json': { ...reset['email.json'], opening: 'centered' },
+    'en.json': { ...reset['en.json'], blocks: [image, ...reset['en.json'].blocks] },
+  });
+  try {
+    const [email] = await readSystemEmailFolders({
+      folders: [
+        { plugin: 'accounts', directory: 'src/plugins/accounts/contributions/system-emails' },
+      ],
+      root,
+    });
+    const values = { name: '<Alex>', link: 'https://acme.example/reset' };
+    const mail = fillSystemEmail(email, email.texts.en, values, 'en');
+    const layout = mailLayout({ icon: '/logo.png', about: () => 'An example footer.' });
+    const options = { assetBase: 'https://acme.example' };
+    const rendered = layout.renderSystemMail(mail, null, options);
+    assert.match(rendered.html, /align="center"[^>]*><img src="https:\/\/acme.example\/hands.png"/);
+    assert.match(rendered.html, /align="center"[^>]*><h1 [^>]+>Hello &lt;Alex&gt;,<\/h1>/);
+    assert.doesNotMatch(rendered.html, /logo\.png|<Alex>|#f0f0f2/);
+    assert.equal(rendered.html.match(/<h1 /g)?.length, 1);
+    assert.equal(rendered.html.match(/hands\.png/g)?.length, 1);
+    assert.ok(rendered.html.includes('An example footer.'));
+    const standard = layout.renderSystemMail({ ...mail, opening: undefined }, null, options);
+    assert.match(standard.html, /logo\.png/);
+    assert.equal(rendered.text, standard.text);
+    const noImage = layout.renderSystemMail(mail);
+    assert.doesNotMatch(noImage.html, /<img /);
+    assert.match(noImage.html, /<h1 [^>]+>Hello &lt;Alex&gt;,<\/h1>/);
+    const otherLanguage = fillSystemEmail(email, email.texts.de, values, 'de');
+    assert.match(layout.renderSystemMail(otherLanguage, null, options).html, /logo\.png/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('a centered heading can stand alone and never repeats the text fallback', () => {
+  const layout = mailLayout();
+  const { html } = layout.renderSystemMail({
+    subject: 'Hi',
+    text: 'Hello',
+    opening: 'centered',
+    blocks: [{ type: 'heading', text: 'Hello' }],
+  });
+  assert.match(html, /align="center"[^>]*><h1 [^>]+>Hello<\/h1>/);
+  assert.equal(html.match(/Hello/g)?.length, 1);
+});
+
 test('an email file is checked, picked by language and filled with a send’s values', async () => {
   const root = await app();
   try {
