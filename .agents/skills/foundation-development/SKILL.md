@@ -741,6 +741,12 @@ options?)` and `preview({ operation: 'replace', ids, plugins })` use the same ex
   A README-only hit is related documentation. Check the actual item and its product before
   recommending it. `contains=skills` finds packages with agent skills. `artifact=file` includes
   files across installation methods. Starters require `starters=true` and create a project.
+  For the SaaS preset, the public Composer and `GET /v1/plan?with=bitakit/email-designer`
+  use the same ordered IDs as MCP `catalog_plan({ items: ['bitakit/email-designer'] })`.
+  Inspect inferred official dependencies, permissions, setup and competing screen candidates.
+  Resolve missing providers or version conflicts with the developer before running a command.
+  A reviewed preview uses the same pinned extra packages as creation. A shared URL resolves
+  current listings again. Keep starters separate from `--with`.
   Keep host availability separate from public install steps. A host may have a newer version
   than the page shows. Read `install.installed` when present. Keep the 2:1 cover visible in full,
   use real screenshots for previews, and omit empty card artwork.
@@ -1677,6 +1683,12 @@ generator in `packages/create-app/presets/<name>/`; there is no second mechanism
   include template dependencies and next steps, marketplace skill names, missing plugins,
   setup and permission choices. Keep one `server.publish` array with existing entries.
   Operations and role grants remain explicit app choices. Run migrations after composition.
+- Verify standalone app generation outside the framework checkout. Node resolves optional peers
+  through ancestor workspaces. In a nested Email Designer fixture this found the workspace's
+  Canvas and a second Core, causing incompatible plugin types. Inspect package origins with
+  `bitakit info --json`. If the app deliberately omits Canvas, `packages: { '@bitakit/canvas': false }`
+  in `bitakit.config.ts` excludes that peer. For a Canvas app install it in the app itself.
+  Regenerate discovery, run typecheck and Doctor, then build. Never edit generated imports.
 - The SaaS root renders its generated provider through `src/components/providers.tsx`. Both
   `init` (including `--update-agent-files`) and Doctor must follow that rendered wrapper.
   An extra provider inserted by init disconnects descendants from the configured plugins.
