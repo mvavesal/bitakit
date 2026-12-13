@@ -1,5 +1,12 @@
 # @bitakit/email-designer
 
+## 0.3.4
+
+### Patch Changes
+
+- 1d090c7: Expose the active editor's identity, selection, revision and supported operations through Canvas. Connect the email editor when Canvas is installed and bundle guidance for visual editing and workflow integrations.
+- f922f0d: Expose verified agent skills in marketplace listings and bundle skills for workflows, email design and billing. Filter files independently of installation, preserve complete previews, and show actual installed versions, prerequisites and availability.
+
 ## 0.3.3
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @bitakit/marketplace-format
 
+## 0.3.3
+
+### Patch Changes
+
+- f922f0d: Expose verified agent skills in marketplace listings and bundle skills for workflows, email design and billing. Filter files independently of installation, preserve complete previews, and show actual installed versions, prerequisites and availability.
+
 ## 0.3.2
 
 ### Patch Changes

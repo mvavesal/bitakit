@@ -1,6 +1,6 @@
 {
   "name": "@bitakit/canvas",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Connect BitaKit tools to an open visual editor. Inspect the active document, revision, selection and editing operations.",
   "type": "module",
   "sideEffects": false,
@@ -36,7 +36,7 @@
     "@bitakit/core": "^0.3.8"
   },
   "devDependencies": {
-    "@bitakit/cli": "^0.3.14",
+    "@bitakit/cli": "^0.3.15",
     "@bitakit/core": "^0.3.13",
     "typescript": "^5.9.3"
   },
