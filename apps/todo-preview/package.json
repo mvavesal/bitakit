@@ -39,7 +39,7 @@
     "@types/react-dom": "^19",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "@bitakit/cli": "^0.3.18",
+    "@bitakit/cli": "^0.3.19",
     "@bitakit/discovery": "^0.3.12"
   }
 }
