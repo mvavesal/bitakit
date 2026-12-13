@@ -1,6 +1,6 @@
 {
   "name": "@bitakit/cli",
-  "version": "0.3.16",
+  "version": "0.3.17",
   "description": "BitaKit project commands: add plugins and contributions, check a project with doctor.",
   "type": "module",
   "bin": {
@@ -26,7 +26,7 @@
   },
   "dependencies": {
     "@bitakit/core": "^0.3.13",
-    "@bitakit/discovery": "^0.3.8",
+    "@bitakit/discovery": "^0.3.11",
     "@bitakit/marketplace-format": "^0.3.3",
     "commander": "15.0.0",
     "env-paths": "^3.0.0",
