@@ -107,6 +107,10 @@ further server-only entry by giving it the `node` condition and no `default`
 (`"./sign-in": { "types": "…", "node": "./dist/sign-in.js" }`): a browser bundle cannot resolve
 it, so its server graph (database drivers, computed imports) is not audited.
 
+For a source view exported as `{ slot, component }`, inspection reads a literal target
+from the same syntax tree used by discovery. A plain component uses its file path.
+Neither inspection nor catalog builds execute the view.
+
 `describeBitaKit` also returns `slotContributions`: the components selected packages put into
 slots (`{ slot, key?, plugin, file }`), read from the `contributions` their build records in
 `dist/plugin.slots.json`. A package's layout file is a candidate for `layout.<family>` there,

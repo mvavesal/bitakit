@@ -207,6 +207,10 @@ npx bitakit shell           # the app's frame: what renders, the candidates, the
 npx bitakit shell use <name>  # pick a frame: writes choose in bitakit.config.ts (reset removes it)
 ```
 
+When a plugin is switched off, Doctor identifies its component slots from their static
+declarations. Contributions to those slots stay inactive. A typo or an incompatible
+slot still needs review. No disabled plugin code runs during this check.
+
 Doctor checks links against local pages and the paths in each active package's
 `dist/plugin.provides.json`, including parameterized paths such as `/email-designer/[id]`.
 Catalog-only plugins and plugins with `pages: false` contribute no active routes. For an older package without a build record,

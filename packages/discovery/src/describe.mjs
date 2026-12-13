@@ -6,7 +6,7 @@ import { files, discoverEntries, mergedKindSpecs, serverKindNames } from './entr
 import { parentDirectory, pluginManifests } from './modules.mjs';
 import { installedContributions } from './packages.mjs';
 import { detectFramework, loadDiscoveryConfig } from './generate.mjs';
-import { describeDefinitions } from './definition-info.mjs';
+import { componentSlotTarget, describeDefinitions } from './definition-info.mjs';
 import { layoutEntries } from './layouts.mjs';
 import {
   readPackage,
@@ -62,7 +62,7 @@ async function contributionsOf(
     });
     warnings.push(...found.warnings);
     result[kind] = found.entries.map((entry) => ({
-      path: entry.path.join('.'),
+      path: (kind === 'slots' ? componentSlotTarget(entry) : undefined) ?? entry.path.join('.'),
       file: relative(entry.file),
     }));
   }

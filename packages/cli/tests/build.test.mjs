@@ -925,7 +925,7 @@ export default defineSettings({ pageSize: setting({ default: 20 }) }, { title: '
     services: [{ id: 'notes.list' }],
     settings: [{ key: 'notes.pageSize', default: '20', scope: 'user' }],
     configs: [],
-    slots: { defines: [], fills: [{ slot: 'shell.sidebar.end' }] },
+    slots: { defines: [], fills: [{ slot: 'shell.header.end' }, { slot: 'shell.sidebar.end' }] },
     events: [{ id: 'notes.changed' }],
     operations: [
       { id: 'notes.feed', access: { permission: { notes: ['read'] } }, exposed: false },
@@ -934,7 +934,7 @@ export default defineSettings({ pageSize: setting({ default: 20 }) }, { title: '
     themes: [],
     skills: [],
     // The internal Action's computed title is not asked for: its file is not listed.
-    unresolved: ['server/actions/odd.ts', 'ui/slots/index.ts'],
+    unresolved: ['server/actions/odd.ts'],
   });
   const { providesSchema } = await import('@bitakit/marketplace-format');
   assert.deepEqual(providesSchema.parse(record), record);

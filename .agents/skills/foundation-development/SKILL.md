@@ -1687,6 +1687,11 @@ generator in `packages/create-app/presets/<name>/`; there is no second mechanism
   dynamic routes via Core's `findPluginPage`. Catalog entries, unselected copies and plugins with
   `pages: false` supply no startup pages. Missing or unusable records leave their pages unknown. Never load client code
   to fill the gap.
+- Doctor uses Discovery's static `describeDefinitions` for component slots on disabled
+  source plugins. An inactive target needs no declaration in the active app. Unknown,
+  ambiguous and incompatible targets still warn. Inspection uses the literal `slot` of a
+  default `{ component, slot }` export where present, matching Core's `pluginSlot`.
+  Do not execute disabled source.
 - Better Auth UI composes its plugin by hand. Keep its `dist/plugin.slots.json` derived from
   `authScreens` and its `SlotMap` augmentation reachable from the built plugin declaration.
   Test the packed integration, including `SlotProps<'screen.sign-in'>` and `screen.sign-up`

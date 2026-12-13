@@ -24,49 +24,7 @@ export async function describeDefinitions(
         ts.ScriptTarget.Latest,
         true,
       );
-    const variables = new Map();
-    const helpers = new Set([helper]);
-    let exported;
-    for (const statement of tree.statements) {
-      if (ts.isVariableStatement(statement))
-        for (const declaration of statement.declarationList.declarations)
-          if (ts.isIdentifier(declaration.name))
-            variables.set(declaration.name.text, declaration.initializer);
-      if (
-        ts.isImportDeclaration(statement) &&
-        statement.importClause?.namedBindings &&
-        ts.isNamedImports(statement.importClause.namedBindings)
-      )
-        for (const binding of statement.importClause.namedBindings.elements)
-          if ((binding.propertyName ?? binding.name).text === helper)
-            helpers.add(binding.name.text);
-      if (ts.isExportAssignment(statement)) exported = statement.expression;
-      if (
-        ts.isExportDeclaration(statement) &&
-        !statement.moduleSpecifier &&
-        statement.exportClause &&
-        ts.isNamedExports(statement.exportClause)
-      )
-        for (const binding of statement.exportClause.elements)
-          if (binding.name.text === 'default') exported = binding.propertyName ?? binding.name;
-    }
-    const unwrap = (node, seen = new Set()) => {
-      if (!node) return;
-      if (
-        ts.isAsExpression(node) ||
-        ts.isSatisfiesExpression(node) ||
-        ts.isParenthesizedExpression(node)
-      )
-        return unwrap(node.expression, seen);
-      if (!ts.isIdentifier(node)) return node;
-      if (seen.has(node.text)) return;
-      seen.add(node.text);
-      return unwrap(variables.get(node.text), seen);
-    };
-    const literal = (node) => {
-      const value = unwrap(node);
-      return value && ts.isStringLiteralLike(value) ? value.text : undefined;
-    };
+    const { helpers, exported, unwrap, literal } = sourceInfo(tree, helper);
     const unknown = () => {
       if (!unresolved.includes(entry.file)) unresolved.push(entry.file);
     };
@@ -83,7 +41,6 @@ export async function describeDefinitions(
         const options = unwrap(node.arguments[0]);
         // A helper called with a factory (`defineService(() => ...)`) has no literal fields;
         // its ID comes from the file path alone.
-        const fields = new Map();
         if (!options || !ts.isObjectLiteralExpression(options)) {
           if (!options || !ts.isFunctionLike(options)) return unknown();
           const id = [moduleId, path].filter(Boolean).join('.');
@@ -91,17 +48,8 @@ export async function describeDefinitions(
           definitions.push({ id, file: entry.file, ...keyOf });
           return;
         }
-        for (const item of options.properties) {
-          // Methods (`execute() {}`) are ordinary fields without a literal value.
-          const method = ts.isMethodDeclaration(item) || ts.isAccessor(item);
-          if (!method && !ts.isPropertyAssignment(item) && !ts.isShorthandPropertyAssignment(item))
-            return unknown();
-          if (ts.isComputedPropertyName(item.name)) return unknown();
-          fields.set(
-            item.name.text,
-            method ? item : ts.isPropertyAssignment(item) ? item.initializer : item.name,
-          );
-        }
+        const fields = objectFields(options);
+        if (!fields) return unknown();
         const id = fields.has('id')
           ? literal(fields.get('id'))
           : [moduleId, path].filter(Boolean).join('.');
@@ -141,4 +89,81 @@ export async function describeDefinitions(
     visit(exported, Array.isArray(entry.path) ? entry.path.join('.') : entry.path);
   }
   return { definitions, unresolved };
+}
+
+/** One syntax tree for literal definition fields and explicit pluginSlot targets. */
+function sourceInfo(tree, helper) {
+  const variables = new Map();
+  const helpers = new Set([helper]);
+  let exported;
+  for (const statement of tree.statements) {
+    if (ts.isVariableStatement(statement))
+      for (const declaration of statement.declarationList.declarations)
+        if (ts.isIdentifier(declaration.name))
+          variables.set(declaration.name.text, declaration.initializer);
+    if (
+      helper &&
+      ts.isImportDeclaration(statement) &&
+      statement.importClause?.namedBindings &&
+      ts.isNamedImports(statement.importClause.namedBindings)
+    )
+      for (const binding of statement.importClause.namedBindings.elements)
+        if ((binding.propertyName ?? binding.name).text === helper) helpers.add(binding.name.text);
+    if (ts.isExportAssignment(statement)) exported = statement.expression;
+    if (
+      ts.isExportDeclaration(statement) &&
+      !statement.moduleSpecifier &&
+      statement.exportClause &&
+      ts.isNamedExports(statement.exportClause)
+    )
+      for (const binding of statement.exportClause.elements)
+        if (binding.name.text === 'default') exported = binding.propertyName ?? binding.name;
+  }
+  const unwrap = (node, seen = new Set()) => {
+    if (!node) return;
+    if (
+      ts.isAsExpression(node) ||
+      ts.isSatisfiesExpression(node) ||
+      ts.isParenthesizedExpression(node)
+    )
+      return unwrap(node.expression, seen);
+    if (!ts.isIdentifier(node)) return node;
+    if (seen.has(node.text)) return;
+    seen.add(node.text);
+    return unwrap(variables.get(node.text), seen);
+  };
+  const literal = (node) => {
+    const value = unwrap(node);
+    return value && ts.isStringLiteralLike(value) ? value.text : undefined;
+  };
+
+  return { helpers, exported, unwrap, literal };
+}
+
+function objectFields(options) {
+  const fields = new Map();
+  for (const item of options.properties) {
+    // Methods (`execute() {}`) are ordinary fields without a literal value.
+    const method = ts.isMethodDeclaration(item) || ts.isAccessor(item);
+    if (!method && !ts.isPropertyAssignment(item) && !ts.isShorthandPropertyAssignment(item))
+      return;
+    if (ts.isComputedPropertyName(item.name)) return;
+    fields.set(
+      item.name.text,
+      method ? item : ts.isPropertyAssignment(item) ? item.initializer : item.name,
+    );
+  }
+
+  return fields;
+}
+
+/** Mirror Core's pluginSlot object form without evaluating user modules. */
+export function componentSlotTarget(entry) {
+  const tree = sourceTrees.get(entry);
+  if (!tree) return;
+  const { exported, unwrap, literal } = sourceInfo(tree);
+  const value = unwrap(exported);
+  if (!value || !ts.isObjectLiteralExpression(value)) return;
+  const fields = objectFields(value);
+  if (fields?.has('component')) return literal(fields.get('slot'));
 }
