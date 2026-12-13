@@ -39,6 +39,9 @@ when removing historical research from the project.
   owns the layout and its opt-in centered opening. Keep text and images in the existing locale
   blocks. Check the same renderer with and without images and preserve plain text, the
   standard header for other messages and the host's footer. See `packages/email/AGENTS.md`.
+- Gmail on iOS can darken a white label while keeping its button dark. For centered mail,
+  preserve the Gmail-only blend layers and the inline text link fallback. Check both with
+  simulated inversion and with head styles removed. A browser simulation is not an inbox test.
 
 ## Parity rules
 

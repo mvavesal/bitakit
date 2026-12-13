@@ -33,6 +33,8 @@ itself; a provider plugin such as `@bitakit/nodemailer` implements it.
   with an optional image followed by a heading. The layout replaces the logo and divider only
   for that sequence after conditions are resolved. Keep the greeting in the heading for
   readers who disable images. Omit the option for the standard header.
+  The centered layout protects white button text from Gmail dark mode with two CSS blend
+  layers. Keep the button label as text and retain the plain URL below it.
 - Value kinds: `text`, `link` (http(s) only), `code`, `hours` (written out in the language),
   `date` (`YYYY-MM-DD`).
 - Turn them on with one file, `src/server/services/system-emails.ts`:
