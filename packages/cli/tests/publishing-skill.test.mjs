@@ -395,6 +395,7 @@ async function generatorOptions() {
 
 test('every option the texts name alone belongs to a command of the path', async () => {
   const commands = [
+    ['test'],
     ['publish'],
     ['login'],
     ['marketplace', 'init'],
