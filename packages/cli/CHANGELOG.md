@@ -1,5 +1,13 @@
 # @bitakit/cli
 
+## 0.3.17
+
+### Patch Changes
+
+- 5459d06: Guide app-building agents through ordered package selection, dependencies, setup and verification with Email Studio, workflows, CRM and KnightCMS examples. Report known disabled component slot owners as inactive in Doctor. Use explicit component slot targets in inspection and package records.
+- Updated dependencies [5459d06]
+  - @bitakit/discovery@0.3.11
+
 ## 0.3.16
 
 ### Patch Changes

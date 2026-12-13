@@ -1,5 +1,11 @@
 # @bitakit/workflows
 
+## 0.3.6
+
+### Patch Changes
+
+- 5459d06: Expose the open workflow draft and selected step to an optional Canvas session. Keep inputs and run data private.
+
 ## 0.3.5
 
 ### Patch Changes
