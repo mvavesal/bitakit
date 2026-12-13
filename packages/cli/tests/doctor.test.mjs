@@ -211,6 +211,52 @@ test('doctor finds dead links, alias collisions, mixed versions, ignored files a
   assert.match(deprecated.fix, /npx bitakit migrate/);
 });
 
+test('doctor checks navigation against active package pages without executing their entry', async (t) => {
+  const files = nextApp({
+    ...catchAll,
+    'node_modules/@demo/editor/package.json': {
+      name: '@demo/editor',
+      version: '1.0.0',
+      bitakit: { id: 'editor', plugin: './plugin' },
+      exports: { './package.json': './package.json', './plugin': './dist/plugin.js' },
+    },
+    'node_modules/@demo/editor/dist/plugin.js': 'throw new Error("never import this");',
+    'node_modules/@demo/editor/dist/plugin.provides.json': {
+      version: 1,
+      pluginId: 'editor',
+      pages: [{ path: '/studio' }, { path: '/studio/[id]' }],
+    },
+    'src/actions/open.ts': "export default defineAction({ href: '/studio' });",
+    'src/actions/edit.ts': "export default defineAction({ href: '/studio/123?locale=en#body' });",
+    'src/actions/missing.ts': "export default defineAction({ href: '/studio/123/unknown' });",
+  });
+  files['package.json'].dependencies['@demo/editor'] = '1.0.0';
+  const root = await project(files, t);
+  const check = async () => (await doctor({ cwd: root })).results;
+  const results = await check();
+  assert.equal(status(results, /All 2 plugin pages can be reached/), 'ok');
+  assert.deepEqual(find(results, /navigation links lead nowhere/).details, [
+    'the app links to /studio/123/unknown (src/actions/missing.ts), but no page or route exists there.',
+  ]);
+  await write(root, {
+    'bitakit.config.ts': 'export default { plugins: { overrides: { editor: { pages: false } } } };',
+  });
+  assert.equal(find(await check(), /navigation links lead nowhere/).details.length, 3);
+
+  await write(root, { 'bitakit.config.ts': "export default { catalog: ['@demo/editor'] };" });
+  assert.equal(find(await check(), /navigation links lead nowhere/).details.length, 3);
+
+  await write(root, {
+    'bitakit.config.ts': 'export default {};',
+    'node_modules/@demo/editor/dist/plugin.provides.json': {
+      version: 1,
+      pluginId: 'other',
+      pages: [{ path: '/studio' }],
+    },
+  });
+  assert.equal(find(await check(), /navigation links lead nowhere/).details.length, 3);
+});
+
 test('doctor names the app module by its configured ID and detects routes that shadow plugin pages', async (t) => {
   const root = await project(
     nextApp({

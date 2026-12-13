@@ -27,7 +27,9 @@ npx @bitakit/create-app@latest <directory> --framework next --features <list|non
   current line of `@bitakit/better-auth` and `@bitakit/better-auth-ui`; the test app cannot
   (npm drops a workspace package that a registry package names as an optional peer, here
   `@bitakit/organizations` and `@bitakit/email`), so a change to the preset is also proven in a
-  freshly generated app: `node scripts/pack-packages.mjs <dir>`, `npm pack` the two sign-in
+  freshly generated app. Preserve the integration's native navigation after authentication.
+  A client-side router override can return to the workspace before the session refresh finishes.
+  Exercise sign-up and sign-in against a production build. Use `node scripts/pack-packages.mjs <dir>`, `npm pack` the two sign-in
   packages into `<dir>`, then `create-app --preset saas --packages-dir <dir>`.
 - `--starter <publisher>/<slug>` (or `...@<version>`) starts from a complete app of the BitaKit
   marketplace instead: the generator shows what it is and who published it, downloads the
@@ -53,7 +55,10 @@ npx @bitakit/create-app@latest <directory> --framework next --features <list|non
   Tell the user the printed "Before it works" steps. After the install the agent skills the
   packages ship are in `.agents/skills/` and `.claude/skills/` (a running agent session loads
   them only when it starts again). With `--no-install`, run the printed `shell use` command
-  and `npx bitakit init --update-agent-files` after installing. `--dry-run` shows the plan.
+  and `npx bitakit init --update-agent-files` after installing. Combine `--preset saas` with
+  `--with` to add features to the signed-in base. Check `--dry-run` for included packages,
+  listed skills, setup, missing plugins and permissions. Preserve the preset's published
+  operations and merge the app's choices into the same list. Grants belong to the host.
 - `--yes` skips prompts. Use `.` as the directory when the folder holds only `.git` and agent
   files; existing agent files are kept and merged.
 - `--plugin` creates a plugin package with a playground app; it always installs with npm.

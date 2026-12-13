@@ -1669,6 +1669,29 @@ generator in `packages/create-app/presets/<name>/`; there is no second mechanism
   itself), organizations and roles (`src/roles.ts`), the request context, the app's database
   (`@bitakit/data`), server-kept settings, jobs. In development it needs no set-up; a deployed app
   sets `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`.
+- Combine `--preset saas` and `--with` to preview the base and optional features. Dry runs
+  include template dependencies and next steps, marketplace skill names, missing plugins,
+  setup and permission choices. Keep one `server.publish` array with existing entries.
+  Operations and role grants remain explicit app choices. Run migrations after composition.
+- The SaaS root renders its generated provider through `src/components/providers.tsx`. Both
+  `init` (including `--update-agent-files`) and Doctor must follow that rendered wrapper.
+  An extra provider inserted by init disconnects descendants from the configured plugins.
+  Confirm the layout stays unchanged and the two skill folders receive package skills.
+- Keep the preset's native Better Auth browser navigation across authentication. Overriding it
+  with a Next.js client transition could route a successful sign-in or sign-up straight back to
+  login while the session atom still held the earlier signed-out result. Test a production
+  build with delayed session reads as well as local development. Ordinary app navigation stays
+  with Next.js. Keep the preset provider file and data-preview copy identical.
+- Doctor uses active packages' `dist/plugin.provides.json` for page and link checks, including
+  dynamic routes via Core's `findPluginPage`. Catalog entries, unselected copies and plugins with
+  `pages: false` supply no startup pages. Missing or unusable records leave their pages unknown. Never load client code
+  to fill the gap.
+- Better Auth UI composes its plugin by hand. Keep its `dist/plugin.slots.json` derived from
+  `authScreens` and its `SlotMap` augmentation reachable from the built plugin declaration.
+  Test the packed integration, including `SlotProps<'screen.sign-in'>` and `screen.sign-up`
+  in an app plugin with no private imports. Each replacement receives `payload.path`.
+  Use `layout.auth` for the surrounding frame and native provider forms for the configured
+  flow. The browser's auth surface never supplies trusted server identity.
 - The test app `apps/data-preview` is the preset plus demo plugins and uses its files unchanged:
   `node scripts/check-preset.mjs` (part of `npm test`) fails when the two differ. Change both
   sides together and prove the change in the test app's browser.

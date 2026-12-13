@@ -47,8 +47,15 @@ npx @bitakit/create-app@latest <directory> --with <publisher>/<slug>,<publisher>
 ```
 
 The ids are comma-separated (`...@<version>` for one version) and the option may be repeated.
-`--dry-run` shows each item, who published it, the package it adds and the part it is chosen
-for. The generator adds the packages to `package.json`, adds the feature an item is or needs
+For a signed-in Next.js app, combine `--preset saas` with `--with`. The preset includes Shell,
+Better Auth, organizations, roles, data, server settings and jobs. Review `--dry-run` for each
+publisher, selected part, listed skill, missing plugin, setup step and permission. Preserve
+existing `server.publish` entries when combining features. Ask which roles need each operation
+if the product rules are unclear. Installing a package grants no access. Inspect the installed
+screen contracts with `npx bitakit slots --json`. Use `layout.auth` for the frame and
+`screen.sign-in` or `screen.sign-up` for an individual form.
+
+The generator adds the packages to `package.json`, adds the feature an item is or needs
 and chooses a layout or sign-in look in `bitakit.config.ts` after the install; the first item
 named gets a part, and the output names `npx bitakit shell use <package>` for the others. A
 community publisher's item is created outside a terminal only with `--yes`: tell the user the

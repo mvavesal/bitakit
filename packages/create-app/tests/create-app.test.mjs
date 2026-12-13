@@ -472,7 +472,7 @@ test('a bare app wraps next.config, mounts one provider, imports one generated s
   assert.equal(manifest.dependencies['@bitakit/shell'], undefined);
   for (const name of ['core', 'ui', 'next'])
     assert.equal(manifest.dependencies[`@bitakit/${name}`], packageRange(name));
-  assert.equal(manifest.devDependencies['@bitakit/cli'], bitakitRange);
+  assert.equal(manifest.devDependencies['@bitakit/cli'], packageRange('cli'));
   assert.equal(manifest.devDependencies['@bitakit/discovery'], packageRange('discovery'));
   assert.deepEqual(manifest.scripts, {
     dev: 'next dev',
@@ -1705,6 +1705,11 @@ test('the preset "saas" is a template that comes with the generator', async (t) 
     /Workspace/,
     'the frame asks for sign-in first',
   );
+  assert.doesNotMatch(
+    await read(plan.target, 'src/components/providers.tsx'),
+    /navigate\s*:|useRouter\(/,
+    'keep native auth navigation so the protected page reads a fresh session after sign-in',
+  );
   await missing(plan.target, 'bitakit.template.json');
   const manifest = JSON.parse(await read(plan.target, 'package.json'));
   // BitaKit's own packages follow the generator's release line, like the ones it adds itself.
@@ -2056,6 +2061,7 @@ async function itemMarketplace(t) {
       item('acme/rail', {
         title: 'Rail',
         artifact: npm('@acme/bitakit-rail', '1.2.0'),
+        skills: [{ name: 'acme-rail', description: 'Compose a navigation rail.' }],
         contains: [{ id: 'layout.app', label: 'App frames', count: 1 }],
         needs: { plugins: [{ id: 'shell' }], setup: [] },
       }),
@@ -2200,6 +2206,7 @@ test('--with names items once with commas or repeated; every item is read and ch
     needs: ['shell'],
     setup: [],
     permissions: [],
+    skills: ['acme-rail'],
   });
   assert.equal(notes.official, true);
   assert.equal(notes.choose, undefined);
@@ -2247,7 +2254,7 @@ test('items add their packages, bring the features they need and are chosen for 
   assert.deepEqual(itemSummary(items, { missing: [{ item: items[1], plugin: 'mailer' }] }), [
     'With:      Rail 1.2.0 (acme/rail)',
     `           acme · Community · ${market.origin}/acme/rail`,
-    '           adds @acme/bitakit-rail@1.2.0; needs shell; selected for layout.app',
+    '           adds @acme/bitakit-rail@1.2.0; needs shell; agent skills: acme-rail; selected for layout.app',
     'With:      Notes 0.4.0 (bitakit/notes)',
     `           bitakit · Official · ${market.origin}/bitakit/notes`,
     '           adds @bitakit/notes@0.4.0; works with KnightCMS >=0.3 <1; needs mailer (not in this app)',
@@ -2342,7 +2349,7 @@ test('items add their packages, bring the features they need and are chosen for 
       'Before it works:',
       `- Notes needs the plugin "mailer" in the app; its page says where it comes from: ${market.origin}/bitakit/notes`,
       '- Notes: Create a mail sender.',
-      "- Notes: grant the permissions it adds to roles in your app's roles.ts (notes: read, write)",
+      '- Notes: choose the permissions each role needs in roles.ts (notes: read, write)',
     ],
   );
   // Without an install nothing is chosen or copied yet: the commands are for afterwards.
@@ -2397,9 +2404,22 @@ test('CLI --with shows the plan, asks for --yes before community code and names 
   assert.match(dry.stdout, /With: +Rail 1\.2\.0 \(acme\/rail\)\n +acme · Community · http/);
   assert.match(
     dry.stdout,
-    /adds @acme\/bitakit-rail@1\.2\.0; needs shell; selected for layout\.app/,
+    /adds @acme\/bitakit-rail@1\.2\.0; needs shell; agent skills: acme-rail; selected for layout\.app/,
   );
   assert.match(dry.stdout, /With: +Notes 0\.4\.0 \(bitakit\/notes\)/);
+  assert.match(dry.stdout, /Before it works:\n- Notes needs the plugin "mailer" in the app/);
+  assert.match(dry.stdout, /- Notes: Create a mail sender\./);
+  assert.match(dry.stdout, /roles\.ts \(notes: read, write\)/);
+  await missing(root, 'app');
+
+  const saas = await run('app', '--preset', 'saas', '--with', 'bitakit/notes', '--dry-run');
+  assert.equal(saas.exitCode, 0, saas.stderr);
+  assert.match(
+    saas.stdout,
+    /Includes: +@bitakit\/better-auth, @bitakit\/better-auth-ui, @bitakit\/organizations/,
+  );
+  assert.match(saas.stdout, /npx bitakit-data migrate/);
+  assert.match(saas.stdout, /- Notes: Create a mail sender\./);
   await missing(root, 'app');
 
   // Every item is checked before anything is written.

@@ -41,6 +41,7 @@ The generator asks which framework and extras you want, creates `my-app` and ins
 | `--summary <text>`   | With `--plugin`: one sentence that says what a person can do with it; the package description and the marketplace summary                                       |
 | `--repository <url>` | With `--plugin`: `repository` in `package.json`                                                                                                                 |
 | `--homepage <url>`   | With `--plugin`: `homepage` in `package.json`, the documentation link of the marketplace page                                                                   |
+| `--preset <name>`    | Start a Next.js app with the `saas` preset for sign-in, organizations, roles, storage, settings and jobs. Combine it with `--with` for product features.        |
 | `--with <items>`     | Add items of the BitaKit marketplace to the app: comma-separated ids such as `acme/rail,acme/notes@1.2.0` (see below)                                           |
 | `--starter <id>`     | Start from a complete app of the BitaKit marketplace, such as `acme/storefront` (see below)                                                                     |
 
@@ -85,6 +86,14 @@ The generator reads every item and checks it before anything is written, and sho
 - Installing runs the packages' scripts. For an item of a community publisher the generator asks first in a terminal and stops elsewhere until you pass `--yes`; look at the item's page before you do.
 - An unknown id stops the run before a file is written. So do a starter (use `--starter`) and an Instant item, which installs from the Marketplace page of its product's app.
 - `--with` works with the generator's own app and with `--template`, not with `--starter` or `--plugin`. `--marketplace <url>` or `BITAKIT_MARKETPLACE_URL` names another marketplace; `--dry-run` shows the plan and writes nothing.
+
+### Preview a SaaS app with an email editor
+
+```npm
+npm create @bitakit/app@latest email-studio -- --preset saas --with bitakit/property-inspector,bitakit/email-designer,bitakit/canvas,bitakit/webhooks --dry-run
+```
+
+The preview lists the preset's dependencies, each item's advertised agent skills, missing plugins, setup steps and permissions. Remove `--dry-run` to create the project. Set up the server's secret box for outgoing webhooks and run the database migration. Keep the preset's `server-settings.*` entry when adding browser operations to `server.publish`. Choose the permissions for each organization role in `src/roles.ts`. Draft editing, publishing and sending can have different grants.
 
 ### Start from a starter
 

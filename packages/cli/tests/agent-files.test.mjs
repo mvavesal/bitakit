@@ -8,6 +8,7 @@ import {
   bundledSkillFiles,
   doctor,
   findProject,
+  initProject,
   projectAgentRules,
   readSkillFiles,
   refreshAgentRules,
@@ -220,6 +221,26 @@ test('the BitaKit block of AGENTS.md is replaced in place; everything around it 
   assert.equal(refreshAgentRules(current, rules), current, 'line endings are not a change');
   assert.equal(refreshAgentRules(`${agentRulesBegin}\nNo end marker.\n`, rules), undefined);
   assert.equal(refreshAgentRules(undefined, rules), undefined);
+});
+
+test('init preserves the single runtime mounted by the SaaS provider wrapper', async (t) => {
+  const layout =
+    "import { Providers } from '@/components/providers'; export default function Layout({ children }) { return <Providers>{children}</Providers>; }";
+  const root = await project(
+    nextApp({
+      ...catchAll,
+      'src/app/layout.tsx': layout,
+      'src/components/providers.tsx':
+        "import { BitaKitProvider as Root } from '../bitakit.gen'; export function Providers({ children }) { return <Root additionalPlugins={auth.plugins}>{children}</Root>; }",
+    }),
+    t,
+  );
+  for (const updateAgentFiles of [true, false]) {
+    const { skipped } = await initProject({ cwd: root, updateAgentFiles });
+    assert.ok(skipped.some(({ reason }) => reason === 'already mounts the BitaKit provider'));
+    assert.equal(await read(root, 'src/app/layout.tsx'), layout);
+  }
+  assert.ok(await read(root, `${agentsSkill}/SKILL.md`));
 });
 
 test('init --update-agent-files refreshes the AGENTS.md block and the skill copies, reports each, and doctor follows', async (t) => {

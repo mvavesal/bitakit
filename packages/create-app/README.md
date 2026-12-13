@@ -9,7 +9,7 @@ Create a BitaKit app with **Next.js** or **TanStack Start** (experimental), or a
 With a matching published package set:
 
 ```sh
-npx @bitakit/create-app@0.2 my-app --framework next --features none --yes
+npm create @bitakit/app@latest my-app -- --framework next --features none --yes
 cd my-app
 npm run dev
 ```
@@ -93,7 +93,7 @@ The project is generated in a temporary folder (next to it, or inside it when th
 - With Shell: the application layout, the theme script in the root layout, settings pages and `src/configs/shell.ts`. In Next.js, your home page is then `src/app/(app)/page.tsx`, and `src/app/(app)/error.tsx` and `src/app/not-found.tsx` render Shell's replaceable `screen.error` and `screen.not-found` (a plugin file such as `ui/slots/screen.not-found.tsx` replaces them).
 - `README.md`, `AGENTS.md` and a `CLAUDE.md` that imports it, plus the `bitakit-app-development` skill in `.agents/skills/` for Codex and `.claude/skills/` for Claude Code. The generated `AGENTS.md` points assistants to the skill for version-aware project inspection, layout/slot selection and focused verification. The `bitakit` command (`@bitakit/cli`, with `@bitakit/discovery` for `bitakit.config.ts`) is a dev dependency. In an existing app, `npx @bitakit/cli init` writes the same guidance and skill. See the [skill README](../cli/skills/bitakit-app-development/README.md) for how to use it.
 
-The generator does not create a backend, authentication, a database or email; those are separate integrations.
+The minimal app starts with the selected UI features. Use the [SaaS preset](#presets) for sign-in, organizations, storage and jobs. Email delivery needs a configured provider.
 
 ## Marketplace items
 
@@ -124,8 +124,10 @@ npx @bitakit/create-app my-app --with bitakit/layout-01,bitakit/scheduler
   `--no-install`, `npx bitakit init --update-agent-files` copies them after installing.
 - Installing runs the packages' scripts on your computer. For an item of a community publisher
   the generator asks first; outside a terminal it stops until you pass `--yes`.
-- At the end it prints what only a person can do: each item's setup steps, the permissions to
-  grant, and a plugin an item needs that the app does not have.
+- The plan names the agent skills advertised by each listing. Use `--dry-run` to review missing
+  plugins, setup steps and role permissions before installing anything. The generator repeats
+  the setup steps after creation. Inspect the installed skills then, because a package already
+  supplied by a preset or template keeps its existing dependency range.
 
 `--with` works with the generator's own app and with `--template`. It cannot be combined with
 `--starter` or `--plugin`; `--dry-run` shows the plan and writes nothing.
@@ -182,6 +184,8 @@ What `saas` sets up, all as ordinary files you own:
   organizations with teams. Accounts live in their own SQLite file, `.data/auth.db`; Better Auth
   creates its tables at the first start. The frame (`src/components/workspace.tsx`) sends anyone
   who is not signed in to the sign-in page, which shows in the Shell's sign-in frame.
+  The preset keeps the integration's native browser navigation after authentication so the
+  workspace reads a fresh session before it decides whether to redirect.
 - **Who is calling** (`src/server/request-context.ts`): every server operation gets the verified
   person and, when they are an enabled member, their organization. `src/roles.ts` says what each
   role may do.
@@ -200,6 +204,29 @@ A preset is a [template](#templates) that ships with the generator: `--features`
 `--yes` work with it as they do with `--template`. It needs the Shell and Next.js, and it cannot
 be combined with `--template`, `--starter` or `--plugin`. The Todo sample is added only with
 `--sample`.
+
+### Compose an Email Designer app
+
+Preview the SaaS base with the editor, its property inspector, Canvas and outgoing webhooks.
+
+```sh
+npm create @bitakit/app@latest email-studio -- --preset saas --with bitakit/property-inspector,bitakit/email-designer,bitakit/canvas,bitakit/webhooks --dry-run
+```
+
+Remove `--dry-run` to create the app. The preset already supplies the Shell, Better Auth,
+organizations, storage and jobs. Complete the app's configuration before starting it.
+
+1. For webhooks, install `@bitakit/secrets` and register `defineSecrets()` from
+   `@bitakit/secrets/server` as the default export of `src/server/services/secrets.ts`.
+   Keep `BITAKIT_SECRETS_KEY` in the server environment. Run `npx bitakit-data migrate`.
+2. Keep `server-settings.*` in `bitakit.config.ts`. Merge only the package operations the
+   browser needs into that same `server.publish` array. In `src/roles.ts` choose who may
+   read and edit drafts. Publishing, sending and managing webhooks are separate decisions.
+3. Link a navigation Action to `/email-designer` in `shell.navigation`. Run `npm run dev`,
+   create an account and choose an organization before opening the editor.
+4. To change the sign-in frame, inspect `layout.auth`. To replace the two bodies independently,
+   use `src/plugins/brand/ui/slots/screen.sign-in.tsx` and `screen.sign-up.tsx`.
+   The Better Auth UI package guide shows how to reuse its configured form in either screen.
 
 ## Templates
 

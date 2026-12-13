@@ -1,6 +1,8 @@
 import { readdir, readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import ts from 'typescript';
+import { findPluginPage } from '@bitakit/core';
+import { packageProvides } from '@bitakit/marketplace-format';
 import {
   describeBitaKit,
   describeModule,
@@ -14,6 +16,7 @@ import {
   appRoutes,
   catchAllRoute,
   hostsServerRoute,
+  mountsProvider,
   rootLayouts,
   routesCatching,
   serverHostNote,
@@ -125,8 +128,11 @@ export async function doctor({ cwd } = {}) {
   );
   const routes = await appRoutes(project);
   const shell = '@bitakit/shell' in { ...project.manifest.dependencies };
-  results.push(checkPages(project, scanned, routes, { shell, group: await shellGroup(project) }));
-  results.push(checkLinks(scanned, routes));
+  const pageSources = [...scanned, ...(await installedPages(description, project.disabledPageIds))];
+  results.push(
+    checkPages(project, pageSources, routes, { shell, group: await shellGroup(project) }),
+  );
+  results.push(checkLinks(pageSources, routes));
   results.push(checkAliases(scanned));
   results.push(await checkRequirements(project, description, scanned));
   results.push(...checkGraph(description));
@@ -371,63 +377,6 @@ async function checkWiring(project) {
   return results;
 }
 
-/** Follow statically rendered local wrappers; an unused import or comment is not a mount. */
-async function mountsProvider(file, root, seen = new Set()) {
-  if (seen.has(file)) return false;
-  seen.add(file);
-  const code = await readFile(file, 'utf8').catch(() => '');
-  const tree = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const imports = new Map();
-  const rendered = new Set();
-  for (const statement of tree.statements) {
-    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
-      continue;
-    const from = statement.moduleSpecifier.text;
-    const clause = statement.importClause;
-    if (clause?.name) imports.set(clause.name.text, { from, name: 'default' });
-    if (clause?.namedBindings && ts.isNamedImports(clause.namedBindings))
-      for (const binding of clause.namedBindings.elements)
-        imports.set(binding.name.text, {
-          from,
-          name: binding.propertyName?.text ?? binding.name.text,
-        });
-  }
-  const visit = (node) => {
-    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node))
-      rendered.add(node.tagName.getText(tree));
-    ts.forEachChild(node, visit);
-  };
-  visit(tree);
-  for (const name of rendered) {
-    const entry = imports.get(name);
-    if (!entry) continue;
-    // The generated file exports BitaKitProvider; the packages export BitaKitRuntimeProvider.
-    if (
-      (entry.name === 'BitaKitProvider' && /bitakit\.gen$/.test(entry.from)) ||
-      (entry.name === 'BitaKitRuntimeProvider' &&
-        /^@bitakit\/(?:ui|next|tanstack)$/.test(entry.from))
-    )
-      return true;
-    const base = entry.from.startsWith('@/')
-      ? path.join(root, 'src', entry.from.slice(2))
-      : entry.from.startsWith('.')
-        ? path.resolve(path.dirname(file), entry.from)
-        : undefined;
-    if (!base) continue;
-    for (const target of [
-      base,
-      `${base}.tsx`,
-      `${base}.ts`,
-      `${base}.jsx`,
-      `${base}.js`,
-      path.join(base, 'index.tsx'),
-    ]) {
-      if (await mountsProvider(target, root, seen)) return true;
-    }
-  }
-  return false;
-}
-
 const unwrap = (node) =>
   ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isParenthesizedExpression(node)
     ? unwrap(node.expression)
@@ -559,6 +508,29 @@ async function pagePaths(root, module) {
   }
   return pages;
 }
+/** Read the selected package copy's build record without importing its browser entry. */
+async function installedPages(description, disabledPageIds) {
+  const sources = [];
+  for (const [entry, record] of Object.entries(description.packagePlugins ?? {})) {
+    const location = record.origin?.metadataLocation;
+    if (!location || !record.selected || description.catalogPackages?.includes(entry)) continue;
+    if (disabledPageIds.includes(record.pluginId)) continue;
+    const file = path.join(path.dirname(location), 'dist/plugin.provides.json');
+    // Older and hand-composed packages may have no usable record. They add no static paths.
+    const { provides } = await readFile(path.resolve(description.root, file), 'utf8')
+      .then(JSON.parse)
+      .then(packageProvides)
+      .catch(() => ({}));
+    if (!provides?.pages.length || provides.pluginId !== record.pluginId) continue;
+    sources.push({
+      module: { id: provides.pluginId },
+      pages: provides.pages.map(({ path }) => ({ value: path, file })),
+      links: [],
+    });
+  }
+  return sources;
+}
+
 const label = (module) => (module.isApp ? 'the app' : `plugin "${module.id}"`);
 const match = (routes, href) =>
   routes.filter((route) => route.pattern.test(href.replace(/\[[^\]]+\]/g, 'x')));
@@ -595,7 +567,10 @@ function checkPages(project, scanned, routes, options) {
       };
 }
 function checkLinks(scanned, routes) {
-  const pages = new Set(scanned.flatMap((item) => item.pages.map((page) => page.value)));
+  const plugins = scanned.map(({ module, pages }) => ({
+    id: module.id,
+    pages: pages.map(({ value }) => ({ path: value })),
+  }));
   const problems = [];
   let count = 0;
   for (const { module, links } of scanned)
@@ -603,7 +578,12 @@ function checkLinks(scanned, routes) {
       if (!link.value.startsWith('/') || link.value.startsWith('//')) continue;
       count++;
       const href = link.value.replace(/[?#].*$/, '') || '/';
-      if (pages.has(href)) continue;
+      try {
+        if (findPluginPage(plugins, href)) continue;
+      } catch (error) {
+        // An invalid percent escape in a page parameter cannot resolve that link.
+        if (!(error instanceof URIError)) throw error;
+      }
       if (match(routes, href).some((route) => !route.catchAll)) continue;
       problems.push(
         `${label(module)} links to ${href} (${link.file}), but no page or route exists there.`,

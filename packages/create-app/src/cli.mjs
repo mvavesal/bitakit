@@ -10,6 +10,7 @@ import { downloadStarter, readStarterItem } from './starter.mjs';
 import {
   communityWarning,
   itemNextSteps,
+  itemSetup,
   itemSummary,
   missingNeeds,
   readItems,
@@ -234,10 +235,8 @@ Examples:
       items,
     });
     // A needed plugin that no feature, item or template package brings; its page says more.
-    const missing = missingNeeds(items, {
-      features: plan.features,
-      packages: Object.keys(plan.template?.dependencies ?? {}),
-    });
+    const included = Object.keys(plan.template?.dependencies ?? {});
+    const missing = missingNeeds(items, { features: plan.features, packages: included });
     const kind = plan.type === 'plugin' ? 'package' : 'app';
     const nextTo = plan.existing?.length ? `, next to ${plan.existing.join(', ')}` : '';
     const summary = [
@@ -265,10 +264,13 @@ Examples:
                   `${plan.template.preset ? 'Preset:   ' : 'Template: '} ${plan.template.name} (${plan.template.files.length} files)`,
                 ]
               : []),
+            ...(included.length ? [`Includes:  ${included.join(', ')}`] : []),
             ...itemSummary(items, { missing }),
           ]
         : []),
       `Install:   ${plan.install ? `yes, with ${plan.packageManager}` : 'no'}`,
+      ...(options.dryRun && plan.template?.next.length ? ['', ...plan.template.next] : []),
+      ...(options.dryRun ? itemSetup(items, missing) : []),
     ].join('\n');
     if (interactive) prompts.note(summary, 'Creating');
     else console.log(`\n${summary}\n`);

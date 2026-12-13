@@ -87,6 +87,10 @@ kept and reported; delete its folder and run the command again to take the new v
 warns when a copy is missing or older than the installed CLI, when the two copies differ, or when
 the `AGENTS.md` block differs from the current rules.
 
+The command follows local provider components rendered by the root layout. A SaaS app can keep
+its authentication plugins in `src/components/providers.tsx` without adding another runtime
+when an agent refreshes the installed skills.
+
 The same command copies the agent skills your plugins ship: every installed plugin package's
 `dist/skills/<name>/` and every enabled app plugin's `skills/<name>/` go into
 `.agents/skills/<name>/` and `.claude/skills/<name>/`, stamped with the package's version and
@@ -202,6 +206,11 @@ npx bitakit slots [--json]  # every slot you can fill: owner, accepts and this a
 npx bitakit shell           # the app's frame: what renders, the candidates, the choice
 npx bitakit shell use <name>  # pick a frame: writes choose in bitakit.config.ts (reset removes it)
 ```
+
+Doctor checks links against local pages and the paths in each active package's
+`dist/plugin.provides.json`, including parameterized paths such as `/email-designer/[id]`.
+Catalog-only plugins and plugins with `pages: false` contribute no active routes. For an older package without a build record,
+verify the page in the running app.
 
 ### Pick a frame
 

@@ -16,6 +16,7 @@ import {
   copySkillsCommand,
   installSteps,
   listingPermissionsSchema,
+  listingSchema,
   pluginParts,
   productApp,
   starterFormat,
@@ -141,6 +142,9 @@ function itemOf(site, { id, version }, answer) {
     choose: chooseCommand(listing),
     needs: steps.needs.plugins.map((plugin) => plugin.id),
     permissions: [...steps.permissions],
+    skills: (listingSchema.shape.skills.safeParse(answer.skills).data ?? []).map(
+      ({ name }) => name,
+    ),
   };
 }
 
@@ -359,10 +363,29 @@ export function itemSummary(items, { missing = [] } = {}) {
             `needs ${item.needs.map((plugin) => (lacks(item, plugin) ? `${plugin} (not in this app)` : plugin)).join(', ')}`,
           ]
         : []),
+      ...(item.skills.length ? [`agent skills: ${item.skills.join(', ')}`] : []),
       ...(selects.length ? [`selected for ${selects.join(', ')}`] : []),
       ...behind.map(({ part, by }) => `${part} stays with ${by.title}`),
     ].join('; ')}`,
   ]);
+}
+
+// Preview the same prerequisites before creation that the finished app will report.
+export function itemSetup(items, missing = []) {
+  const before = [
+    ...missing.map(
+      ({ item, plugin }) =>
+        `${item.title} needs the plugin "${plugin}" in the app; its page says where it comes from: ${item.page}`,
+    ),
+    ...items.flatMap((item) => item.setup.map((step) => `${item.title}: ${step}`)),
+    ...items
+      .filter((item) => item.permissions.length)
+      .map(
+        (item) =>
+          `${item.title}: choose the permissions each role needs in roles.ts (${item.permissions.join('; ')})`,
+      ),
+  ];
+  return before.length ? ['', 'Before it works:', ...before.map((step) => `- ${step}`)] : [];
 }
 
 /**
@@ -394,19 +417,6 @@ export function itemNextSteps(items, { selection, missing = [] } = {}) {
           : [];
     return `- ${item.title} ${item.version} (${item.id})${details.length ? `: ${details.join('; ')}` : ''}`;
   });
-  const before = [
-    ...missing.map(
-      ({ item, plugin }) =>
-        `${item.title} needs the plugin "${plugin}" in the app; its page says where it comes from: ${item.page}`,
-    ),
-    ...items.flatMap((item) => item.setup.map((step) => `${item.title}: ${step}`)),
-    ...items
-      .filter((item) => item.permissions.length)
-      .map(
-        (item) =>
-          `${item.title}: grant the permissions it adds to roles in your app's roles.ts (${item.permissions.join('; ')})`,
-      ),
-  ];
   return [
     'From the marketplace:',
     ...lines,
@@ -414,7 +424,7 @@ export function itemNextSteps(items, { selection, missing = [] } = {}) {
     ...(selection
       ? []
       : [`After installing, copy the agent skills the packages ship with ${copySkillsCommand}.`]),
-    ...(before.length ? ['', 'Before it works:', ...before.map((step) => `- ${step}`)] : []),
+    ...itemSetup(items, missing),
   ];
 }
 
