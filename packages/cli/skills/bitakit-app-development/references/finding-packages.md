@@ -14,12 +14,14 @@ package has it in its `.mcp.json`, and `npx bitakit marketplace init` writes tha
 project; elsewhere add it with
 `claude mcp add --transport http bitakit-marketplace https://marketplace.bitakit.app/mcp`:
 
-| Tool              | Answers                                                                             |
-| ----------------- | ----------------------------------------------------------------------------------- |
-| `catalog_search`  | The items that fit a need in words ("sign in with email and Google"), best first    |
-| `catalog_items`   | Items by filter: `kind`, `category`, `contains` (for example `layout.app`), `scope` |
-| `catalog_item`    | One item: its page, versions, publisher, what it needs and the permissions it adds  |
-| `catalog_install` | The install steps of one version: commands and steps in order                       |
+| Tool               | Answers                                                                                            |
+| ------------------ | -------------------------------------------------------------------------------------------------- |
+| `catalog_search`   | The items that fit a need in words ("sign in with email and Google"), best first                   |
+| `catalog_items`    | Items by filter: `kind`, `category`, `contains` (for example `layout.app`), `scope`                |
+| `catalog_item`     | One item: its page, versions, publisher, what it needs and the permissions it adds                 |
+| `catalog_install`  | The install steps of one version: commands and steps in order                                      |
+| `catalog_plan`     | One plan for several items in a new signed-in app: what is added, setup, permissions, the commands |
+| `catalog_products` | The products the marketplace knows and the kinds of items each declares                            |
 
 **Its read-only API**, without MCP: `GET https://marketplace.bitakit.app/v1/items?q=<words>` (also
 `kind`, `category`, `contains`, `scope`), then `GET /v1/items/<publisher>/<slug>` for one item.

@@ -10,7 +10,7 @@ This README is for people. Agents read [SKILL.md](SKILL.md) and the recipes in
 
 ## Get the skill
 
-Requires `@bitakit/create-app` or `@bitakit/cli` 0.2.2 or later.
+The skill describes the 0.3 release line: use `@bitakit/create-app` or `@bitakit/cli` 0.3 or later.
 
 **New app.** The generator includes the skill:
 

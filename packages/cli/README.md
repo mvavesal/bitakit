@@ -35,7 +35,7 @@ as a dev dependency for the `bitakit` command). Then run `generate` and `doctor`
 `create-bitakit-app` writes the same wiring for new apps from the same templates.
 
 The skill (`SKILL.md` and its `references/` recipes) is copied to `.agents/skills/` for Codex and
-most other agents and to `.claude/skills/` for Claude Code. `create-app` 0.2.2 and later include it
+most other agents and to `.claude/skills/` for Claude Code. `create-app` includes it
 in new apps; `npx @bitakit/create-app .` creates the app in a folder that holds only `.git` and
 agent files, so the skill lands where an open agent session works. See the [skill README](skills/bitakit-app-development/README.md) for how to use it
 and requests to try.
@@ -64,7 +64,7 @@ package's guide names them.
 
 ## Update BitaKit
 
-Keep every `@bitakit/*` package on one release line (0.2.x, then 0.3.x). Only packages whose
+Keep every `@bitakit/*` package on one release line (now 0.3.x). Only packages whose
 shipped content changed get a patch release, so patch versions may differ within a line; `doctor`
 accepts that and reports packages on different lines as an error.
 
@@ -607,8 +607,9 @@ link) beside its versions, which never change. The `marketplace/` folder is that
 - **Change the page without a new version.** Edit the folder and run `npx bitakit publish`
   again. A version that is published already is not handed in again: the command hands in only
   the page, as a draft with its own preview link (`--submit` hands it in for review; an official
-  publisher's page is shown at once). When the page is the folder's already, it says that
-  nothing needs handing in and exits with 0.
+  publisher's page is shown at once). The marketplace keeps one page draft per item; a new one
+  replaces it. When the page is the folder's already, it says that nothing needs handing in and
+  exits with 0.
 - **The page can also be edited on the marketplace**, on the publisher's desk. The command
   never overwrites such an edit silently:
 
@@ -645,7 +646,8 @@ npx bitakit logout               # deletes the key here and on the marketplace
 
 `bitakit login` shows a code and opens the marketplace's page for it. You sign in there as
 always, compare the code and confirm. The terminal then receives a **publisher key of its own**,
-for the publisher that is active in the marketplace's organization menu:
+for the publisher that is active in the marketplace's organization menu. Choose it there before
+you confirm; with none chosen the page says "No publisher selected":
 
 - It is a key, not your sign-in. It can hand in, submit and withdraw versions, page changes
   and product profiles for that one publisher and read their status. It cannot change members or settings,

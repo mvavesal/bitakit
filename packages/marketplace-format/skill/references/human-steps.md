@@ -52,7 +52,10 @@ Rules for the report:
 - `npm publish` puts the version on npm. A marketplace lists a package only once the version is
   there; until then the check notes `not-on-npm`, which does not stand in the way of "ready".
 - `npx bitakit login` prints a code and opens the marketplace. The person signs in there, checks
-  the code and confirms; the computer then holds a key of its own for one publisher. A person who
+  the code and confirms; the computer then holds a key of its own for one publisher. Before they
+  confirm, the account in that browser must be an owner or admin of the publisher, and that
+  publisher must be chosen in the organization menu; with none chosen the code page says "No
+  publisher selected". A person who
   publishes for the first time creates their account and their publisher on the marketplace's
   website first.
 - `npx bitakit whoami` says which publishers this computer can publish for and when each key
@@ -61,7 +64,8 @@ Rules for the report:
   Nobody else sees a draft. The first hand-in asks for the item id and writes it into
   `marketplace/listing.json`.
 - `npx bitakit publish --submit` hands the draft in for review. A reviewer approves or rejects
-  it; [updating.md](updating.md) says how to read the answer.
+  it; [updating.md](updating.md) says how to read the answer. What an official publisher submits,
+  a version or a page, is public at once.
 - `npx bitakit marketplace open` opens the item on the publisher's desk on the website: its page
   editor and its versions. A draft can be submitted there as well.
 

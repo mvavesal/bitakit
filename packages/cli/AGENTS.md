@@ -124,8 +124,10 @@ and never write a key into a file, an argument or a log.
 
 - `npx bitakit login` prints a code and opens the marketplace; the user confirms it in their
   browser and the computer receives a key for one publisher (90 days, revocable on the
-  marketplace). Run it only when the user asks to sign in or to publish, tell them the code, and
-  wait: you cannot confirm it for them. Never open, print or copy the keys file
+  marketplace). Before they confirm, their browser must be signed in as an owner or admin of the
+  publisher, with that publisher chosen in the organization menu; with none chosen the page says
+  "No publisher selected". Run it only when the user asks to sign in or to publish, tell them the
+  code, and wait: you cannot confirm it for them. Never open, print or copy the keys file
   (`bitakit/marketplace.json` in the user's config folder).
 - "No publisher key" means the user has to run `npx bitakit login` (their own computer) or set
   `BITAKIT_MARKETPLACE_TOKEN` (CI). A refused stored key means signing in again.
@@ -163,9 +165,10 @@ and never write a key into a file, an argument or a log.
   `listing.json` with its `artifact`) as it is.
 - An item has one page beside its versions, and `marketplace/` is that page. For a version
   that is published already, `publish` hands in only the folder's changed page (`change: 'page'`
-  in the JSON) or nothing (`change: 'none'`, exit 0). When the page was also edited on the
-  marketplace's website and the folder's changed too, the command stops with an issue: the user
-  decides between `--page folder` (the folder's page replaces the website's) and `--page site`
+  in the JSON) or nothing (`change: 'none'`, exit 0). The page is a draft until `--submit`; the
+  marketplace keeps one per item, and an official publisher's page is public at once. When the
+  page was also edited on the marketplace's website and the folder's changed too, the command
+  stops with an issue: the user decides between `--page folder` (the folder's page replaces the website's) and `--page site`
   (the website's stays). Never choose for them.
 - `npx bitakit marketplace pull` writes the page as the marketplace shows it into
   `marketplace/` (text, pictures, videos; `title`, `summary`, `docs` in `listing.json`) and

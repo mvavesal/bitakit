@@ -98,8 +98,9 @@ claude mcp add --transport http bitakit-marketplace https://marketplace.bitakit.
 ```
 
 Other agents add the same address as a Streamable HTTP server. The tools are `catalog_search`
-(items that fit a need, best first), `catalog_items` (by filter), `catalog_item` (one item) and
-`catalog_install` (its install steps, in order). Without MCP the agent reads the same answers from
+(items that fit a need, best first), `catalog_items` (by filter), `catalog_item` (one item),
+`catalog_install` (its install steps, in order), `catalog_plan` (one plan for several items in a
+new app) and `catalog_products` (the products the marketplace knows). Without MCP the agent reads the same answers from
 `https://marketplace.bitakit.app/v1/items?q=<words>`.
 
 A publisher's agent also gets that publisher's tools: what it has handed in, the reviewer's notes,

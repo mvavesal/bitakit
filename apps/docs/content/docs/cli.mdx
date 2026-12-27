@@ -655,7 +655,7 @@ The marketplace reads every archive again when it arrives and shows your reviewe
 
 ### Change an item's page
 
-An item has one page that everyone sees (title, summary, text, pictures, videos, documentation link) beside its versions, which never change. The `marketplace/` folder is that page, so changing it needs no new version: edit the folder and run `npx bitakit publish` again. For a version that is published already the command hands in only the page, as a draft with its own preview link (`change: "page"` in the JSON); when the page is the folder's already it hands in nothing and exits with 0 (`change: "none"`).
+An item has one page that everyone sees (title, summary, text, pictures, videos, documentation link) beside its versions, which never change. The `marketplace/` folder is that page, so changing it needs no new version: edit the folder and run `npx bitakit publish` again. For a version that is published already the command hands in only the page, as a draft with its own preview link (`change: "page"` in the JSON). `--submit` hands it in for review; an official publisher's page is public at once. The marketplace keeps one page draft per item, and a new one replaces it. When the page is the folder's already it hands in nothing and exits with 0 (`change: "none"`).
 
 The page can also be edited on the marketplace, on the publisher's desk. The command never overwrites such an edit silently:
 
@@ -685,7 +685,7 @@ npx bitakit marketplace open
 npx bitakit logout
 ```
 
-`bitakit login` prints a code and opens the marketplace. You sign in there as always, compare the code and confirm; the terminal then receives a publisher key of its own for the publisher that is active in the marketplace's organization menu. Only owners and admins of a publisher can confirm.
+`bitakit login` prints a code and opens the marketplace. You sign in there as always, compare the code and confirm; the terminal then receives a publisher key of its own for the publisher that is active in the marketplace's organization menu. Choose it there before you confirm; with none chosen the page says "No publisher selected". Only owners and admins of a publisher can confirm.
 
 | Command                      | Does                                                                                                                                                 |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |

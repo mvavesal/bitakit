@@ -12,13 +12,34 @@ All package names below use the `@bitakit/` prefix.
 
 ## Available plugins
 
-| Package           | Adds to your app                                                      |
-| ----------------- | --------------------------------------------------------------------- |
-| `shell`           | Application frame, layouts, slots, notifications and theme management |
-| `app-preferences` | Settings pages, field controls, the settings route and navigation     |
-| `quick-search`    | Plugin-owned search sources, navigation and recent history            |
-| `scheduler`       | UI-free tasks, runtime schedule sources and in-process execution      |
-| `devtools`        | Runtime inspection and development tools                              |
+Each package's own guide is its `AGENTS.md`, which ships with its README in
+`node_modules/@bitakit/<name>/`.
+
+| Package              | Adds to your app                                                                  |
+| -------------------- | --------------------------------------------------------------------------------- |
+| `shell`              | Application frame, layouts, slots, notifications and theme management             |
+| `app-preferences`    | Settings pages, field controls, the settings route and navigation                 |
+| `quick-search`       | Plugin-owned search sources, navigation and recent history                        |
+| `scheduler`          | UI-free tasks, runtime schedule sources and in-process execution                  |
+| `devtools`           | Runtime inspection and development tools                                          |
+| `server-settings`    | Settings kept in the app's database: a person's own and an organization's values  |
+| `jobs`               | Work that survives a restart, tried again until it is done                        |
+| `inbox`              | Notifications: each person's notes, topics and where they want to hear about them |
+| `audit`              | The audit log: what happened in an organization and who did it                    |
+| `files`              | An organization's files with a storage provider                                   |
+| `webhooks`           | An organization's events sent to its own addresses, signed, retried and recorded  |
+| `integrations`       | An organization's connections to outside services, their webhooks and actions     |
+| `workflows`          | Workflows with triggers, steps and branches, run durably as jobs                  |
+| `plans`              | Which plan an organization is on and what that plan allows                        |
+| `billing`            | What an organization pays for, through a payment provider's hosted pages          |
+| `usage`              | How often something happened for an organization, counted per hour                |
+| `ai`                 | The app's AI model connection, the models offered and what the calls used         |
+| `ai-assistant`       | A chat beside every page that answers with the app's own operations as tools      |
+| `ai-credits`         | One balance of AI credits per organization, with monthly limits and packs         |
+| `email-designer`     | Emails designed from blocks, with versions, languages, publishing and sending     |
+| `property-inspector` | One inspector for the properties of any object, with editors added by file        |
+| `canvas`             | A connection from BitaKit tools to an open visual editor                          |
+| `marketplace`        | The in-app marketplace page that installs items, with its API and shared UI       |
 
 Shell's [Themes and appearance guide](/docs/concepts/theming) covers custom theme files and
 the built-in manager. See [Theme reference](/docs/reference/theming) for its API and CSS contract.
