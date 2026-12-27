@@ -21,13 +21,14 @@ the items say, not by the fact that they came back.
 
 Open to everyone:
 
-| Tool               | Answers                                                                             |
-| ------------------ | ----------------------------------------------------------------------------------- |
-| `catalog_search`   | The items that fit a need in words, best first                                      |
-| `catalog_items`    | Items by filter: `kind`, `category`, `contains` (for example `layout.app`), `scope` |
-| `catalog_item`     | One item: its page, versions, publisher, what it needs and the permissions it adds  |
-| `catalog_install`  | The install steps of one version: commands and steps in order                       |
-| `catalog_products` | The products the marketplace knows                                                  |
+| Tool               | Answers                                                                                            |
+| ------------------ | -------------------------------------------------------------------------------------------------- |
+| `catalog_search`   | The items that fit a need in words, best first                                                     |
+| `catalog_items`    | Items by filter: `kind`, `category`, `contains` (for example `layout.app`), `scope`                |
+| `catalog_item`     | One item: its page, versions, publisher, what it needs and the permissions it adds                 |
+| `catalog_install`  | The install steps of one version: commands and steps in order                                      |
+| `catalog_plan`     | One plan for several items in a new signed-in app: what is added, setup, permissions, the commands |
+| `catalog_products` | The products the marketplace knows                                                                 |
 
 With a publisher key:
 

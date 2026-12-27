@@ -51,6 +51,11 @@ changed page, or nothing when nothing changed. Only that command knows which: it
 with `--json` it answers `change` as `page` or `none`. A dry run never asks the marketplace, so
 it lists every file of the folder whatever is published already.
 
+The changed page is a draft with its own preview link, and `--submit` hands it in for review; an
+official publisher's page is public at once. The marketplace keeps one page draft per item: a new
+one replaces it. While a page change waits for review, the next one is refused until the change is
+reviewed or the person withdraws it.
+
 The page can also be edited on the marketplace's website. When both the website's page and the
 folder's changed, the command stops and names the choice:
 

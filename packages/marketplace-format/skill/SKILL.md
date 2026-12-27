@@ -14,6 +14,9 @@ Your job: build the feature, bring the page to the standard with the commands be
 with a "ready" report. A person does the npm release, signs in to the marketplace and says when
 to submit.
 
+A plugin made for a host product (a product with its own plugin rules and its own way to publish)
+follows that product's guide instead.
+
 ## Stop rules
 
 Unless the user says so in this conversation:

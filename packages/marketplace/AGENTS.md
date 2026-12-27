@@ -146,7 +146,8 @@ is a `CatalogRequestError` with `status` and `code` (`NOT_FOUND`, `BAD_REQUEST`,
 
 The marketplace also serves an MCP server at `/mcp` (Streamable HTTP) for agents choosing a
 package: `catalog_search` (items that fit a need in words, best first), `catalog_items`,
-`catalog_item` and `catalog_install` (`installSteps` of one version). With a publisher key in
+`catalog_item`, `catalog_install` (`installSteps` of one version), `catalog_plan` (one plan for
+several items in a new app) and `catalog_products` (the products it knows). With a publisher key in
 `Authorization: Bearer <key>` (the key of `BITAKIT_MARKETPLACE_TOKEN`; never in the address) it
 adds that publisher's tools: `publish_overview`, `publish_items_get`, `publish_submission`,
 `publish_submit` and `publish_discard`.

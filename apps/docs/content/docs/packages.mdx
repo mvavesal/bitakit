@@ -14,15 +14,23 @@ All package names below use the `@bitakit/` prefix.
 ## Runtime and tooling
 
 These packages support the app and its plugins; they are not all installable app features.
+Each package's own guide is its `AGENTS.md`, which ships with its README in
+`node_modules/@bitakit/<name>/`.
 
-| Package      | Responsibility                                                                                                                                                                                                           |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `core`       | Framework-independent runtime, Actions and typed service registration; `@bitakit/core/server` runs plugins' [server halves](/docs/concepts/server) and `@bitakit/core/testing` mounts plugins and server halves in tests |
-| `ui`         | React bindings and optional standard themed components                                                                                                                                                                   |
-| `packages`   | Trusted catalogs and optional external artifact activation/recovery through the existing runtime                                                                                                                         |
-| `discovery`  | File conventions, package discovery and generated app composition, including the server file                                                                                                                             |
-| `cli`        | Scaffolding (also of server operations), inspection, migration and plugin package builds                                                                                                                                 |
-| `create-app` | Frontend project generator                                                                                                                                                                                               |
+| Package              | Responsibility                                                                                                                                                                                                           |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `core`               | Framework-independent runtime, Actions and typed service registration; `@bitakit/core/server` runs plugins' [server halves](/docs/concepts/server) and `@bitakit/core/testing` mounts plugins and server halves in tests |
+| `ui`                 | React bindings and optional standard themed components                                                                                                                                                                   |
+| `packages`           | Trusted catalogs and optional external artifact activation/recovery through the existing runtime                                                                                                                         |
+| `discovery`          | File conventions, package discovery and generated app composition, including the server file                                                                                                                             |
+| `cli`                | Scaffolding (also of server operations), inspection, migration and plugin package builds                                                                                                                                 |
+| `create-app`         | Frontend project generator                                                                                                                                                                                               |
+| `data`               | Data models in plugin folders: every plugin brings its own tables, joined into one schema with migrations                                                                                                                |
+| `secrets`            | Secrets at rest: a plugin seals the tokens, passwords and signing secrets it stores with the app's key                                                                                                                   |
+| `orpc`               | Server-only oRPC transport for server operations: RPC, OpenAPI handlers and the OpenAPI document                                                                                                                         |
+| `mcp`                | Server-only MCP transport: the operations an app chooses, as MCP tools for AI agents                                                                                                                                     |
+| `admin-api`          | A signed channel between the operator's admin app and the product app                                                                                                                                                    |
+| `marketplace-format` | The marketplace format without React: listings, item pages, install steps, the page check and the publishing guide                                                                                                       |
 
 ## Framework adapters
 
