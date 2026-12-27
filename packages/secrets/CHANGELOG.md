@@ -1,5 +1,11 @@
 # @bitakit/secrets
 
+## 0.3.2
+
+### Patch Changes
+
+- 768b5bf: `defineSecrets()` needs no key in development: a dev server without `BITAKIT_SECRETS_KEY` makes one, once, and keeps it in `.data/secrets-key`. Every other server still refuses to start without a key.
+
 ## 0.3.1
 
 ### Patch Changes

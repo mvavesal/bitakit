@@ -1,5 +1,13 @@
 # @bitakit/marketplace
 
+## 0.3.17
+
+### Patch Changes
+
+- 768b5bf: The install steps of a package name `npx bitakit setup <package>` after the npm command (`setupCommand`), and ask who may use it instead of asking to write the permissions by hand.
+- Updated dependencies [768b5bf]
+  - @bitakit/marketplace-format@0.3.5
+
 ## 0.3.16
 
 ### Patch Changes
