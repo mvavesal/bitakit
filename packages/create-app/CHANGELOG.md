@@ -1,5 +1,17 @@
 # @bitakit/create-app
 
+## 0.3.11
+
+### Patch Changes
+
+- 768b5bf: `--with` sets the items up after the install, as `npx bitakit setup` does: their operations, the permissions of owner and admin, and the files they bring. The plan says before anything is created what this opens for each item and who may use it, the closing message what was written; "Before it works" lists only what a person has to do. A new app gets at least the CLI this generator was released with, so every command it names exists.
+- 768b5bf: The next steps name the tables before the first start: an app that keeps its own data prints
+  `npx bitakit-data migrate` between the install and `npm run dev`.
+- Updated dependencies [768b5bf]
+- Updated dependencies [768b5bf]
+  - @bitakit/marketplace-format@0.3.5
+  - @bitakit/cli@0.3.20
+
 ## 0.3.10
 
 ### Patch Changes

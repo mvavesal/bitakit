@@ -1,5 +1,11 @@
 # @bitakit/inbox
 
+## 0.3.6
+
+### Patch Changes
+
+- 768b5bf: The guide and the marketplace page name `npx bitakit setup`; the setup steps are only what a person has to do.
+
 ## 0.3.5
 
 ### Patch Changes

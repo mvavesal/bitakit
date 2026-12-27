@@ -1,5 +1,11 @@
 # @bitakit/integrations
 
+## 0.3.6
+
+### Patch Changes
+
+- 768b5bf: Ships the files an app needs for it in `template/`, so `npx bitakit setup` adds them: the route, the secret box or the link in the navigation. Its marketplace page names only the steps a person has to do.
+
 ## 0.3.5
 
 ### Patch Changes
