@@ -41,6 +41,8 @@ cannot be deleted.
 
 ## Set it up
 
+`npx bitakit setup @bitakit/workflows` writes all of this; an app created with the package has it.
+
 ```ts
 // bitakit.config.ts
 export default defineBitaKit({ server: { publish: ['workflows.*'] } });

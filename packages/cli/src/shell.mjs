@@ -1,6 +1,13 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import ts from 'typescript';
+import {
+  configObject,
+  named,
+  parseConfig,
+  withFirstProperty,
+  withoutProperty,
+} from './config-object.mjs';
 
 /** The replaceable part that frames every normal page: the app's shell. */
 export const framePart = 'layout.app';
@@ -131,57 +138,6 @@ export function plannedParts(slots, name) {
   return parts;
 }
 
-const named = (node, name) =>
-  ts.isPropertyAssignment(node) &&
-  (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
-  node.name.text === name;
-
-/** The object literal of `export default { … }` or `export default defineBitaKit({ … })`. */
-function configObject(file) {
-  for (const statement of file.statements) {
-    if (!ts.isExportAssignment(statement) || statement.isExportEquals) continue;
-    let expression = statement.expression;
-    while (
-      ts.isParenthesizedExpression(expression) ||
-      ts.isAsExpression(expression) ||
-      ts.isSatisfiesExpression(expression)
-    )
-      expression = expression.expression;
-    if (ts.isCallExpression(expression) && expression.arguments[0])
-      expression = expression.arguments[0];
-    if (ts.isObjectLiteralExpression(expression)) return expression;
-  }
-  return undefined;
-}
-
-/** `source` with `text` as the first property of `object`, on its own line when the object spans lines. */
-function withFirstProperty(source, file, object, text) {
-  const open = object.getStart(file) + 1;
-  const first = object.properties[0];
-  if (!first) return `${source.slice(0, open)} ${text} ${source.slice(object.getEnd() - 1)}`;
-  const gap = source.slice(open, first.getStart(file));
-  const lineBreak = gap.includes('\n');
-  const indent = lineBreak ? gap.slice(gap.lastIndexOf('\n') + 1) : '';
-  return lineBreak
-    ? `${source.slice(0, open)}\n${indent}${text},${source.slice(open)}`
-    : `${source.slice(0, open)} ${text},${source.slice(open)}`;
-}
-
-/** `source` without `property` of `object`, including the comma that belonged to it. */
-function withoutProperty(source, file, object, property) {
-  const index = object.properties.indexOf(property);
-  const next = object.properties[index + 1];
-  if (next) return source.slice(0, property.getStart(file)) + source.slice(next.getStart(file));
-  const previous = object.properties[index - 1];
-  const from = previous ? previous.getEnd() : object.getStart(file) + 1;
-  // A trailing comma after the last property goes with it.
-  const after = source.slice(property.getEnd());
-  const comma = /^\s*,/.exec(after)?.[0].length ?? 0;
-  const tail = source.slice(property.getEnd() + comma);
-  // The only property: the braces close up again.
-  return source.slice(0, from) + (previous ? tail : tail.trimStart());
-}
-
 /**
  * The text of a `bitakit.config.ts` with `choose[part]` set to `value`, or without it when `value`
  * is undefined (an emptied `choose` is removed too). Everything else stays as written. Returns
@@ -189,9 +145,7 @@ function withoutProperty(source, file, object, property) {
  * literal: then the line has to be written by hand.
  */
 export function withChoice(source, part, value, fileName = 'bitakit.config.ts') {
-  const parse = (text) =>
-    ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-  const file = parse(source);
+  const file = parseConfig(source, fileName);
   const object = configObject(file);
   if (!object) return undefined;
   const choose = object.properties.find((property) => named(property, 'choose'));

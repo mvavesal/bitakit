@@ -10,6 +10,7 @@
     "styles.css",
     "!dist/bitakit.gen.data",
     "discovery.mjs",
+    "template",
     "README.md",
     "AGENTS.md",
     "CLAUDE.md",

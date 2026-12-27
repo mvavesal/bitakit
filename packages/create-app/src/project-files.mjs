@@ -35,8 +35,9 @@ export async function writeProjectFiles(root, files) {
  * Raise an entry when a template starts using a newer API; drop entries at a new release line.
  */
 export const minimumVersions = {
-  // Project-owned generators and packed-consumer checks.
-  cli: '0.3.18',
+  // The CLI this generator uses itself: it has every command the closing message names. The
+  // release raises this dependency with every new CLI.
+  cli: manifest.dependencies['@bitakit/cli'].replace('^', ''),
   // Client, server and shared contribution descriptions for packaged plugins.
   discovery: '0.3.12',
   // Settings → Themes offers the themes plugin packages ship.

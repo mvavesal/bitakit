@@ -23,7 +23,6 @@
   },
   "ignore": [".data/"],
   "next": [
-    "Create the tables: npx bitakit-data migrate",
     "Start the app and create the first account on the sign-in page.",
     "Before going live set BETTER_AUTH_SECRET and BETTER_AUTH_URL (see .env.example)."
   ]

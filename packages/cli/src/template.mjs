@@ -1,5 +1,10 @@
 import { copyFile, lstat, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { addJsonMembers } from './mcp-config.mjs';
+import { exists } from './project.mjs';
+
+// The one template format, a folder of files with a manifest: a new app can start from one, and a
+// plugin package ships one with the files only an app can hold (`bitakit setup`).
 
 /** The file that makes a folder a template. It is read, never copied into the project. */
 export const templateManifest = 'bitakit.template.json';
@@ -98,66 +103,92 @@ async function templateFiles(directory, prefix = '') {
   return found.sort();
 }
 
-/** What stops a template from fitting the planned app, as a message; undefined when it fits. */
+/**
+ * The template a plugin package ships as `template/` beside its `package.json`: the files the app
+ * itself must hold, such as a route or a service. Undefined when the package has none (a folder
+ * without the manifest is the package's own business). It may add files to `src/` only.
+ */
+export async function readPackageTemplate(packageRoot) {
+  const directory = path.join(packageRoot, 'template');
+  if (!(await exists(path.join(directory, templateManifest)))) return undefined;
+  const template = await readTemplate(directory);
+  const outside = template.files.filter((file) => !file.startsWith('src/'));
+  if (outside.length)
+    throw new Error(
+      `${directory} holds ${outside.join(', ')}. A package adds files to an app's src/ folder only.`,
+    );
+  return template;
+}
+
+/** What stops a template from fitting an app, as a sentence; undefined when it fits. */
 export function templateMismatch(template, { framework, features }) {
   if (template.frameworks.length && !template.frameworks.includes(framework))
-    return `The template "${template.name}" is made for ${template.frameworks.join(' or ')}, not ${framework}. Choose it with --framework.`;
+    return `The template "${template.name}" is made for ${template.frameworks.join(' or ')}, not ${framework}.`;
   const missing = template.features.filter((feature) => !features.includes(feature));
   if (missing.length)
-    return `The template "${template.name}" needs the ${missing.length === 1 ? 'feature' : 'features'} ${missing.join(', ')}. Add ${missing.length === 1 ? 'it' : 'them'} to --features.`;
+    return `The template "${template.name}" needs the ${missing.length === 1 ? 'feature' : 'features'} ${missing.join(', ')}.`;
   return undefined;
 }
 
+/** Adds the lines a text file lacks at its end; two lines with the same `name` count as one. */
+async function addLines(file, lines, name) {
+  const current = await readFile(file, 'utf8').catch(() => '');
+  const known = new Set(current.split('\n').map(name));
+  const added = lines.filter((line) => !known.has(name(line)));
+  if (added.length)
+    await writeFile(
+      file,
+      `${current && !current.endsWith('\n') ? `${current}\n` : current}${added.join('\n')}\n`,
+    );
+  return added;
+}
+
 /**
- * Copies the template into the freshly generated app at `target`: its files (over the generator's
- * starter files), its packages into `package.json` (a version the app already has stays), its
- * environment names into `.env.example` and its ignored paths into `.gitignore`. Returns the
- * copied paths.
+ * Copies the template into the app at `target`: its files (over the generator's starter files, or
+ * with `overwrite: false` only those the app does not have), its packages into `package.json` (a
+ * version the app already has stays), its environment names into `.env.example` and its ignored
+ * paths into `.gitignore`. Returns what was added: `files`, `packages`, `env` and `ignore`.
  */
-export async function applyTemplate(target, template) {
+export async function applyTemplate(target, template, { overwrite = true } = {}) {
+  const files = [];
   for (const relative of template.files) {
     const destination = path.join(target, relative);
-    // A link in the way would write outside the project.
     const present = await lstat(destination).catch(() => undefined);
+    if (present && !overwrite) continue;
+    // A link in the way would write outside the project.
     if (present?.isSymbolicLink())
       throw new Error(
         `${relative} is a link in the project; the template does not write through it.`,
       );
     await mkdir(path.dirname(destination), { recursive: true });
     await copyFile(path.join(template.directory, relative), destination);
+    files.push(relative);
   }
   const manifestPath = path.join(target, 'package.json');
-  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  const before = await readFile(manifestPath, 'utf8');
+  const manifest = JSON.parse(before);
+  const packages = [];
+  let after = before;
   for (const field of ['dependencies', 'devDependencies']) {
-    const added = Object.entries(template[field]).filter(([name]) => !manifest[field]?.[name]);
-    if (added.length) manifest[field] = { ...manifest[field], ...Object.fromEntries(added) };
+    const added = Object.entries(template[field])
+      .filter(([name]) => !manifest[field]?.[name])
+      // npm refuses a direct dependency that differs from the app's own override of it.
+      .map(([name, version]) => {
+        const override = manifest.overrides?.[name];
+        return [name, typeof override === 'string' ? override : version];
+      });
+    after = addJsonMembers(after, [field], Object.fromEntries(added));
+    packages.push(...added.map(([name]) => name));
   }
-  await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
-  const names = Object.keys(template.env);
-  if (names.length) {
-    const file = path.join(target, '.env.example');
-    const current = await readFile(file, 'utf8').catch(() => '');
-    const known = new Set(current.split('\n').map((line) => line.split('=')[0].trim()));
-    const lines = names
-      .filter((name) => !known.has(name))
-      .map((name) => `${name}=${template.env[name]}`);
-    if (lines.length)
-      await writeFile(
-        file,
-        `${current && !current.endsWith('\n') ? `${current}\n` : current}${lines.join('\n')}\n`,
-      );
-  }
+  if (after !== before) await writeFile(manifestPath, after);
+  const env = await addLines(
+    path.join(target, '.env.example'),
+    Object.entries(template.env).map(([name, value]) => `${name}=${value}`),
+    (line) => line.split('=')[0].trim(),
+  );
   // Paths the template's code writes at runtime (a local database file) stay out of Git.
-  if (template.ignore.length) {
-    const file = path.join(target, '.gitignore');
-    const current = await readFile(file, 'utf8').catch(() => '');
-    const known = new Set(current.split('\n').map((line) => line.trim()));
-    const lines = template.ignore.filter((line) => !known.has(line.trim()));
-    if (lines.length)
-      await writeFile(
-        file,
-        `${current && !current.endsWith('\n') ? `${current}\n` : current}${lines.join('\n')}\n`,
-      );
-  }
-  return template.files;
+  const ignore = await addLines(path.join(target, '.gitignore'), template.ignore, (line) =>
+    line.trim(),
+  );
+  return { files, packages, env, ignore };
 }

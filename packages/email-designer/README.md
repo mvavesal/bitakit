@@ -3,10 +3,9 @@
 Design emails from blocks: the canvas, fourteen standard blocks and six starting emails, a store
 with versions, languages and publishing, the rendering to HTML and the sending.
 
-```ts
-// bitakit.config.ts
-server: { publish: ['email-designer.*'] },
-```
+`npx bitakit setup @bitakit/email-designer` publishes its operations (`email-designer.*` in
+`bitakit.config.ts`), grants `emails` to owner and admin and adds a link to the Shell's navigation
+(`src/actions/emails.ts`).
 
 Installed, the app has the pages `/email-designer` (the list) and `/email-designer/<id>` (the
 designer). Each is a replaceable part: a file `src/ui/slots/email-designer.list.tsx` or

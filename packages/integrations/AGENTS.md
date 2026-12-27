@@ -20,6 +20,10 @@ secrets can be connected).
 
 ## Set it up
 
+`npx bitakit setup @bitakit/integrations` writes all of this and the app's secret box
+(`src/server/services/secrets.ts` with `@bitakit/secrets`); an app created with the package has
+it.
+
 ```ts
 // bitakit.config.ts
 export default defineBitaKit({ server: { publish: ['integrations.*'] } });

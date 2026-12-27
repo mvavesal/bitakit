@@ -92,8 +92,9 @@ format, such as a server or a tool, can import the smaller package directly.
 - **Install steps**: `installSteps(item)` is the item page's Install dialog as data, for tools
   without a page (an API, an MCP server, a CLI): `type`, `commands` in order, every step in
   words, the `permissions` a package adds (`resource: operation, …`) and its `needs`. A package
-  is added with `npmInstallCommand`, one that fills replaceable parts is chosen with
-  `chooseCommand`; a starter is created with `starterCommand`; an Instant item installs from
+  is added with `npmInstallCommand` and set up with `setupCommand` (`npx bitakit setup <name>`; none
+  for a look, a theme or skills that add no permission), one that fills replaceable parts is chosen
+  with `chooseCommand`; a starter is created with `starterCommand`; an Instant item installs from
   the Marketplace page of the product's app (`productApp`).
 - **Curation**: `kindDecisionsSchema` (`approved` / `rejected`; no entry = proposed),
   `categorySchema` (`archived` keeps old references resolvable), `suggestionsSchema`
@@ -194,7 +195,7 @@ name and the main button, never the "…" menu. READMEs render GitHub's Markdown
 task lists, strikethrough); a wide table scrolls sideways. Every item has one main button that follows the install state – Install, Update to the
 newer version, or Uninstall once it is installed and current – never a split button, and the
 rarer actions in a "…" menu at its left (an outline icon button, shown only with an entry): a
-package's button opens its steps (npm command, granting or taking the permissions it adds in the
+package's button opens its steps (the npm and the setup command, who may use what it adds in the
 app's `roles.ts`, then a build) and its menu copies the command or opens npm; an Instant item's
 button is `install`, the app's own button for all three states, when given, else a dialog with
 the steps in the product's app, and its menu offers `download`. A Starter's button is Install: it

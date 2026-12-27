@@ -11,6 +11,7 @@ import { CheckPageSetupError, checkPage, formatPageReport } from './check-page.m
 import { doctor } from './doctor.mjs';
 import { initProject } from './init.mjs';
 import { findProject, findProjectRoot } from './project.mjs';
+import { setUpPackages } from './setup.mjs';
 import { describeSlots, formatSlots } from './slots.mjs';
 import {
   candidateName,
@@ -27,6 +28,14 @@ const manifest = JSON.parse(await readFile(new URL('../package.json', import.met
 const relative = (file) => path.relative(process.cwd(), file) || '.';
 const created = (files) =>
   files.forEach((file) => console.log(`  ${styleText('green', '+')} ${relative(file)}`));
+/** What a command wrote: `+` a new file, `~` a changed one, with a note about the change. */
+const printWritten = (entries) => {
+  console.log('\nWritten:');
+  for (const { file, created: isNew, note } of entries)
+    console.log(
+      `  ${styleText('green', isNew ? '+' : '~')} ${relative(file)}${note ? ` ${styleText('dim', `(${note})`)}` : ''}`,
+    );
+};
 
 const program = new Command()
   .name('bitakit')
@@ -240,13 +249,7 @@ program
     const { written, skipped, install, installDev } = await initProject({
       updateAgentFiles: options.updateAgentFiles,
     });
-    if (written.length) {
-      console.log('\nWritten:');
-      for (const { file, created, note } of written)
-        console.log(
-          `  ${styleText('green', created ? '+' : '~')} ${relative(file)}${note ? ` ${styleText('dim', `(${note})`)}` : ''}`,
-        );
-    }
+    if (written.length) printWritten(written);
     if (skipped.length) {
       console.log('\nSkipped:');
       for (const { file, reason } of skipped)
@@ -262,6 +265,26 @@ program
         `\nInstall the bitakit command for this app:\n  npm install --save-dev ${installDev.join(' ')}`,
       );
     console.log('\nThen run "npx bitakit generate" and "npx bitakit doctor".\n');
+  });
+
+program
+  .command('setup')
+  .argument('<package...>', 'installed plugin packages by name, such as @acme/notes')
+  .description(
+    'Write what installed plugin packages need from the app: their operations in bitakit.config.ts, the owner and admin permissions in roles.ts, and the files they bring (a route, a service, a link). Only adds; nothing the app has is changed.',
+  )
+  .action(async (names) => {
+    const project = await findProject();
+    if (project.kind !== 'app') throw new Error('Run "bitakit setup" inside an app.');
+    if (project.configError) throw project.configError;
+    const { written, install, open } = await setUpPackages(project.root, names);
+    if (written.length)
+      printWritten(written.map((item) => ({ ...item, file: path.join(project.root, item.file) })));
+    else if (!open.length) console.log('\nNothing to write: the app has it all already.');
+    if (install.length) console.log('\nInstall the packages it added:\n  npm install');
+    if (open.length) console.log(`\nLeft to you:\n${open.map((line) => `  - ${line}`).join('\n')}`);
+    console.log('');
+    if (written.length) await regenerate(project.root);
   });
 
 program
@@ -971,13 +994,13 @@ const shellState = async (part) => {
 /** The further variants a plugin offers in a part, with the command that picks one. */
 const variantsLine = (part, others) =>
   `  Its other variants: ${others.join(', ')}. Pick one with: npx bitakit shell use <name>${part === framePart ? '' : ` --part ${part}`}`;
-/** The generated wiring follows the choice at once; a failure there leaves the written choice in place. */
+/** The generated wiring follows what was written at once; a failure there leaves it in place. */
 const regenerate = async (root) => {
   try {
     await generateBitaKit(root);
     console.log('Generated the wiring again. A running dev server may need a restart.\n');
   } catch (error) {
-    console.log(`The choice is written, but generating failed: ${error.message}\n`);
+    console.log(`Written, but generating the wiring failed: ${error.message}\n`);
   }
 };
 

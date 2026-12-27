@@ -1,0 +1,5 @@
+{
+  "name": "Files",
+  "frameworks": ["next"],
+  "ignore": [".data/"]
+}

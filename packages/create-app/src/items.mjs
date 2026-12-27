@@ -5,20 +5,22 @@ import {
   candidateName,
   chooseCandidate,
   createCatalogReader,
+  describeGrants,
   describeSlots,
   framePart,
   packagePluginId,
   plannedParts,
+  setUpPackages,
 } from '@bitakit/cli';
 import {
   artifactSchema,
   chooseCommand,
   copySkillsCommand,
-  installSteps,
   listingPermissionsSchema,
   listingSchema,
   pluginParts,
   productApp,
+  setupCommand,
   starterFormat,
 } from '@bitakit/marketplace-format';
 import { optionalPackages } from './project-files.mjs';
@@ -77,9 +79,9 @@ const replaceableParts = new Set(pluginParts.map((part) => part.id));
  * before anything is created (title, version, kind, publisher and its trust, the product it
  * works with, its setup steps, its page) and what its install way adds. A Starter (`create`)
  * has `artifact`, where its archive is. A package (`build` with an npm artifact) has `package`,
- * the replaceable `parts` it fills with the command that chooses it there (`choose`), the
- * plugins it `needs` and the `permissions` it adds. Any other item has neither: only its page
- * says how it installs.
+ * the replaceable `parts` it fills with the command that chooses it there (`choose`), whether
+ * `bitakit setup` has something to write for it (`setsUp`), the `permissions` it adds and the
+ * plugins it `needs`. Any other item has neither: only its page says how it installs.
  */
 function itemOf(site, { id, version }, answer) {
   const way = text(answer.kind?.installWay, 'unknown');
@@ -133,15 +135,15 @@ function itemOf(site, { id, version }, answer) {
       setup,
     },
   };
-  const steps = installSteps(listing);
   return {
     ...item,
     version: listed,
     package: { name: artifact.data.name, version: artifact.data.version },
     parts: listing.contains.map((entry) => entry.id).filter((part) => replaceableParts.has(part)),
     choose: chooseCommand(listing),
-    needs: steps.needs.plugins.map((plugin) => plugin.id),
-    permissions: [...steps.permissions],
+    setsUp: setupCommand(listing) !== undefined,
+    permissions: listing.permissions?.adds ?? {},
+    needs: listing.needs.plugins.map((plugin) => plugin.id),
     skills: (listingSchema.shape.skills.safeParse(answer.skills).data ?? []).map(
       ({ name }) => name,
     ),
@@ -324,6 +326,32 @@ export async function chooseItems(root, items) {
   return { chosen, open };
 }
 
+/**
+ * The command that sets the items' packages up in an app created without an install, for after
+ * it; undefined when no item needs it.
+ */
+export function setUpItemsCommand(items) {
+  const names = items.filter((item) => item.setsUp).map((item) => item.package.name);
+  return names.length ? `npx bitakit setup ${names.join(' ')}` : undefined;
+}
+
+/**
+ * Writes what the items' installed packages need from the app into it, as `bitakit setup` does
+ * (`setUpPackages`), and runs `install` again when that added a package. Like `chooseItems` it
+ * leaves what it cannot do to a person (`open`), with the command.
+ */
+export async function setUpItems(root, items, { install }) {
+  const nothing = { written: [], install: [], open: [] };
+  if (!items.length) return nothing;
+  const names = items.map((item) => item.package.name);
+  const result = await setUpPackages(root, names).catch((error) => ({
+    ...nothing,
+    open: [`${error.message} Then run npx bitakit setup ${names.join(' ')}`],
+  }));
+  if (result.install.length) await install();
+  return result;
+}
+
 const sentenceList = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });
 
 /**
@@ -344,8 +372,29 @@ export function communityWarning(items) {
 
 const column = ' '.repeat(11);
 
-/** The plan's lines about the items, shown before anything is written. */
-export function itemSummary(items, { missing = [] } = {}) {
+/**
+ * What the setup opens for an item (`setUpItems`), as far as its listing says it. That records the
+ * permissions a package adds; which operations it has, and whether one of them is open to every
+ * member or to everybody, is recorded in the package only.
+ */
+function opens({ permissions }, { roles, lacking }) {
+  const resources = Object.keys(permissions);
+  return [
+    `the browser may call its operations${resources.length ? '' : ', if it has any'}`,
+    !resources.length
+      ? 'it adds no permission, so its own code decides who may use it'
+      : roles
+        ? describeGrants(permissions)
+        : `choose in src/roles.ts who may use ${sentenceList.format(resources)}`,
+    ...(lacking ? ['a needed plugin that npm brings along is set up the same way'] : []),
+  ].join('; ');
+}
+
+/**
+ * The plan's lines about the items, shown before anything is written: what each adds, and what the
+ * setup opens for it to whom. `roles` says whether the app has a `roles.ts` to write the rights to.
+ */
+export function itemSummary(items, { missing = [], roles = false } = {}) {
   const lacks = (item, plugin) =>
     missing.some((entry) => entry.item.id === item.id && entry.plugin === plugin);
   return plannedSelection(items).flatMap(({ item, selects, behind }) => [
@@ -367,34 +416,56 @@ export function itemSummary(items, { missing = [] } = {}) {
       ...(selects.length ? [`selected for ${selects.join(', ')}`] : []),
       ...behind.map(({ part, by }) => `${part} stays with ${by.title}`),
     ].join('; ')}`,
+    ...(item.setsUp
+      ? [
+          `${column}${opens(item, { roles, lacking: item.needs.some((plugin) => lacks(item, plugin)) })}`,
+        ]
+      : []),
   ]);
 }
 
-// Preview the same prerequisites before creation that the finished app will report.
-export function itemSetup(items, missing = []) {
+/** A step like "Add a payment provider, for example `@acme/pay`" is done once the app has it. */
+const isAdded = (step, packages) =>
+  packages.includes(/^(?:optional: )?add\b[^`]*`(@[^`]+)`/i.exec(step)?.[1]);
+
+/**
+ * The steps only a person can do before the items work, from their listings (`needs.setup`), with
+ * a needed plugin the app lacks (`missing`) and what `setUpItems` could not write (`setup.open`).
+ * `packages` are the app's other packages. The preview shows them before anything is created.
+ */
+export function itemSetup(items, { missing = [], packages = [], setup } = {}) {
+  const present = [...packages, ...items.map((item) => item.package.name)];
   const before = [
     ...missing.map(
       ({ item, plugin }) =>
         `${item.title} needs the plugin "${plugin}" in the app; its page says where it comes from: ${item.page}`,
     ),
-    ...items.flatMap((item) => item.setup.map((step) => `${item.title}: ${step}`)),
-    ...items
-      .filter((item) => item.permissions.length)
-      .map(
-        (item) =>
-          `${item.title}: choose the permissions each role needs in roles.ts (${item.permissions.join('; ')})`,
-      ),
+    ...items.flatMap((item) =>
+      item.setup.filter((step) => !isAdded(step, present)).map((step) => `${item.title}: ${step}`),
+    ),
+    ...(setup?.open ?? []),
   ];
   return before.length ? ['', 'Before it works:', ...before.map((step) => `- ${step}`)] : [];
 }
 
+/** What `setUpItems` wrote: each edited file with its note, the files of the packages in one line. */
+function setUpLines(written) {
+  const brought = ({ created, file }) => created && file.startsWith('src/');
+  const files = written.filter(brought).map((entry) => entry.file);
+  const lines = [
+    ...written.filter((entry) => !brought(entry)).map(({ file, note }) => `- ${file}: ${note}`),
+    ...(files.length ? [`- New files: ${files.join(', ')}`] : []),
+  ];
+  return lines.length ? ['', 'Already set up:', ...lines] : [];
+}
+
 /**
  * The closing lines about the items: what each was chosen for, the command that switches or
- * chooses where a person decides, and the steps only a person can do (`needs.setup`, the
- * permissions to grant, a needed plugin the app lacks). `selection` is what `chooseItems`
- * answered; without it nothing was installed, so the commands are for after the install.
+ * chooses where a person decides, what was set up, and the steps only a person can do
+ * (`itemSetup`). `selection` is what `chooseItems` answered and `setup` what `setUpItems` did;
+ * without them nothing was installed, so the commands are for after the install.
  */
-export function itemNextSteps(items, { selection, missing = [] } = {}) {
+export function itemNextSteps(items, { selection, setup, missing = [], packages = [] } = {}) {
   const of = (entries, item) => entries.filter((entry) => entry.item.id === item.id);
   const left = ({ part, by, candidates, command, reason }) =>
     by
@@ -424,7 +495,8 @@ export function itemNextSteps(items, { selection, missing = [] } = {}) {
     ...(selection
       ? []
       : [`After installing, copy the agent skills the packages ship with ${copySkillsCommand}.`]),
-    ...itemSetup(items, missing),
+    ...setUpLines(setup?.written ?? []),
+    ...itemSetup(items, { missing, packages, setup }),
   ];
 }
 

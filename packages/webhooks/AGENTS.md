@@ -11,12 +11,13 @@ receiver fails, and recorded. Webhooks and what was sent live in the plugin's ow
 ## Composition
 
 Install the package beside `@bitakit/data`, `@bitakit/jobs` (each delivery is a job) and
-`@bitakit/secrets` (signing secrets are kept sealed; the app needs
-`src/server/services/secrets.ts`). Discovery installs the plugin (ID `webhooks`) from the
-package metadata and with it the file kind `webhook-events`. Run `npx bitakit-data migrate`
-after installing it. It declares the permission `webhooks: ['manage']`; grant it in
-`src/roles.ts`, and let the browser call the operations in `bitakit.config.ts`:
-`server: { publish: ['webhooks.*'] }`.
+`@bitakit/secrets` (signing secrets are kept sealed). Discovery installs the plugin (ID
+`webhooks`) from the package metadata and with it the file kind `webhook-events`. Run
+`npx bitakit setup @bitakit/webhooks` and `npx bitakit-data migrate` after installing it. The setup
+(an app created with the package has it) adds the app's secret box
+(`src/server/services/secrets.ts`), grants the permission `webhooks: ['manage']` to owner and
+admin in `src/roles.ts` and lets the browser call the operations
+(`server: { publish: ['webhooks.*'] }` in `bitakit.config.ts`).
 
 ## An event is a file
 

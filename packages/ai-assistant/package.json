@@ -9,6 +9,7 @@
     "dist",
     "styles.css",
     "!dist/bitakit.gen.data",
+    "template",
     "README.md",
     "AGENTS.md",
     "CLAUDE.md",

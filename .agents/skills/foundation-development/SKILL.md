@@ -716,15 +716,25 @@ options?)` and `preview({ operation: 'replace', ids, plugins })` use the same ex
   one reader for every item an option names (`parseItem`, `readItem`): `--starter` takes the
   item that `starterItem` accepts, `--with` the packages, and each refusal names the other
   option. Both share the community-publisher question (`communityWarning`, `agreed` in
-  `cli.mjs`). The reader takes the install way, the npm package, the choose command, the needs
-  and the permissions from the format's `installSteps`, `chooseCommand` and `artifactSchema`.
-  `--with` writes the packages into `package.json` for the app's one install and
+  `cli.mjs`). The reader takes the install way, the npm package, the needs and the choose and
+  setup commands from the listing (`artifactSchema`, `chooseCommand`, `setupCommand`).
+  `--with` writes the packages into `package.json` for the app's one install, sets them up with the
+  code behind `bitakit setup` (`setUpPackages`) and
   chooses replaceable parts with the code behind `bitakit shell use` (`candidateName`,
-  `plannedParts`, `chooseCandidate`, exported by `@bitakit/cli`). It keeps no registry and no
-  second install or selection mechanism: a new kind is a new branch in `itemOf`. A listing names
+  `plannedParts`, `chooseCandidate`, all exported by `@bitakit/cli`). It keeps no registry and no
+  second install, setup or selection mechanism: a new kind is a new branch in `itemOf`. A listing names
   a needed plugin by its ID only, so the generator adds a needed plugin only when it is one of
   its own features (`optionalPackages`); any other is named in the closing message. `--with` on
-  top of a starter and a command for an existing app are not built.
+  top of a starter is not built.
+- What a package needs from an app is stated by what it ships, never by a list of steps
+  (`packages/cli/src/setup.mjs`, `bitakit setup <package>`, also run by `create-app --with`): the
+  build's records name the operations it exposes and the permissions it declares, and its
+  `template/` folder (the one template format, `packages/cli/src/template.mjs`) holds the files only
+  an app can hold. The setup only adds: owner and admin get the permissions (an admin only reads
+  what has both `read` and `manage`), nobody else, and what the app decided stays. `needs.setup` of
+  a listing holds only what a person has to do. Never let a package edit an app in another way
+  (no install script, no setup code of its own). Dependencies point one way: this code in the CLI
+  reads what a package ships and knows no package by name and no option of create-app.
 - What a package fills is read, never declared. `packages/marketplace-format/src/listing-contains.ts`
   holds `pluginParts` (the replaceable parts a `bitakit.plugin` listing counts in `contains`:
   Shell's `layout.*` and `screen.*`, the sign-in screens of `@bitakit/better-auth-ui`),
@@ -924,9 +934,11 @@ options?)` and `preview({ operation: 'replace', ids, plugins })` use the same ex
   `release.yml` on `main` opens the "Version packages" pull request and, once it is merged,
   publishes through npm trusted publishing. Generated apps depend on the release line
   (`^0.2.0`), so create-app may be released alone; a template that uses a newer API raises that
-  package in create-app's `minimumVersions` (pnpm 11 skips releases younger than a day, and old
-  lockfiles keep old patches). Never bump versions or publish by hand. Doctor's version check
-  wants every installed `@bitakit/*` package of an app on one release line, so a package of
+  package in create-app's `minimumVersions`, or in the `dependencies` of a package's own
+  `template/` (pnpm 11 skips releases younger than a day, and old lockfiles keep old patches). The
+  CLI's minimum follows create-app's own dependency, which Changesets raises. Never bump versions
+  or publish by hand. Doctor's version check wants every installed `@bitakit/*` package of an app
+  on one release line, so a package of
   another repository under that scope (the integrations, the shells collection) carries
   BitaKit's line and starts at its `.0`. A published package that
   ships `dist` is built before packing by `build:actions` (the release Pack job runs it) or by its
@@ -1644,7 +1656,9 @@ contract (`secrets.box`), in the same shape as the database:
 
 - The app provides the box with one server service, `src/server/services/secrets.ts`:
   `export default defineSecrets()`. The key is `BITAKIT_SECRETS_KEY` (never config: config reaches
-  the browser). Without a key the server refuses to start and names the variable.
+  the browser). Without a key the server refuses to start and names the variable; only a dev server
+  makes one, once, in `.data/secrets-key`, like the preset's sign-in key. Packages that need the box
+  ship the file in their `template/`.
 - An app that sealed values before it used the package passes the two fixed texts its key was
   derived with (`labels`), or provides the contract itself with `createSecretBox(secret, labels)`.
   KnightCMS does the second; `packages/secrets/tests/box.test.mjs` holds a value its old code
@@ -1685,16 +1699,19 @@ smallest working example.
 
 A preset is a ready set of plugins a new app starts from by name: `npx @bitakit/create-app my-app
 --preset saas`. It is a template (`bitakit.template.json` plus files) that ships with the
-generator in `packages/create-app/presets/<name>/`; there is no second mechanism.
+generator in `packages/create-app/presets/<name>/`; there is no second mechanism (the code is the
+CLI's `template.mjs`, which a package's `template/` uses too).
 
 - `saas`: Shell, sign-in (Better Auth; accounts in `.data/auth.db`, which Better Auth creates
   itself), organizations and roles (`src/roles.ts`), the request context, the app's database
   (`@bitakit/data`), server-kept settings, jobs. In development it needs no set-up; a deployed app
   sets `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`.
-- Combine `--preset saas` and `--with` to preview the base and optional features. Dry runs
-  include template dependencies and next steps, marketplace skill names, missing plugins,
-  setup and permission choices. Keep one `server.publish` array with existing entries.
-  Operations and role grants remain explicit app choices. Run migrations after composition.
+- Combine `--preset saas` and `--with` to preview the base and optional features. The plan shows
+  before anything is created what the setup opens for each item and who may use it
+  (`describeGrants`, the same sentence as in the closing message). Dry runs include template dependencies and next steps,
+  marketplace skill names, missing plugins and the steps left to a person. The setup after the install adds the items' operations to the one
+  `server.publish` array and their permissions to owner and admin; both files stay the app's
+  own choice afterwards. Run migrations after composition.
 - Verify standalone app generation outside the framework checkout. Node resolves optional peers
   through ancestor workspaces. In a nested Email Designer fixture this found the workspace's
   Canvas and a second Core, causing incompatible plugin types. Inspect package origins with

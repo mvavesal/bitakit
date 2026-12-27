@@ -15,6 +15,7 @@ import {
   itemSummary,
   missingNeeds,
   readItems,
+  setUpItemsCommand,
   skillLines,
 } from './items.mjs';
 import { bitakitIdentity } from '@bitakit/cli';
@@ -249,6 +250,12 @@ Examples:
     // A needed plugin that no feature, item or template package brings; its page says more.
     const included = Object.keys(plan.template?.dependencies ?? {});
     const missing = missingNeeds(items, { features: plan.features, packages: included });
+    // An app that keeps tables of its own has to create them before the first start.
+    const tables = [...included, ...items.map((item) => item.package.name)].includes(
+      '@bitakit/data',
+    )
+      ? ['npx bitakit-data migrate']
+      : [];
     const kind = plan.type === 'plugin' ? 'package' : 'app';
     const nextTo = plan.existing?.length ? `, next to ${plan.existing.join(', ')}` : '';
     const summary = [
@@ -277,12 +284,18 @@ Examples:
                 ]
               : []),
             ...(included.length ? [`Includes:  ${included.join(', ')}`] : []),
-            ...itemSummary(items, { missing }),
+            ...itemSummary(items, {
+              missing,
+              roles: plan.template?.files.includes('src/roles.ts'),
+            }),
           ]
         : []),
       `Install:   ${plan.install ? `yes, with ${plan.packageManager}` : 'no'}`,
+      ...(options.dryRun && tables.length
+        ? ['', `Create the tables before the first start: ${tables[0]}`]
+        : []),
       ...(options.dryRun && plan.template?.next.length ? ['', ...plan.template.next] : []),
-      ...(options.dryRun ? itemSetup(items, missing) : []),
+      ...(options.dryRun ? itemSetup(items, { missing, packages: included }) : []),
     ].join('\n');
     if (interactive) prompts.note(summary, 'Creating');
     else console.log(`\n${summary}\n`);
@@ -294,7 +307,9 @@ Examples:
       if (interactive) prompts.log.info(staging);
       else console.log(staging);
     }
-    const { kept, selection, skills } = await create(plan, { packagesDir: options.packagesDir });
+    const { kept, selection, setup, skills } = await create(plan, {
+      packagesDir: options.packagesDir,
+    });
     const copiedSkills = skillLines(skills);
     const where = path.relative(process.cwd(), plan.target) || '.';
     const notes = [
@@ -303,9 +318,12 @@ Examples:
         ? [`Kept your own ${kept.join(', ')}; the generated versions were not applied.`]
         : []),
     ];
+    const setUp = plan.install ? undefined : setUpItemsCommand(items);
     const steps = [
       ...(where === '.' ? [] : [`cd ${where}`]),
       ...(plan.install ? [] : [`${plan.packageManager} install`]),
+      ...(setUp ? [setUp] : []),
+      ...tables,
       ...(plan.sort === 'skill' ? [] : [runScript(plan.packageManager, 'dev')]),
       ...(plan.sort === 'skill' ? [] : ['']),
       ...(plan.type === 'plugin'
@@ -342,7 +360,9 @@ Examples:
       // What the template itself says comes next (for example the environment values to fill in).
       ...(plan.template?.next.length ? ['', ...plan.template.next] : []),
       // What each marketplace item was chosen for, and the steps only a person can do.
-      ...(items.length ? ['', ...itemNextSteps(items, { selection, missing })] : []),
+      ...(items.length
+        ? ['', ...itemNextSteps(items, { selection, setup, missing, packages: included })]
+        : []),
       ...(copiedSkills.length ? ['', ...copiedSkills] : []),
       // A running agent session lists only the rules and skills that existed when it started.
       ...(plan.existing

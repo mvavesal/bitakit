@@ -16,8 +16,10 @@ Not the Shell's `notifications` service: that one shows a short message on the s
 
 Install the package beside `@bitakit/data`. Discovery installs the plugin (ID `inbox`) from the
 package metadata and with it the file kind `notification-topics`. The plugin brings its table
-`Notification`: run `npx bitakit-data migrate` after installing it. Let the browser call its
-operations in `bitakit.config.ts`: `server: { publish: ['inbox.*'] }`.
+`Notification`: run `npx bitakit-data migrate` after installing it.
+`npx bitakit setup @bitakit/inbox` lets the browser call its operations
+(`server: { publish: ['inbox.*'] }` in `bitakit.config.ts`); an app created with the package has
+it.
 
 Two neighbours are used when the app has them, and are not required:
 

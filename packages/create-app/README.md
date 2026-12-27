@@ -119,15 +119,21 @@ npx @bitakit/create-app my-app --with bitakit/layout-01,bitakit/scheduler
   one part all are installed, the first one named is chosen, and the closing message names the
   command that switches. With `--no-install` nothing is chosen yet; the message names the
   command to run after installing.
+- What an item needs from the app is written after the install, the way `npx bitakit setup` does it:
+  its operations are published in `bitakit.config.ts`, its permissions are granted to owner and
+  admin in `src/roles.ts` (an admin only reads what has both `read` and `manage`), and the files it
+  brings (a route, a service, a link in the navigation) are added. The closing message says what was
+  written and what only you can do: keys, plans, choices. With `--no-install` it names the command.
 - The agent skills a package ships are copied into `.agents/skills/` and `.claude/skills/`
   after the install, beside BitaKit's own, and the closing message names them. With
   `--no-install`, `npx bitakit init --update-agent-files` copies them after installing.
 - Installing runs the packages' scripts on your computer. For an item of a community publisher
   the generator asks first; outside a terminal it stops until you pass `--yes`.
-- The plan names the agent skills advertised by each listing. Use `--dry-run` to review missing
-  plugins, setup steps and role permissions before installing anything. The generator repeats
-  the setup steps after creation. Inspect the installed skills then, because a package already
-  supplied by a preset or template keeps its existing dependency range.
+- The plan says before anything is created what the setup opens for each item: that the browser may
+  call its operations, and who may use what it adds. It names the agent skills each listing
+  advertises. Use `--dry-run` to review it with the missing plugins and the steps that stay yours.
+  The generator repeats these steps after creation. Inspect the installed skills then, because a
+  package already supplied by a preset or template keeps its existing dependency range.
 
 `--with` works with the generator's own app and with `--template`. It cannot be combined with
 `--starter` or `--plugin`; `--dry-run` shows the plan and writes nothing.
@@ -222,16 +228,15 @@ npm create @bitakit/app@latest email-studio -- --preset saas --with bitakit/prop
 ```
 
 Remove `--dry-run` to create the app. The preset already supplies the Shell, Better Auth,
-organizations, storage and jobs. Complete the app's configuration before starting it.
+organizations, storage and jobs; the operations, the permissions, the link to the emails and the
+secret box for the webhooks are set up too.
 
-1. For webhooks, install `@bitakit/secrets` and register `defineSecrets()` from
-   `@bitakit/secrets/server` as the default export of `src/server/services/secrets.ts`.
-   Keep `BITAKIT_SECRETS_KEY` in the server environment. Run `npx bitakit-data migrate`.
-2. Keep `server-settings.*` in `bitakit.config.ts`. Merge only the package operations the
-   browser needs into that same `server.publish` array. In `src/roles.ts` choose who may
-   read and edit drafts. Publishing, sending and managing webhooks are separate decisions.
-3. Link a navigation Action to `/email-designer` in `shell.navigation`. Run `npm run dev`,
-   create an account and choose an organization before opening the editor.
+1. Run `npx bitakit-data migrate`, then `npm run dev`. Create an account and an organization, and open
+   **Emails** in the sidebar.
+2. Check `src/roles.ts`: owner and admin may read, edit, publish and send emails and manage
+   webhooks. Give a role less or another role more there.
+3. A live server needs `BITAKIT_SECRETS_KEY` for the webhooks, beside the preset's own values (see
+   `.env.example`). Development makes its own key.
 4. To change the sign-in frame, inspect `layout.auth`. To replace the two bodies independently,
    use `src/plugins/brand/ui/slots/screen.sign-in.tsx` and `screen.sign-up.tsx`.
    The Better Auth UI package guide shows how to reuse its configured form in either screen.

@@ -28,6 +28,7 @@ Use `npx bitakit doctor --offline --json` when only local checks are needed. A s
 | `npx bitakit add theme <id>`                                    | `themes/<id>.json` for Settings → Themes: app, plugin (`--plugin <id>`) or plugin package             |
 | `npx bitakit add skill <name>`                                  | `skills/<name>/SKILL.md`, an agent skill: plugin package, or app plugin with `--plugin <id>`          |
 | `npx bitakit add test <plugin>`                                 | A headless test, plus the setup commands it still needs                                               |
+| `npx bitakit setup <package...>`                                | Writes what installed packages need from the app: published operations, permissions, their files      |
 | `npx bitakit info --json`                                       | Plugins, services, Actions, events, settings, pages; server entries as `server:<id>`                  |
 | `npx bitakit slots [--json]`                                    | Every slot, its owner, contributions and, for replaceable parts, what renders                         |
 | `npx bitakit shell [use <name>\|reset] [--part <id>] [--all]`   | The app's frame (`layout.app`): candidates, what renders; `use` and `reset` write `choose`            |
@@ -44,6 +45,22 @@ Use `npx bitakit doctor --offline --json` when only local checks are needed. A s
 
 `add` never overwrites a file. Run `npm run typecheck` and `npx bitakit doctor` after changes;
 doctor exits 1 on errors and names the fix.
+
+## Set an installed package up
+
+After `npm install <package>` run `npx bitakit setup <package>`. For the named packages and the
+plugin packages they bring it publishes the operations they expose (`server.publish` in
+`bitakit.config.ts`), grants the permissions they declare to the roles with `standard: 'owner'` and
+`standard: 'admin'` (an admin only reads what has both `read` and `manage`) in `src/roles.ts`, and
+adds the files of their `template/` folder. It only adds and is safe to run again; "Left to you"
+lists what it could not write. Tell the user who may do what now, and which keys and choices the
+package's guide leaves to them.
+
+A package you write needs no list of these steps: `bitakit build` records its operations and
+permissions. Ship a file the app must hold (a route, a service, a navigation link) in `template/`:
+`bitakit.template.json` (`name`, `frameworks`, `features`, `dependencies`, `env`, `ignore`) with the
+files under `src/`, and `"template"` in the `files` of `package.json`. `needs.setup` of its
+marketplace page then holds only what a person has to do.
 
 ## Frames and other replaceable parts
 

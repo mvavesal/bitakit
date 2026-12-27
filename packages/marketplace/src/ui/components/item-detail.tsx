@@ -53,6 +53,7 @@ import {
   chooseCommand,
   installWays,
   npmInstallCommand,
+  setupCommand,
   starterCommand,
   type InstallWay,
 } from '@bitakit/marketplace-format';
@@ -646,11 +647,11 @@ function Stepper({ steps }: { steps: readonly Step[] }) {
 
 /**
  * The steps where this page cannot act by itself, as a dialog with a vertical stepper. A package
- * is added to the app's code, updated or removed, then the app is built; its added permissions
- * are granted to (or taken from) the app's roles, and one that fills replaceable parts of the app
- * (a frame, a sign-in frame, screens) is chosen for them with `chooseCommand`. An Instant item
- * installs from the Marketplace page of the product's app, without a build. A starter is created
- * on a developer's computer with one command.
+ * is added to the app's code and set up with `setupCommand`, updated or removed, then the app is
+ * built; its added permissions are granted to (or taken from) the app's roles, and one that fills
+ * replaceable parts of the app (a frame, a sign-in frame, screens) is chosen for them with
+ * `chooseCommand`. An Instant item installs from the Marketplace page of the product's app,
+ * without a build. A starter is created on a developer's computer with one command.
  */
 function StepsDialog({
   item,
@@ -668,6 +669,7 @@ function StepsDialog({
   const permissions = addedPermissions(item);
   // A shell, a sign-in style or a set: the parts of the app it fills are chosen with one command.
   const choose = chooseCommand(item);
+  const setUp = kind === 'install' ? setupCommand(item) : undefined;
   const variants = choose !== undefined && item.contains.some((entry) => entry.count > 1);
   const create = item.kind.installWay === 'create' ? starterCommand(item) : undefined;
   const texts = {
@@ -675,8 +677,9 @@ function StepsDialog({
       title: `Install ${item.title}`,
       description: "A package adds code to your app, so it's installed with a build.",
       command: 'Add it to your app',
-      permissions: 'Grant the permissions it adds',
-      permissionsText: "Add them to the roles that should have them, in your app's",
+      permissions: 'Check who may use it',
+      permissionsText:
+        "The owner and admin roles start with these permissions. Change it in your app's",
     },
     update: {
       title: `Update ${item.title}`,
@@ -722,6 +725,15 @@ function StepsDialog({
               label: 'Copy the command',
             },
           },
+          ...(setUp
+            ? [
+                {
+                  title: 'Write what it needs into your app',
+                  text: 'It publishes its operations, grants its permissions and adds its files. What you have stays as it is.',
+                  command: { text: setUp, label: 'Copy the command that sets it up' },
+                },
+              ]
+            : []),
           ...(kind !== 'uninstall'
             ? item.needs.setup.map((text) => ({ title: 'Set up the plugin', text }))
             : []),

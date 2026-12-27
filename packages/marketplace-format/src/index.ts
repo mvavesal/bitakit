@@ -33,6 +33,7 @@ export {
   installSteps,
   npmInstallCommand,
   productApp,
+  setupCommand,
   type InstallSteps,
   type InstallStepsItem,
 } from './install-steps.js';

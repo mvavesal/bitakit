@@ -11,6 +11,7 @@ The command groups below are independent examples; use a new plugin name when sc
 | -------------------------------------- | ----------------------------------------------- |
 | Start a new app                        | `npm create @bitakit/app@latest my-app`         |
 | Add BitaKit to an app you already have | `npx @bitakit/cli init`                         |
+| Set up a package you installed         | `npx bitakit setup @bitakit/billing`            |
 | Add a feature to your app              | `npx bitakit add plugin notes`                  |
 | Add one file to a feature              | `npx bitakit add action notes/archive`          |
 | Add a server operation and its button  | `npx bitakit add action notes/archive --server` |
@@ -78,11 +79,11 @@ npm create @bitakit/app@latest billing-guide -- --plugin skill
 npm create @bitakit/app@latest my-app -- --with bitakit/layout-01,bitakit/scheduler
 ```
 
-The generator reads every item and checks it before anything is written, and shows each with its version, publisher, whether it is official, and its page. Each item's npm package goes into `package.json` at the version its listing names and is installed with the app. An item that fills a replaceable part (the app's frame, the sign-in frame, screens) is chosen for it in `bitakit.config.ts`, the way [`bitakit shell use`](/docs/reference/layouts) does it. At the end the generator prints what only a person can do: each item's setup steps, the permissions to grant, and a plugin an item needs that the app does not have.
+The generator reads every item and checks it before anything is written, and shows each with its version, publisher, whether it is official, and its page. Each item's npm package goes into `package.json` at the version its listing names and is installed with the app. What an item needs from the app is written after the install: its operations, its permissions and its files (see [Set up an installed package](#set-up-an-installed-package)). An item that fills a replaceable part (the app's frame, the sign-in frame, screens) is chosen for it in `bitakit.config.ts`, the way [`bitakit shell use`](/docs/reference/layouts) does it. At the end the generator prints what it set up and what only a person can do: keys, plans and other choices, and a plugin an item needs that the app does not have.
 
 - Name the items once, separated by commas; the switch may also be repeated, and an item named twice counts once. `acme/rail@1.2.0` takes one version instead of the newest.
 - A feature of the generator that an item is or needs is added to the app: an app layout needs the Shell, whatever `--features` says.
-- With several items for one part all are installed and the first one named is chosen; the closing message names the command that switches. With `--no-install` nothing is chosen yet, and the message names the command to run after installing.
+- With several items for one part all are installed and the first one named is chosen; the closing message names the command that switches. With `--no-install` nothing is set up or chosen yet, and the message names the commands to run after installing.
 - Installing runs the packages' scripts. For an item of a community publisher the generator asks first in a terminal and stops elsewhere until you pass `--yes`; look at the item's page before you do.
 - An unknown id stops the run before a file is written. So do a starter (use `--starter`) and an Instant item, which installs from the Marketplace page of its product's app.
 - `--with` works with the generator's own app and with `--template`, not with `--starter` or `--plugin`. `--marketplace <url>` or `BITAKIT_MARKETPLACE_URL` names another marketplace; `--dry-run` shows the plan and writes nothing.
@@ -93,7 +94,7 @@ The generator reads every item and checks it before anything is written, and sho
 npm create @bitakit/app@latest email-studio -- --preset saas --with bitakit/property-inspector,bitakit/email-designer,bitakit/canvas,bitakit/webhooks --dry-run
 ```
 
-The preview lists the preset's dependencies, each item's advertised agent skills, missing plugins, setup steps and permissions. Remove `--dry-run` to create the project. Set up the server's secret box for outgoing webhooks and run the database migration. Keep the preset's `server-settings.*` entry when adding browser operations to `server.publish`. Choose the permissions for each organization role in `src/roles.ts`. Draft editing, publishing and sending can have different grants.
+The preview lists the preset's dependencies, each item's advertised agent skills, what the setup opens and who may use it, missing plugins and the steps left to you. Remove `--dry-run` to create the project. Then run `npx bitakit-data migrate` and `npm run dev`, create an account and an organization, and open **Emails** in the sidebar. Owner and admin may use everything at first; change it in `src/roles.ts`, where editing, publishing and sending can have different grants. A live server needs `BITAKIT_SECRETS_KEY` for the webhooks.
 
 ### Start from a starter
 
@@ -150,6 +151,23 @@ Run it in the root of an existing Next.js or TanStack Start project. It wires th
 | `.claude/skills/bitakit-app-development/` | The same skill for Claude Code (`/bitakit-app-development`)     |
 
 `init` prints what it wrote (`+` new, `~` changed) and what it skipped. A skill folder that already exists in either place is preserved unless you ask for an update ([below](#keep-agent-files-current)). A file that already has the wiring is left alone, so running it twice is safe. It does not install packages: it lists the missing ones (`@bitakit/core`, `@bitakit/discovery`, `@bitakit/ui`, the adapter for your framework, and `@bitakit/cli` as a dev dependency for the `bitakit` command). Install them, then run `npx bitakit generate` and `npx bitakit doctor`.
+
+## Set up an installed package
+
+A feature you install needs three things from your app: permission to answer the browser, people who may use it, and sometimes a file of its own, such as a route. One command writes them:
+
+```sh
+npm install @bitakit/billing
+npx bitakit setup @bitakit/billing
+```
+
+| It writes             | What                                                                                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bitakit.config.ts`   | The package's operations in `server.publish`, so the browser may call them                                                                                          |
+| `src/roles.ts`        | Its permissions: the owner role gets all of them; the admin role too, but only reads what has both `read` and `manage`, such as a paid plan; no other role gets any |
+| Files the package has | A route, a service or a link in the navigation, with the packages and environment names they need                                                                   |
+
+It does the same for plugin packages the named one brings: setting up a payment provider sets up billing too. It only adds. What your app has stays as it is, so you can run it again and change every line afterwards. Keys, plans and texts stay yours; the package's guide names them. `npm create @bitakit/app` with `--with` runs it for every item.
 
 ## Update BitaKit
 
@@ -430,7 +448,22 @@ export default {
 };
 ```
 
-Only published operations that declare `expose: true` are served and known to `remote`.
+Only published operations that declare `expose: true` are served and known to `remote`. `npx bitakit setup <package>` writes the entry for a package's own plugin.
+
+### Files for the app
+
+A package that needs a file in the app, such as a route that receives a service's requests, ships it in a `template/` folder: a `bitakit.template.json` in the format of a create-app template, and beside it the files at the paths they get in the app, all under `src/`. [`npx bitakit setup`](#set-up-an-installed-package) adds the files the app does not have yet:
+
+```json title="template/bitakit.template.json"
+{
+  "name": "Webhooks",
+  "dependencies": { "@bitakit/secrets": "^0.3.2" },
+  "env": { "BITAKIT_SECRETS_KEY": "" },
+  "ignore": [".data/"]
+}
+```
+
+`frameworks` and `features` (plugin IDs such as `shell`) say which apps the files fit. `env` names what a live server needs. Add `"template"` to `files` in `package.json`; `bitakit build` checks the folder and warns while the package does not ship it. Operations and permissions need no file: the build records them.
 
 ### A theme package
 

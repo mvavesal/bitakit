@@ -35,7 +35,7 @@ only trusted server code writes them. With `@bitakit/server-settings` each perso
 topic: in the app, by email, both or neither. With `@bitakit/email` system emails the email copy
 goes out in the app's look.
 
-Operations (publish them with `server: { publish: ['inbox.*'] }`): `inbox.list`, `inbox.unread`,
-`inbox.read`, `inbox.topics`.
+Operations (`npx bitakit setup @bitakit/inbox` publishes them in `bitakit.config.ts`): `inbox.list`,
+`inbox.unread`, `inbox.read`, `inbox.topics`.
 
 This package has no screen yet (no bell, no settings page). See `AGENTS.md` for the details.

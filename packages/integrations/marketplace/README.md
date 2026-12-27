@@ -18,10 +18,6 @@ Connect an organization to the services it works with: payments, shipping, a tea
 
 <!-- END:bitakit-provides -->
 
-## Set it up
-
-Publish its operations in `bitakit.config.ts` (`server: { publish: ['integrations.*'] }`), and add the route for the services' requests, `src/app/api/integrations/[hook]/route.ts` with `export const { POST } = integrationsWebhook(server);`. Connections with secret keys need `@bitakit/secrets` and the app's secret box (`src/server/services/secrets.ts`): keys are sealed for their organization and never shown again. The services send their requests to `/api/integrations/<key>`, one address per connection.
-
 ## How to use it
 
 1. Open **Settings › Integrations** as an owner or admin.
@@ -42,4 +38,5 @@ An integration is a file, `server/contributions/integrations/<name>.ts`: its set
 ## Good to know
 
 - A request that is not signed by the service is refused and starts nothing; a paused connection answers and drops its requests.
-- Every organization's connections, keys and events are its own.
+- Every organization's connections, keys and events are its own. Each connection has an address of its own for the service's requests, `/api/integrations/<key>`.
+- Secret keys are kept sealed and never shown again. In development the app makes the key that seals them; a live server needs one in `BITAKIT_SECRETS_KEY`.

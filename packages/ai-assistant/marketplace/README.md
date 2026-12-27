@@ -18,7 +18,7 @@ A chat beside every page of the app. It answers with the app's own operations as
 
 ## Set it up
 
-The chat talks to the app through its own route: add `src/app/api/ai-assistant/route.ts` with `export const { POST } = assistantHandler(server);` (`assistantHandler` from `@bitakit/ai-assistant/route`, `server` from the app's `bitakit.gen.server`), and publish `ai-assistant.*` in `bitakit.config.ts`. The assistant uses only the operations it is offered: name them in `configOverrides['ai-assistant'].tools`, or a plugin offers its own through `ai-assistant.tools`. Each needs a `title` and a `description`, so the model knows what it does. `configOverrides['ai-assistant'].name` gives the panel your own name.
+The assistant uses only the operations it is offered: name them in `configOverrides['ai-assistant'].tools` in `bitakit.config.ts`, or a plugin offers its own through `ai-assistant.tools`. Each needs a `title` and a `description`, so the model knows what it does. `configOverrides['ai-assistant'].name` gives the panel your own name.
 
 ## How to use it
 

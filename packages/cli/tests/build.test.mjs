@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { access, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { buildPlugin, findProject, pluginFiles, projectProvides } from '../src/index.mjs';
-import { link, project } from './helpers.mjs';
+import { link, project, write } from './helpers.mjs';
 
 const under = (directory, files) =>
   Object.fromEntries(
@@ -392,6 +392,38 @@ test('build refuses a permissions.ts that is not a permission declaration', asyn
     /permissions\.ts has no default export[\s\S]*give other code another file name/,
   );
   await assert.rejects(access(path.join(root, 'dist')));
+});
+
+test('build checks the template a package brings into apps and whether it is shipped', async (t) => {
+  const files = (manifest) => ({
+    'package.json': {
+      name: 'route-plugin',
+      version: '1.0.0',
+      type: 'module',
+      bitakit: { plugin: './plugin' },
+      ...manifest,
+    },
+    'tsconfig.json': tsconfig,
+    'src/setup.ts': 'export default () => {};\n',
+    'template/bitakit.template.json': { name: 'Route' },
+    // The app compiles it, not the package: its imports exist only there.
+    'template/src/app/api/route/route.ts': "export { GET } from '@/bitakit.gen.server';\n",
+  });
+  const warnings = [];
+  t.mock.method(console, 'warn', (value) => warnings.push(value));
+  const root = await project(files({ files: ['dist'] }), t);
+  await toolchain(root);
+  await buildPlugin({ cwd: root });
+  assert.deepEqual(warnings, [
+    '[bitakit] This package has a template/ folder: add "template" to files in package.json so apps get its files.',
+  ]);
+  await write(root, files({ files: ['dist', './template'] }));
+  await buildPlugin({ cwd: root });
+  await write(root, files({}));
+  await buildPlugin({ cwd: root });
+  assert.equal(warnings.length, 1, 'shipped by name, or because npm packs everything');
+  await write(root, { 'template/bitakit.template.json': { name: 'Route', route: true } });
+  await assert.rejects(buildPlugin({ cwd: root }), /bitakit\.template\.json: unknown key route/);
 });
 
 test('build needs a plugin package and reports type errors with the file', async (t) => {

@@ -45,6 +45,9 @@ instead of guessing.
 
 ## The app defines the plans
 
+`npx bitakit setup @bitakit/plans` writes `server.publish` (setting billing up does it too); the
+plans are the app's own.
+
 ```ts
 // bitakit.config.ts
 export default defineBitaKit({

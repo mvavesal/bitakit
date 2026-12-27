@@ -245,8 +245,8 @@ plus `rateLimit` and `publish` when `bitakit.config.ts` sets `server.rateLimit` 
 An installed package can ship a server half (`bitakit.server`); the server file loads it for every
 enabled package plugin. Its operations run in-process, and one with `expose: true` goes over HTTP
 (and into `remote`, the OpenAPI document and MCP) only once the app publishes it:
-`server: { publish: ['billing.charge', 'reports.*'] }`. The app's own and local plugins' operations
-need no entry.
+`server: { publish: ['billing.charge', 'reports.*'] }`. [`npx bitakit setup <package>`](/docs/cli#set-up-an-installed-package)
+writes the entry. The app's own and local plugins' operations need none.
 
 | Member                                      | What it does                                                                                                                                                           |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

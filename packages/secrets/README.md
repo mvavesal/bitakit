@@ -18,8 +18,11 @@ import { defineSecrets } from '@bitakit/secrets/server';
 export default defineSecrets();
 ```
 
+In development the server makes a key once and keeps it in `.data/secrets-key` (keep `.data/` out of
+Git). A live server needs its own and does not start without it:
+
 ```bash
-# .env — generate once, keep for the life of the data
+# generate once, keep for the life of the data
 BITAKIT_SECRETS_KEY="$(openssl rand -base64 48)"
 ```
 
