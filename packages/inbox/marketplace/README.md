@@ -18,10 +18,6 @@ Each person's notes inside an organization: a bell in the app bar with what is n
 
 <!-- END:bitakit-provides -->
 
-## Set it up
-
-Publish its operations in `bitakit.config.ts` (`server: { publish: ['inbox.*'] }`): the bell and the settings page call them from the browser. Email copies go out through the app's system emails (`@bitakit/email`) when the app has them.
-
 ## How to use it
 
 1. Open the bell in the app bar: new notes come first, similar ones are grouped ("3 times").

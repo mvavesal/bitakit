@@ -18,6 +18,7 @@
     "!dist/bitakit.gen.data",
     "discovery.mjs",
     "styles.css",
+    "template",
     "README.md",
     "AGENTS.md",
     "CLAUDE.md",

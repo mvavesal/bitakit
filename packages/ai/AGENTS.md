@@ -15,6 +15,9 @@ It needs `@bitakit/data` (one table, the organization's own: `AiCall`). It uses
 
 ## Set it up
 
+`npx bitakit setup @bitakit/ai` writes `server.publish` and the roles below; an app created with
+the package has them. The key and the models are the app's own.
+
 ```bash
 # .env.local – one of them; OpenRouter first when both are set
 OPENROUTER_API_KEY=…

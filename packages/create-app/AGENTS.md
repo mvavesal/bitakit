@@ -53,13 +53,17 @@ npx @bitakit/create-app@latest <directory> --framework next --features <list|non
   `--starter`), an Instant item of a product's app, and `--starter` or `--plugin` beside it; it
   works with `--template`. A community publisher's item is created outside a terminal only with
   `--yes`, as for a starter: pass it only for items the user asked for and name the publisher.
-  Tell the user the printed "Before it works" steps. After the install the agent skills the
-  packages ship are in `.agents/skills/` and `.claude/skills/` (a running agent session loads
-  them only when it starts again). With `--no-install`, run the printed `shell use` command
-  and `npx bitakit init --update-agent-files` after installing. Combine `--preset saas` with
-  `--with` to add features to the signed-in base. Check `--dry-run` for included packages,
-  listed skills, setup, missing plugins and permissions. Preserve the preset's published
-  operations and merge the app's choices into the same list. Grants belong to the host.
+  After the install it also writes what the packages need from the app, as `npx bitakit setup`
+  does: their operations in `server.publish`, their permissions for owner and admin in
+  `src/roles.ts`, and the files they bring. "Already set up" lists it; review the roles against
+  the product's rules. Tell the user the printed "Before it works" steps: only a person can do
+  them. The agent skills the packages ship are in `.agents/skills/` and `.claude/skills/` (a
+  running agent session loads them only when it starts again). With `--no-install`, run the
+  printed `npx bitakit setup` and `shell use` commands and
+  `npx bitakit init --update-agent-files` after installing. Combine `--preset saas` with
+  `--with` to add features to the signed-in base. Check `--dry-run` for included packages, what
+  the setup opens for each item and who may use it, listed skills, missing plugins and the steps
+  left to a person.
 - `--yes` skips prompts. Use `.` as the directory when the folder holds only `.git` and agent
   files; existing agent files are kept and merged.
 - `--plugin` creates a plugin package with a playground app; it always installs with npm.

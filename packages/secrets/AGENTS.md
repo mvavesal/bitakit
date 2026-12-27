@@ -22,7 +22,8 @@ export default defineSecrets();
 - Keep the key for the life of the data. With another key nothing sealed before opens; each value
   must then be entered again.
 - With the service in the app but no key (or a short one), the server refuses to start and the
-  error names the variable.
+  error names the variable. Only a dev server (`NODE_ENV=development`) without a key makes one, once,
+  in `.data/secrets-key`: keep `.data/` out of Git, and set a key of its own for a live server.
 - `defineSecrets({ key })` takes the key from elsewhere, for example a secret manager.
 
 ## Use (a plugin)

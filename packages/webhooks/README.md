@@ -7,9 +7,12 @@ signed, retried and recorded.
 
 ```bash
 npm install @bitakit/webhooks @bitakit/jobs @bitakit/secrets
-npx bitakit generate
+npx bitakit setup @bitakit/webhooks
 npx bitakit-data migrate
 ```
+
+The setup publishes its operations, grants `webhooks` to owner and admin and adds the app's secret
+box (`src/server/services/secrets.ts`).
 
 ```ts
 // <plugin>/server/contributions/webhook-events/shared.ts

@@ -1,7 +1,7 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { templateManifest } from './template.mjs';
+import { templateManifest } from '@bitakit/cli';
 
 /** Where the presets live: one folder each, beside `src/`, shipped with the generator. */
 const root = fileURLToPath(new URL('../presets/', import.meta.url));

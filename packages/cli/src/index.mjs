@@ -76,6 +76,7 @@ export {
   readMarketplaceFolder,
 } from './publish-listing.mjs';
 export { completeStarter } from './publish-starter.mjs';
+export { applyTemplate, readTemplate, templateManifest, templateMismatch } from './template.mjs';
 export {
   packStarter,
   readStarter,
@@ -89,6 +90,8 @@ export {
   unpackStarter,
 } from './starter-archive.mjs';
 export { appRoutes, catchAllRoute, serverRoute, serverRouteFor } from './routes.mjs';
+// The code behind `bitakit setup`, for tools that install packages themselves.
+export { describeGrants, setUpPackages } from './setup.mjs';
 export { describeSlots, formatSlots } from './slots.mjs';
 // The code behind `bitakit shell use`, for tools that choose a replaceable part themselves.
 export { candidateName, chooseCandidate, framePart, plannedParts } from './shell.mjs';

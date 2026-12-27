@@ -3,9 +3,12 @@ import path from 'node:path';
 import { execa } from 'execa';
 import validateName from 'validate-npm-package-name';
 import {
+  applyTemplate,
   packagePluginId,
+  readTemplate,
   reservedPluginNames,
   sampleFiles,
+  templateMismatch,
   validateName as validatePluginId,
   writePackageSkills,
 } from '@bitakit/cli';
@@ -17,10 +20,9 @@ import { createPluginPackage, pluginSorts } from './plugin-package.mjs';
 import { writeProjectFiles } from './project-files.mjs';
 import { createInExistingFolder, existingFolder, failUnchanged } from './existing-folder.mjs';
 import { detectPackageManager, packageManagers } from './package-manager.mjs';
-import { applyTemplate, readTemplate, templateMismatch } from './template.mjs';
 import { presetDirectory } from './presets.mjs';
 import { createStarterApp } from './starter.mjs';
-import { addItemPackages, chooseItems, itemFeatures } from './items.mjs';
+import { addItemPackages, chooseItems, itemFeatures, setUpItems } from './items.mjs';
 
 export const adapters = { next, tanstack };
 
@@ -124,7 +126,7 @@ export async function planProject(directory, options = {}) {
         )
       : undefined;
   const mismatch = template && templateMismatch(template, { framework, features });
-  if (mismatch) throw new Error(mismatch);
+  if (mismatch) throw new Error(`${mismatch} Set --framework and --features to fit it.`);
   return {
     type,
     target,
@@ -210,10 +212,10 @@ export function pluginSortOf(sort = 'feature', pluginId) {
  * Creates an app or a standalone plugin package, in a new directory or an existing folder.
  * Resolves to the target and, for an existing folder, the generated paths left out because the
  * user's own version stays (`kept`), and after an install `selection`: what `chooseItems` chose
- * for the replaceable parts the marketplace items (`plan.items`) fill and what it left open, and
- * for an app `skills`: what `writePackageSkills` answered for the agent skills its installed
- * packages ship. An error raised before anything was written to the destination has
- * `targetUnchanged: true`.
+ * for the replaceable parts the marketplace items (`plan.items`) fill and what it left open,
+ * `setup`: what `setUpItems` wrote into the app for their packages, and for an app `skills`: what
+ * `writePackageSkills` answered for the agent skills its installed packages ship. An error raised
+ * before anything was written to the destination has `targetUnchanged: true`.
  */
 export async function createProject(plan, options = {}) {
   const run =
@@ -243,13 +245,24 @@ export async function createProject(plan, options = {}) {
     // Installing runs once the project is in place, so a failed install leaves it there to inspect.
     if (plan.install) await run(plan.packageManager, ['install'], plan.target);
   }
-  // An item's candidates are read from its installed package, so choosing follows the install.
+  // What an item needs and offers is read from its installed package, so both follow the install.
+  const setup = plan.install
+    ? await setUpItems(plan.target, plan.items, {
+        // In CI pnpm refuses an install that changes the lockfile the first one wrote.
+        install: () =>
+          run(
+            plan.packageManager,
+            ['install', ...(plan.packageManager === 'pnpm' ? ['--no-frozen-lockfile'] : [])],
+            plan.target,
+          ),
+      })
+    : undefined;
   const selection = plan.install ? await chooseItems(plan.target, plan.items) : undefined;
   // The agent skills the installed packages ship, beside BitaKit's own; they too are read from
   // the installed packages. `bitakit init` copies them into an app created without an install.
   const skills =
     plan.install && plan.type !== 'plugin' ? await writePackageSkills(plan.target) : undefined;
-  return { target: plan.target, kept, selection, skills };
+  return { target: plan.target, kept, selection, setup, skills };
 }
 
 /** Native framework files first, then only the selected BitaKit composition. */

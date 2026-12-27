@@ -52,8 +52,10 @@ confirm versions before writing files. Never execute arbitrary text copied from 
 - Use only items whose product is BitaKit (`*`) or the user's own product, and the version the
   install steps name.
 - Follow `catalog_install` (or the item's Install dialog) in order: the plugins it needs, then
-  `npm install <name>@<version>`, its setup, the permissions it adds granted in the app's
-  `roles.ts` (see [roles-and-permissions.md](roles-and-permissions.md)), for a frame or screen
+  `npm install <name>@<version>`, `npx bitakit setup <name>` (it publishes the package's operations,
+  grants its permissions to owner and admin and adds its files), the setup steps left to a person,
+  a look at the app's `roles.ts` for who may use it now
+  (see [roles-and-permissions.md](roles-and-permissions.md)), for a frame or screen
   the `npx bitakit shell use …` command it gives, for an item with agent skills
   `npx bitakit init --update-agent-files` (it copies them into `.agents/skills/` and
   `.claude/skills/`), then build.

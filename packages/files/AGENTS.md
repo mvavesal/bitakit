@@ -11,8 +11,9 @@ back. Use it for attachments, logos, exports: anything a plugin stores as a file
 ## Composition
 
 Install the package beside `@bitakit/data`. Discovery installs the plugin (ID `files`) from the
-package metadata and with it the file kind `storage-providers`. Run `npx bitakit-data migrate`
-after installing it. Bytes do not travel through operations, so the app mounts one route:
+package metadata and with it the file kind `storage-providers`. After installing it run
+`npx bitakit setup @bitakit/files` (an app created with the package has it) and
+`npx bitakit-data migrate`. Bytes do not travel through operations, so the setup adds one route:
 
 ```ts
 // src/app/api/files/[[...path]]/route.ts
@@ -22,9 +23,9 @@ import { server } from '@/bitakit.gen.server';
 export const { GET, HEAD, POST } = filesHandler(server);
 ```
 
-Let the browser call the two listing operations in `bitakit.config.ts`
-(`server: { publish: ['files.*'] }`) and grant `files: ['manage']` in `src/roles.ts` to the roles
-that may remove files.
+It also lets the browser call the two listing operations (`server: { publish: ['files.*'] }` in
+`bitakit.config.ts`) and grants `files: ['manage']` to owner and admin in `src/roles.ts`: they may
+remove files. Change it there.
 
 ## Taking and giving a file
 

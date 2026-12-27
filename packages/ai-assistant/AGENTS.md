@@ -11,9 +11,10 @@ usage records and, with `@bitakit/ai-credits`, credits).
 
 ## Use it
 
-1. Install `@bitakit/ai-assistant` beside `@bitakit/ai` and `@bitakit/data`, and publish its
-   operations: `server: { publish: ['ai-assistant.*'] }` in `bitakit.config.ts`.
-2. Add the route the panel streams from:
+1. Install `@bitakit/ai-assistant` beside `@bitakit/ai` and `@bitakit/data`.
+2. Run `npx bitakit setup @bitakit/ai-assistant` (an app created with the package has it). It
+   publishes the operations (`server: { publish: ['ai-assistant.*'] }` in `bitakit.config.ts`) and
+   adds the route the panel streams from:
 
 ```ts
 // src/app/api/ai-assistant/route.ts (Next.js)

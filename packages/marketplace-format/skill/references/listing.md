@@ -13,7 +13,7 @@ person decides.
   "summary": "Show prices in the currency each person chooses, with a one-click discount.",
   "docs": "https://example.com/docs/price-badge",
   "needs": {
-    "setup": ["Place the `price-badge.open` link in your app's navigation."]
+    "setup": ["Name the currencies your app sells in: `configOverrides['price-badge'].currencies`."]
   }
 }
 ```
@@ -30,10 +30,15 @@ A typed field wins over the value read from `package.json`. See
 
 ### Setup steps
 
-`needs.setup` is what a person must do after installing that no generated step can know: place a
-link, set an environment variable, run a database step. The marketplace shows these lines in the
-install steps.
+`needs.setup` is what a person must do after installing that nobody else can know: set an
+environment variable, register an address at another service, make a choice for the app, run a
+database step. The marketplace shows these lines in the install steps, and
+`npm create @bitakit/app` prints them under "Before it works".
 
+- What `npx bitakit setup` writes into the app is no step: it publishes the package's operations,
+  grants its permissions to the owner and admin roles and adds the files of its `template/`
+  folder (a route, a service, a link in the navigation). `bitakit build` records the first two;
+  the guide of `@bitakit/cli` (`node_modules/@bitakit/cli/AGENTS.md`) describes the folder.
 - A package without such a step leaves `needs.setup` out.
 - More than 6 steps, or a step that needs explaining, goes into the page text's "Set it up"
   section; the line in the listing stays short.

@@ -15,6 +15,8 @@ package metadata and with it the file kind `audit-events`. The plugin brings its
 `npx bitakit-data migrate` after installing it. It declares the permission `audit: ['read']`;
 grant it in `src/roles.ts` to the roles that may read the log, and let the browser call the
 operations in `bitakit.config.ts`: `server: { publish: ['audit.*'] }`.
+`npx bitakit setup @bitakit/audit` writes both, for owner and admin; an app created with the
+package has them.
 
 ## An event is a file
 

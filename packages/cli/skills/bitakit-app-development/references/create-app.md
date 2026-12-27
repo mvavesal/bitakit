@@ -51,11 +51,13 @@ npx @bitakit/create-app@latest <directory> --with <publisher>/<slug>,<publisher>
 The ids are comma-separated (`...@<version>` for one version) and the option may be repeated.
 For a signed-in Next.js app, combine `--preset saas` with `--with`. The preset includes Shell,
 Better Auth, organizations, roles, data, server settings and jobs. Review `--dry-run` for each
-publisher, selected part, listed skill, missing plugin, setup step and permission. Preserve
-existing `server.publish` entries when combining features. Ask which roles need each operation
-if the product rules are unclear. Installing a package grants no access. Inspect the installed
-screen contracts with `npx bitakit slots --json`. Use `layout.auth` for the frame and
-`screen.sign-in` or `screen.sign-up` for an individual form.
+publisher, selected part, listed skill, missing plugin and setup step, and for what the setup opens
+and who may use it. After the install the generator publishes each item's operations, grants its
+permissions to owner and admin (an admin only reads what has both `read` and `manage`) and adds the
+files it brings, as `npx bitakit setup <package>` does in an existing app. Compare `src/roles.ts`
+with the product's rules and ask when they are unclear. Inspect the installed screen contracts with
+`npx bitakit slots --json`. Use `layout.auth` for the frame and `screen.sign-in` or
+`screen.sign-up` for an individual form.
 
 ### Compose a product from a request
 
@@ -87,25 +89,26 @@ npm create @bitakit/app@latest my-crm -- --starter bitakit/crm --dry-run
   foreground editor and the selected element. Its observed revision is local.
 
 Once the preview matches the request, rerun the chosen creation command without `--dry-run`.
-Check the installed package guides. Configure the app's secret service for webhooks or
-integrations and add the integration route when needed. Use the existing role policy and
-expose only requested server operations. Migrate the local app database with
+Check the installed package guides and what "Already set up" lists: published operations, roles,
+routes, the secret service. Withdraw what the product does not want in `server.publish` and
+`src/roles.ts`. Migrate the local app database with
 `npx bitakit-data migrate`. Verify `npm run typecheck`, `npx bitakit doctor` and
 `npm run build`, then test sign-in, a complete feature flow and isolation across two
 organizations using local fixtures. Report any remaining provider setup explicitly.
 
 ### Installation behavior
 
-The generator adds the packages to `package.json`, adds the feature an item is or needs
-and chooses a layout or sign-in look in `bitakit.config.ts` after the install; the first item
-named gets a part, and the output names `npx bitakit shell use <package>` for the others. A
+The generator adds the packages to `package.json`, adds the feature an item is or needs,
+sets the items up and chooses a layout or sign-in look in `bitakit.config.ts` after the install;
+the first item named gets a part, and the output names `npx bitakit shell use <package>` for the
+others. A
 community publisher's item is created outside a terminal only with `--yes`: tell the user the
 publisher and pass it only for items they asked for. Tell them the printed "Before it works"
 steps. The agent skills the packages ship are copied into `.agents/skills/` and
 `.claude/skills/` after the install; this session loads them only when it starts again. A
 Starter goes to `--starter`; an Instant item installs from the Marketplace page of its
 product's app. In an existing app, install an item with the commands its marketplace page
-shows instead.
+shows instead: `npm install <package>`, then `npx bitakit setup <package>`.
 
 The generator installs with the package manager that started it; the `npx` form uses npm.
 For pnpm, Yarn or Bun, start it with that tool and the same arguments, or pass

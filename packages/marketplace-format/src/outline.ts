@@ -13,7 +13,7 @@ const note = (text: string) => `<!-- ${text} -->`;
 const sectionNotes: Record<PageSectionId, string> = {
   'what-you-get': '',
   'set-it-up':
-    'Only what the generated install steps cannot know: where to place the link, environment variables, a database step. One paragraph or a short list per step.',
+    'Only what a person has to do: environment variables, an account at another service, a choice for the app, a database step. One paragraph or a short list per step.',
   'how-to-use': 'Two to five steps a person does, in the order they do them, with a picture.',
   configuration: '',
   permissions: 'One line per resource that says why the package needs it.',

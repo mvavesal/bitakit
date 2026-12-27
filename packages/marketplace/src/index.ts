@@ -48,6 +48,7 @@ export {
   relativePath,
   sameContains,
   samePermissions,
+  setupCommand,
   slotManifestSchema,
   starterCheck,
   starterCommand,

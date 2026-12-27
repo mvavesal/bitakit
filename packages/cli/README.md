@@ -40,6 +40,28 @@ in new apps; `npx @bitakit/create-app .` creates the app in a folder that holds 
 agent files, so the skill lands where an open agent session works. See the [skill README](skills/bitakit-app-development/README.md) for how to use it
 and requests to try.
 
+## Set an installed package up
+
+```sh
+npm install @acme/orders
+npx bitakit setup @acme/orders
+```
+
+`setup` writes what an installed plugin package needs from the app, for the named packages and the
+plugin packages they bring:
+
+- `bitakit.config.ts`: the operations they expose (`server.publish`), so the browser may call them;
+- `src/roles.ts`: the permissions they declare. The role with `standard: 'owner'` gets all of them,
+  the one with `standard: 'admin'` too, except that it only reads what has both `read` and `manage`
+  (a paid plan). No other role gets any;
+- the files of their [`template/` folder](#files-for-the-app-template): a route, a service, a link
+  in the navigation, with the packages, environment names and ignored paths these files need.
+
+It only adds. A file, a permission or a published operation the app has stays as it is, so running it
+again writes nothing. It prints what it wrote, the install that is left when it added a package, and
+the line to write by hand where it could not edit a file. Keys, plans and texts stay yours; the
+package's guide names them.
+
 ## Update BitaKit
 
 Keep every `@bitakit/*` package on one release line (0.2.x, then 0.3.x). Only packages whose
@@ -400,6 +422,32 @@ build copies each folder to `dist/skills/`). A package with skills and nothing e
 on the marketplace: its page needs no pictures. `unresolved` names the files whose values are not literals. The page commands
 below make the "What you get" and "Configuration" tables of a marketplace page from the same
 facts.
+
+### Files for the app (`template/`)
+
+An app writes no file for a package's operations and permissions: the build records them, and
+`npx bitakit setup` reads the records. A package that also needs a file in the app (a route, a
+service, a link in the navigation) ships it in `template/`: a `bitakit.template.json`, and beside it
+the files at the paths they get in the app, all under `src/`.
+
+```json
+{
+  "name": "Orders",
+  "frameworks": ["next"],
+  "dependencies": { "@acme/orders-client": "^1.2.0" },
+  "env": { "ORDERS_KEY": "" },
+  "ignore": [".data/"]
+}
+```
+
+- `frameworks` (`["next"]` for a route) and `features` (plugin IDs such as `shell`) say which apps
+  the files fit. In any other app `setup` names the files and leaves them to the person.
+- `dependencies` and `devDependencies` are the packages the files import, `ignore` the paths they
+  write at runtime.
+- `env` names what a live server needs. A value development needs too is a step for a person: put it
+  into the listing's `needs.setup`.
+- Add `"template"` to `files` in `package.json`. `bitakit build` checks the folder and warns while the
+  package does not ship it.
 
 ## Make the marketplace page
 

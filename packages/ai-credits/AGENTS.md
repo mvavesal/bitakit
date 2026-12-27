@@ -21,6 +21,9 @@ never requires them:
 
 ## Set it up
 
+`npx bitakit setup @bitakit/ai-credits` writes `server.publish` and the roles below; an app
+created with the package has them. Prices and packs are the app's own.
+
 ```ts
 // bitakit.config.ts
 export default defineBitaKit({

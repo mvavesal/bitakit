@@ -41,7 +41,9 @@ for them: `listingSchema` (`bitakit.listing@1`), `pageSchema` (`bitakit.page@1`)
   from `dist/plugin.slots.json` and `dist/plugin.provides.json`. `isPluginPart(id)` tells a part
   from `themes` and `skills`. Alongside `contains`, the helper returns optional `skills` with names
   and descriptions for the listing. Only accept those from the verified package.
-  `installSteps` adds `copySkillsCommand` for a package with skills. Instant steps include
+  `installSteps` adds `setupCommand` (`npx bitakit setup <name>`, which writes the package's
+  operations, permissions and files into the app; none for a look, a theme or skills that add no
+  permission) and `copySkillsCommand` for a package with skills. Instant steps include
   prerequisite plugins, host availability and setup.
 - `skillNameSchema`, `skillFrontmatterSchema` and `skillLimits`: an agent skill's `SKILL.md`
   frontmatter in the Agent Skills format (`name` as lowercase words joined by `-`, at most 64

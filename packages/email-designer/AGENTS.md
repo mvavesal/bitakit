@@ -44,7 +44,9 @@ An app that installs the package gets two pages without writing one:
 
 The action `email-designer.open` ("Emails") links to the list. It has no place of its own: the app
 puts it where it wants it, for example with an Action of its own
-(`href: '/email-designer'`, `slots: ['shell.navigation']`).
+(`href: '/email-designer'`, `slots: ['shell.navigation']`). In an app with the Shell,
+`npx bitakit setup @bitakit/email-designer` writes that Action (`src/actions/emails.ts`), publishes
+the operations and grants `emails` to owner and admin; an app created with the package has it all.
 
 **Each screen is a replaceable part.** One file in the app, or in any plugin, replaces it; nothing
 else changes:

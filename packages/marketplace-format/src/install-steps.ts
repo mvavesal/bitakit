@@ -31,7 +31,7 @@ export type InstallSteps = {
   readonly commands: readonly string[];
   /** Every step in words, the commands included. */
   readonly steps: readonly string[];
-  /** What a package adds to the app's roles (`resource: operation, …`), to grant in `roles.ts`. */
+  /** The permissions a package adds (`resource: operation, …`), which `roles.ts` grants. */
   readonly permissions: readonly string[];
   readonly needs: InstallStepsItem['needs'];
 };
@@ -41,6 +41,20 @@ export type InstallSteps = {
  * `.agents/skills/` and `.claude/skills/` folders, keeping a copy someone edited.
  */
 export const copySkillsCommand = 'npx bitakit init --update-agent-files';
+
+/**
+ * The command that writes what a package needs from an app into it (`bitakit setup`, from
+ * `@bitakit/cli`): its published operations, the owner's and admin's permissions and its files.
+ * Undefined when the item is no package, or a look, a theme or agent skills that add no permission.
+ */
+export function setupCommand(
+  item: Pick<InstallStepsItem, 'artifact' | 'contains' | 'permissions'>,
+): string | undefined {
+  if (item.artifact.type !== 'npm' || !item.artifact.name) return undefined;
+  return item.contains.length && !addedPermissions(item).length
+    ? undefined
+    : `npx bitakit setup ${item.artifact.name}`;
+}
 
 /** The npm command that adds a package at one version. */
 export const npmInstallCommand = ({ name, version }: { name: string; version: string }) =>
@@ -57,11 +71,11 @@ export const productApp = (item: Pick<InstallStepsItem, 'product'>) =>
   item.product.id === '*' ? 'your BitaKit app' : `your ${item.product.name} app`;
 
 /**
- * The install steps of one item version. A package is added with npm, its added permissions are
- * granted to the app's roles, one that fills replaceable parts (a frame, a sign-in frame, screens)
- * is chosen with `chooseCommand`, and the app is built; the plugins it needs and its setup come
- * first. A starter is created with `starterCommand`. Anything else installs from the Marketplace
- * page of the product's app.
+ * The install steps of one item version. A package is added with npm and set up with
+ * `setupCommand`; then come the steps only a person can do (`needs.setup`, who may use what it
+ * adds). One that fills replaceable parts (a frame, a sign-in frame, screens) is chosen with
+ * `chooseCommand`, and the app is built; the plugins it needs come first. A starter is created
+ * with `starterCommand`. Anything else installs from the Marketplace page of the product's app.
  */
 export function installSteps(item: InstallStepsItem): InstallSteps {
   const way = item.kind.installWay;
@@ -89,6 +103,7 @@ export function installSteps(item: InstallStepsItem): InstallSteps {
   const { artifact } = item;
   if (artifact.type === 'npm' && artifact.name && artifact.version) {
     const add = npmInstallCommand({ name: artifact.name, version: artifact.version });
+    const setUp = setupCommand(item);
     const choose = chooseCommand(item);
     // Several candidates for one part; several themes are no variants to choose.
     const variants =
@@ -103,15 +118,18 @@ export function installSteps(item: InstallStepsItem): InstallSteps {
     );
     return {
       ...base,
-      commands: [add, ...(choose ? [choose] : []), ...copySkills],
+      commands: [add, ...(setUp ? [setUp] : []), ...(choose ? [choose] : []), ...copySkills],
       steps: [
         ...(plugins.length ? [`It needs these plugins in the app: ${plugins.join(', ')}.`] : []),
         `Add it to your app: ${add}`,
+        ...(setUp
+          ? [
+              `Write what it needs into your app: ${setUp} (it publishes its operations, lets owner and admin use it and adds its files; it changes nothing you have).`,
+            ]
+          : []),
         ...item.needs.setup.map((step) => `Set it up: ${step}`),
         ...(permissions.length
-          ? [
-              `Grant the permissions it adds to roles in your app's roles.ts: ${permissions.join('; ')}.`,
-            ]
+          ? [`Check in your app's roles.ts who may use it: ${permissions.join('; ')}.`]
           : []),
         ...(choose
           ? [

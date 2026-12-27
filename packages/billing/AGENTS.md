@@ -20,6 +20,10 @@ only and nothing can be bought.
 
 ## Set it up
 
+`npx bitakit setup @bitakit/billing` writes `server.publish`, the roles and the route below;
+setting a provider's package up does it too, and an app created with the package has them. The
+plans and their prices are the app's own.
+
 ```ts
 // bitakit.config.ts
 export default defineBitaKit({

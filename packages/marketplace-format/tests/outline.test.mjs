@@ -178,7 +178,7 @@ test('the outline, filled, passes the check', () => {
   const words = {
     'What it does and for whom':
       'Price badge shows a price in the currency each person chooses in Settings. Put it next to a product, a plan or a checkout total; one click applies a discount.',
-    'Only what the generated install steps cannot know':
+    'Only what a person has to do':
       'Set `PRICE_API_URL` to the address of your price service, for example in `.env.local`.',
     'Two to five steps a person does':
       '1. Open Price badge in the navigation.\n2. Choose Apply 10% discount.\n3. Choose a currency under Settings, Price badge.',

@@ -152,7 +152,8 @@ code that imports React or the plugin's `ui/`.
   `@bitakit/mcp` (MCP tools) are optional packages over the same operations. Public operations are
   [rate-limited](/docs/reference/server#rate-limits) and trusted origins get CORS on every one.
 - **Packages publish nothing by themselves.** A package's server half (`bitakit.server`) runs
-  in-process; its operations go over HTTP only once the app lists them in `server.publish`.
+  in-process; its operations go over HTTP only once the app lists them in `server.publish`, which
+  [`npx bitakit setup <package>`](/docs/cli#set-up-an-installed-package) writes for you.
 - **Next.js is proven.** `bitakit add action … --server` writes the Next.js route and a TanStack
   Start route; other hosts are not covered.
 

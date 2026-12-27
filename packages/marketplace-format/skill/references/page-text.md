@@ -74,16 +74,16 @@ The outline already shows the first picture the scene list will make. Until
 ## Support
 ```
 
-| Section            | On the page                        | What to write                                                                                                        |
-| ------------------ | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `## What you get`  | Always                             | The generated table; one sentence above it when the table needs one                                                  |
-| `## Set it up`     | When the listing names setup steps | Only what the generated install steps cannot know: where to place the link, an environment variable, a database step |
-| `## How to use it` | Always                             | Two to five steps a person does, in the order they do them, with a picture                                           |
-| `## Configuration` | When the package has settings      | The generated table; one sentence per setting where the name does not say it                                         |
-| `## Permissions`   | When the package adds permissions  | One line per resource that says why the package needs it; name the resource as the package declares it               |
-| `## Extend it`     | When other plugins can build on it | The slots, events and Actions other plugins can use, each with one sentence                                          |
-| `## Good to know`  | When there is something            | Limits, where data lives, what it does not do                                                                        |
-| `## Support`       | When there is a place to ask       | Where to ask and report problems; the documentation link                                                             |
+| Section            | On the page                        | What to write                                                                                                               |
+| ------------------ | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `## What you get`  | Always                             | The generated table; one sentence above it when the table needs one                                                         |
+| `## Set it up`     | When the listing names setup steps | Only what a person has to do: an environment variable, an account at another service, a choice for the app, a database step |
+| `## How to use it` | Always                             | Two to five steps a person does, in the order they do them, with a picture                                                  |
+| `## Configuration` | When the package has settings      | The generated table; one sentence per setting where the name does not say it                                                |
+| `## Permissions`   | When the package adds permissions  | One line per resource that says why the package needs it; name the resource as the package declares it                      |
+| `## Extend it`     | When other plugins can build on it | The slots, events and Actions other plugins can use, each with one sentence                                                 |
+| `## Good to know`  | When there is something            | Limits, where data lives, what it does not do                                                                               |
+| `## Support`       | When there is a place to ask       | Where to ask and report problems; the documentation link                                                                    |
 
 Remove an optional section that has nothing to say rather than writing "None". "What you get"
 and "How to use it" always stay, and each needs text of its own: a heading with nothing under it
@@ -172,14 +172,11 @@ price back.
 
 ## Set it up
 
-Place the link to the page where your app's navigation is. With Shell, add it in the app's
-`src/setup.ts`:
+People choose among euro, US dollar, pound sterling and yen. Name the ones your app sells in, in
+`bitakit.config.ts`:
 
 ```ts
-scope.slots.attach(
-  { slot: 'shell.navigation', actionId: 'price-badge.open' },
-  { availability: 'wait' },
-);
+configOverrides: { 'price-badge': { currencies: ['EUR', 'USD'] } },
 ```
 
 ## How to use it

@@ -1,0 +1,10 @@
+{
+  "name": "Webhooks",
+  "dependencies": {
+    "@bitakit/secrets": "^0.3.2"
+  },
+  "env": {
+    "BITAKIT_SECRETS_KEY": ""
+  },
+  "ignore": [".data/"]
+}

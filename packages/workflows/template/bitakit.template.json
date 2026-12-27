@@ -1,0 +1,7 @@
+{
+  "name": "Workflows",
+  "features": ["shell"],
+  "dependencies": {
+    "reicon-react": "1.2.5"
+  }
+}

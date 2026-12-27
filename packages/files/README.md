@@ -7,9 +7,12 @@ back only to its members.
 
 ```bash
 npm install @bitakit/files
-npx bitakit generate
+npx bitakit setup @bitakit/files
 npx bitakit-data migrate
 ```
+
+The setup publishes its operations, grants `files` to owner and admin and adds the route the bytes
+travel on:
 
 ```ts
 // src/app/api/files/[[...path]]/route.ts
