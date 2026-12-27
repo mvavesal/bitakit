@@ -1,5 +1,13 @@
 # @bitakit/marketplace
 
+## 0.3.18
+
+### Patch Changes
+
+- 5fa1e3e: The app skill sends every package search to the marketplace and lists all catalog tools, as the marketplace package's guide now does. The publishing guide says which publisher must be chosen before a terminal sign-in is confirmed, and how a page draft is submitted and shown.
+- Updated dependencies [5fa1e3e]
+  - @bitakit/marketplace-format@0.3.6
+
 ## 0.3.17
 
 ### Patch Changes
