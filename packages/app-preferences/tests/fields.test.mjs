@@ -347,6 +347,51 @@ test('validation failures show the reason and keep the entry for correction', as
   }
 });
 
+for (const entry of [
+  { key: 'prefs.name', selector: 'input[type=text]', stored: 'Ada', typed: 'Grace', next: 'Grace' },
+  {
+    key: 'prefs.bio',
+    selector: 'textarea',
+    stored: '',
+    typed: 'A longer text',
+    next: 'A longer text',
+  },
+  { key: 'prefs.pageSize', selector: 'input[type=number]', stored: '20', typed: '50', next: 50 },
+])
+  test(`SettingField ${entry.key}: a refused save keeps the typed entry for correction`, async () => {
+    const storage = controlledStorage();
+    const view = await renderApp(h(SettingField, { settingKey: entry.key }), { config, storage });
+    const { container } = view;
+    const input = () => container.querySelector(entry.selector);
+    try {
+      assert.equal(input().value, entry.stored);
+      storage.fail('offline');
+      storage.hold();
+      await edit(container, entry.selector, entry.typed);
+      assert.equal(input().value, entry.typed, 'the entry shows while its write is on its way');
+      storage.release();
+      await act(tick);
+      assert.match(
+        text(container.querySelector('[role=alert]')),
+        /The change could not be saved: offline/,
+      );
+      assert.equal(input().value, entry.typed, 'the refused entry stays visible');
+      assert.equal(storage.data.has(entry.key), false, 'nothing was stored');
+      await press(input(), 'Escape');
+      assert.equal(input().value, entry.stored, 'Escape restores the confirmed value');
+
+      // The same entry again once the storage answers: saved, and the control follows it.
+      storage.succeed();
+      await edit(container, entry.selector, entry.typed);
+      await act(tick);
+      assert.equal(container.querySelector('[role=alert]'), null);
+      assert.deepEqual(storage.data.get(entry.key), entry.next);
+      assert.equal(input().value, entry.typed);
+    } finally {
+      await view.unmount();
+    }
+  });
+
 test('read-only and failed loads explain themselves; hidden settings render by key', async () => {
   const storage = {
     load: (key) => {

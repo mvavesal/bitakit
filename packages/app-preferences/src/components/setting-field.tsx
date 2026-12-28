@@ -136,6 +136,12 @@ export function SettingField(props: SettingFieldProps) {
   const linked = useLinkedSetting(anchor, ids.control);
   // The value a running write is about to confirm; draft-based controls keep their own.
   const [draft, setDraft] = useState<{ value: unknown; token: number }>();
+  // What the storage last confirmed. The store shows a new value from the moment it is set and
+  // returns to the stored one when the write is refused. A control with its own draft follows
+  // confirmed values only: following that return would replace the entry the person is about to
+  // correct.
+  const [confirmed, setConfirmed] = useState(setting.value);
+  if (!setting.pending && !Object.is(confirmed, setting.value)) setConfirmed(setting.value);
   const [rejected, setRejected] = useState<string>();
   const latest = useRef(0);
   const resetButton = useRef<HTMLButtonElement>(null);
@@ -258,7 +264,7 @@ export function SettingField(props: SettingFieldProps) {
         <Control
           field={field}
           id={ids.control}
-          value={draft ? draft.value : setting.value}
+          value={draft ? draft.value : draftControls.has(Control) ? confirmed : setting.value}
           onChange={(value: unknown) => write(() => setting.set(value), value)}
           disabled={disabled}
           describedBy={describedBy}
