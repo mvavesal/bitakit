@@ -27,11 +27,12 @@ export function useSlotPayload(schema: InputSchema<any> | undefined, payload: un
   // False while the server renders and in the render that hydrates its HTML, true in every other
   // render. Nothing is checked there, as before: the server sends the outlet's fallback, and a
   // payload that is complete only in the browser (the signed-in person, a loaded setting) fails
-  // no server render. React renders again right after hydration.
-  const browser = useSyncExternalStore(never, inBrowser, onServer);
-  // A schema that answers at once is asked while rendering, so the outlet has its checked payload
-  // in the same render: at its first one in the browser and whenever the payload changes. Waiting
-  // for the effect below left the outlet without a payload for a moment each time, which
+  // no server render. React renders again right after hydration. An outlet without a schema
+  // checks nothing, so it reads true everywhere and hydration costs it no second render.
+  const browser = useSyncExternalStore(never, inBrowser, schema ? onServer : inBrowser);
+  // A schema that answers at once is asked while rendering, so the outlet has a payload that
+  // passes in the same render: at its first one in the browser and whenever the payload changes.
+  // Waiting for the effect below left the outlet without a payload for a moment each time, which
   // unmounted its contributions (their own state went, the fallback flashed) and mounted them
   // again.
   const direct = useMemo(() => {
@@ -47,7 +48,14 @@ export function useSlotPayload(schema: InputSchema<any> | undefined, payload: un
     error?: Error;
   }>();
   useEffect(() => {
-    if (!browser || !schema || direct) return;
+    if (!browser || !schema || direct?.ok) return;
+    // A payload that failed while rendering is reported from here, one commit later, as it always
+    // was. An outlet whose payload is completed by an effect of the same render (the signed-in
+    // person, a measured size) shows its fallback for that render and never the failure.
+    if (direct) {
+      setResult({ schema, source, error: direct.error });
+      return;
+    }
     let active = true;
     void validate(schema, source).then(
       (value) => {
@@ -67,10 +75,7 @@ export function useSlotPayload(schema: InputSchema<any> | undefined, payload: un
     };
   }, [browser, schema, source, direct]);
   if (!schema) return { pending: false, value: payload, error: undefined };
-  if (direct)
-    return direct.ok
-      ? { pending: false, value: direct.value, error: undefined }
-      : { pending: false, value: undefined, error: direct.error };
+  if (direct?.ok) return { pending: false, value: direct.value, error: undefined };
   if (result?.schema !== schema || !Object.is(result.source, source))
     return { pending: true, value: undefined, error: undefined };
   return { pending: false, value: result.value, error: result.error };

@@ -1,9 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createElement as h, act, useEffect, useState, useSyncExternalStore } from 'react';
+import {
+  createElement as h,
+  act,
+  Component,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { defineAction, defineService, defineSlot } from '@bitakit/core';
 import { BitaKitRuntimeProvider, Action, PluginSlot, useSlot, useBitaKit } from '../dist/index.js';
-import { installDom, mount, click, tick, deferred } from './support.mjs';
+import { installDom, mount, click, tick, deferred, silenced } from './support.mjs';
 installDom();
 
 test('two outlets bind one Action independently, with live presentation and per-input pending', async () => {
@@ -316,6 +323,107 @@ test('the server and the hydrating render check no payload: the fallback is sent
   } finally {
     await act(async () => root?.unmount());
     container.remove();
+  }
+});
+
+test('a payload that an effect of the same render completes shows the fallback and then the contribution, never the failure', async () => {
+  const asked = [];
+  const config = {
+    slots: {
+      card: defineSlot({
+        accepts: 'component',
+        payload: {
+          parse(value) {
+            asked.push(value.userId);
+            if (typeof value.userId !== 'string') throw new Error('A person is required.');
+            return value;
+          },
+        },
+      }),
+    },
+    ui: { slots: [{ slot: 'card', component: ({ payload }) => h('b', null, payload.userId) }] },
+  };
+  const failures = [];
+  class Boundary extends Component {
+    state = { failed: false };
+    static getDerivedStateFromError() {
+      return { failed: true };
+    }
+    componentDidCatch(error) {
+      failures.push(error.message);
+    }
+    render() {
+      return this.state.failed ? h('u', null, 'failed') : this.props.children;
+    }
+  }
+  function Outlet({ person }) {
+    // Like a page reached inside the app: the person is known only after the first render.
+    const [userId, setUserId] = useState();
+    useEffect(() => setUserId(person), [person]);
+    return h(PluginSlot, { name: 'card', payload: { userId }, fallback: h('i', null, 'loading') });
+  }
+  const tree = (person) =>
+    h(BitaKitRuntimeProvider, { config }, h(Boundary, null, h(Outlet, { person })));
+  const view = await mount(tree('ada'));
+  try {
+    await act(tick);
+    assert.deepEqual(failures, [], 'the payload of the first render is not reported as a failure');
+    assert.equal(view.container.textContent, 'ada');
+    assert.deepEqual([...new Set(asked)], [undefined, 'ada']);
+  } finally {
+    await view.unmount();
+  }
+  // A payload that stays incomplete is still reported, one commit later.
+  const { value: stays, errors } = await silenced(async () => {
+    const stuck = await mount(tree(undefined));
+    await act(tick);
+    const text = stuck.container.textContent;
+    await stuck.unmount();
+    return text;
+  });
+  assert.equal(stays, 'failed');
+  assert.deepEqual(failures, ['A person is required.']);
+  assert.ok(errors.length > 0);
+});
+
+test('an outlet without a payload schema renders once when it is hydrated; one with a schema renders again to check its payload', async () => {
+  const { renderToString } = await import('react-dom/server');
+  const { hydrateRoot } = await import('react-dom/client');
+  const { useSlotPayload } = await import('../dist/hooks/use-slot-payload.js');
+  const payload = { page: 'home' };
+  for (const [schema, expected] of [
+    [undefined, 1],
+    [{ parse: (value) => value }, 2],
+  ]) {
+    let renders = 0,
+      answer;
+    function Outlet() {
+      renders++;
+      answer = useSlotPayload(schema, payload);
+      return h('b', null, answer.pending ? 'pending' : answer.value.page);
+    }
+    const html = renderToString(h(Outlet));
+    assert.equal(html, schema ? '<b>pending</b>' : '<b>home</b>');
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    document.body.append(container);
+    const errors = [];
+    let root;
+    try {
+      renders = 0;
+      await act(async () => {
+        root = hydrateRoot(container, h(Outlet), {
+          onRecoverableError: (error) => errors.push(error),
+        });
+      });
+      await act(tick);
+      assert.deepEqual(errors, []);
+      assert.equal(container.textContent, 'home');
+      assert.equal(renders, expected, schema ? 'with a schema' : 'without a schema');
+    } finally {
+      await act(async () => root?.unmount());
+      container.remove();
+    }
   }
 });
 
