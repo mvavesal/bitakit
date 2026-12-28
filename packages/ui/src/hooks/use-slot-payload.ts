@@ -28,7 +28,7 @@ export function useSlotPayload(schema: InputSchema<any> | undefined, payload: un
   // render. Nothing is checked there, as before: the server sends the outlet's fallback, and a
   // payload that is complete only in the browser (the signed-in person, a loaded setting) fails
   // no server render. React renders again right after hydration. An outlet without a schema
-  // checks nothing, so it reads true everywhere and hydration costs it no second render.
+  // checks nothing, so it reads true everywhere and this adds no render to its hydration.
   const browser = useSyncExternalStore(never, inBrowser, schema ? onServer : inBrowser);
   // A schema that answers at once is asked while rendering, so the outlet has a payload that
   // passes in the same render: at its first one in the browser and whenever the payload changes.
@@ -46,6 +46,8 @@ export function useSlotPayload(schema: InputSchema<any> | undefined, payload: un
     source: unknown;
     value?: unknown;
     error?: Error;
+    /** The check while rendering that found this failure; none when the schema answered later. */
+    check?: object;
   }>();
   useEffect(() => {
     if (!browser || !schema || direct?.ok) return;
@@ -53,7 +55,7 @@ export function useSlotPayload(schema: InputSchema<any> | undefined, payload: un
     // was. An outlet whose payload is completed by an effect of the same render (the signed-in
     // person, a measured size) shows its fallback for that render and never the failure.
     if (direct) {
-      setResult({ schema, source, error: direct.error });
+      setResult({ schema, source, error: direct.error, check: direct });
       return;
     }
     let active = true;
@@ -76,7 +78,11 @@ export function useSlotPayload(schema: InputSchema<any> | undefined, payload: un
   }, [browser, schema, source, direct]);
   if (!schema) return { pending: false, value: payload, error: undefined };
   if (direct?.ok) return { pending: false, value: direct.value, error: undefined };
-  if (result?.schema !== schema || !Object.is(result.source, source))
+  // A failure found while rendering counts only for the check that found it. A payload that
+  // passes stores nothing, so the failure of an earlier payload is still kept when the very same
+  // value comes back (`undefined` again, one reused object): it is pending and reported anew, as
+  // the first time, and an effect of that render may complete it again.
+  if (result?.schema !== schema || !Object.is(result.source, source) || result.check !== direct)
     return { pending: true, value: undefined, error: undefined };
   return { pending: false, value: result.value, error: result.error };
 }

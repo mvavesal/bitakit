@@ -341,8 +341,24 @@ test('a payload that an effect of the same render completes shows the fallback a
         },
       }),
     },
-    ui: { slots: [{ slot: 'card', component: ({ payload }) => h('b', null, payload.userId) }] },
+    ui: {
+      slots: [
+        {
+          slot: 'card',
+          component: ({ payload }) => {
+            shown.push(payload.userId);
+            return h('b', null, payload.userId);
+          },
+        },
+      ],
+    },
   };
+  // What is drawn, in order: the fallback, or the person the contribution was given.
+  const shown = [];
+  function Loading() {
+    shown.push('fallback');
+    return h('i', null, 'loading');
+  }
   const failures = [];
   class Boundary extends Component {
     state = { failed: false };
@@ -360,7 +376,7 @@ test('a payload that an effect of the same render completes shows the fallback a
     // Like a page reached inside the app: the person is known only after the first render.
     const [userId, setUserId] = useState();
     useEffect(() => setUserId(person), [person]);
-    return h(PluginSlot, { name: 'card', payload: { userId }, fallback: h('i', null, 'loading') });
+    return h(PluginSlot, { name: 'card', payload: { userId }, fallback: h(Loading) });
   }
   const tree = (person) =>
     h(BitaKitRuntimeProvider, { config }, h(Boundary, null, h(Outlet, { person })));
@@ -370,10 +386,13 @@ test('a payload that an effect of the same render completes shows the fallback a
     assert.deepEqual(failures, [], 'the payload of the first render is not reported as a failure');
     assert.equal(view.container.textContent, 'ada');
     assert.deepEqual([...new Set(asked)], [undefined, 'ada']);
+    // Drawn on the way: the fallback, then the contribution with the person, and nothing else.
+    assert.deepEqual([...new Set(shown)], ['fallback', 'ada']);
   } finally {
     await view.unmount();
   }
   // A payload that stays incomplete is still reported, one commit later.
+  shown.length = 0;
   const { value: stays, errors } = await silenced(async () => {
     const stuck = await mount(tree(undefined));
     await act(tick);
@@ -383,10 +402,100 @@ test('a payload that an effect of the same render completes shows the fallback a
   });
   assert.equal(stays, 'failed');
   assert.deepEqual(failures, ['A person is required.']);
+  assert.deepEqual([...new Set(shown)], ['fallback'], 'its contribution is never drawn');
   assert.ok(errors.length > 0);
 });
 
-test('an outlet without a payload schema renders once when it is hydrated; one with a schema renders again to check its payload', async () => {
+test('a failure reported for an earlier payload is not shown when the same value comes back and an effect completes it again', async () => {
+  const config = {
+    slots: {
+      card: defineSlot({
+        accepts: 'component',
+        payload: {
+          parse(value) {
+            if (!value) throw new Error('An account is required.');
+            return value;
+          },
+        },
+      }),
+    },
+    ui: {
+      slots: [
+        {
+          slot: 'card',
+          component: ({ payload }) => {
+            drawn.push(payload.id);
+            return h('b', null, payload.id);
+          },
+        },
+      ],
+    },
+  };
+  // What is drawn, in order: the fallback, or the account the contribution was given.
+  const drawn = [];
+  function Loading() {
+    drawn.push('fallback');
+    return h('i', null, 'loading');
+  }
+  const failures = [];
+  class Boundary extends Component {
+    state = { failed: false };
+    static getDerivedStateFromError() {
+      return { failed: true };
+    }
+    componentDidCatch(error) {
+      failures.push(error.message);
+    }
+    render() {
+      return this.state.failed ? h('u', null, 'failed') : this.props.children;
+    }
+  }
+  let next = 0,
+    clear,
+    fill = true;
+  function Outlet() {
+    // A bare value as the payload: `undefined` is the very same value each time it comes back.
+    const [account, setAccount] = useState();
+    clear = () => setAccount(undefined);
+    useEffect(() => {
+      if (!account && fill) setAccount({ id: `account-${++next}` });
+    }, [account]);
+    return h(PluginSlot, { name: 'card', payload: account, fallback: h(Loading) });
+  }
+  const view = await mount(h(BitaKitRuntimeProvider, { config }, h(Boundary, null, h(Outlet))));
+  try {
+    await act(tick);
+    const texts = [view.container.textContent];
+    // Switching the account empties the payload and the same effect fills it again, twice: the
+    // failure stored for the first `undefined` belongs to that check alone.
+    for (let round = 0; round < 2; round++) {
+      await act(async () => clear());
+      await act(tick);
+      texts.push(view.container.textContent);
+    }
+    assert.deepEqual(failures, [], 'no failure of an earlier payload is shown');
+    assert.deepEqual(texts, ['account-1', 'account-2', 'account-3']);
+    // In between the outlet shows its fallback for the one commit without a payload that passes;
+    // the contribution is given checked payloads only.
+    assert.deepEqual(
+      drawn.filter((entry, at) => entry !== drawn[at - 1]),
+      ['fallback', 'account-1', 'fallback', 'account-2', 'fallback', 'account-3'],
+    );
+    // The same value that nothing completes is still reported, one commit later.
+    fill = false;
+    const { errors } = await silenced(async () => {
+      await act(async () => clear());
+      await act(tick);
+    });
+    assert.equal(view.container.textContent, 'failed');
+    assert.deepEqual(failures, ['An account is required.']);
+    assert.ok(errors.length > 0);
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('checking the payload adds no render when a component without a payload schema is hydrated; with a schema it renders again to check', async () => {
   const { renderToString } = await import('react-dom/server');
   const { hydrateRoot } = await import('react-dom/client');
   const { useSlotPayload } = await import('../dist/hooks/use-slot-payload.js');
