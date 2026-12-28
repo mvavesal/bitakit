@@ -178,6 +178,12 @@ function Status() {
 }
 ```
 
+A reader that needs only the declarations passes `{ live: false }`:
+`useRuntimeInventory({ live: false })` or `observeRuntimeInventory(runtime, { live: false })`.
+`live` stays `null`, and the snapshot changes when plugins are added, removed or switched, not on
+every lifecycle, Action or slot change. Use it wherever the running state is not shown, above all
+in a provider that is mounted for the whole app.
+
 | Field                                  | Evidence and limits                                                                                  |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `static.plugins`                       | IDs, configured enablement, public metadata, dependency names and declarations.                      |

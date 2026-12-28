@@ -12,7 +12,8 @@ import { inventoryPackages } from '../../installed.js';
  * serves the operations, it waits until someone is signed in. Renders its children unchanged.
  */
 export default function MarketplaceUpdates({ children }: { children?: ReactNode }) {
-  const inventory = useRuntimeInventory();
+  // The count needs the packages only, so this app-wide reader does not follow the running state.
+  const inventory = useRuntimeInventory({ live: false });
   const browse = useService('marketplace.browse');
   const { user, organizationId, pending, error } = useAuth();
   const packages = useMemo(() => JSON.stringify(inventoryPackages(inventory)), [inventory]);

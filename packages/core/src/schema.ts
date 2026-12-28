@@ -11,6 +11,14 @@ export function schemaErrorMessage(error: unknown, fallback = 'Invalid input.'):
     return (issues as { message: string }[]).map((issue) => issue.message).join('; ');
   return error instanceof Error && error.message ? error.message : fallback;
 }
+/**
+ * The answer comes later, so the caller awaits `validate`. This first promise ends here: nobody
+ * else takes its failure, and a rejection without a handler can end a server process.
+ */
+const later = (answer: PromiseLike<unknown>): undefined => {
+  void Promise.resolve(answer).then(undefined, () => {});
+  return undefined;
+};
 /** Undefined when the schema validates asynchronously; callers then await `validate`. */
 export function validateSync<T>(
   schema: InputSchema<T> | undefined,
@@ -18,9 +26,14 @@ export function validateSync<T>(
 ): { ok: true; value: T } | { ok: false; error: Error } | undefined {
   if (!schema) return undefined;
   try {
-    if ('parse' in schema) return { ok: true, value: schema.parse(input) };
+    if ('parse' in schema) {
+      // `parse` is declared to answer at once. One that answers later is awaited like the rest:
+      // its promise is no value.
+      const value = schema.parse(input);
+      return isThenable(value) ? later(value) : { ok: true, value };
+    }
     const result = schema['~standard'].validate(input);
-    if (isThenable(result)) return undefined;
+    if (isThenable(result)) return later(result);
     if ('issues' in (result as object))
       return {
         ok: false,

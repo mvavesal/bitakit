@@ -105,6 +105,36 @@ test('without published operations every value stays in the browser, and nothing
   }
 });
 
+test('the person’s and the organization’s settings are asked for together, not one after the other', async () => {
+  const app = await browser({
+    served: true,
+    stored: { 'demo.size': 'large', 'team.plan': 'pro' },
+  });
+  // The server answers only when told to: what was asked before any answer shows the order.
+  const answer = globalThis.fetch;
+  const waiting = [];
+  globalThis.fetch = (url, init) =>
+    new Promise((resolve) => waiting.push(() => resolve(answer(url, init))));
+  try {
+    const loading = app.settings.loadMany([
+      { key: 'demo.size', context: person },
+      { key: 'team.plan', context: { scope: 'organization', organizationId: 'acme' } },
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(waiting.length, 2, 'both requests are on their way before either is answered');
+    // Answered in the other order: each scope still gets its own values.
+    for (const release of waiting.reverse()) release();
+    const many = await loading;
+    assert.deepEqual(app.calls.map(([operation]) => operation).sort(), [
+      'server-settings.load',
+      'server-settings.organization.load',
+    ]);
+    assert.deepEqual([many['demo.size'].value, many['team.plan'].value], ['large', 'pro']);
+  } finally {
+    app.close();
+  }
+});
+
 test('a refused request for many settings is not repeated key by key; this browser answers', async () => {
   const app = await browser({
     served: true,

@@ -145,7 +145,8 @@ export function createInventory(
   });
 }
 
-export function inspectRuntime(runtime: BitaKitRuntime): RuntimeInventory {
+/** What the app's plugins declare. It changes only when plugins are added, removed or switched. */
+function inspectPlugins(runtime: BitaKitRuntime): readonly InventoryPlugin[] {
   const entry = (kind: InventoryKind, id: string, value?: object): InventoryDeclaration =>
     Object.freeze({
       kind,
@@ -153,10 +154,14 @@ export function inspectRuntime(runtime: BitaKitRuntime): RuntimeInventory {
       source: value ? (contributionSource(value) ?? null) : null,
       resolution: 'resolved',
     });
-  const lifecycle = runtime.lifecycle.get();
+  const configured = new Map<string, NonNullable<BitaKitRuntime['config']['plugins']>[number]>();
+  // The first plugin of an ID answers, as a search from the start of the list would.
+  for (const plugin of runtime.config.plugins ?? [])
+    if (!configured.has(plugin.id)) configured.set(plugin.id, plugin);
+  const enabled = new Set(runtime.modules.map((module) => module.id));
   const provenance = (id: string, parent?: string) => {
     const application = id === (runtime.config.appId ?? 'app');
-    const source = pluginOrigin(runtime.config.plugins?.find((plugin) => plugin.id === id));
+    const source = pluginOrigin(configured.get(id));
     return {
       application,
       origin: source?.kind ?? (application ? ('local' as const) : ('unknown' as const)),
@@ -171,111 +176,155 @@ export function inspectRuntime(runtime: BitaKitRuntime): RuntimeInventory {
       }),
     };
   };
-  return createInventory(
-    [
-      ...runtime.modules.map((module) =>
+  return [
+    ...runtime.modules.map((module) =>
+      Object.freeze({
+        id: module.id,
+        pluginId: module.id,
+        ...provenance(module.id, module.parent),
+        enabled: true,
+        source: Object.freeze({ kind: 'runtime' as const, path: null }),
+        metadata: inventoryMetadata(module.metadata),
+        dependencies: Object.freeze([...(module.dependencies ?? [])]),
+        declarations: Object.freeze([
+          ...module.services.map((value) => entry('service', value.id, value)),
+          ...module.actions
+            .filter((value) => !value.internal)
+            .map((value) => entry('action', value.id, value)),
+          ...module.pages.map((value) => entry('page', value.path, value)),
+          ...module.slots.map((value) => entry('slot', value.id, value)),
+          ...module.views.map((value) => entry('widget', value.slot, value)),
+          ...module.providers.map((value) => entry('provider', value.id, value)),
+          ...Object.keys(module.events?.events ?? {}).map((name) =>
+            entry('event', `${module.id}.${name}`),
+          ),
+          ...Object.keys(module.settings?.settings ?? {}).map((name) =>
+            entry(
+              'setting',
+              module.id === (runtime.config.appId ?? 'app') ? name : `${module.id}.${name}`,
+            ),
+          ),
+          ...(module.config ? [entry('config', module.id)] : []),
+          ...(module.interceptors ?? []).map((value, index) =>
+            entry('interceptor', `${module.id}:${index}`, value),
+          ),
+        ]),
+      }),
+    ),
+    ...(runtime.config.plugins ?? [])
+      .filter((plugin) => !enabled.has(plugin.id))
+      .map((plugin) =>
         Object.freeze({
-          id: module.id,
-          pluginId: module.id,
-          ...provenance(module.id, module.parent),
-          enabled: true,
+          id: plugin.id,
+          pluginId: plugin.id,
+          ...provenance(plugin.id, plugin.parent),
+          enabled: false,
           source: Object.freeze({ kind: 'runtime' as const, path: null }),
-          metadata: inventoryMetadata(module.metadata),
-          dependencies: Object.freeze([...(module.dependencies ?? [])]),
-          declarations: Object.freeze([
-            ...module.services.map((value) => entry('service', value.id, value)),
-            ...module.actions
-              .filter((value) => !value.internal)
-              .map((value) => entry('action', value.id, value)),
-            ...module.pages.map((value) => entry('page', value.path, value)),
-            ...module.slots.map((value) => entry('slot', value.id, value)),
-            ...module.views.map((value) => entry('widget', value.slot, value)),
-            ...module.providers.map((value) => entry('provider', value.id, value)),
-            ...Object.keys(module.events?.events ?? {}).map((name) =>
-              entry('event', `${module.id}.${name}`),
-            ),
-            ...Object.keys(module.settings?.settings ?? {}).map((name) =>
-              entry(
-                'setting',
-                module.id === (runtime.config.appId ?? 'app') ? name : `${module.id}.${name}`,
-              ),
-            ),
-            ...(module.config ? [entry('config', module.id)] : []),
-            ...(module.interceptors ?? []).map((value, index) =>
-              entry('interceptor', `${module.id}:${index}`, value),
-            ),
-          ]),
+          metadata: inventoryMetadata(plugin.metadata),
+          dependencies: Object.freeze([...(plugin.dependencies ?? [])]),
+          declarations: null,
         }),
       ),
-      ...(runtime.config.plugins ?? [])
-        .filter((plugin) => !runtime.modules.some((module) => module.id === plugin.id))
-        .map((plugin) =>
-          Object.freeze({
-            id: plugin.id,
-            pluginId: plugin.id,
-            ...provenance(plugin.id, plugin.parent),
-            enabled: false,
-            source: Object.freeze({ kind: 'runtime' as const, path: null }),
-            metadata: inventoryMetadata(plugin.metadata),
-            dependencies: Object.freeze([...(plugin.dependencies ?? [])]),
-            declarations: null,
-          }),
-        ),
-    ],
-    Object.freeze({
-      revision: runtime.getRevision(),
-      phase: lifecycle.phase,
-      cleanup: lifecycle.cleanup,
-      operation: lifecycle.operation,
-      plugins: Object.freeze(
-        lifecycle.plugins.map(({ id, phase, since }) => Object.freeze({ id, phase, since })),
-      ),
-      services: Object.freeze(
-        lifecycle.services.map(({ id, plugin, phase, since }) =>
-          Object.freeze({ id, plugin, phase, since }),
-        ),
-      ),
-      actions: Object.freeze(
-        Object.values(runtime.actions.getState().actions)
-          .filter((value) => !value.internal)
-          .map(({ id, enabled, visible, pending }) =>
-            Object.freeze({
-              id,
-              plugin: runtime.actionOwner(id) ?? null,
-              enabled,
-              visible,
-              pending,
-            }),
-          ),
-      ),
-      slots: Object.freeze(
-        runtime.modules.flatMap((module) =>
-          module.slots.map((slot) => {
-            const { id, phase, items } = runtime.slots.get(slot.id);
-            return Object.freeze({
-              id,
-              plugin: module.id,
-              phase,
-              count: items.length,
-              mountedOutlets: null,
-              visibleCount: null,
-              renderFailures: null,
-            });
-          }),
-        ),
-      ),
-    }),
-  );
+  ];
 }
 
-/** Stable read snapshots for React/external-store consumers; this caches diagnostics, never app values. */
-export function observeRuntimeInventory(runtime: BitaKitRuntime) {
+const livePlugins = (lifecycle: LifecycleSnapshot): InventoryLive['plugins'] =>
+  Object.freeze(
+    lifecycle.plugins.map(({ id, phase, since }) => Object.freeze({ id, phase, since })),
+  );
+const liveServices = (lifecycle: LifecycleSnapshot): InventoryLive['services'] =>
+  Object.freeze(
+    lifecycle.services.map(({ id, plugin, phase, since }) =>
+      Object.freeze({ id, plugin, phase, since }),
+    ),
+  );
+
+/** What is running now. `plugins` and `services` may be handed in when their lists are unchanged. */
+function inspectLive(
+  runtime: BitaKitRuntime,
+  lifecycle: LifecycleSnapshot,
+  plugins = livePlugins(lifecycle),
+  services = liveServices(lifecycle),
+): InventoryLive {
+  return Object.freeze({
+    revision: runtime.getRevision(),
+    phase: lifecycle.phase,
+    cleanup: lifecycle.cleanup,
+    operation: lifecycle.operation,
+    plugins,
+    services,
+    actions: Object.freeze(
+      Object.values(runtime.actions.getState().actions)
+        .filter((value) => !value.internal)
+        .map(({ id, enabled, visible, pending }) =>
+          Object.freeze({
+            id,
+            plugin: runtime.actionOwner(id) ?? null,
+            enabled,
+            visible,
+            pending,
+          }),
+        ),
+    ),
+    slots: Object.freeze(
+      runtime.modules.flatMap((module) =>
+        module.slots.map((slot) => {
+          const { id, phase, items } = runtime.slots.get(slot.id);
+          return Object.freeze({
+            id,
+            plugin: module.id,
+            phase,
+            count: items.length,
+            mountedOutlets: null,
+            visibleCount: null,
+            renderFailures: null,
+          });
+        }),
+      ),
+    ),
+  });
+}
+
+export function inspectRuntime(runtime: BitaKitRuntime): RuntimeInventory {
+  return createInventory(inspectPlugins(runtime), inspectLive(runtime, runtime.lifecycle.get()));
+}
+
+/**
+ * Stable read snapshots for React/external-store consumers; this caches diagnostics, never app values.
+ * With `live: false` the reader follows the declarations only: `live` stays `null`, and the
+ * snapshot changes when plugins are added, removed or switched, not while the app runs. A reader
+ * that needs the running state keeps the default and pays for a new snapshot on every change.
+ */
+export function observeRuntimeInventory(runtime: BitaKitRuntime, options: { live?: boolean } = {}) {
+  const live = options.live !== false;
+  let modules: BitaKitRuntime['modules'] | undefined,
+    config: BitaKitRuntime['config'] | undefined,
+    declared: RuntimeInventory['static'] | undefined;
+  /** The declarations are read again only when the plugin list or the configuration is replaced. */
+  const declarations = () => {
+    if (!declared || modules !== runtime.modules || config !== runtime.config) {
+      modules = runtime.modules;
+      config = runtime.config;
+      declared = Object.freeze({ plugins: Object.freeze(inspectPlugins(runtime)) });
+    }
+    return declared;
+  };
   let previous: unknown[] = [],
-    snapshot: RuntimeInventory;
-  const get = () => {
+    snapshot: RuntimeInventory | undefined,
+    lifecycle: LifecycleSnapshot | undefined,
+    plugins: InventoryLive['plugins'] | undefined,
+    services: InventoryLive['services'] | undefined;
+  const get = (): RuntimeInventory => {
+    const current = declarations();
+    if (!live) {
+      if (snapshot?.static !== current)
+        snapshot = Object.freeze({ version: 1, static: current, live: null });
+      return snapshot;
+    }
+    const state = runtime.lifecycle.get();
     const inputs = [
-      runtime.modules,
-      runtime.lifecycle.get(),
+      current,
+      state,
       runtime.actions.getState(),
       ...runtime.modules.flatMap((module) =>
         module.slots.map((slot) => runtime.slots.get(slot.id)),
@@ -286,17 +335,28 @@ export function observeRuntimeInventory(runtime: BitaKitRuntime) {
       inputs.length !== previous.length ||
       inputs.some((value, index) => value !== previous[index])
     ) {
+      // A change of one list leaves the other as it was: its entries are kept, not built again.
+      if (!plugins || lifecycle?.plugins !== state.plugins) plugins = livePlugins(state);
+      if (!services || lifecycle?.services !== state.services) services = liveServices(state);
+      lifecycle = state;
       previous = inputs;
-      snapshot = inspectRuntime(runtime);
+      snapshot = Object.freeze({
+        version: 1,
+        static: current,
+        live: inspectLive(runtime, state, plugins, services),
+      });
     }
     return snapshot;
   };
   const subscribe = (listener: () => void) => {
-    const off = [
-      runtime.lifecycle.subscribe(listener),
-      runtime.actions.subscribe(listener),
-      runtime.events.on('runtime.slot', listener),
-    ];
+    const off = live
+      ? [
+          runtime.lifecycle.subscribe(listener),
+          runtime.actions.subscribe(listener),
+          runtime.events.on('runtime.slot', listener),
+        ]
+      : // Every change of the plugin list runs as a lifecycle operation.
+        [runtime.lifecycle.subscribe(listener)];
     return () => off.forEach((release) => release());
   };
   return { get, subscribe };

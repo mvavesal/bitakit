@@ -7,6 +7,8 @@ import {
   defineAction,
   definePlugin,
   isActionFailure,
+  validate,
+  validateSync,
 } from '../dist/core.js';
 
 const standard = (validate) => ({ '~standard': { version: 1, vendor: 'test', validate } });
@@ -144,6 +146,68 @@ test('Standard Schema validators gate presentation when synchronous and always g
     );
   } finally {
     stop();
+  }
+});
+
+test('a schema that answers later: its first answer is dropped without an unhandled rejection, and a parse that answers later is awaited', async () => {
+  const unhandled = [];
+  const track = (reason) => unhandled.push(reason);
+  process.on('unhandledRejection', track);
+  try {
+    // A check that fails by rejecting (a lookup that is down), asked where the answer is needed
+    // at once: the caller gets "later", and the promise it never sees is handled.
+    const down = standard(async () => {
+      throw new Error('lookup is down');
+    });
+    assert.equal(validateSync(down, 'x'), undefined);
+    assert.equal(
+      validateSync({ parse: async () => Promise.reject(new Error('down')) }, 'x'),
+      undefined,
+    );
+    await tick();
+    await tick();
+    assert.deepEqual(unhandled, []);
+    // The caller that then awaits still gets the failure.
+    await assert.rejects(validate(down, 'x'), /lookup is down/);
+
+    // `parse` is declared to answer at once; one that answers later is no value for the caller.
+    const upper = { parse: async (value) => String(value).toUpperCase() };
+    assert.equal(validateSync(upper, 'milk'), undefined, 'a promise is not the parsed value');
+    assert.equal(await validate(upper, 'milk'), 'MILK');
+    const received = [];
+    const runtime = createRuntime({
+      plugins: [
+        definePlugin({
+          id: 'todos',
+          actions: {
+            add: defineAction({
+              input: upper,
+              execute: ({ input }) => {
+                received.push(input);
+              },
+            }),
+          },
+        }),
+      ],
+    });
+    const stop = runtime.mount();
+    try {
+      await runtime.actions.execute('todos.add', 'milk');
+      assert.deepEqual(received, ['MILK'], 'execute receives the parsed value, not its promise');
+    } finally {
+      stop();
+    }
+    // An answer at once is still an answer at once.
+    assert.deepEqual(validateSync({ parse: (value) => value }, 'x'), { ok: true, value: 'x' });
+    assert.deepEqual(
+      validateSync(
+        standard((value) => ({ value })),
+        'x',
+      ),
+      { ok: true, value: 'x' },
+    );
+  } finally {
+    process.off('unhandledRejection', track);
   }
 });
 

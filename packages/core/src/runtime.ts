@@ -1,4 +1,4 @@
-import { resolveName } from './name-resolution.js';
+import { resolveKey, resolveName } from './name-resolution.js';
 import type { RuntimeActionPlacement } from './slots/action-placement.js';
 import { EventService, createEventScope } from './events/service.js';
 import { normalizeSlots, validateSlotDeclarations } from './slots/normalize.js';
@@ -85,8 +85,10 @@ import type { Confirmation } from './confirmation.js';
 import { cleanupSequence, cleanupFailure, type Cleanup } from './lifecycle/cleanup.js';
 import {
   createLifecycleState,
+  lifecycleEntry,
   type LifecycleState,
   type LifecyclePhase,
+  type LifecycleSnapshot,
 } from './lifecycle/state.js';
 import {
   updateClosure,
@@ -394,17 +396,24 @@ export class BitaKitRuntime implements ContributionHost {
   private readyDeferred = deferred();
   private startController?: AbortController;
   /** Initial startup has completed and shutdown has not begun. Updates use owner readiness. */
-  isReady = (plugin?: string) =>
-    this.mounted &&
-    (plugin === undefined ||
-      this.lifecycle.get().plugins.some(
-        (entry) =>
-          entry.id ===
-            resolveName(
-              plugin,
-              this.modules.map((module) => module.id),
-            ) && entry.phase === 'ready',
-      ));
+  isReady = (plugin?: string) => {
+    if (!this.mounted) return false;
+    if (plugin === undefined) return true;
+    const { plugins } = this.lifecycle.get();
+    // Without entries there is nothing to compare the reference with, so it is not resolved.
+    if (!plugins.length) return false;
+    return lifecycleEntry(plugins, this.pluginId(plugin))?.phase === 'ready';
+  };
+  private pluginIds?: { modules: readonly NormalizedPlugin[]; ids: Set<string> };
+  /** A plugin reference in its registered spelling. The IDs are collected once per plugin list. */
+  private pluginId(reference: string): string {
+    if (this.pluginIds?.modules !== this.modules)
+      this.pluginIds = {
+        modules: this.modules,
+        ids: new Set(this.modules.map((module) => module.id)),
+      };
+    return resolveKey(reference, this.pluginIds.ids);
+  }
   subscribeReady = (listener: () => void) => {
     this.readinessListeners.add(listener);
     return () => {
@@ -692,7 +701,7 @@ export class BitaKitRuntime implements ContributionHost {
     if (!this.isReady() || !this.hasService(name)) return false;
     const id = this.names.key(name);
     if (Object.hasOwn(this.providedServices, id)) return true;
-    const entry = this.lifecycle.get().services.find((service) => service.id === id);
+    const entry = lifecycleEntry(this.lifecycle.get().services, id);
     return entry?.phase === 'ready' && this.isReady(entry.plugin);
   }
 
@@ -865,34 +874,40 @@ export class BitaKitRuntime implements ContributionHost {
         ? undefined
         : { message: error instanceof Error ? error.message : String(error) };
     this.lifecycleState.service(id, phase, failure);
-    const owner = this.lifecycle.get().services.find((entry) => entry.id === id)?.plugin;
+    const owner = lifecycleEntry(this.lifecycle.get().services, id)?.plugin;
     if (owner && phase === 'failed') this.lifecycleState.plugin(owner, 'failed', failure);
     if (this.setupComplete && phase === 'ready') this.refreshPluginReadiness();
   }
   private refreshPluginReadiness() {
     // Ready means the owner's initialization and declared dependencies are ready.
     // Iterate to cover implicit service edges that are not explicit plugin ordering edges.
+    let services: LifecycleSnapshot['services'] | undefined;
+    /** Plugins with a service that is not ready yet, collected once per list of services. */
+    let waiting = new Set<string>();
     for (let changed = true; changed && !this.stopCompletion; ) {
       changed = false;
       for (const plugin of this.order) {
         const state = this.lifecycle.get();
-        if (state.plugins.find((entry) => entry.id === plugin.id)?.phase !== 'starting') continue;
+        if (lifecycleEntry(state.plugins, plugin.id)?.phase !== 'starting') continue;
+        if (state.services !== services) {
+          services = state.services;
+          waiting = new Set();
+          for (const entry of services) if (entry.phase !== 'ready') waiting.add(entry.plugin);
+        }
         const required = [
           ...plugin.services,
           ...plugin.actions,
           ...(plugin.interceptors ?? []),
         ].flatMap((definition) => definition.requires ?? []);
-        const ownReady = state.services
-          .filter((entry) => entry.plugin === plugin.id)
-          .every((entry) => entry.phase === 'ready');
+        const ownReady = !waiting.has(plugin.id);
         const dependenciesReady = (plugin.dependencies ?? []).every(
-          (id) => state.plugins.find((entry) => entry.id === id)?.phase === 'ready',
+          (id) => lifecycleEntry(state.plugins, id)?.phase === 'ready',
         );
         const servicesReady = required.every((name) => {
           const id = this.names.key(name);
           return (
             Object.hasOwn(this.providedServices, id) ||
-            state.services.find((entry) => entry.id === id)?.phase === 'ready'
+            lifecycleEntry(state.services, id)?.phase === 'ready'
           );
         });
         if (ownReady && dependenciesReady && servicesReady) {

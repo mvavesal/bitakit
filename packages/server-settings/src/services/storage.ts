@@ -76,29 +76,33 @@ export default defineService(
       },
       async loadMany(requests: readonly { key: string; context: SettingsContext }[]) {
         const answers: Record<string, StoredSetting> = {};
-        for (const scope of ['user', 'organization'] as const) {
-          const wanted = requests.filter(
-            (request) => request.context.scope === scope && kept(request.context),
-          );
-          if (!wanted.length) continue;
-          try {
-            const result = await loadKept(
-              scope,
-              wanted.map((request) => request.key),
+        // The person's and the organization's values are two requests, sent together: one after
+        // the other, every app start waited one round trip longer for its settings.
+        await Promise.all(
+          (['user', 'organization'] as const).map(async (scope) => {
+            const wanted = requests.filter(
+              (request) => request.context.scope === scope && kept(request.context),
             );
-            for (const request of wanted)
-              answers[request.key] = started(
-                request.key,
-                await adopt(request.key, request.context, result[request.key] ?? nothing),
+            if (!wanted.length) return;
+            try {
+              const result = await loadKept(
+                scope,
+                wanted.map((request) => request.key),
               );
-          } catch {
-            // The server refused or failed once (a signed-in person without an organization yet,
-            // say): these keys come from this browser now. Left out, each would be asked again
-            // one by one – one more refused request per setting.
-            for (const request of wanted)
-              answers[request.key] = await local.load(request.key, request.context);
-          }
-        }
+              for (const request of wanted)
+                answers[request.key] = started(
+                  request.key,
+                  await adopt(request.key, request.context, result[request.key] ?? nothing),
+                );
+            } catch {
+              // The server refused or failed once (a signed-in person without an organization
+              // yet, say): these keys come from this browser now. Left out, each would be asked
+              // again one by one – one more refused request per setting.
+              for (const request of wanted)
+                answers[request.key] = await local.load(request.key, request.context);
+            }
+          }),
+        );
         return answers;
       },
       async save(key: string, value: unknown, context: SettingsContext): Promise<void> {

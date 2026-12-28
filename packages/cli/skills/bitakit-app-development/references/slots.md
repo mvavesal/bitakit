@@ -40,7 +40,12 @@ export default defineSlot({ accepts: 'actions' });
   app's own file, else the only candidate) and the outlet's `fallback` is the default; see
   [layouts-and-screens.md](layouts-and-screens.md). `'keyed'` requires a unique `key` per
   contribution (a repeated key fails as a conflict); the outlet picks one with `entryKey`.
-- `payload` is a schema for context the owner passes to every outlet, such as a row ID.
+- `payload` is a schema for context the owner passes to every outlet, such as a row ID. Use one
+  that answers at once (zod, a `parse` function): from `@bitakit/ui` 0.3.11 it is checked in the
+  render that brings the payload, so contributions stay mounted while the payload changes. A
+  schema that answers later leaves the outlet pending for a moment on every new payload. On the
+  server and in the render that hydrates its HTML the outlet is pending, so the server sends its
+  `fallback`.
 - A declaration renders nothing. The owner also mounts an outlet (next section).
 
 ## Render the slot where it belongs

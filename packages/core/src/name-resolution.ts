@@ -2,9 +2,10 @@
 export function resolveName(name: string, candidates: Iterable<string>): string {
   let match: string | undefined;
   let ambiguous = false;
+  let folded: string | undefined;
   for (const candidate of candidates) {
     if (candidate === name) return name;
-    if (candidate.toLowerCase() !== name.toLowerCase()) continue;
+    if (candidate.toLowerCase() !== (folded ??= name.toLowerCase())) continue;
     if (match !== undefined && match !== candidate) ambiguous = true;
     match = candidate;
   }
@@ -12,17 +13,33 @@ export function resolveName(name: string, candidates: Iterable<string>): string 
     throw new Error(`Ambiguous identifier "${name}". Use the exact registered spelling.`);
   return match ?? name;
 }
+/**
+ * `resolveName` over the keys of a Map or a Set. A key in its registered spelling, which is every
+ * reference in generated code, answers with one lookup; only another spelling reads all the keys.
+ */
+export function resolveKey(
+  name: string,
+  keys: { has(name: string): boolean; keys(): Iterable<string> },
+): string {
+  return keys.has(name) ? name : resolveName(name, keys.keys());
+}
+/** `resolveName` over the keys `Object.keys` lists for a record, with the same single lookup. */
+export function resolveProperty(name: string, record: object): string {
+  return typeof name === 'string' && Object.prototype.propertyIsEnumerable.call(record, name)
+    ? name
+    : resolveName(name, Object.keys(record));
+}
 /** Resolves keys without renaming stored entries or collapsing existing case-only definitions. */
 export function namedRecord<T extends object>(record: T): T {
   return new Proxy(record, {
     get: (target, name, receiver) =>
       Reflect.get(
         target,
-        typeof name === 'string' ? resolveName(name, Object.keys(target)) : name,
+        typeof name === 'string' ? resolveProperty(name, target) : name,
         receiver,
       ),
     has: (target, name) =>
-      Reflect.has(target, typeof name === 'string' ? resolveName(name, Object.keys(target)) : name),
+      Reflect.has(target, typeof name === 'string' ? resolveProperty(name, target) : name),
   });
 }
 /** Exact map keys take precedence, including when two existing keys differ only in case. */

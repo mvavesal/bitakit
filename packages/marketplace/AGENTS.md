@@ -270,10 +270,13 @@ export default defineBitaKit({
 - **Starters** are in no list of an app (`marketplace.items` and the browse-only list never ask
   for them); a starter's page opened by address says that it is a new app and shows its command.
 - **Packages** are recognized in both modes where the app runs: the pages match the runtime
-  inventory's package names and versions (`useRuntimeInventory`, `inventoryPackages`) against the
-  items' npm artifacts (`withPackageState`; cards carry `package`), and `installedView` adds the
-  Status facet and filter. The server cannot know the app's packages, so `marketplace.items` counts
-  only what installers report.
+  inventory's package names and versions (`useRuntimeInventory({ live: false })`,
+  `inventoryPackages`) against the items' npm artifacts (`withPackageState`; cards carry
+  `package`), and `installedView` adds the Status facet and filter. The server cannot know the
+  app's packages, so `marketplace.items` counts only what installers report. The inventory is
+  always read with `{ live: false }` here: packages are declarations, and the updates provider is
+  mounted for the whole app, where the full reader would build the whole inventory again on every
+  start-up event.
 - To leave the plugin out of an app, set `packages: { '@bitakit/marketplace': false }`.
 
 ## Installers

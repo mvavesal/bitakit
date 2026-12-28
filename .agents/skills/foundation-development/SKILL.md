@@ -507,7 +507,22 @@ options?)` and `preview({ operation: 'replace', ids, plugins })` use the same ex
   fields and source attribution. Exclude config/settings values/defaults, stores, callbacks,
   components and raw errors. Public metadata is not a secret store. Interactive Devtools APIs
   remain separate. Runtime inventory covers current composition; controller isolation diagnostics
-  retain excluded plugin failures. Do not invent installed-but-unmounted instances.
+  retain excluded plugin failures. Do not invent installed-but-unmounted instances. A reader of
+  the declarations alone passes `{ live: false }` (both readers take it): `live` stays `null` and
+  the snapshot changes with the plugin list, not with every lifecycle, Action or slot event. An
+  app-wide provider reads it this way; the full reader there builds the whole inventory again on
+  every event of the start.
+- Start-up cost: whatever runs on a lifecycle, Action or slot event runs hundreds of times while
+  an app starts. Look a name up in its Map, Set or record (`resolveKey`, `resolveProperty`,
+  `lifecycleEntry`), never by comparing it with every registered name, and compute again only
+  what the event can have changed. The tests count that work instead of timing it, so they say
+  the same on every machine: the lookups in `packages/core/tests/client-perf.test.mjs`, what the
+  slot registry computes in `packages/core/tests/slot-refresh.test.mjs` (a lifecycle that counts
+  how often a plugin's phase is read). Hold a new rule of this kind the same way: a time limit
+  close to the real time fails on a busy machine without a defect, so the two time limits that
+  remain are coarse on purpose. `node packages/core/bench/client-start.mjs` prints the numbers.
+  Measure the start through the runtime controller too (`controllerStartTime`): a React app
+  starts through it, and it publishes a snapshot of every plugin on each lifecycle change.
 
 ## React bindings (`@bitakit/ui`)
 

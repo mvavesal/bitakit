@@ -32,6 +32,25 @@ export type LifecycleState = Readonly<{
   watch(listener: (snapshot: LifecycleSnapshot) => void): () => void;
 }>;
 
+const entriesById = new WeakMap<readonly LifecycleEntry[], Map<string, LifecycleEntry>>();
+/**
+ * The entry with this ID in a snapshot's `plugins` or `services`. Those lists are frozen and
+ * replaced on every change, so the index of a list is built once, on its first lookup.
+ */
+export function lifecycleEntry(
+  entries: readonly LifecycleEntry[],
+  id: string,
+): LifecycleEntry | undefined {
+  let index = entriesById.get(entries);
+  if (!index) {
+    index = new Map();
+    // The first entry of an ID answers, as a search from the start of the list would.
+    for (const entry of entries) if (!index.has(entry.id)) index.set(entry.id, entry);
+    entriesById.set(entries, index);
+  }
+  return index.get(id);
+}
+
 /** Observer failures are diagnostics, including callbacks that return rejected promises. */
 export function notifyLifecycleObserver(call: () => unknown, report: (error: unknown) => void) {
   const failed = (error: unknown) => {
@@ -91,8 +110,12 @@ export function createLifecycleState(
         previous: readonly LifecycleEntry[],
       ) =>
         Object.freeze(
-          entries.map((item) => {
-            const before = previous.find((entry) => entry.id === item.id);
+          entries.map((item, position) => {
+            // A changed list keeps its order, so the earlier entry usually sits at the same place.
+            const before =
+              previous[position]?.id === item.id
+                ? previous[position]
+                : lifecycleEntry(previous, item.id);
             return before?.phase === item.phase
               ? item
               : Object.freeze({ ...item, since: Date.now() });

@@ -27,7 +27,7 @@ export default function MarketplacePage() {
 function Content() {
   const [filters] = useQueryStates(filterParsers);
   const [{ status }] = useQueryStates(statusParser);
-  const inventory = useRuntimeInventory();
+  const inventory = useRuntimeInventory({ live: false });
   const packages = useMemo(() => inventoryPackages(inventory), [inventory]);
   const browse = useService('marketplace.browse');
   const list = useServiceState('marketplace.browse', (state) => state.list, {
