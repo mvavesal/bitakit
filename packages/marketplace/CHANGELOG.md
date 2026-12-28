@@ -1,5 +1,13 @@
 # @bitakit/marketplace
 
+## 0.3.19
+
+### Patch Changes
+
+- 079f607: An app with many plugins starts much faster in the browser. Until now every step of the start (a plugin getting ready, an Action registered, a contribution attached) compared names with every registered name and computed every slot and every attachment again, so twice the plugins took about seven times as long: 80 plugins needed 2.7 s of script time before the first screen could load its data. Now a name is looked up directly, the slot registry computes only what a change touched, and the same 80 plugins start in about 25 ms (160 plugins: 23 s before, 0.1 s now). Reading whether a plugin is ready and reading a slot no longer cost more in a larger app. The runtime controller, through which every React app starts, published its snapshot by comparing every plugin with every other one on each lifecycle change; it looks each plugin up directly now and keeps the entry of a plugin that did not change. Taken alone, on top of the changes above, that comparison made a start with 320 plugins take 2.2 s through the controller; it takes 0.1 s now, about two thirds more than the bare runtime. The slot registry stays in step in two rare moments it now handles on purpose: an Action shown under another spelling of its ID leaves its slot the moment the Action loses its name, and a slot that is declared again takes up an attachment that was made while its earlier declaration was being removed.
+
+  `useRuntimeInventory({ live: false })` and `observeRuntimeInventory(runtime, { live: false })` read the declarations alone: `live` stays `null` and the snapshot changes when plugins are added, removed or switched, not on every event of the start. The marketplace's updates provider, which is mounted for the whole app, reads the inventory this way; before, it rebuilt the whole inventory on each of those events. The marketplace gets this with `@bitakit/ui` 0.3.11 or newer; with an older one it reads the full inventory as before.
+
 ## 0.3.18
 
 ### Patch Changes

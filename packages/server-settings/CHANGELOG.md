@@ -1,5 +1,11 @@
 # @bitakit/server-settings
 
+## 0.3.5
+
+### Patch Changes
+
+- be8c1a9: The person's and the organization's settings are asked for together. Until now an app start sent the two requests one after the other, so every start waited one round trip longer before its settings were known. Each scope still answers for itself: when the server refuses one, that scope's keys come from this browser as before.
+
 ## 0.3.4
 
 ### Patch Changes

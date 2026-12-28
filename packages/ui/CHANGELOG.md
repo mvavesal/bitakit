@@ -1,5 +1,19 @@
 # @bitakit/ui
 
+## 0.3.11
+
+### Patch Changes
+
+- 079f607: An app with many plugins starts much faster in the browser. Until now every step of the start (a plugin getting ready, an Action registered, a contribution attached) compared names with every registered name and computed every slot and every attachment again, so twice the plugins took about seven times as long: 80 plugins needed 2.7 s of script time before the first screen could load its data. Now a name is looked up directly, the slot registry computes only what a change touched, and the same 80 plugins start in about 25 ms (160 plugins: 23 s before, 0.1 s now). Reading whether a plugin is ready and reading a slot no longer cost more in a larger app. The runtime controller, through which every React app starts, published its snapshot by comparing every plugin with every other one on each lifecycle change; it looks each plugin up directly now and keeps the entry of a plugin that did not change. Taken alone, on top of the changes above, that comparison made a start with 320 plugins take 2.2 s through the controller; it takes 0.1 s now, about two thirds more than the bare runtime. The slot registry stays in step in two rare moments it now handles on purpose: an Action shown under another spelling of its ID leaves its slot the moment the Action loses its name, and a slot that is declared again takes up an attachment that was made while its earlier declaration was being removed.
+
+  `useRuntimeInventory({ live: false })` and `observeRuntimeInventory(runtime, { live: false })` read the declarations alone: `live` stays `null` and the snapshot changes when plugins are added, removed or switched, not on every event of the start. The marketplace's updates provider, which is mounted for the whole app, reads the inventory this way; before, it rebuilt the whole inventory on each of those events. The marketplace gets this with `@bitakit/ui` 0.3.11 or newer; with an older one it reads the full inventory as before.
+
+- 93b22f7: A slot's payload is checked in the render that brings it when its schema answers at once. Until now every new payload left the outlet without one for a moment: its contributions were unmounted and mounted again, so their own state was lost and the fallback flashed, on every change of the payload (a sidebar that passes the current path did this on every page change). The server render and the render that hydrates its HTML check nothing, as before: the server sends the outlet's fallback and the contributions follow right after hydration. A payload that does not pass is reported one commit later, as before, so a payload that an effect of the same render completes, also through a promise that has already resolved (the signed-in person, a measured size), never shows as a failure, also when the same incomplete value comes back later. One that is completed later still (a timer, a request) shows the failure in between, as before. A schema that answers later behaves as before; finding out that it does costs one more call, once per schema.
+- Updated dependencies [079f607]
+- Updated dependencies [a2ee34d]
+- Updated dependencies [b07d4bc]
+  - @bitakit/core@0.3.14
+
 ## 0.3.10
 
 ### Patch Changes
