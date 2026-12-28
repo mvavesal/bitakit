@@ -1,5 +1,15 @@
 # @bitakit/cli
 
+## 0.3.22
+
+### Patch Changes
+
+- 7219248: The app development skill's references say how settings and slot payloads behave since this release. A setting shows its new value from the moment it is set, so a control that should stay usable while a write is on its way binds `disabled` to `!ready || !writable`. A slot's payload schema that answers at once keeps the contributions mounted while the payload changes.
+- Updated dependencies [079f607]
+- Updated dependencies [a2ee34d]
+- Updated dependencies [b07d4bc]
+  - @bitakit/core@0.3.14
+
 ## 0.3.21
 
 ### Patch Changes
