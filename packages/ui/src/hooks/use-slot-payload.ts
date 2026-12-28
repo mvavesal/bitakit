@@ -51,12 +51,22 @@ export function useSlotPayload(schema: InputSchema<any> | undefined, payload: un
   }>();
   useEffect(() => {
     if (!browser || !schema || direct?.ok) return;
-    // A payload that failed while rendering is reported from here, one commit later, as it always
-    // was. An outlet whose payload is completed by an effect of the same render (the signed-in
-    // person, a measured size) shows its fallback for that render and never the failure.
+    // A payload that failed while rendering is reported from here, one commit later: two
+    // microtasks after the effect, which is when the awaited check used to answer. An outlet whose
+    // payload is completed by an effect of the same render, also through a promise that has
+    // already resolved (the signed-in person from a cache, a measured size), shows its fallback
+    // until then and never the failure. Reported at once, the failure was drawn before such a
+    // promise's callback could run whenever React had other work to do right away.
     if (direct) {
-      setResult({ schema, source, error: direct.error, check: direct });
-      return;
+      let live = true;
+      void Promise.resolve()
+        .then(() => {})
+        .then(() => {
+          if (live) setResult({ schema, source, error: direct.error, check: direct });
+        });
+      return () => {
+        live = false;
+      };
     }
     let active = true;
     void validate(schema, source).then(

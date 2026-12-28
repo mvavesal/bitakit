@@ -406,6 +406,74 @@ test('a payload that an effect of the same render completes shows the fallback a
   assert.ok(errors.length > 0);
 });
 
+test('a payload completed through a promise that has already resolved is in time: the fallback, then the contribution, never the failure', async () => {
+  const cached = Promise.resolve('ada');
+  // How an effect may complete the payload without waiting for anything outside.
+  const ways = {
+    'promise.then': (done) => void cached.then(done),
+    queueMicrotask: (done) => queueMicrotask(() => done('ada')),
+    'await of a cached value': (done) => void (async () => done(await cached))(),
+    'await of an async function': (done) => void (async () => done(await (async () => 'ada')()))(),
+  };
+  const schemas = {
+    parse: {
+      parse(value) {
+        if (typeof value.userId !== 'string') throw new Error('A person is required.');
+        return value;
+      },
+    },
+    standard: {
+      '~standard': {
+        version: 1,
+        vendor: 'test',
+        validate: (value) =>
+          typeof value.userId === 'string'
+            ? { value }
+            : { issues: [{ message: 'A person is required.' }] },
+      },
+    },
+  };
+  for (const [kind, schema] of Object.entries(schemas))
+    for (const [way, complete] of Object.entries(ways)) {
+      const config = {
+        slots: { card: defineSlot({ accepts: 'component', payload: schema }) },
+        ui: { slots: [{ slot: 'card', component: ({ payload }) => h('b', null, payload.userId) }] },
+      };
+      const failures = [];
+      class Boundary extends Component {
+        state = { failed: false };
+        static getDerivedStateFromError() {
+          return { failed: true };
+        }
+        componentDidCatch(error) {
+          failures.push(error.message);
+        }
+        render() {
+          return this.state.failed ? h('u', null, 'failed') : this.props.children;
+        }
+      }
+      function Outlet() {
+        const [userId, setUserId] = useState();
+        useEffect(() => complete(setUserId), []);
+        return h(PluginSlot, {
+          name: 'card',
+          payload: { userId },
+          fallback: h('i', null, 'loading'),
+        });
+      }
+      const { value: text } = await silenced(async () => {
+        const view = await mount(
+          h(BitaKitRuntimeProvider, { config }, h(Boundary, null, h(Outlet))),
+        );
+        await act(tick);
+        const shown = view.container.textContent;
+        await view.unmount();
+        return shown;
+      });
+      assert.deepEqual([failures, text], [[], 'ada'], `${kind} schema, completed by ${way}`);
+    }
+});
+
 test('a failure reported for an earlier payload is not shown when the same value comes back and an effect completes it again', async () => {
   const config = {
     slots: {
