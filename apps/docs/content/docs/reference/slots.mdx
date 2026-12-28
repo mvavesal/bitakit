@@ -76,7 +76,8 @@ return menu.items.map((item) => (
 outlet validates its own payload; pending or invalid payloads expose no items. A schema that
 answers at once (zod, a `parse` function) is checked in the render that brings the payload, so
 contributions stay mounted while the payload changes; a schema that answers later leaves the
-outlet pending for a moment on every new payload. Keep nested payload references stable. Navigation Actions use real anchors and `kind="link"`.
+outlet pending for a moment on every new payload. On the server and in the render that hydrates
+its HTML the outlet is pending, so the server sends its fallback. Keep nested payload references stable. Navigation Actions use real anchors and `kind="link"`.
 
 The organization UI already owns `organizations.member.menu`, with
 `{ organizationId, memberId }`. Its row renderer uses the existing themed dropdown and bindings.

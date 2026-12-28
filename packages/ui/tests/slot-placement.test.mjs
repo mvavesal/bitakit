@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createElement as h, act, useEffect, useState } from 'react';
+import { createElement as h, act, useEffect, useState, useSyncExternalStore } from 'react';
 import { defineAction, defineService, defineSlot } from '@bitakit/core';
 import { BitaKitRuntimeProvider, Action, PluginSlot, useSlot, useBitaKit } from '../dist/index.js';
 import { installDom, mount, click, tick, deferred } from './support.mjs';
@@ -261,6 +261,61 @@ test('a payload schema that answers at once never empties the outlet: its contri
     );
   } finally {
     await view.unmount();
+  }
+});
+
+test('the server and the hydrating render check no payload: the fallback is sent, and a payload complete only in the browser shows its contribution after hydration', async () => {
+  const { renderToString } = await import('react-dom/server');
+  const { hydrateRoot } = await import('react-dom/client');
+  const asked = [];
+  const config = {
+    slots: {
+      card: defineSlot({
+        accepts: 'component',
+        payload: {
+          parse(value) {
+            asked.push(value.userId);
+            if (typeof value.userId !== 'string') throw new Error('A person is required.');
+            return value;
+          },
+        },
+      }),
+    },
+    ui: { slots: [{ slot: 'card', component: ({ payload }) => h('b', null, payload.userId) }] },
+  };
+  const subscribe = () => () => {};
+  function Outlet() {
+    // Like a signed-in person: nobody on the server and while hydrating, known right after.
+    const userId = useSyncExternalStore(
+      subscribe,
+      () => 'ada',
+      () => undefined,
+    );
+    return h(PluginSlot, { name: 'card', payload: { userId }, fallback: h('i', null, 'loading') });
+  }
+  const tree = () => h(BitaKitRuntimeProvider, { config }, h(Outlet));
+  const html = renderToString(tree());
+  assert.equal(html.replace(/<!--.*?-->/g, ''), '<i>loading</i>', 'the server sends the fallback');
+  assert.deepEqual(asked, [], 'the schema is not asked on the server');
+  const container = document.createElement('div');
+  container.innerHTML = html;
+  document.body.append(container);
+  const errors = [];
+  let root;
+  try {
+    await act(async () => {
+      root = hydrateRoot(container, tree(), {
+        onRecoverableError: (error) => errors.push(error),
+        onUncaughtError: (error) => errors.push(error),
+      });
+    });
+    await act(tick);
+    assert.deepEqual(errors, [], 'hydration finds the HTML it expects and nothing fails');
+    assert.equal(container.textContent, 'ada', 'the contribution follows right after hydration');
+    assert.ok(asked.length > 0 && asked.every((userId) => userId === 'ada'), JSON.stringify(asked));
+  } finally {
+    await act(async () => root?.unmount());
+    container.remove();
   }
 });
 

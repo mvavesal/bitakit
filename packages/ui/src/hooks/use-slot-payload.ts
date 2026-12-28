@@ -1,10 +1,13 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { validate, validateSync, type InputSchema } from '@bitakit/core';
 import { shallowEqual } from '../utils/merge-props.js';
 
 /** Schemas that answered with a promise once: they are not asked while rendering again. */
 const answersLater = new WeakSet<object>();
+const never = () => () => {};
+const inBrowser = () => true;
+const onServer = () => false;
 
 /** Validation belongs to this outlet occurrence, never to the shared attachment. */
 export function useSlotPayload(schema: InputSchema<any> | undefined, payload: unknown) {
@@ -21,16 +24,22 @@ export function useSlotPayload(schema: InputSchema<any> | undefined, payload: un
     (plain(stable.current) && plain(payload) && shallowEqual(stable.current, payload));
   if (!same) stable.current = payload;
   const source = stable.current;
+  // False while the server renders and in the render that hydrates its HTML, true in every other
+  // render. Nothing is checked there, as before: the server sends the outlet's fallback, and a
+  // payload that is complete only in the browser (the signed-in person, a loaded setting) fails
+  // no server render. React renders again right after hydration.
+  const browser = useSyncExternalStore(never, inBrowser, onServer);
   // A schema that answers at once is asked while rendering, so the outlet has its checked payload
-  // in the same render: at its first one and whenever the payload changes. Waiting for the effect
-  // below left the outlet without a payload for a moment each time, which unmounted its
-  // contributions (their own state went, the fallback flashed) and mounted them again.
+  // in the same render: at its first one in the browser and whenever the payload changes. Waiting
+  // for the effect below left the outlet without a payload for a moment each time, which
+  // unmounted its contributions (their own state went, the fallback flashed) and mounted them
+  // again.
   const direct = useMemo(() => {
-    if (!schema || answersLater.has(schema)) return undefined;
+    if (!browser || !schema || answersLater.has(schema)) return undefined;
     const answer = validateSync(schema, source);
     if (!answer) answersLater.add(schema);
     return answer;
-  }, [schema, source]);
+  }, [browser, schema, source]);
   const [result, setResult] = useState<{
     schema: InputSchema<any>;
     source: unknown;
@@ -38,7 +47,7 @@ export function useSlotPayload(schema: InputSchema<any> | undefined, payload: un
     error?: Error;
   }>();
   useEffect(() => {
-    if (!schema || direct) return;
+    if (!browser || !schema || direct) return;
     let active = true;
     void validate(schema, source).then(
       (value) => {
@@ -56,7 +65,7 @@ export function useSlotPayload(schema: InputSchema<any> | undefined, payload: un
     return () => {
       active = false;
     };
-  }, [schema, source, direct]);
+  }, [browser, schema, source, direct]);
   if (!schema) return { pending: false, value: payload, error: undefined };
   if (direct)
     return direct.ok
