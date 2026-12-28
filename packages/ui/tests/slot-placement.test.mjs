@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createElement as h, act } from 'react';
+import { createElement as h, act, useEffect, useState } from 'react';
 import { defineAction, defineService, defineSlot } from '@bitakit/core';
 import { BitaKitRuntimeProvider, Action, PluginSlot, useSlot, useBitaKit } from '../dist/index.js';
 import { installDom, mount, click, tick, deferred } from './support.mjs';
@@ -209,6 +209,91 @@ test('keyed body selection and per-outlet predicates never alter shared attachme
       ['a:first', 'b:third'],
     );
     assert.equal(runtime.slots.get('body').items.length, 2);
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('a payload schema that answers at once never empties the outlet: its contribution stays mounted when the payload changes', async () => {
+  let mounts = 0,
+    unmounts = 0,
+    fallbacks = 0,
+    note;
+  function Widget({ payload }) {
+    const [text, setText] = useState('');
+    note = setText;
+    useEffect(() => {
+      mounts++;
+      return () => {
+        unmounts++;
+      };
+    }, []);
+    return h('b', null, `${payload.page} ${text}`.trim());
+  }
+  function Fallback() {
+    fallbacks++;
+    return h('i', null, 'fallback');
+  }
+  const config = {
+    slots: { footer: defineSlot({ accepts: 'component', payload: { parse: (value) => value } }) },
+    ui: { slots: [{ slot: 'footer', component: Widget }] },
+  };
+  let state;
+  function Probe({ page }) {
+    state = useSlot('footer', { payload: { page } });
+    return h(PluginSlot, { name: 'footer', payload: { page }, fallback: h(Fallback) });
+  }
+  const tree = (page) => h(BitaKitRuntimeProvider, { config }, h(Probe, { page }));
+  const view = await mount(tree('first'));
+  try {
+    await act(tick);
+    assert.equal(view.container.textContent, 'first');
+    // While the runtime starts, the outlet may show its fallback; from here on it must not.
+    const before = fallbacks;
+    await act(async () => note('kept'));
+    await view.render(tree('second'));
+    assert.equal(state.pending, false, 'the new payload is checked in the render that brings it');
+    assert.equal(view.container.textContent, 'second kept', 'the contribution keeps its own state');
+    await act(tick);
+    assert.deepEqual(
+      { mounts, unmounts, fallbacks: fallbacks - before },
+      { mounts: 1, unmounts: 0, fallbacks: 0 },
+    );
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('a payload schema that answers later is asked once per payload, not again while rendering', async () => {
+  const asked = [];
+  const schema = {
+    '~standard': {
+      validate: async (input) => {
+        asked.push(input.page);
+        return { value: input };
+      },
+    },
+  };
+  const config = {
+    slots: { footer: defineSlot({ accepts: 'component', payload: schema }) },
+    ui: { slots: [{ slot: 'footer', component: ({ payload }) => h('b', null, payload.page) }] },
+  };
+  function Probe({ page }) {
+    return h(PluginSlot, { name: 'footer', payload: { page } });
+  }
+  const tree = (page) => h(BitaKitRuntimeProvider, { config }, h(Probe, { page }));
+  const view = await mount(tree('first'));
+  try {
+    await act(tick);
+    assert.equal(view.container.textContent, 'first');
+    // The first payload finds out that this schema answers later, which costs one more call.
+    asked.length = 0;
+    await view.render(tree('second'));
+    await act(tick);
+    await view.render(tree('third'));
+    await act(tick);
+    assert.equal(view.container.textContent, 'third');
+    assert.deepEqual(asked, ['second', 'third']);
   } finally {
     await view.unmount();
   }
