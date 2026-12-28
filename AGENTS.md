@@ -172,7 +172,11 @@ Bei Architektur- oder API-Änderungen und neuen bestätigten Integrationsfehlern
   snapshots; interactive Devtools still uses its existing execution/store APIs.
   `useRuntimeInventory` returns `live: null` during server rendering and hydration (the runtime
   starts only in the browser); every React hook that reads runtime state needs a fixed server
-  snapshot so lazily hydrated routes cannot mismatch.
+  snapshot so lazily hydrated routes cannot mismatch. A reader that needs only the declarations
+  (which plugins and packages the app has) passes `{ live: false }` to `useRuntimeInventory` or
+  `observeRuntimeInventory`: `live` stays `null` and the snapshot changes when plugins are added,
+  removed or switched, not on every event while the app starts and runs. A provider mounted for
+  the whole app always reads it this way.
 - `bitakit add settings-page <plugin>` preserves automatic Settings registration. Navigation
   migration is explicit (`--navigation-slot` plus preview); grouping never implies placement.
 

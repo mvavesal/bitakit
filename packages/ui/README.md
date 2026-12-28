@@ -93,7 +93,9 @@ const pageSize = useSetting('todos.pageSize'); // { value, ready, writable, pend
 ```
 
 `useSetting(key)` reads one setting the runtime owns and writes through it; the value is the
-confirmed value, `disabled` covers not loaded, read-only and saving. Layout and settings
+stored value and, from the moment `set` is called, the new one (`pending` until the storage
+confirms it; a failed write returns to the stored value and sets `error`), `disabled` covers not
+loaded, read-only and saving. Layout and settings
 hosts use `useSettingsCatalog()` (sections derived from every plugin's `settings.ts` and
 `ui/settings/page.tsx`), `useNavigation(slotName)` (bound navigation items plus the router's
 pathname, link and `isActive`), `useSlot(name, { payload })` (typed action/component/data items, payload, pending and error) and
@@ -264,6 +266,12 @@ The hook reads Core's shared versioned inventory with stable snapshots. It owns 
 values. `live` is `null` during server rendering and hydration, because the runtime starts only
 in the browser; the live state follows right after hydration. Use ordinary Action/service hooks for interactive operations. App Preferences and
 Devtools use this same inventory; static CLI fields may be explicitly unavailable.
+
+A component that needs only the declarations, such as which plugins and packages the app has,
+reads `useRuntimeInventory({ live: false })`. `live` then stays `null` and the snapshot changes
+only when plugins are added, removed or switched: the reader neither builds the inventory again
+nor asks for a render on every change while the app starts and runs. Read it this way in a
+provider that is mounted for the whole app.
 
 ### Isolate a widget render failure
 
