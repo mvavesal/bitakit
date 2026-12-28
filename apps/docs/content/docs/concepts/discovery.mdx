@@ -96,7 +96,7 @@ A default export may also be a record of definitions (`actions/index.ts` exporti
 
 ## Automatic loading, step by step
 
-1. The framework adapter (`withBitaKit` in `next.config.ts`, `bitakit()` in `vite.config.ts`) runs discovery before the build and watches during development. Starting a built Next app (`next start`) does not run it again.
+1. The framework adapter (`withBitaKit` in `next.config.ts`, `bitakit()` in `vite.config.ts`) runs discovery before the build and watches during development.
 2. Discovery writes `src/bitakit.gen.tsx` (the React provider) and `src/bitakit.gen.config.ts` (`createBitaKitConfig()` and the typed maps), `src/bitakit.gen.css` (styles of installed packages) and `src/bitakit.gen.messages.json` (plugin locales). While a plugin has a server half it also writes `src/bitakit.gen.server.ts`, the server kernel that the RPC route imports; browser code never imports it.
 3. The root layout renders `<BitaKitProvider>` from `@/bitakit.gen`, which mounts the runtime.
 4. Core creates the services, registers the actions and installs interceptors and UI.

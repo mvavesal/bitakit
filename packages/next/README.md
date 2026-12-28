@@ -9,8 +9,7 @@ another scanner.
 ## Responsibilities
 
 - `/config`: `withBitaKit` runs `@bitakit/discovery` before Next reads its configuration and keeps
-  regenerating while files change during development. `next start` skips it: it runs what the build
-  generated.
+  regenerating while files change during development.
 - The root entry: `BitaKitRuntimeProvider`, the shared UI provider with Next routing and query state.
 - `/actions`: connects a standalone root `ActionProvider` to the Next router and `Link`.
 

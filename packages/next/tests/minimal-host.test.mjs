@@ -182,33 +182,6 @@ test('withBitaKit runs discovery, transpiles core and leaves bundler aliases alo
     }
   }));
 
-test('a production start does not run discovery again', async () =>
-  fixture(async ({ root, put, exists }) => {
-    await put(
-      'package.json',
-      JSON.stringify({ name: 'host', type: 'module', dependencies: { next: '16.0.0' } }),
-    );
-    const cwd = process.cwd();
-    try {
-      process.chdir(root);
-      const started = await withBitaKit({ transpilePackages: ['existing'] })(
-        'phase-production-server',
-        {},
-      );
-      assert.equal(
-        await exists('src/bitakit.gen.tsx'),
-        false,
-        'starting the built app writes nothing: the build ran discovery',
-      );
-      assert.deepEqual(started.transpilePackages, ['existing', '@bitakit/core']);
-      // The build of the same app still runs it.
-      await withBitaKit()('phase-production-build', {});
-      assert.equal(await exists('src/bitakit.gen.tsx'), true);
-    } finally {
-      process.chdir(cwd);
-    }
-  }));
-
 test('a TypeScript next.config loads through Next while the app declares roles', async () =>
   fixture(async ({ root, put, exists }) => {
     // Next's fallback loader compiles next.config.ts and every .mjs it imports to CommonJS, where

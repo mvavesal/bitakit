@@ -6,7 +6,6 @@ const watchers = new Map();
 
 /**
  * Runs discovery before Next reads its configuration and keeps regenerating in development.
- * A production start (`next start`) skips it: the build already ran it.
  * The generated file lives in `src/bitakit.gen.tsx`, so no bundler alias is needed and
  * Turbopack and Webpack behave the same.
  */
@@ -14,10 +13,7 @@ export function withBitaKit(config = {}) {
   return async (phase, context) => {
     const root = process.cwd();
     const base = typeof config === 'function' ? await config(phase, context) : config;
-    // A production start runs what the build compiled: discovery ran for that build and its result only shapes
-    // compiling, so starting the server does not pay for it again (seconds in an app of many plugins).
-    const { included = [] } =
-      phase === 'phase-production-server' ? {} : ((await generateBitaKit(root)) ?? {});
+    const { included = [] } = (await generateBitaKit(root)) ?? {};
     if (phase === 'phase-development-server' && !watchers.has(root))
       watchers.set(
         root,
