@@ -1,4 +1,4 @@
-import { resolveName } from '../name-resolution.js';
+import { resolveProperty } from '../name-resolution.js';
 import type { ActionSnapshot } from './types.js';
 
 type Actions = Readonly<Record<string, ActionSnapshot>>;
@@ -14,7 +14,7 @@ export function dependencyEnabled(
   visiting = new Set<string>(),
   cache = new Map<string, boolean>(),
 ): boolean {
-  id = resolveName(id, Object.keys(actions));
+  id = resolveProperty(id, actions);
   if (cache.has(id)) return cache.get(id)!;
   if (!Object.hasOwn(actions, id) || visiting.has(id)) return false;
   const action = actions[id];
@@ -35,7 +35,7 @@ export function affectedActions(actions: Actions, changed: string): Set<string> 
   const dependents = new Map<string, string[]>();
   for (const action of Object.values(actions)) {
     for (const reference of action.dependsOn ?? []) {
-      const id = resolveName(reference, Object.keys(actions));
+      const id = resolveProperty(reference, actions);
       const items = dependents.get(id) ?? [];
       items.push(action.id);
       dependents.set(id, items);

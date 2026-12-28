@@ -24,7 +24,7 @@ function Content({ params }: { params: { publisher: string } }) {
   const id = params.publisher;
   const [filters] = useQueryStates(filterParsers);
   const [{ status }] = useQueryStates(statusParser);
-  const inventory = useRuntimeInventory();
+  const inventory = useRuntimeInventory({ live: false });
   const packages = useMemo(() => inventoryPackages(inventory), [inventory]);
   const browse = useService('marketplace.browse');
   const profile = useServiceState('marketplace.browse', (state) => state.publisher, {

@@ -1,4 +1,4 @@
-import { resolveName } from './name-resolution.js';
+import { resolveKey, resolveName } from './name-resolution.js';
 /** Immutable configuration. User preferences belong to settings, not here. */
 export interface ConfigMap {}
 export type ConfigValues = Readonly<Record<string, unknown>>;
@@ -146,7 +146,7 @@ export class ConfigService {
       );
     }
     for (const id of Object.keys(overrides))
-      if (!this.modules.has(resolveName(id, this.modules.keys())))
+      if (!this.modules.has(resolveKey(id, this.modules)))
         throw new Error(
           `configOverrides names "${id}", but no plugin with that ID is enabled. Known: ${[...this.modules.keys()].join(', ')}.`,
         );
@@ -159,7 +159,7 @@ export class ConfigService {
   plugin<K extends keyof ConfigMap & string>(id: K): ConfigScope<ConfigMap[K]>;
   plugin<T = ConfigValues>(id: string): ConfigScope<T>;
   plugin<T = ConfigValues>(id: string): ConfigScope<T> {
-    const scope = this.modules.get(resolveName(id, this.modules.keys()));
+    const scope = this.modules.get(resolveKey(id, this.modules));
     if (!scope) throw new Error(`Unknown config module "${id}".`);
     return scope as ConfigScope<T>;
   }

@@ -1,11 +1,16 @@
-import { resolveName } from '../name-resolution.js';
+import { resolveKey, resolveName } from '../name-resolution.js';
 import { createActionList, type ActionList } from '../actions/core.js';
 import type { BitaKitRuntimeConfig, Plugin } from '../definitions.js';
 import { BitaKitRuntime } from '../runtime.js';
 import { isBitaKitStartupError } from '../startup-error.js';
 import { createStore } from '../store.js';
 import { resolveBitaKitConfig } from '../configuration.js';
-import { notifyLifecycleObserver, type LifecycleEntry, type LifecyclePhase } from './state.js';
+import {
+  lifecycleEntry,
+  notifyLifecycleObserver,
+  type LifecycleEntry,
+  type LifecyclePhase,
+} from './state.js';
 
 export type FailurePolicy = 'fail-fast' | 'isolate';
 export type StartupFailure = Readonly<{
@@ -111,6 +116,17 @@ export function failedPluginClosure(
   return off;
 }
 
+const statesById = new WeakMap<readonly LifecycleEntry[], Map<string, LifecycleEntry>>();
+/** A runtime's plugin states by ID. Its list is frozen and replaced on change: built once each. */
+function stateIndex(entries: readonly LifecycleEntry[]): Map<string, LifecycleEntry> {
+  let index = statesById.get(entries);
+  if (!index) {
+    index = new Map(entries.map((entry) => [entry.id, entry]));
+    statesById.set(entries, index);
+  }
+  return index;
+}
+
 /**
  * Core startup policy around the existing runtime, not incremental plugin replacement.
  * Each retry fully stops its previous composition before constructing/starting another.
@@ -118,6 +134,9 @@ export function failedPluginClosure(
 export class RuntimeController {
   private readonly actions: ActionList;
   private readonly appId: string;
+  /** The app and its configured plugins, in order: the entries every snapshot lists. */
+  private readonly ids: readonly string[];
+  private readonly pluginIds: ReadonlySet<string>;
   private failures: StartupFailure[] = [];
   private off = new Set<string>();
   private readonly store = createStore<RuntimeControllerSnapshot>(
@@ -155,38 +174,47 @@ export class RuntimeController {
   ) {
     this.actions = options.actions ?? createActionList();
     this.appId = config.appId ?? 'app';
+    const pluginIds = (config.plugins ?? []).map((plugin) => plugin.id);
+    this.pluginIds = new Set(pluginIds);
+    this.ids = [this.appId, ...pluginIds];
     this.prepare();
   }
   private publish(runtime: BitaKitRuntime | undefined, phase: LifecyclePhase) {
+    // This runs on every lifecycle notification, a few per plugin while the app starts, so it
+    // looks each plugin up directly: comparing every ID with every other one made the start of
+    // an app grow with the cube of its plugins.
     const failed = new Map(this.failures.map((failure) => [failure.plugin, failure]));
-    const states = new Map(runtime?.lifecycle.get().plugins.map((entry) => [entry.id, entry]));
-    const ids = [this.appId, ...(this.config.plugins ?? []).map((plugin) => plugin.id)];
-    const plugins = ids.map((id): LifecycleEntry => {
+    const states = runtime && stateIndex(runtime.lifecycle.get().plugins);
+    const before = this.store.get().plugins;
+    const plugins = this.ids.map((id): LifecycleEntry => {
       const failure = failed.get(id);
+      const state = states?.get(id);
       const phase = failure
         ? 'failed'
-        : this.off.has(
-              resolveName(
-                id,
-                (this.config.plugins ?? []).map((plugin) => plugin.id),
-              ),
-            )
+        : this.off.has(resolveKey(id, this.pluginIds))
           ? 'blocked'
-          : (states.get(id)?.phase ?? 'idle');
-      const previous = this.store.get().plugins.find((entry) => entry.id === id);
-      return Object.freeze({
-        id,
-        plugin: id,
-        enabled: true,
-        phase,
-        since:
-          states.get(id)?.phase === phase
-            ? states.get(id)!.since
-            : previous?.phase === phase
-              ? previous.since
-              : Date.now(),
-        ...(failure ? { failure } : {}),
-      });
+          : (state?.phase ?? 'idle');
+      const previous = lifecycleEntry(before, id);
+      const since =
+        state?.phase === phase
+          ? state.since
+          : previous?.phase === phase
+            ? previous.since
+            : Date.now();
+      // Most notifications concern one plugin: an entry that says the same is kept.
+      return previous &&
+        previous.phase === phase &&
+        previous.since === since &&
+        previous.failure === failure
+        ? previous
+        : Object.freeze({
+            id,
+            plugin: id,
+            enabled: true,
+            phase,
+            since,
+            ...(failure ? { failure } : {}),
+          });
     });
     this.store.set(
       Object.freeze({

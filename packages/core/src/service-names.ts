@@ -1,4 +1,4 @@
-import { resolveName } from './name-resolution.js';
+import { resolveKey } from './name-resolution.js';
 import { BitaKitStartupError } from './startup-error.js';
 import { BitaKitServiceError } from './app/service-error.js';
 import type { Services } from './definitions.js';
@@ -94,10 +94,10 @@ export class ServiceNames {
 
   /** The container key that `name` refers to; unknown names are returned as-is. */
   key(name: string): string {
-    return this.ids.get(resolveName(name, this.ids.keys())) ?? name;
+    return this.ids.get(resolveKey(name, this.ids)) ?? name;
   }
   known(name: string): boolean {
-    return this.ids.has(resolveName(name, this.ids.keys()));
+    return this.ids.has(resolveKey(name, this.ids));
   }
   /** Every known name, IDs first. */
   names(): string[] {
@@ -118,7 +118,7 @@ export class ServiceNames {
         get: (_target, name) => {
           if (typeof name !== 'string' || name === 'then' || name === 'toJSON') return undefined;
           const path = prefix ? `${prefix}.${name}` : name;
-          const child = node.children.get(resolveName(name, node.children.keys()));
+          const child = node.children.get(resolveKey(name, node.children));
           if (!child) {
             throw new BitaKitServiceError(path, notReady?.() ? 'not-ready' : 'unregistered');
           }
@@ -131,10 +131,10 @@ export class ServiceNames {
           return project(child, path);
         },
         has: (_target, name) =>
-          typeof name === 'string' && node.children.has(resolveName(name, node.children.keys())),
+          typeof name === 'string' && node.children.has(resolveKey(name, node.children)),
         ownKeys: () => [...node.children.keys()],
         getOwnPropertyDescriptor: (_target, name): PropertyDescriptor | undefined =>
-          typeof name === 'string' && node.children.has(resolveName(name, node.children.keys()))
+          typeof name === 'string' && node.children.has(resolveKey(name, node.children))
             ? { enumerable: true, configurable: true, writable: false, value: proxy[name] }
             : undefined,
         set: () => false,

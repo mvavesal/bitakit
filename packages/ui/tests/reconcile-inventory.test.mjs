@@ -616,3 +616,66 @@ test('useRuntimeInventory hydrates without a mismatch when the runtime started b
   container.remove();
   await stop();
 });
+
+test('a reader of the declarations keeps one snapshot through the start and follows a switched plugin', async () => {
+  // What the hook returns. Under the provider a component renders again on every controller
+  // snapshot, so this cannot show that the reader itself tells its subscribers about a switch:
+  // core's tests/client-perf.test.mjs holds that, for a subscriber outside React.
+  let runtime;
+  const seen = { declared: new Set(), running: new Set() };
+  const worker = definePlugin({
+    id: 'worker',
+    services: { counter: defineService(({ store }) => ({ state: store(0) })) },
+    actions: { run: defineAction({ title: 'Run', slots: ['tools'], execute: () => {} }) },
+  });
+  const extra = definePlugin({
+    id: 'extra',
+    actions: { more: defineAction({ title: 'More', slots: ['tools'], execute: () => {} }) },
+  });
+  function Declared() {
+    runtime = useBitaKit().runtime;
+    const inventory = useRuntimeInventory({ live: false });
+    seen.declared.add(inventory);
+    const enabled = inventory.static.plugins.filter((plugin) => plugin.enabled);
+    return h('output', { 'data-enabled': true }, enabled.map((plugin) => plugin.id).join(' '));
+  }
+  function Running() {
+    const inventory = useRuntimeInventory();
+    seen.running.add(inventory);
+    return h('output', { 'data-phase': true }, inventory.live?.phase ?? 'none');
+  }
+  const view = await mount(
+    h(
+      BitaKitRuntimeProvider,
+      {
+        config: { plugins: [worker, extra], slots: { tools: defineSlot({ accepts: 'actions' }) } },
+        ui: testUI,
+        isolateFailures: false,
+      },
+      h(Declared),
+      h(Running),
+    ),
+  );
+  try {
+    await act(tick);
+    assert.equal(view.container.querySelector('[data-phase]').textContent, 'ready');
+    // The app itself is the first plugin of every inventory.
+    assert.equal(view.container.querySelector('[data-enabled]').textContent, 'app worker extra');
+    assert.ok(seen.running.size > 1, 'the reader of the running state followed the start');
+    assert.equal(seen.declared.size, 1, 'the start made no new snapshot of the declarations');
+    const [first] = seen.declared;
+    assert.equal(first.live, null);
+
+    await act(async () =>
+      assert.equal(
+        (await runtime.plugins.disable('extra', { dependents: 'refuse' })).status,
+        'applied',
+      ),
+    );
+    assert.equal(view.container.querySelector('[data-enabled]').textContent, 'app worker');
+    assert.equal(seen.declared.size, 2, 'the switched plugin made one new snapshot');
+    assert.ok([...seen.declared].every((snapshot) => snapshot.live === null));
+  } finally {
+    await view.unmount();
+  }
+});

@@ -31,7 +31,7 @@ function Content({ params }: { params: { publisher: string; slug: string } }) {
   const id = `${params.publisher}/${params.slug}`;
   const [{ version }] = useQueryStates(versionParser);
   const browse = useService('marketplace.browse');
-  const inventory = useRuntimeInventory();
+  const inventory = useRuntimeInventory({ live: false });
   const packages = useMemo(() => inventoryPackages(inventory), [inventory]);
   const item = useServiceState('marketplace.browse', (state) => state.item, {
     data: null,

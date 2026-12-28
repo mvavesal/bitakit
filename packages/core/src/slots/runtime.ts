@@ -1,11 +1,13 @@
-import { resolveName } from '../name-resolution.js';
+import { resolveKey } from '../name-resolution.js';
 import type { ActionList } from '../actions/core.js';
+import { registeredActionNames } from '../actions/action-list.js';
 import type { PluginScope } from '../scope.js';
 import { BitaKitStartupError } from '../startup-error.js';
 import { createStore, type Store } from '../store.js';
 import { validate } from '../schema.js';
 import { contributionSource } from '../contribution-origin.js';
 import {
+  lifecycleEntry,
   notifyLifecycleObserver,
   type LifecycleSnapshot,
   type LifecycleState,
@@ -40,7 +42,16 @@ export class SlotError extends BitaKitStartupError {
     super(`Slot "${slot}": ${message}`, plugin, { source, app });
   }
 }
-type Entry = { definition: OwnedSlotDefinition; store: Store<SlotSnapshot> };
+/** The lifecycle facts every attachment's and every slot's state is computed from. */
+type Readiness = Pick<LifecycleSnapshot, 'plugins' | 'cleanup' | 'generation'>;
+type Entry = {
+  definition: OwnedSlotDefinition;
+  store: Store<SlotSnapshot>;
+  /** This slot's attachments, in the order they were made. */
+  attachments: Set<Attachment>;
+  /** Its owner, or what one of its attachments shows, has changed since its snapshot. */
+  due: boolean;
+};
 type Attachment = {
   slot: string;
   plugin: string;
@@ -51,6 +62,12 @@ type Attachment = {
   valid: boolean;
   store: Store<SlotAttachmentSnapshot>;
   item?: SlotItem;
+  /** It is new, or something its state is computed from has changed since that state. */
+  due: boolean;
+  /** The Action list its state was read from; `undefined` while its state does not follow an Action. */
+  actions?: unknown;
+  /** The registered Action names that lookup resolved its `actionId` against. */
+  names?: unknown;
   dispose(): void;
   resolve(): void;
   reject(error: unknown): void;
@@ -66,6 +83,10 @@ export class SlotRuntime {
   private flushing = false;
   private dirty = false;
   private actionRelease?: () => void;
+  /** Attachments by the plugin that made them. */
+  private contributed = new Map<string, Set<Attachment>>();
+  /** The lifecycle facts the `due` marks were last set against. */
+  private readiness?: Readiness;
   readonly reader: SlotReader;
   constructor(
     definitions: readonly OwnedSlotDefinition[],
@@ -75,21 +96,9 @@ export class SlotRuntime {
     private report: (error: unknown) => void,
     private appId = 'app',
   ) {
-    for (const definition of definitions)
-      this.entries.set(definition.id, {
-        definition,
-        store: createStore<SlotSnapshot>(
-          Object.freeze({
-            id: definition.id,
-            plugin: definition.plugin,
-            generation: 0,
-            phase: 'idle',
-            items: empty,
-          }),
-        ),
-      });
+    for (const definition of definitions) this.entries.set(definition.id, this.declare(definition));
     this.reader = Object.freeze({
-      has: (name: string) => this.entries.has(resolveName(name, this.entries.keys())),
+      has: (name: string) => this.entries.has(resolveKey(name, this.entries)),
       get: (name: string) => this.entry(name).store.get(),
       subscribe: (name: string, listener: (snapshot: SlotSnapshot) => void) =>
         this.listen(this.entry(name).store, listener),
@@ -98,9 +107,25 @@ export class SlotRuntime {
     });
     lifecycle.subscribe(() => this.refresh());
   }
+  private declare(definition: OwnedSlotDefinition): Entry {
+    return {
+      definition,
+      store: createStore<SlotSnapshot>(
+        Object.freeze({
+          id: definition.id,
+          plugin: definition.plugin,
+          generation: 0,
+          phase: 'idle',
+          items: empty,
+        }),
+      ),
+      attachments: new Set(),
+      due: true,
+    };
+  }
   /** `source` names the contributing file when an unknown target comes from an attachment. */
   private entry(name: string, plugin = this.appId, source?: string) {
-    const entry = this.entries.get(resolveName(name, this.entries.keys()));
+    const entry = this.entries.get(resolveKey(name, this.entries));
     if (!entry)
       throw new SlotError(
         'unknown-slot',
@@ -132,23 +157,81 @@ export class SlotRuntime {
           if (attachment.slot === name) attachment.dispose();
         this.entries.delete(name);
       }
+    const added = new Map<string, Entry>();
     for (const definition of definitions) {
       const current = this.entries.get(definition.id);
       if (current) current.definition = definition;
-      else
-        this.entries.set(definition.id, {
-          definition,
-          store: createStore<SlotSnapshot>(
-            Object.freeze({
-              id: definition.id,
-              plugin: definition.plugin,
-              generation: 0,
-              phase: 'idle',
-              items: empty,
-            }),
-          ),
-        });
+      else {
+        const entry = this.declare(definition);
+        this.entries.set(definition.id, entry);
+        added.set(definition.id, entry);
+      }
     }
+    // An attachment made while its slot's other attachments were being disposed above outlives
+    // that declaration; a slot declared again under the same name takes it up, in its order.
+    if (added.size)
+      for (const record of this.attachments) added.get(record.slot)?.attachments.add(record);
+    // A declaration may have a new owner, so every state is computed again. Marked here, not on
+    // the next refresh: a refresh that is running goes on with these declarations.
+    for (const record of this.attachments) record.due = true;
+    for (const entry of this.entries.values()) entry.due = true;
+  }
+  /**
+   * Marks what a lifecycle change can have changed. A plugin's entry is a new object whenever it
+   * changes, so only the slots that plugin owns and the attachments it made or receives are
+   * marked; a new generation or cleanup state concerns everything.
+   */
+  private mark(state: LifecycleSnapshot) {
+    const seen = this.readiness;
+    if (
+      seen &&
+      seen.plugins === state.plugins &&
+      seen.cleanup === state.cleanup &&
+      seen.generation === state.generation
+    )
+      return;
+    this.readiness = {
+      plugins: state.plugins,
+      cleanup: state.cleanup,
+      generation: state.generation,
+    };
+    if (!seen || seen.cleanup !== state.cleanup || seen.generation !== state.generation) {
+      for (const record of this.attachments) record.due = true;
+      for (const entry of this.entries.values()) entry.due = true;
+      return;
+    }
+    const changed = new Set<string>();
+    const length = Math.max(seen.plugins.length, state.plugins.length);
+    for (let position = 0; position < length; position++) {
+      const before = seen.plugins[position];
+      const after = state.plugins[position];
+      if (before === after) continue;
+      if (before) changed.add(before.id);
+      if (after) changed.add(after.id);
+    }
+    for (const plugin of changed)
+      for (const record of this.contributed.get(plugin) ?? []) record.due = true;
+    for (const entry of this.entries.values())
+      if (changed.has(entry.definition.plugin)) {
+        entry.due = true;
+        for (const record of entry.attachments) record.due = true;
+      }
+  }
+  /** A placement shows a registered, public Action. */
+  private shown(actionId: string) {
+    const action = this.actions.get(actionId);
+    return !!action && !action.internal;
+  }
+  /** Takes an attachment out; false when it was already gone. */
+  private remove(record: Attachment) {
+    if (!this.attachments.delete(record)) return false;
+    this.contributed.get(record.plugin)?.delete(record);
+    const entry = this.entries.get(record.slot);
+    if (entry) {
+      entry.attachments.delete(record);
+      entry.due = true;
+    }
+    return true;
   }
   private listen<T>(
     store: Store<T>,
@@ -207,7 +290,8 @@ export class SlotRuntime {
     contribution: SlotContribution,
     availability: SlotAvailability,
   ): SlotAttachment {
-    const { definition } = this.entry(name, plugin, contributionSource(contribution));
+    const entry = this.entry(name, plugin, contributionSource(contribution));
+    const { definition } = entry;
     name = definition.id;
     const source = contributionSource(contribution) ?? contributionSource(definition);
     const error = (code: SlotError['code'], message: string) =>
@@ -230,11 +314,7 @@ export class SlotRuntime {
       )
     )
       throw error('invalid-contribution', `the contract accepts ${definition.accepts}.`);
-    if (
-      kind === 'actionId' &&
-      (!this.actions.get(contribution.actionId!) ||
-        this.actions.get(contribution.actionId!)?.internal)
-    )
+    if (kind === 'actionId' && !this.shown(contribution.actionId!))
       throw error('invalid-contribution', 'actionId must reference an existing public Action.');
     if (
       definition.policy === 'keyed' &&
@@ -243,14 +323,13 @@ export class SlotRuntime {
       throw error('invalid-contribution', 'a keyed slot requires a non-empty key.');
     const id = `${plugin}:${contribution.id ?? ++this.serial}`;
     // A single slot collects candidates from several contributors; outlets select one.
-    for (const current of this.attachments)
+    for (const current of entry.attachments)
       if (
-        current.slot === name &&
-        (current.id === id ||
-          (definition.policy === 'single' &&
-            current.plugin === plugin &&
-            current.key === contribution.key) ||
-          (definition.policy === 'keyed' && current.key === contribution.key))
+        current.id === id ||
+        (definition.policy === 'single' &&
+          current.plugin === plugin &&
+          current.key === contribution.key) ||
+        (definition.policy === 'keyed' && current.key === contribution.key)
       )
         throw error(
           'conflict',
@@ -277,6 +356,7 @@ export class SlotRuntime {
         when: contribution.when,
       },
       valid: kind !== 'data',
+      due: true,
       listeners: new Set(),
       resolve,
       reject,
@@ -294,7 +374,7 @@ export class SlotRuntime {
     // Register cleanup before exposing any event: a callback may stop its own scope.
     const release = scope.onClose(() => record.dispose());
     record.dispose = () => {
-      if (!this.attachments.delete(record)) return;
+      if (!this.remove(record)) return;
       release();
       record.store.set(
         Object.freeze({ ...record.store.get(), phase: 'detached', reason: undefined }),
@@ -304,6 +384,10 @@ export class SlotRuntime {
       this.refresh();
     };
     this.attachments.add(record);
+    entry.attachments.add(record);
+    let contributed = this.contributed.get(plugin);
+    if (!contributed) this.contributed.set(plugin, (contributed = new Set()));
+    contributed.add(record);
     if (!this.actionRelease) this.actionRelease = this.actions.subscribe(() => this.refresh());
     this.refresh();
     if (kind === 'data') {
@@ -312,10 +396,11 @@ export class SlotRuntime {
           if (!this.attachments.has(record)) return;
           record.content = { data };
           record.valid = true;
+          record.due = true;
           this.refresh();
         },
         (cause) => {
-          if (!this.attachments.delete(record)) return;
+          if (!this.remove(record)) return;
           release();
           const failure = error(
             'invalid-contribution',
@@ -352,7 +437,7 @@ export class SlotRuntime {
     });
   }
   private phase(plugin: string, state: LifecycleSnapshot) {
-    const owner = state.plugins.find((entry) => entry.id === plugin);
+    const owner = lifecycleEntry(state.plugins, plugin);
     if (!owner) return 'blocked';
     if (state.cleanup === 'pending') return 'stopping';
     return owner.phase;
@@ -365,21 +450,33 @@ export class SlotRuntime {
       while (this.dirty) {
         this.dirty = false;
         const state = this.lifecycle.get();
-        for (const record of [...this.attachments]) {
-          if (!this.attachments.has(record)) continue;
-          const owner = this.entries.get(record.slot)!.definition.plugin;
+        this.mark(state);
+        const actions = this.actions.getState();
+        // An Action that is being removed loses its name before the list's state changes, and its
+        // cleanups can end up here in between: a lookup is still good only while both are the same.
+        const names = registeredActionNames(this.actions);
+        // The set is read as it is: whatever adds or removes an attachment sets `dirty`, and
+        // the loop is left before it takes another step.
+        for (const record of this.attachments) {
+          // Nothing its state is computed from has changed since that state.
+          if (
+            !record.due &&
+            (record.actions === undefined || (record.actions === actions && record.names === names))
+          )
+            continue;
+          const entry = this.entries.get(record.slot)!;
           const reason = !record.valid
             ? 'validating'
-            : this.phase(owner, state) !== 'ready'
+            : this.phase(entry.definition.plugin, state) !== 'ready'
               ? 'owner-unavailable'
               : this.phase(record.plugin, state) !== 'ready'
                 ? 'contributor-unavailable'
-                : 'actionId' in record.content &&
-                    (!this.actions.get(record.content.actionId!) ||
-                      this.actions.get(record.content.actionId!)?.internal)
+                : 'actionId' in record.content && !this.shown(record.content.actionId!)
                   ? 'action-unavailable'
                   : undefined;
           const phase = reason ? 'pending' : 'attached';
+          // Cleared before observers run: a change they make marks the attachment again.
+          record.due = false;
           const previous = record.store.get();
           if (
             previous.phase !== phase ||
@@ -397,26 +494,36 @@ export class SlotRuntime {
                     generation: state.generation,
                   })
                 : undefined;
+            entry.due = true;
             record.store.set(
               Object.freeze({ ...previous, phase, reason, generation: state.generation }),
             );
           }
           // An observer may change readiness or close a scope. Do not resolve or advance
           // another attachment using the lifecycle snapshot captured before that callback.
-          if (this.dirty) break;
+          if (this.dirty) {
+            // The next pass looks at this attachment again and completes it.
+            record.due = true;
+            break;
+          }
           if (phase === 'attached' && this.attachments.has(record)) record.resolve();
+          // Only a state that got as far as its Action is computed again when the Actions change.
+          const follows =
+            'actionId' in record.content && (!reason || reason === 'action-unavailable');
+          record.actions = follows ? actions : undefined;
+          record.names = follows ? names : undefined;
         }
         // Use the current lifecycle after reentrant observers; the next pass completes updates.
         if (this.dirty) continue;
-        for (const [name, entry] of this.entries) {
+        for (const entry of this.entries.values()) {
+          if (!entry.due) continue;
           const phase = this.phase(entry.definition.plugin, state);
-          const failure = state.plugins.find(
-            (plugin) => plugin.id === entry.definition.plugin,
-          )?.failure;
-          const items = [...this.attachments]
-            .filter((record) => record.slot === name && record.item)
-            .map((record) => record.item!)
-            .sort((a, b) => a.order - b.order);
+          const failure = lifecycleEntry(state.plugins, entry.definition.plugin)?.failure;
+          const items: SlotItem[] = [];
+          for (const record of entry.attachments) if (record.item) items.push(record.item);
+          items.sort((a, b) => a.order - b.order);
+          // Cleared before observers run: a change they make marks the slot again.
+          entry.due = false;
           const previous = entry.store.get();
           if (
             previous.phase === phase &&
