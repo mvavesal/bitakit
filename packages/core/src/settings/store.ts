@@ -1,4 +1,4 @@
-import { resolveName } from '../name-resolution.js';
+import { resolveKey } from '../name-resolution.js';
 import { parseSetting, type SettingSpec } from './define.js';
 import type { SettingsContext, SettingsStorage, StoredSetting } from './storage.js';
 import { schemaErrorMessage } from '../schema.js';
@@ -30,6 +30,8 @@ type Slot = {
   readonly initial: SettingState;
   loadToken: number;
   queued?: { write: Write; waiters: Waiter[] };
+  /** While writes are on their way: the value the storage last confirmed. A failed write returns to it. */
+  confirmed?: { value: unknown };
   flying: boolean;
   superseded: Waiter[];
   listeners: Set<() => void>;
@@ -102,7 +104,7 @@ export class SettingsStore {
     return [...this.slots.values()].map((slot) => slot.entry);
   }
   has(key: string): boolean {
-    return this.slots.has(resolveName(key, this.slots.keys()));
+    return this.slots.has(resolveKey(key, this.slots));
   }
   definition(key: string): SettingEntry {
     return this.slot(key).entry;
@@ -175,9 +177,11 @@ export class SettingsStore {
     this.active = false;
     ++this.generation;
     for (const slot of this.slots.values()) {
+      // A value whose write is still on its way is not kept: nothing would correct it any more.
+      const value = slot.confirmed ? slot.confirmed.value : slot.state.value;
       this.cancel(slot);
       this.publish(slot, {
-        value: slot.state.value,
+        value,
         ready: false,
         writable: false,
         pending: false,
@@ -212,7 +216,7 @@ export class SettingsStore {
   }
 
   private slot(key: string): Slot {
-    const slot = this.slots.get(resolveName(key, this.slots.keys()));
+    const slot = this.slots.get(resolveKey(key, this.slots));
     if (!slot) {
       const plugin = key.includes('.') ? `plugin "${key.slice(0, key.indexOf('.'))}"` : 'the app';
       throw new Error(`Unknown setting "${key}". Declare it in settings.ts of ${plugin}.`);
@@ -233,6 +237,7 @@ export class SettingsStore {
   private cancel(slot: Slot) {
     const queued = slot.queued;
     slot.queued = undefined;
+    slot.confirmed = undefined;
     queued?.waiters.forEach((waiter) => waiter.resolve('cancelled'));
     slot.superseded.splice(0).forEach((waiter) => waiter.resolve('superseded'));
   }
@@ -304,7 +309,16 @@ export class SettingsStore {
     return new Promise<SaveResult>((resolve, reject) => {
       if (slot.queued) slot.superseded.push(...slot.queued.waiters);
       slot.queued = { write, waiters: [{ resolve, reject }] };
-      this.publish(slot, { ...slot.state, pending: true, error: undefined });
+      // The value is on screen from this moment and `pending` says that the storage has not
+      // confirmed it yet; a control that waited for the answer felt as slow as the network. A
+      // reset keeps what is shown, because only the storage knows what a reset leaves.
+      slot.confirmed ??= { value: slot.state.value };
+      this.publish(slot, {
+        ...slot.state,
+        value: write.kind === 'save' ? write.value : slot.state.value,
+        pending: true,
+        error: undefined,
+      });
       if (!slot.flying) void this.drain(slot, this.generation);
     });
   }
@@ -346,6 +360,7 @@ export class SettingsStore {
       if (failure) {
         this.publish(slot, {
           ...slot.state,
+          value: this.shown(slot, slot.confirmed?.value),
           pending: !!slot.queued,
           error: message(failure.error, 'Saving failed.'),
         });
@@ -362,6 +377,7 @@ export class SettingsStore {
       if (failure) {
         this.publish(slot, {
           ...slot.state,
+          value: this.shown(slot, slot.confirmed?.value),
           pending: !!slot.queued,
           error: message(failure.error, 'The stored value is invalid.'),
         });
@@ -369,8 +385,9 @@ export class SettingsStore {
         waiters.forEach((waiter) => waiter.reject(error));
         continue;
       }
+      slot.confirmed = { value };
       this.publish(slot, {
-        value,
+        value: this.shown(slot, value),
         ready: true,
         writable: stored!.writable,
         pending: !!slot.queued,
@@ -382,6 +399,13 @@ export class SettingsStore {
     // Activation may queue a new identity's write while this generation is still saving.
     // Its enqueue could not start a drain until the old storage call released the slot.
     if (slot.queued) void this.drain(slot, this.generation);
-    else slot.superseded.splice(0).forEach((waiter) => waiter.resolve('superseded'));
+    else {
+      slot.confirmed = undefined;
+      slot.superseded.splice(0).forEach((waiter) => waiter.resolve('superseded'));
+    }
+  }
+  /** What a slot shows once a write has settled: the newer value that still waits, else the confirmed one. */
+  private shown(slot: Slot, confirmed: unknown) {
+    return slot.queued?.write.kind === 'save' ? slot.queued.write.value : confirmed;
   }
 }

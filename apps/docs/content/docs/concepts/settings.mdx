@@ -39,7 +39,8 @@ export function StepLabel() {
 ```
 
 Import `StepLabel` into the Counter page and render `<StepLabel />` where you want the label.
-The hook reads the same confirmed value as services and Actions.
+The hook reads the same value as services and Actions. A new value shows from the moment it is
+set; if saving fails, the stored value returns and `error` says why.
 
 ## 3. Show the Settings page
 

@@ -131,6 +131,10 @@ export function NewOnTopToggle() {
 - `useSetting(key)` returns `{ value, ready, writable, pending, error?, disabled, set, reset,
 key, definition }`; `disabled` covers not loaded, read-only and saving. Keys are typed by
   `bitakit generate` (part of `npm run typecheck`).
+- `value` is the new value from the moment `set` is called. `pending` stays true until the storage
+  confirms it; a failed write returns to the stored value and sets `error`. A control that should
+  stay usable while a write is on its way binds `disabled` to `!ready || !writable`: a newer value
+  simply follows the one being saved.
 - For the standard labelled field outside `/settings`, render
   `<SettingField settingKey="todos.newOnTop" />` from `@bitakit/app-preferences`.
 

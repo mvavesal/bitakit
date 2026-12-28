@@ -223,6 +223,125 @@ test('the store loads per identity, queues one write per key and drops late resu
   assert.equal(failing.state('todos.pageSize').ready, false);
 });
 
+/** A store over one text setting whose writes wait for the test; `seen` lists what the setting showed. */
+async function gatedStore(userId) {
+  const storage = createMemorySettingsStorage();
+  const writes = [];
+  const store = new SettingsStore(
+    [{ key: 'look', plugin: 'app', name: 'look', spec: setting({ default: 'tools' }) }],
+    () => ({
+      ...storage,
+      save(key, value, context) {
+        const gate = deferred();
+        writes.push({ value, gate });
+        return gate.promise.then(() => storage.save(key, value, context));
+      },
+    }),
+  );
+  const seen = [];
+  store.subscribe('look', () => {
+    const { value, pending, error } = store.state('look');
+    seen.push(`${value}${pending ? ' (saving)' : ''}${error ? ` – ${error}` : ''}`);
+  });
+  if (userId) {
+    await store.activate({ userId });
+    seen.length = 0;
+  }
+  return { storage, store, writes, seen };
+}
+
+test('a written value is on screen at once and returns to the confirmed value when its write fails', async () => {
+  const { storage, store, writes, seen } = await gatedStore('u1');
+
+  const first = store.set('look', 'classic');
+  assert.deepEqual(seen, ['classic (saving)'], 'shown before the storage answers');
+  writes[0].gate.resolve();
+  assert.equal(await first, 'saved');
+  assert.deepEqual(seen, ['classic (saving)', 'classic']);
+
+  // The value changed elsewhere and was read again: a failed write returns to that one.
+  storage.data.set('user:u1/look', 'elsewhere');
+  await store.refresh('look');
+  seen.length = 0;
+  const failed = store.set('look', 'floating');
+  writes[1].gate.reject(new Error('offline'));
+  await assert.rejects(failed, /offline/);
+  assert.deepEqual(seen, ['floating (saving)', 'elsewhere – offline']);
+
+  // Three quick writes: the newest stays on screen, also when an older one is confirmed.
+  seen.length = 0;
+  const quick = [store.set('look', 'one'), store.set('look', 'two'), store.set('look', 'three')];
+  writes[2].gate.resolve();
+  assert.equal(await quick[0], 'saved');
+  await tick();
+  writes[3].gate.resolve();
+  assert.deepEqual(await Promise.all(quick), ['saved', 'superseded', 'saved']);
+  assert.deepEqual(seen, [
+    'one (saving)',
+    'two (saving)',
+    'three (saving)',
+    'three (saving)',
+    'three',
+  ]);
+  assert.deepEqual(
+    writes.map((write) => write.value),
+    ['classic', 'floating', 'one', 'three'],
+  );
+
+  // A failed write with a newer one waiting: the newer value stays, and is sent next.
+  seen.length = 0;
+  const lost = store.set('look', 'four');
+  const kept = store.set('look', 'five');
+  writes[4].gate.reject(new Error('offline'));
+  await assert.rejects(lost, /offline/);
+  await tick();
+  writes[5].gate.resolve();
+  assert.equal(await kept, 'saved');
+  assert.deepEqual(seen, ['four (saving)', 'five (saving)', 'five (saving) – offline', 'five']);
+
+  // A failed write with a reset waiting: nothing unconfirmed stays on screen while the reset runs.
+  seen.length = 0;
+  const refused = store.set('look', 'six');
+  const reset = store.reset('look');
+  writes[6].gate.reject(new Error('offline'));
+  await assert.rejects(refused, /offline/);
+  assert.equal(await reset, 'saved');
+  assert.deepEqual(seen, ['six (saving)', 'six (saving)', 'five (saving) – offline', 'tools']);
+});
+
+test('a value whose write is still on its way is not kept when the person signs out or changes', async () => {
+  const { store, writes, seen } = await gatedStore('u1');
+  const late = store.set('look', 'classic');
+  store.deactivate();
+  assert.deepEqual(store.state('look'), {
+    value: 'tools',
+    ready: false,
+    writable: false,
+    pending: false,
+  });
+  writes[0].gate.resolve();
+  assert.equal(await late, 'cancelled');
+  assert.deepEqual(seen, ['classic (saving)', 'tools']);
+
+  // Another person's failed write returns to their own value, never to the one before them.
+  const next = await gatedStore();
+  next.storage.data.set('user:A/look', 'of A');
+  next.storage.data.set('user:B/look', 'of B');
+  await next.store.activate({ userId: 'A' });
+  const ofA = next.store.set('look', 'A changes');
+  await next.store.activate({ userId: 'B' });
+  assert.equal(next.store.get('look'), 'of B');
+  const ofB = next.store.set('look', 'B changes');
+  assert.equal(next.store.get('look'), 'B changes');
+  next.writes[0].gate.resolve();
+  assert.equal(await ofA, 'cancelled');
+  await tick();
+  next.writes[1].gate.reject(new Error('offline'));
+  await assert.rejects(ofB, /offline/);
+  assert.equal(next.store.get('look'), 'of B');
+  assert.equal(next.store.state('look').error, 'offline');
+});
+
 test('every context receives typed setting handles; presentation follows setting changes', async () => {
   const storage = createMemorySettingsStorage({ 'todos.pageSize': 40 });
   const todos = definePlugin({
