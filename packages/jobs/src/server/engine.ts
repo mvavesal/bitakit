@@ -39,7 +39,7 @@ export type RegisteredJob = {
   owner: Pick<ContributionInstallerContext, 'services' | 'config' | 'events' | 'settings'>;
 };
 export type EngineOptions = {
-  /** How long a taken row is this worker's. A job that runs longer may be started twice. */
+  /** How long a taken row is this worker's. A job that runs longer may start twice, unless `long`. */
   leaseMs: number;
   /** Rows read per look. */
   batch: number;
@@ -66,7 +66,7 @@ const givesUp = (error: unknown) =>
  *
  * - Take over: one compare-and-set on the row (still pending, due, not taken) sets the lease and
  *   counts the try. Only one worker wins. A worker that dies leaves a lease that runs out, and the
- *   row is due again.
+ *   row is due again. A `long` job's lease starts again and again while it runs.
  * - Rows without a lane run first, one after another, oldest first.
  * - Rows with a lane: up to `parallel` lanes at the same time, one row at a time per lane, in
  *   order. A lane whose row fails stops for this round and its other due rows wait for the first
@@ -194,6 +194,23 @@ export class JobEngine {
   private async run(row: JobRow, now: () => Date): Promise<Outcome> {
     const attempt = row.attempts + 1;
     const found = this.jobs.get(row.name);
+    const long = found?.definition.long === true;
+    // The row while it is this worker's; a long job's only while this try of it counts. (Any other
+    // job may run twice in one process, and the first one to end finishes it.)
+    const mine = { id: row.id, leaseOwner: this.worker, ...(long ? { attempts: attempt } : {}) };
+    const lost = new AbortController();
+    const hold = async () => {
+      const held = await this.rows().updateMany({
+        where: mine,
+        data: { leaseUntil: new Date(now().getTime() + this.options.leaseMs) },
+      });
+      if (!held.count) lost.abort(new Error('Another worker has this job now.'));
+    };
+    // Three times per lease, so one that fails (the database is away) loses nothing.
+    const holding = long
+      ? setInterval(() => void hold().catch(() => undefined), this.options.leaseMs / 3)
+      : undefined;
+    holding?.unref?.();
     let outcome: Outcome;
     try {
       if (!found) throw new Error('Nobody runs this job.');
@@ -214,7 +231,7 @@ export class JobEngine {
         events: owner.events,
         settings: owner.settings,
         input,
-        signal: this.signal,
+        signal: long ? AbortSignal.any([this.signal, lost.signal]) : this.signal,
         job: {
           id: row.id,
           name: row.name,
@@ -227,6 +244,8 @@ export class JobEngine {
       outcome = { ok: true };
     } catch (error) {
       outcome = { ok: false, error: short(error), permanent: givesUp(error) };
+    } finally {
+      clearInterval(holding);
     }
     const final = outcome.ok || outcome.permanent || attempt >= row.maxAttempts;
     const at = now();
@@ -237,7 +256,7 @@ export class JobEngine {
     // Only while the lease is still ours: a worker that lost it (it stood still for longer than
     // the lease) writes nothing.
     await this.rows().updateMany({
-      where: { id: row.id, leaseOwner: this.worker },
+      where: mine,
       data: {
         leaseOwner: null,
         leaseUntil: null,

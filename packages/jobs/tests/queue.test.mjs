@@ -85,9 +85,29 @@ async function scenario({ env = '', dialect }) {
         if (down.has(input.to)) throw new Error(`${input.to} is down`);
       },
     });
+    // Work that takes a while and stops when it is told to: `long` says so, `slow` does not.
+    const work = ({ input, signal }) =>
+      new Promise((done, failed) => {
+        ran.push(input.note);
+        const timer = setTimeout(done, input.takes);
+        signal.addEventListener('abort', () => {
+          clearTimeout(timer);
+          failed(signal.reason);
+        });
+      });
     const files = [
       { value: remind, path: 'remind', source: 'server/contributions/jobs/remind.ts' },
       { value: deliver, path: 'deliver', source: 'server/contributions/jobs/deliver.ts' },
+      {
+        value: defineJob({ long: true, execute: work }),
+        path: 'long',
+        source: 'server/contributions/jobs/long.ts',
+      },
+      {
+        value: defineJob({ execute: work }),
+        path: 'slow',
+        source: 'server/contributions/jobs/slow.ts',
+      },
     ];
     const start = (options = { timer: false }) => {
       const runtime = createRuntime({
@@ -115,9 +135,9 @@ async function scenario({ env = '', dialect }) {
     const known = new Map(
       discoverJobs(files, 'notes').map(({ id, definition }) => [id, { definition, owner: {} }]),
     );
-    const worker = (name) =>
-      new JobEngine(rows, known, name, new AbortController().signal, {
-        leaseMs: minute,
+    const worker = (name, leaseMs = minute, table = rows) =>
+      new JobEngine(table, known, name, new AbortController().signal, {
+        leaseMs,
         batch: 20,
         parallel: 8,
       });
@@ -242,6 +262,65 @@ async function scenario({ env = '', dialect }) {
         .sort(),
       Array.from({ length: 12 }, (_, index) => `many-${index}`).sort(),
     );
+
+    // A long job stays its worker's while it runs; any other one that takes longer than the lease
+    // is started a second time.
+    const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+    const long = await queue.add(
+      data.as(alice),
+      'notes.long',
+      { note: 'long', takes: 2_600 },
+      { lane: 'long' },
+    );
+    await queue.add(data.as(alice), 'notes.slow', { note: 'slow', takes: 1_500 }, { lane: 'slow' });
+    const looks = [worker('first', 1_200).drain()];
+    while (looks.length < 26) {
+      await pause(100);
+      looks.push(worker('second', 1_200).drain());
+    }
+    await Promise.all(looks);
+    assert.equal(ran.filter((note) => note === 'long').length, 1);
+    assert.ok(ran.filter((note) => note === 'slow').length > 1);
+    ran.length = 0;
+    row = await one({ id: long });
+    assert.deepEqual([row.status, row.attempts, row.leaseUntil], ['done', 1, null]);
+    // Started twice in one process, a job that is not long is over with the first one's end.
+    const twice = await queue.add(data.as(alice), 'notes.slow', { note: 'twice', takes: 900 });
+    const same = [worker('same', 600).drain(), pause(700).then(() => worker('same', 600).drain())];
+    await same[0];
+    row = await one({ id: twice });
+    assert.deepEqual([row.status, row.attempts], ['done', 2]);
+    await same[1];
+    ran.length = 0;
+    // A worker that stood still for so long that its long job was started again, even in its own
+    // process, stops and leaves the row to the newer try.
+    let writes = 0;
+    const counted = () =>
+      new Proxy(rows(), {
+        get(table, name) {
+          if (name === 'updateMany') writes++;
+          return table[name].bind(table);
+        },
+      });
+    const given = await queue.add(data.as(alice), 'notes.long', { note: 'given', takes: 9_000 });
+    const still = worker('still', 300, counted).drain();
+    while (!ran.length) await pause(20);
+    await rows().updateMany({
+      where: { id: given },
+      data: { leaseUntil: at(9 * minute)(), attempts: 2 },
+    });
+    const since = Date.now();
+    assert.equal(await still, 1);
+    assert.ok(Date.now() - since < 4_000, 'it stopped long before its work was over');
+    row = await one({ id: given });
+    assert.deepEqual([row.status, row.leaseOwner, row.attempts], ['pending', 'still', 2]);
+    assert.equal(row.leaseUntil.getTime(), at(9 * minute)().getTime());
+    // A job that is over is not held any more.
+    const written = writes;
+    await pause(300);
+    assert.equal(writes, written);
+    await rows().deleteMany({ where: { id: given } });
+    ran.length = 0;
 
     // 6. Lanes: one after another inside a lane; a lane that fails holds up nobody else.
     down.add('x');
