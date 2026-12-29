@@ -29,8 +29,7 @@
   },
   "scripts": {
     "build": "bitakit-data generate && bitakit build",
-    "test": "npm run build && node --test tests/*.test.mjs",
-    "prepack": "npm run build"
+    "test": "npm run build && node --test tests/*.test.mjs"
   },
   "peerDependencies": {
     "@bitakit/core": "^0.3.8",
