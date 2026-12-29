@@ -957,7 +957,7 @@ options?)` and `preview({ operation: 'replace', ids, plugins })` use the same ex
   another repository under that scope (the integrations, the shells collection) carries
   BitaKit's line and starts at its `.0`. A published package that
   ships `dist` is built before packing by `build:actions` (the release Pack job runs it) or by its
-  own `"prepack": "npm run build"`; `scripts/check-package-builds.mjs` fails otherwise. Inspect
+  own `"prepack": "npm run build"`, never by both; `scripts/check-package-builds.mjs` fails otherwise. Inspect
   `npm pack --dry-run --json` for a new package.
   A new peer minimum may target the same pending release when the supplying package has a
   changeset; the version guard verifies the actual Changesets plan through directly declared

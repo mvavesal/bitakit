@@ -35,8 +35,7 @@
   },
   "scripts": {
     "build": "bitakit build",
-    "test": "npm run build && node --test tests/*.test.mjs",
-    "prepack": "npm run build"
+    "test": "npm run build && node --test tests/*.test.mjs"
   },
   "bitakit": {
     "title": "Property inspector",

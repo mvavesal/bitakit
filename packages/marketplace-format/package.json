@@ -28,8 +28,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && node scripts/embed-guide.mjs",
-    "test": "npm run build && node --test tests/*.test.mjs",
-    "prepack": "npm run build"
+    "test": "npm run build && node --test tests/*.test.mjs"
   },
   "dependencies": {
     "mdast-util-from-markdown": "^2.0.3",

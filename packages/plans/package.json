@@ -29,8 +29,7 @@
   },
   "scripts": {
     "build": "bitakit-data generate && bitakit build",
-    "test": "npm run build && node --test tests/*.test.mjs",
-    "prepack": "npm run build"
+    "test": "npm run build && node --test tests/*.test.mjs"
   },
   "dependencies": {
     "zod": "^4.0.0"

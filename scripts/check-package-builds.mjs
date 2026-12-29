@@ -8,6 +8,10 @@
 // order of its own: every such dependency must already be built by `build:actions`, and inside
 // that script before the package that needs it (@bitakit/workflows 0.3.2 needed integrations,
 // billing 0.3.2 plans, email-designer 0.3.2 property-inspector – each failed only in Pack).
+//
+// And a package that `build:actions` builds must not build again when it is packed: a build takes
+// its `dist` away first, and Pack packs several packages at the same time, so a package that builds
+// against it finds nothing there (@bitakit/workflows 0.3.9 released together with jobs 0.3.4).
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -66,12 +70,14 @@ for (const manifest of manifests) {
         `${manifest.name} builds against ${name}, which build:actions builds later. Move ${name} before it.`,
       );
   }
+  const buildsWhenPacked = /\bnpm run build\b/.test(manifest.scripts?.prepack ?? '');
   if (!manifest.scripts?.build)
     problems.push(`${manifest.name} ships dist but has no build script.`);
-  else if (
-    !/\bnpm run build\b/.test(manifest.scripts.prepack ?? '') &&
-    !released.has(manifest.name)
-  )
+  else if (buildsWhenPacked && released.has(manifest.name))
+    problems.push(
+      `${manifest.name} is built by build:actions and again while it is packed, when others read its dist. Remove "prepack" from its package.json.`,
+    );
+  else if (!buildsWhenPacked && !released.has(manifest.name))
     problems.push(
       `${manifest.name} ships dist that nothing builds before packing. Add "prepack": "npm run build" to its package.json.`,
     );
