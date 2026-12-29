@@ -30,7 +30,7 @@
     "better-sqlite3": "^12.5.0",
     "zod": "^4.6.5",
     "reicon-react": "1.2.5",
-    "@bitakit/jobs": "^0.3.3"
+    "@bitakit/jobs": "^0.3.4"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
