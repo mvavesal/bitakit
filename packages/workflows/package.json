@@ -49,7 +49,7 @@
     "@bitakit/data": "^0.3.0",
     "@bitakit/discovery": "^0.3.7",
     "@bitakit/integrations": "^0.3.0",
-    "@bitakit/jobs": "^0.3.0",
+    "@bitakit/jobs": "^0.3.4",
     "@bitakit/ui": "^0.3.7",
     "react": "^19.0.0"
   },

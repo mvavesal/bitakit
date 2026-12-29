@@ -58,7 +58,10 @@ export type JobContext<Input = unknown> = Pick<
 > & {
   input: Input;
   job: JobFacts;
-  /** Aborted when the server stops; a job that ends then is tried again. */
+  /**
+   * Aborted when the server stops; a job that ends then is tried again. A `long` one also when
+   * another worker has it by now (this one stood still): that worker goes on with it.
+   */
   signal: AbortSignal;
 };
 export type JobDefinition<Input = unknown> = {
@@ -66,6 +69,12 @@ export type JobDefinition<Input = unknown> = {
   /** Checked before every try; an input that does not fit ends the job at once. */
   input?: InputSchema<Input>;
   retry?: Partial<JobRetry>;
+  /**
+   * It may take longer than a worker holds a job (`leaseMs`, a minute): this one is held for as
+   * long as it runs, so no second worker starts it. Limit the time of whatever it waits for: a
+   * job that hangs is held until its server stops.
+   */
+  long?: boolean;
   /** Return to finish the job. Throw to have it tried again later; throw `GiveUp` to end it. */
   execute(context: JobContext<Input>): void | Promise<void>;
 };

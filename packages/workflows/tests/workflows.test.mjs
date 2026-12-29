@@ -49,6 +49,7 @@ const bound = (values) =>
   Object.fromEntries(Object.entries(values).map(([key, text]) => [key, bindingFromText(text)]));
 
 // A service like Stripe, as in the integrations test: signed events, one action.
+const asked = [];
 const acme = defineIntegration({
   label: 'Acme Pay',
   description: 'Payments.',
@@ -71,10 +72,13 @@ const acme = defineIntegration({
     'payment-link': {
       label: 'Create a payment link',
       input: z.object({ amount: z.number().int().positive() }),
-      run: ({ secrets, settings, input }) => ({
-        url: `https://pay.example/${settings.account}/${input.amount}`,
-        key: secrets.apiKey.slice(0, 3),
-      }),
+      run: ({ secrets, settings, input }) => {
+        asked.push(input.amount);
+        return {
+          url: `https://pay.example/${settings.account}/${input.amount}`,
+          key: secrets.apiKey.slice(0, 3),
+        };
+      },
     },
   },
 });
@@ -639,6 +643,19 @@ test('workflows start by hand, by a service’s event and on a schedule; steps f
         ['big', 'no'],
       ],
     );
+    // The server stopped in the middle of the action: the service is not asked a second time.
+    const { id: cutOff } = byEvent.evt_1;
+    const stillOpen = { status: 'running', finishedAt: null };
+    await data.trusted.workflowRun.updateMany({ where: { id: cutOff }, data: stillOpen });
+    await data.trusted.workflowStep.updateMany({
+      where: { runId: cutOff, block: 'pay' },
+      data: stillOpen,
+    });
+    await engine.execute('studio', cutOff, new AbortController().signal, false);
+    const ended = await engine.run(alice, cutOff);
+    assert.equal(ended.status, 'failed');
+    assert.match(ended.error, /^Acme Pay: Create a payment link: .* it may be done already/);
+    assert.deepEqual(asked, [1200]);
     // The same event once more (published again): no second run.
     runtime.events.emit('integrations.received', heard[0]);
     await new Promise((done) => setTimeout(done, 50));

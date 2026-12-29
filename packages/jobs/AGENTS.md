@@ -33,7 +33,7 @@ A host without discovery passes the plugin's server half and its job definitions
 ## A job is a file
 
 `server/contributions/jobs/<name>.ts` in a plugin, default export `defineJob({ input?, retry?,
-execute })`. Its name is `<plugin>.<file>` (`notes.remind`). A helper file in that folder starts
+long?, execute })`. Its name is `<plugin>.<file>` (`notes.remind`). A helper file in that folder starts
 with `-`.
 
 ```ts
@@ -59,13 +59,18 @@ Rules for `execute`:
   cannot help: the job ends as dead at once. An input that does not fit `input` ends it at once
   too.
 - A job may run more than once: a try can fail after its work was done, and a job that takes
-  longer than the lease is taken over by a second worker. Make the work safe to repeat. `job.id`
-  is the same for every try: hand it to the receiver so it can tell a repeat.
+  longer than the lease (a minute) is started by a second worker unless it says `long: true`. Make
+  the work safe to repeat. `job.id` is the same for every try: hand it to the receiver so it can
+  tell a repeat.
+- `long: true`: the worker holds the job for as long as it runs. Limit the time of whatever it
+  waits for (a request, a model), because a job that hangs is held until its server stops.
 - A job has no request. `job.owner` is the owner the row was added for; read with
   `database.trusted` and name the owner in every query. A setting has no value for a job
   (`settings.*.get()` throws): pass what the job needs as input.
 - Keep the input small and plain (ids, not whole records, never a secret): it is stored as JSON.
-- Stop when `signal` aborts (the server is stopping); the job is tried again.
+- Stop when `signal` aborts (the server is stopping); the job is tried again. A `long` job's
+  signal also aborts when its worker stood still for longer than the lease (a paused process) and
+  another one has the job by now.
 
 `retry` defaults to ten tries, 5 s · 2ⁿ apart, at most 10 minutes (`defaultRetry`). The wait after
 try n is `delayMs · factor^(n-1)`, capped at `capMs`, give or take 20 %.
@@ -123,8 +128,8 @@ in one of them.
 
 - A job belongs to an owner. Work for the whole installation has no owner to name: use the
   scheduler, or add the job with `database.trusted` and an owner id of your own choosing.
-- There is no heartbeat: a job that runs longer than `leaseMs` may be started a second time.
-  Split long work into several jobs or raise `leaseMs`.
+- A job that runs longer than `leaseMs` may be started a second time. Split long work into several
+  jobs, or say `long: true`.
 - There is no screen for dead jobs yet. They stay in the table (`status = 'dead'`, `lastError`)
   until `keepDays` removes them.
 - Rows of a job name no installed plugin declares are left alone, so switching a plugin off loses
