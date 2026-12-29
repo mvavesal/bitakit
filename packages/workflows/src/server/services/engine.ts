@@ -169,6 +169,8 @@ type StepEntry = {
   /** Ways that depend on a block's own values (a switch's cases); instead of `ways`. */
   waysOf?(values: Record<string, unknown>): Way[];
   requires: readonly string[];
+  /** Never run twice: a run that stopped in the middle of it ends there. */
+  once?: boolean;
   run(context: WorkflowStepContext<any>): WorkflowStepResult | Promise<WorkflowStepResult>;
 };
 const asWays = (ways: Record<string, string>): Way[] =>
@@ -228,6 +230,8 @@ type Ending = {
 
 /** A refusal to start or publish, with the sentence a person reads. */
 class Refusal extends Error {}
+/** A reusable flow could not go on for the app's own reasons (the database is away). */
+class Interrupted extends Error {}
 const roots = (graph: WorkflowGraph) =>
   graph.blocks.filter((block) => !graph.links.some((link) => link.target === block.id));
 
@@ -411,6 +415,8 @@ const create = ({ services, events }: ServerServiceContext) => {
         fields: action.fields,
         ways: [{ id: 'next', label: 'Next' }],
         requires: ['integrations.connections'],
+        // The action gets no key by which the service could tell a repeat.
+        once: true,
         // A test shows the action it would take; the service hears nothing.
         run: async ({ settings, ownerId, signal, test }: WorkflowStepContext<any>) => ({
           output: test
@@ -804,12 +810,28 @@ const create = ({ services, events }: ServerServiceContext) => {
       /* the app has no listener for it */
     }
   };
-  /** Ends a run that has not ended; a run of its own also updates its workflow and is announced. */
+  /**
+   * Ends a run that has not ended, and what is still open inside it: its reusable flows' runs and,
+   * of a failed one, its step. A run of its own also updates its workflow and is announced.
+   */
   const finish = async (run: RunRow, status: Ending['status'], error: string | null) => {
+    const open = { in: ['queued', 'running'] };
+    const ended = { status, error, finishedAt: new Date() };
     const done = await db().workflowRun.updateMany({
-      where: { id: run.id, status: { in: ['queued', 'running'] } },
-      data: { status, error, finishedAt: new Date() },
+      where: { id: run.id, status: open },
+      data: ended,
     });
+    if (status !== 'succeeded') {
+      const inside = await db().workflowRun.findMany({
+        where: { ownerId: run.ownerId, parentId: run.id, status: open },
+      });
+      for (const flow of inside) await finish(flow, status, error);
+    }
+    if (status === 'failed')
+      await db().workflowStep.updateMany({
+        where: { ownerId: run.ownerId, runId: run.id, status: 'running' },
+        data: ended,
+      });
     if (!done.count || run.parentId) return;
     await db().workflow.updateMany({
       where: { id: run.workflowId, ownerId: run.ownerId },
@@ -921,15 +943,24 @@ const create = ({ services, events }: ServerServiceContext) => {
   ): Promise<{ ok: true; output: unknown; way: string | null } | { ok: false; error: string }> => {
     const entry = stepOf(block.definition);
     const startedAt = new Date();
+    const failed = (error: string) => ({
+      ok: false as const,
+      error: `${entry?.label ?? labelOf(block.definition)}: ${error}`,
+    });
+    // It began before and must not happen twice: the run ends here, with what is known of it.
+    if (previous && entry?.once && run.mode !== 'test')
+      return failed(
+        previous.error ??
+          'The server stopped in the middle of it, so it may be done already. Check that before you start the workflow again.',
+      );
+    const attempts = (previous?.attempts ?? 0) + 1;
     if (previous)
       await db().workflowStep.updateMany({
         where: { id: previous.id },
         data: {
           status: 'running',
-          attempts: previous.attempts + 1,
+          attempts,
           error: null,
-          output: null,
-          way: null,
           startedAt,
           finishedAt: null,
         },
@@ -947,15 +978,20 @@ const create = ({ services, events }: ServerServiceContext) => {
           startedAt,
         },
       });
-    const fail = async (error: string) => {
-      await db().workflowStep.updateMany({
-        where: { id: stepId },
-        data: { status: 'failed', error, finishedAt: new Date() },
+    /** Records how this try ended, if it is still the one that counts; else this run stops here. */
+    const end = async (data: Record<string, unknown>) => {
+      const ended = await db().workflowStep.updateMany({
+        where: { id: stepId, status: 'running', attempts },
+        data: { ...data, finishedAt: new Date() },
       });
-      return {
-        ok: false as const,
-        error: `${entry?.label ?? labelOf(block.definition)}: ${error}`,
-      };
+      if (!ended.count)
+        throw new Error(
+          'This step is over (its caller’s time was), or another worker goes on with it.',
+        );
+    };
+    const fail = async (error: string) => {
+      await end({ status: 'failed', error });
+      return failed(error);
     };
     if (!entry || !available(entry)) return fail('This step is no longer offered in this app.');
     const sources = {
@@ -1016,7 +1052,10 @@ const create = ({ services, events }: ServerServiceContext) => {
     } catch (error) {
       // The server stops: the job runs again and this step with it.
       if (signal.aborted) throw error;
-      return fail(message(error));
+      const ending = await fail(message(error));
+      // So it does when its reusable flow could not go on, unless the step's own time is over.
+      if (error instanceof Interrupted && !limit.aborted) throw error;
+      return ending;
     }
     const output = kept(result?.output ?? {});
     if (Buffer.byteLength(JSON.stringify(output)) > workflowLimits.output)
@@ -1025,10 +1064,7 @@ const create = ({ services, events }: ServerServiceContext) => {
     const way = ways.length ? (result?.way ?? ways[0]!.id) : null;
     if (way && !ways.some((item) => item.id === way))
       return fail(`It chose the way “${way}”, which it does not have.`);
-    await db().workflowStep.updateMany({
-      where: { id: stepId },
-      data: { status: 'succeeded', output, way, finishedAt: new Date() },
-    });
+    await end({ status: 'succeeded', output, way });
     return { ok: true, output, way };
   };
 
@@ -1058,40 +1094,46 @@ const create = ({ services, events }: ServerServiceContext) => {
         throw new Error(`The reusable flow needs a value for ${name}.`);
     const key = `call:${caller.id}:${block.id}${loop ? `:${loop.index}` : ''}`;
     const where = { ownerId: caller.ownerId, workflowId: settings.component.id, key };
-    let child = await db().workflowRun.findFirst({ where });
-    if (!child)
-      child = await db().workflowRun.create({
-        data: {
-          id: randomUUID(),
-          ownerId: caller.ownerId,
-          workflowId: settings.component.id,
-          revision: settings.component.revision,
-          graph: flow,
-          trigger: first.id,
-          // The caller's data, the values for the flow's inputs, and where it was called from.
-          input: {
-            ...record(caller.input),
-            input: values,
-            call: { runId: caller.id, block: block.id, ...(loop ? { index: loop.index } : {}) },
-            ...(loop ? { loop } : {}),
+    // A step's own error is an ending; what is thrown from here on is the app's, and its run goes
+    // on with the caller's next try.
+    try {
+      let child = await db().workflowRun.findFirst({ where });
+      if (!child)
+        child = await db().workflowRun.create({
+          data: {
+            id: randomUUID(),
+            ownerId: caller.ownerId,
+            workflowId: settings.component.id,
+            revision: settings.component.revision,
+            graph: flow,
+            trigger: first.id,
+            // The caller's data, the values for the flow's inputs, and where it was called from.
+            input: {
+              ...record(caller.input),
+              input: values,
+              call: { runId: caller.id, block: block.id, ...(loop ? { index: loop.index } : {}) },
+              ...(loop ? { loop } : {}),
+            },
+            key,
+            mode: caller.mode,
+            status: 'running',
+            startedById: caller.startedById,
+            actorId: caller.actorId,
+            parentId: caller.id,
+            startedAt: new Date(),
           },
-          key,
-          mode: caller.mode,
-          status: 'running',
-          startedById: caller.startedById,
-          actorId: caller.actorId,
-          parentId: caller.id,
-          startedAt: new Date(),
-        },
-      });
-    if (child.status === 'failed' || child.status === 'cancelled')
-      return {
-        runId: child.id,
-        ending: { status: child.status, error: child.error, result: null },
-      };
-    const ending = await walk(child, flow, signal, rootId);
-    await finish(child, ending.status, ending.error);
-    return { runId: child.id, ending };
+        });
+      if (child.status === 'failed' || child.status === 'cancelled')
+        return {
+          runId: child.id,
+          ending: { status: child.status, error: child.error, result: null },
+        };
+      const ending = await walk(child, flow, signal, rootId);
+      await finish(child, ending.status, ending.error);
+      return { runId: child.id, ending };
+    } catch (error) {
+      throw new Interrupted(message(error), { cause: error });
+    }
   };
   /** A call step runs its flow once; a for-each runs it per item, one after the other, and stops at a failed one. */
   const runFlows = async (
@@ -1144,7 +1186,8 @@ const create = ({ services, events }: ServerServiceContext) => {
   /**
    * Walks a run's graph from where it started (a trigger, or a reusable flow's first step) along
    * the ways the steps leave by. A recorded finished step is not run again: after a crash the walk
-   * goes on where it stopped. Stops when the run, or the run of its own it belongs to, is cancelled.
+   * goes on where it stopped. Stops when the run, or the run of its own it belongs to, has ended
+   * meanwhile (cancelled, or its caller's time was over).
    */
   const walk = async (
     run: RunRow,
@@ -1184,8 +1227,9 @@ const create = ({ services, events }: ServerServiceContext) => {
       const now = await db().workflowRun.findMany({
         where: { ownerId: run.ownerId, id: { in: [...new Set([run.id, rootId])] } },
       });
-      if (now.length === 0 || now.some((item) => item.status === 'cancelled'))
+      if (now.length === 0 || now.some((item) => ['failed', 'cancelled'].includes(item.status)))
         return { status: 'cancelled', error: null, result };
+      signal.throwIfAborted();
       const previous = recorded.get(current.id);
       let way: string | null;
       if (previous?.status === 'succeeded') {
@@ -1288,6 +1332,7 @@ const create = ({ services, events }: ServerServiceContext) => {
           ? { waysOf: (values: Record<string, unknown>) => asWays(given(values)) }
           : {}),
         requires: definition.requires ?? [],
+        once: definition.once,
         run: definition.run,
       });
       return () => void fileSteps.delete(id);
@@ -1495,7 +1540,7 @@ const create = ({ services, events }: ServerServiceContext) => {
       if (changed.enabled) await arm(changed);
       return view(changed);
     },
-    /** Deletes the workflow with its runs; its schedules end at their next slot. */
+    /** Deletes the workflow with its runs, open ones stop; its schedules end at their next slot. */
     async remove(
       ctx: RequestContext,
       input: { id: string; expectedVersion: number },
@@ -1509,6 +1554,10 @@ const create = ({ services, events }: ServerServiceContext) => {
           `“${using[0]!.name}” runs this reusable flow. Change it first.`,
           { reason: 'WORKFLOW_IN_USE' },
         );
+      const open = await db().workflowRun.findMany({
+        where: { ownerId: row.ownerId, workflowId: row.id, status: { in: ['queued', 'running'] } },
+      });
+      for (const run of open) await finish(run, 'cancelled', null);
       await (data().trusted as unknown as Transactional).$transaction(async (tx) => {
         const runs = await tables(tx).workflowRun.findMany({
           where: { ownerId: row.ownerId, workflowId: row.id },
@@ -1779,7 +1828,9 @@ const create = ({ services, events }: ServerServiceContext) => {
     ): Promise<void> {
       const run = await db().workflowRun.findFirst({ where: { id: runId, ownerId } });
       // A reusable flow's run goes on inside its caller's step, never by a job of its own.
-      if (!run || finished.has(run.status) || run.parentId) return;
+      if (!run || run.parentId) return;
+      // It ended meanwhile: what is still open inside it (the database went away) ends as well.
+      if (finished.has(run.status)) return finish(run, run.status as Ending['status'], run.error);
       const graph = graphOf(run.graph);
       if (!graph) return finish(run, 'failed', 'The saved workflow can no longer be read.');
       const startedAt = run.startedAt ?? new Date();
@@ -1796,7 +1847,7 @@ const create = ({ services, events }: ServerServiceContext) => {
         ending = await walk({ ...run, startedAt }, graph, signal, run.id);
       } catch (error) {
         // The last try: the run ends as failed instead of waiting forever.
-        if (last && !signal.aborted) await finish(run, 'failed', 'The run could not be finished.');
+        if (last) await finish(run, 'failed', 'The run could not be finished.');
         throw error;
       }
       if (ending.status !== 'cancelled') await finish(run, ending.status, ending.error);

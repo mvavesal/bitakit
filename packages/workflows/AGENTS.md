@@ -36,8 +36,9 @@ one). Their values: `component: { id, revision, latest? }` (absent `latest`: the
 version; `latest: false` stays on `revision`), `bindings` (a value per input), for-each `items` and
 `maxItems`. A run pins the flows it calls when it starts (5 levels deep, 1 MB at most); the flow
 runs inside the step as a run of its own (`parentId`), with the caller's data plus `input` (the
-bound values), `call` and, per item, `loop: { item, index }`. A flow a published workflow runs
-cannot be deleted.
+bound values), `call` and, per item, `loop: { item, index }`. That run never stays open: it goes on
+with its caller's next try, and it ends when its caller ends (failed, stopped, deleted, or over its
+step's time). A flow a published workflow runs cannot be deleted.
 
 ## Set it up
 
@@ -96,6 +97,10 @@ export default defineWorkflowStep({
 - A step that throws ends its run as failed, with the step's name and the message. A step has
   60 seconds (a reusable flow's whole run counts as its caller's step); its result at most 2 MB. Result fields named like a secret (`token`, `apiKey`,
   `password`, …) are kept as `[hidden]`, in the history and for later steps.
+- A step the server stopped in the middle of runs again on the run's next try, with the same
+  `key`. One that must not happen twice, and whose receiver cannot tell a repeat by that key (an
+  email, a payment), says `once: true`: then its run ends there and says that it may be done
+  already. An integration's action is such a step. Test runs are not bound by it.
 
 ## A trigger
 
@@ -137,8 +142,9 @@ makes a text. A missing value fails the step; it never guesses.
 
 An app adds its own values every reference may read (its settings, say) by providing the service
 `workflowSources` (`{ read({ ownerId, workflowId, runId, actorId, test, data }) }`), read once per
-run; they win over the run's data of the same name. A step gets everything its references read
-as `sources`, for values it fills in itself.
+run; they win over the run's data of the same name. A `read` that throws is no answer: the run, and
+the one that called it, are tried again like after a database that was away. A step gets everything
+its references read as `sources`, for values it fills in itself.
 
 `workflowOwners` (`{ paused(ownerId) }`), optional: while it says an owner is paused (the app switched its
 workflows off), events start nothing and schedule slots start no run but keep their next slot. Starts by hand are the

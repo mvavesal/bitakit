@@ -11,6 +11,8 @@ const attempts = 5;
  */
 export default defineJob({
   input: z.object({ runId: z.string().min(1) }),
+  // Each of its steps has a time limit, the run itself has none.
+  long: true,
   retry: { attempts },
   execute: async ({ input, job, services, signal }) => {
     if (!job.owner) throw new GiveUp('A run belongs to an organization.');

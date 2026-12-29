@@ -130,6 +130,12 @@ export type WorkflowStepDefinition<Settings = any> = {
   ways?: Record<string, string> | ((values: Record<string, unknown>) => Record<string, string>);
   /** Services it needs (`email.mailer`): without them it is not offered and does not run. */
   requires?: readonly string[];
+  /**
+   * It must not happen twice, and nobody could tell a repeat by its `key`: an email, a payment.
+   * When the server stops in the middle of it, the run ends there and says that it may be done
+   * already. Without this the step runs again on the run's next try. A test run is not bound by it.
+   */
+  once?: boolean;
   run(context: WorkflowStepContext<Settings>): WorkflowStepResult | Promise<WorkflowStepResult>;
 };
 export function defineWorkflowStep<Settings = Record<string, unknown>>(
