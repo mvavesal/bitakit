@@ -1,5 +1,11 @@
 # @bitakit/email
 
+## 0.3.5
+
+### Patch Changes
+
+- 3c06530: A system email keeps the space around its card and the card's round corners in mail apps that collapse table borders.
+
 ## 0.3.4
 
 ### Patch Changes
