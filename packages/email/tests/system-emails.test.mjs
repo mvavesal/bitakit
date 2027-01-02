@@ -91,6 +91,16 @@ test('the layout draws an email in the app’s look and escapes what it is given
   assert.ok(withAbout.text.includes('Acme · Notes for teams.'));
 });
 
+test('an email keeps its space and round corners where a mail app collapses table borders', () => {
+  const { html } = mailLayout().renderSystemMail({ subject: 'S', text: 'T' });
+  const tables = [...html.matchAll(/<table [^>]*style="([^"]*)"/g)].map(([, style]) => style);
+  const cards = tables.filter((style) => style.includes('border-radius'));
+  // A collapsed table has no padding of its own, and its border has square corners.
+  assert.ok(tables.length > cards.length && cards.length === 1);
+  assert.ok(tables.every((style) => !style.includes('padding')));
+  assert.match(cards[0], /border-collapse:separate/);
+});
+
 test('a centered opening replaces the header only for the opted-in email', async () => {
   const image = { type: 'image', src: '/hands.png', width: 140, text: 'High five' };
   const root = await app({
