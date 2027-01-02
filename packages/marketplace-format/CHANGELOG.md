@@ -1,5 +1,11 @@
 # @bitakit/marketplace-format
 
+## 0.3.7
+
+### Patch Changes
+
+- 1f60dad: The install steps set a package up with `npx @bitakit/cli@latest setup <name>`, so they also work in an app whose own CLI is older than the `setup` command. The app's CLI stays as it is.
+
 ## 0.3.6
 
 ### Patch Changes
