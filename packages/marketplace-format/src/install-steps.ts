@@ -45,6 +45,7 @@ export const copySkillsCommand = 'npx bitakit init --update-agent-files';
 /**
  * The command that writes what a package needs from an app into it (`bitakit setup`, from
  * `@bitakit/cli`): its published operations, the owner's and admin's permissions and its files.
+ * It runs the newest CLI: the app's own may be older than `setup`, and stays as it is.
  * Undefined when the item is no package, or a look, a theme or agent skills that add no permission.
  */
 export function setupCommand(
@@ -53,7 +54,7 @@ export function setupCommand(
   if (item.artifact.type !== 'npm' || !item.artifact.name) return undefined;
   return item.contains.length && !addedPermissions(item).length
     ? undefined
-    : `npx bitakit setup ${item.artifact.name}`;
+    : `npx @bitakit/cli@latest setup ${item.artifact.name}`;
 }
 
 /** The npm command that adds a package at one version. */
