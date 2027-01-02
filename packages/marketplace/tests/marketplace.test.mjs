@@ -878,25 +878,25 @@ test('install steps: a package, one that fills app parts, a starter and an Insta
   assert.equal(plugin.type.label, 'Package');
   assert.deepEqual(plugin.commands, [
     'npm install @acme/audit-log@0.2.0',
-    'npx bitakit setup @acme/audit-log',
+    'npx @bitakit/cli@latest setup @acme/audit-log',
   ]);
   assert.deepEqual(plugin.permissions, ['audit: read, export']);
   assert.deepEqual(plugin.steps, [
     'It needs these plugins in the app: Better Auth (better-auth).',
     'Add it to your app: npm install @acme/audit-log@0.2.0',
-    'Write what it needs into your app: npx bitakit setup @acme/audit-log (it publishes its operations, lets owner and admin use it and adds its files; it changes nothing you have).',
+    'Write what it needs into your app: npx @bitakit/cli@latest setup @acme/audit-log (it publishes its operations, lets owner and admin use it and adds its files; it changes nothing you have).',
     'Set it up: An SMTP sender',
     "Check in your app's roles.ts who may use it: audit: read, export.",
     'Build and deploy your app.',
   ]);
   // A listing cannot tell that a package exposes operations, so one that says nothing is set up
   // too; a look, a theme or agent skills need it only for a permission they add.
-  assert.equal(setupCommand(item({})), 'npx bitakit setup @acme/audit-log');
+  assert.equal(setupCommand(item({})), 'npx @bitakit/cli@latest setup @acme/audit-log');
   const look = { contains: [{ id: 'layout.app', count: 1 }] };
   assert.equal(setupCommand(item(look)), undefined);
   assert.equal(
     setupCommand(item({ ...look, permissions: { adds: { audit: ['read'] }, checks: {} } })),
-    'npx bitakit setup @acme/audit-log',
+    'npx @bitakit/cli@latest setup @acme/audit-log',
   );
 
   const set = installSteps(

@@ -684,8 +684,10 @@ export function mailLayout(own: MailPlatform = {}) {
     const html =
       `<!doctype html><html lang="${escape(options.lang ?? 'en')}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${escape(subject)}</title>${protectWhiteLabel ? gmailButtonStyle : ''}</head>` +
       `<body${protectWhiteLabel ? ' class="bk-mail"' : ''} style="margin:0;padding:0;background:${background}">` +
-      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${background};padding:32px 12px"><tr><td align="center">` +
-      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid ${hairline};border-radius:16px;box-shadow:0 1px 3px rgba(24,24,27,0.05);${frame.accent === 'line' ? `border-top:4px solid ${accent};` : ''}font-family:${font};font-size:15px;line-height:24px;color:${brand.textColor}">` +
+      // Space lies on cells, and the card keeps its border separate: where a mail app collapses
+      // table borders, a table loses its own padding and its border the round corners.
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${background}"><tr><td align="center" style="padding:32px 12px">` +
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;border-collapse:separate;background:#ffffff;border:1px solid ${hairline};border-radius:16px;box-shadow:0 1px 3px rgba(24,24,27,0.05);${frame.accent === 'line' ? `border-top:4px solid ${accent};` : ''}font-family:${font};font-size:15px;line-height:24px;color:${brand.textColor}">` +
       (opening?.html ?? header) +
       `<tr><td style="padding:${opening ? '26px' : band ? '28px' : '24px'} 32px 16px">${body}</td></tr>` +
       `</table>${footer}` +

@@ -92,10 +92,11 @@ format, such as a server or a tool, can import the smaller package directly.
 - **Install steps**: `installSteps(item)` is the item page's Install dialog as data, for tools
   without a page (an API, an MCP server, a CLI): `type`, `commands` in order, every step in
   words, the `permissions` a package adds (`resource: operation, …`) and its `needs`. A package
-  is added with `npmInstallCommand` and set up with `setupCommand` (`npx bitakit setup <name>`; none
-  for a look, a theme or skills that add no permission), one that fills replaceable parts is chosen
-  with `chooseCommand`; a starter is created with `starterCommand`; an Instant item installs from
-  the Marketplace page of the product's app (`productApp`).
+  is added with `npmInstallCommand` and set up with `setupCommand`
+  (`npx @bitakit/cli@latest setup <name>`; none for a look, a theme or skills that add no
+  permission), one that fills replaceable parts is chosen with `chooseCommand`; a starter is created
+  with `starterCommand`; an Instant item installs from the Marketplace page of the product's app
+  (`productApp`).
 - **Curation**: `kindDecisionsSchema` (`approved` / `rejected`; no entry = proposed),
   `categorySchema` (`archived` keeps old references resolvable), `suggestionsSchema`
   (`contains id → category id`), `suggestCategories(contains, map)`, `publisherTrustSchema`

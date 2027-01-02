@@ -141,7 +141,10 @@ test('a package that fills no part is set up with one command, not chosen', asyn
   await press(button(page, 'Install'));
   assert.deepEqual(steps(), [
     ['Add it to your app', 'npm install @bitakit/icon-rail-layout@0.3.1'],
-    ['Write what it needs into your app', 'npx bitakit setup @bitakit/icon-rail-layout'],
+    [
+      'Write what it needs into your app',
+      'npx @bitakit/cli@latest setup @bitakit/icon-rail-layout',
+    ],
     ['Build and deploy your app'],
   ]);
 });
